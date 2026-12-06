@@ -142,15 +142,15 @@ static void tick_with_ppu_write(Gb *g, int lcdc_write, int scx_write, int wx_wri
         ppu_tick(g, 2, last_dot_lcdc & 4, scx_write, 0);
     } else if (pal_write >= 0 && dots == 4 && !g->double_speed && !dma_conflict(g, (uint16_t)(0xFF00 | pal_write >> 8))) {
         /* After SameBoy's Core/sm83_cpu.c (MIT): the LCD sees a palette
-         * write early. The DMG shows old|new two dots before the cycle
-         * ends, then the new value; CGB-E two dots early, CGB-C one. */
+         * write early. The DMG shows old|new three dots before the cycle
+         * ends, then the new value (Mealybug m3_bgp_change); CGB-E two dots early, CGB-C one. */
         uint8_t *r = &g->io[pal_write >> 8 & 0x7F], v = (uint8_t)pal_write;
-        int early = !g->cgb || g->cgb == 2 ? 2 : 1;
+        int early = !g->cgb ? 3 : g->cgb == 2 ? 2 : 1;
         ppu_tick(g, 4 - early, last_dot_lcdc & 4, ppu_scx, 0);
         *r = g->cgb ? v : (uint8_t)(*r | v);
         ppu_tick(g, 1, last_dot_lcdc & 4, ppu_scx, 0);
         *r = v;
-        if (early == 2) ppu_tick(g, 1, last_dot_lcdc & 4, ppu_scx, 0);
+        if (early > 1) ppu_tick(g, early - 1, last_dot_lcdc & 4, ppu_scx, 0);
     } else if (dots) ppu_tick(g, dots, last_dot_lcdc & 4, ppu_scx, 0);
     if (g->cgb || !g->cpu.stopped) apu_cycle(g);  /* the DMG's APU clock stops in STOP (SameBoy) */
     if (divider_held) return;
@@ -597,6 +597,25 @@ void gb_set_pad(Gb *g, uint8_t pad) {
 int gb_load(Gb *g, const uint8_t *rom, size_t size, char *err, size_t errlen) {
     return gb_load_model(g, rom, size, GB_MODEL_AUTO, err, errlen);
 }
+/* The DMG boot ROM leaves the header's logo in tiles $01-$18, its (R) in
+ * tile $19 and both in the map at $9904 (Pan Docs "Power Up Sequence");
+ * Mealybug's sprite tests draw with tile $19. */
+static void boot_logo(Gb *g) {
+    static const uint8_t R[8] = {0x3C, 0x42, 0xB9, 0xA5, 0xB9, 0xA5, 0x42, 0x3C};
+    uint8_t *t = g->vram + 0x10;
+    for (int i = 0; i < 48; i++) {
+        uint8_t b = g->cart.rom_size > 0x133 ? g->cart.rom[0x104 + i] : 0;
+        for (int n = 4; n >= 0; n -= 4) {  /* each nibble, each bit doubled, makes two rows */
+            uint8_t v = 0;
+            for (int k = 3; k >= 0; k--) v = (uint8_t)(v << 2 | ((b >> (n + k)) & 1) * 3);
+            t[0] = t[2] = v, t += 4;
+        }
+    }
+    for (int i = 0; i < 8; i++) g->vram[0x190 + 2 * i] = R[i];
+    g->vram[0x1910] = 0x19;
+    for (int i = 0; i < 12; i++) g->vram[0x1904 + i] = (uint8_t)(1 + i), g->vram[0x1924 + i] = (uint8_t)(13 + i);
+}
+
 
 int gb_load_model(Gb *g, const uint8_t *rom, size_t size, int model, char *err, size_t errlen) {
     memset(g, 0, sizeof *g);
@@ -657,6 +676,7 @@ int gb_load_model(Gb *g, const uint8_t *rom, size_t size, int model, char *err, 
     /* DMG0 starts in vblank (LY $91); mooneye boot_hwio-dmg0 passes for dots 84-252 of that line, 168 is a pick */
     if (m == GB_MODEL_DMG0) g->ly = 145, g->dot = 168, g->mode = 1;
     if (m == GB_MODEL_SGB || m == GB_MODEL_SGB2) g->p1 = 0x30, g->apu.is_active[0] = 0;  /* the SGB's boot ends on a joypad write, with no boot sound */
+    if (!g->cgb) boot_logo(g);
     return 0;
 }
 

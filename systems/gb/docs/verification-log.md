@@ -5,6 +5,19 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-06 · DMG palette write timing and the boot logo in VRAM
+
+- A DMG palette write reaches the LCD three dots before its write cycle
+  ends (was two); Mealybug `m3_bgp_change` now matches its picture.
+- The DMG starts with what its boot ROM leaves in VRAM: the header logo in
+  tiles $01–$18, the ® in tile $19, and the logo map at $9904. Mealybug's
+  sprite tests draw with tile $19.
+- Shootout rose from 231 to 238 of 261 (Mealybug 5 to 11, Bully 1 to 2),
+  with no case lost. Gambatte unchanged (DMG 1,328, Color 2,153, the same
+  failures).
+- The Game Boy Python suite passed.
+- Not checked: the Color boot ROM's VRAM, and the full game sweep.
+
 ## 2026-12-06 · The DMG's early OAM STAT interrupt
 
 - After SameBoy ea667ad (MIT): on DMG lines 1–143 the mode-2 STAT
