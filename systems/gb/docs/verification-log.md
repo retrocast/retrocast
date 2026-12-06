@@ -5,6 +5,26 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-06 · The DMG's early OAM STAT interrupt
+
+- After SameBoy ea667ad (MIT): on DMG lines 1–143 the mode-2 STAT
+  interrupt rises at dot 452 of the previous line, 4 dots before STAT
+  shows mode 2; line 0 is unchanged. A halted DMG samples IF mid-cycle,
+  so that interrupt wakes HALT one M-cycle later.
+- Found by tracing SameBoy on Mealybug `m3_bgp_change`: its interrupt
+  dispatch came 4 dots before mode 2 on lines 1–143, with the CPU's palette
+  writes 5 pixels earlier than ours.
+- Gambatte DMG rose from 1,275 to 1,328 (74 gained, 21 lost, mostly
+  `halt/late_m0*` and `window/m2int_wxA6*`); Color unchanged at 2,153.
+- Shootout rose from 230 to 231 of 261 (Mealybug 4 to 5), with no case lost.
+  `m3_bgp_change` mismatched pixels fell from 4,059 to 992.
+- Discarded: delaying line 0 and the VBlank sources by 4 dots instead
+  (lost 8 Gambatte DMG checks, no Mealybug change); deferring every
+  late-cycle STAT interrupt in HALT (lost three Mooneye passes).
+- The Game Boy Python suite and the CPU, Hudson and MBC7 C tests passed.
+- Not checked: whether SameBoy fails the 21 lost Gambatte checks, and the
+  full game sweep.
+
 ## 2026-12-06 · The APU, ported from SameBoy
 
 - `systems/gb/runtime/apu.c` is SameBoy ea667ad's Core/apu.c (Expat/MIT,

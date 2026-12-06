@@ -79,6 +79,7 @@ static void tick_with_ppu_write(Gb *g, int lcdc_write, int scx_write, int wx_wri
     /* STOP holds DIV reset through the first halt cycle. The LCD
      * still consumes its speed-switch countdown during that cycle. */
     int divider_held = g->speed_wait > SPEED_SWITCH_CYCLES;
+    g->cyc_dot = 0, g->if_late = 0;
     if (!divider_held) {
         if (g->tima_reload == 2) g->tima_reload = 0;
         else if (g->tima_reload == 1) g->tima = g->tma, g->ifl |= INT_TIMER, g->tima_reload = 2;
@@ -489,13 +490,14 @@ void gb_step(Gb *g) {
     }
     GbCpu *c = &g->cpu;
     uint8_t pending = g->ie & g->ifl & 0x1F;
-    if (c->halted && !pending) {
+    if (c->halted && !(g->ie & (g->ifl & ~g->if_late) & 0x1F)) {
         /* halted, the CPU keeps reading the opcode at PC; an interrupt that
          * turns up in that cycle wakes it: with IME on the entry follows at
          * once, with IME off the next instruction is fetched in the next
          * cycle (mooneye halt_ime0_nointr_timing, halt_ime1_timing) */
         rd(c, c->pc);
-        if (!(g->ie & g->ifl & 0x1F)) return;
+        uint8_t seen = g->ifl & ~g->if_late;
+        if (!(g->ie & seen & 0x1F)) return;
         c->halted = 0;
         if (c->ime) gb_cpu_interrupt(c);
         return;
