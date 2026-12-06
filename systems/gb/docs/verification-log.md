@@ -5,6 +5,21 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-05 · GBEmulatorShootout harness and baseline
+
+- Added `tools/reference/gb_shootout.py`. It runs each of the 261 scored
+  cases of GBEmulatorShootout e7e6d80 in `gb_headless --exact` and scores
+  the screenshot with the suite's own `checkResult`. It samples the
+  case's runtime and five and six seconds later, so the RTC sub-second
+  test can finish.
+- Command: `uv run --with pillow --with requests --with tqdm --with pyautogui
+  python tools/reference/gb_shootout.py --shootout scratch/gb/shootout
+  --headless build/gb_headless.exe --output scratch/gb/shootout.json`.
+- Baseline before the changes below: 167 of 261 (Blargg 47/51, Mooneye
+  97/97, acid 3/3, SameSuite 14/68, RTC 2/3, daid 2/8, Bully and
+  Strikethrough 0/3, Mealybug 1/24, CasualPokePlayer 1/4).
+- Not checked: transient results between the sampled frames.
+
 ## 2026-12-05 · Game Boy Color STOP and LCD clock phase
 
 - Track the LCD phase in 8 MHz clocks across STOP, using SameBoy
