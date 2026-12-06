@@ -23,7 +23,7 @@ typedef struct {
     uint8_t bank2;              /* MBC1: the 2-bit register; MBC3/5: RAM bank (MBC3 $08-$0C: clock) */
     /* MBC3 clock: seconds, minutes, hours, day low, day high (bit 0 day
      * bit 8, bit 6 halt, bit 7 carry); counted in emulated time */
-    uint8_t rtc[5], rtc_latched[5], latch_prev;
+    uint8_t rtc[5], rtc_latched[5];
     uint32_t rtc_cycles;        /* M-cycles into the current second */
     union {
         Eeprom93c46 eeprom;
