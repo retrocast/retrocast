@@ -5,6 +5,24 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-06 · Early palette writes
+
+- After SameBoy ea667ad (MIT): the LCD sees a BGP/OBP0/OBP1 write before
+  the CPU cycle ends. The DMG shows old|new two dots early, then the new
+  value one dot early; CGB-E applies it two dots early, CGB-C one
+  (single speed only).
+- Mealybug `m3_bgp_change` (DMG) fell from 5,084 to 4,059 mismatched pixels
+  and daid `ppu_scanline_bgp` improved too; neither passes yet. Shootout
+  stayed at 185 of 261 with no case changed; the full Gambatte failure
+  list is unchanged. The Game Boy Python suite passed.
+- What's left in `m3_bgp_change`: a write lands one pixel late on line 0
+  and five late on later lines, where SameBoy lands exactly (traced with
+  a logging build of SameBoy in scratch). Raising the DMG mode-2 STAT
+  interrupt four dots earlier lined the lines up but broke five Mooneye
+  `intr_2_*` tests that SameBoy passes, so it was left out: the gap is
+  in mode 3's timing on lines after the first.
+- Not checked: the full game sweep.
+
 ## 2026-12-06 · The screen during STOP
 
 - After SameBoy ea667ad (MIT): in a STOP that isn't a speed switch, the
