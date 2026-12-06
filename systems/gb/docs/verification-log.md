@@ -5,6 +5,19 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-06 · DMG SCY and SCX writes in mode 3
+
+- A DMG SCY write reaches the fetcher three dots before the write cycle
+  ends. An SCX write's tile-column bits (7–3) arrive three dots early, its
+  fine-scroll bits two as before (all of SCX at three lost Gambatte
+  `ly0_late_scx7_m3stat_scx3_2`).
+- Mealybug `m3_scy_change` and `m3_scx_high_5_bits` match their pictures;
+  `m3_scx_low_3_bits` still does.
+- Shootout rose from 243 to 245 of 261 (Mealybug 16 to 18), with no case
+  lost. Gambatte unchanged (DMG 1,335, Color 2,153, the same failures).
+- The Game Boy Python suite passed.
+- Not checked: the full game sweep.
+
 ## 2026-12-06 · DMG LCDC writes in mode 3
 
 - On the DMG in mode 3, an LCDC write reaches the fetcher early: bits 3–6
