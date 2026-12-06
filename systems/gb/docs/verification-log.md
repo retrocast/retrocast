@@ -5,6 +5,21 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-07 · Game sweep for the Shootout branch
+
+- **How**: `tools/reference/gb_sameboy_sweep.py --jobs 8` over the 3,564
+  .gb and .gbc copies in `scratch/`, frames 120 and 600, against SameBoy
+  ea667ad, once with main's Game Boy code (038eacc) and once with this
+  branch (75ed0fc).
+- **Result**: 6,810 of 6,998 frames unchanged, 51 better, 7 lower; the
+  same 130 run errors on both. Pictures at 99.9% or better: 3,126 → 3,148
+  at frame 120 and 3,071 → 3,080 at frame 600. Better: The Little Mermaid
+  II (+27 points), Spot (+6). Lower: Hudson Hawk at frame 120 (98.4% →
+  97.4%, all three releases), where the title screen now shows the boot
+  logo's leftover tiles as SameBoy does, at other places on the compared
+  frame; Klax, Link's Awakening (Japan) and Bubsy II by 0.01–0.02 points.
+- Not checked: the frames between the two sampled ones, and sound.
+
 ## 2026-12-06 · Color HBlank DMA start and stop, and $FF72-$FF75
 
 - An HBlank DMA started while STAT shows mode 0 copies a block at once,
