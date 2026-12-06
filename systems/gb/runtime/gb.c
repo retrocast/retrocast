@@ -86,11 +86,7 @@ static void tick_with_ppu_write(Gb *g, int lcdc_write, int scx_write, int wx_wri
         uint16_t old = g->div;
         g->div += 4;
         if (before && !timer_bit(g->div, g->tac)) timer_inc(g);
-        if (g->apu.fs_pending) g->apu.fs_pending = 0, apu_frame_step(g);
-        if (old & ~g->div & (g->double_speed ? 0x2000 : 0x1000)) {
-            if (g->double_speed && g->apu.ds_delay) g->apu.fs_pending = 1;
-            else apu_frame_step(g);
-        }
+        apu_div_changed(g, old, g->div);
 
         serial_div(g, (uint16_t)(old + g->serial_ofs), (uint16_t)(g->div + g->serial_ofs));
     }
@@ -155,6 +151,7 @@ static void tick_with_ppu_write(Gb *g, int lcdc_write, int scx_write, int wx_wri
         *r = v;
         if (early == 2) ppu_tick(g, 1, last_dot_lcdc & 4, ppu_scx, 0);
     } else if (dots) ppu_tick(g, dots, last_dot_lcdc & 4, ppu_scx, 0);
+    if (g->cgb || !g->cpu.stopped) apu_cycle(g);  /* the DMG's APU clock stops in STOP (SameBoy) */
     if (divider_held) return;
     if (g->double_speed && (g->half ^= 1)) return;
     apu_tick(g);
@@ -222,9 +219,9 @@ static void io_write(Gb *g, uint16_t a, uint8_t v) {
         return;
     case 0xFF04: {  /* reset the counter; a falling edge on the way counts */
         int before = timer_bit(g->div, g->tac);
-        unsigned apu_bit = g->double_speed ? 0x2000 : 0x1000;
-        if ((g->div & apu_bit) && !(g->double_speed && g->apu.ds_delay &&
-                                   (g->div & (apu_bit * 2 - 1)) == apu_bit)) apu_frame_step(g);
+        g->during_div_write = 1;
+        apu_div_changed(g, g->div, 0);
+        g->during_div_write = 0;
         serial_div(g, (uint16_t)(g->div + g->serial_ofs), 0);
         g->div = 0, g->serial_ofs = 0;
         if (before) timer_inc(g);
@@ -403,6 +400,7 @@ static void oam_bug_read(Gb *g, uint16_t a) {
 }
 void gb_idle_at(GbCpu *c, uint16_t a) {
     Gb *g = c->bus;
+    g->address_bus = a;
     tick(g);
     hdma_poll(g);
     oam_bug_write(g, a);
@@ -412,6 +410,7 @@ void gb_idle_at(GbCpu *c, uint16_t a) {
  * (the CPU waits), in recompiled code as in the interpreter. */
 uint8_t gb_read(GbCpu *c, uint16_t a) {
     Gb *g = c->bus;
+    g->address_bus = a;
     tick(g);
     hdma_poll(g);
     oam_bug_read(g, a);
@@ -426,6 +425,7 @@ uint8_t gb_read(GbCpu *c, uint16_t a) {
 }
 void gb_write(GbCpu *c, uint16_t a, uint8_t v) {
     Gb *g = c->bus;
+    g->address_bus = a;
     if (a == 0xFF07) {  /* TAC takes effect at the end of the cycle; see timer_tac_write */
         uint16_t d0 = g->div;
         uint8_t old = g->tac;
@@ -549,8 +549,9 @@ void gb_step(Gb *g) {
         int late_edge = g->cgb == 2 ? select != 1 : select == 0;
         if (timer_bit(g->div, g->tac) && (!late_edge || (g->div & (bit * 2 - 1)) != bit))
             timer_inc(g);
-        unsigned apu_bit = g->double_speed ? 0x2000 : 0x1000;
-        if ((g->div & (apu_bit * 2 - 1)) > apu_bit) apu_frame_step(g);
+        g->during_div_write = 1;  /* STOP writes DIV (SameBoy enter_stop_mode) */
+        apu_div_changed(g, g->div, 0);
+        g->during_div_write = 0;
         if (g->frame_end > c->cycles) {
             uint64_t left = g->frame_end - c->cycles;
             g->frame_end = c->cycles + (g->double_speed ? (left + 1) / 2 : left * 2);
@@ -567,7 +568,7 @@ void gb_step(Gb *g) {
             g->ppu_switch_freeze = (g->lcdc & 0x80) && (g->double_speed_alignment & 7) ? 2 : 0;
         }
         g->double_speed ^= 1, g->half = 0, g->div = 0;
-        if (g->double_speed && g->apu.power) g->apu.ds_delay ^= 1;
+        apu_speed_switched(g);
         g->key1 = 0, c->stopped = 0;
         if (!pending) {
             c->pc++;
@@ -653,7 +654,7 @@ int gb_load_model(Gb *g, const uint8_t *rom, size_t size, int model, char *err, 
     g->io[0x47] = 0xFC, g->io[0x48] = 0xFF, g->io[0x49] = 0xFF;
     /* DMG0 starts in vblank (LY $91); mooneye boot_hwio-dmg0 passes for dots 84-252 of that line, 168 is a pick */
     if (m == GB_MODEL_DMG0) g->ly = 145, g->dot = 168, g->mode = 1;
-    if (m == GB_MODEL_SGB || m == GB_MODEL_SGB2) g->p1 = 0x30, g->apu.on[0] = 0;  /* the SGB's boot ends on a joypad write, with no boot sound */
+    if (m == GB_MODEL_SGB || m == GB_MODEL_SGB2) g->p1 = 0x30, g->apu.is_active[0] = 0;  /* the SGB's boot ends on a joypad write, with no boot sound */
     return 0;
 }
 
