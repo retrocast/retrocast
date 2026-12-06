@@ -5,6 +5,20 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-06 · DMG LCDC object size, and the first pixel's LCDC
+
+- On the DMG in mode 3, LCDC bit 2 (object size) reaches the fetcher three
+  dots before the write cycle ends, with bits 3–6 (was one dot).
+- The x=0 pixel sees LCDC bits 0–1 a dot before the rest of the line does,
+  after DocBoy 63fba7b (MIT, Core `ppu.cpp`: "LX == 8 seems to be an
+  exception").
+- Mealybug `m3_lcdc_obj_size_change`, `_obj_size_change_scx`,
+  `_obj_en_change` and `_bg_en_change` match their pictures.
+- Shootout rose from 245 to 249 of 261 (Mealybug 18 to 22), with no case
+  lost. Gambatte unchanged (DMG 1,335, Color 2,153, the same failures).
+- The Game Boy Python suite passed.
+- Not checked: the full game sweep.
+
 ## 2026-12-06 · DMG SCY and SCX writes in mode 3
 
 - A DMG SCY write reaches the fetcher three dots before the write cycle

@@ -313,12 +313,13 @@ static void push_object(Gb *g, uint8_t hi) {
 
 static void put_pixel(Gb *g, int blank) {
     int x = g->m3.x, ci = 0, attr = g->m3.attr;
-    if (!blank && (cgb_game(g) || (g->lcdc & 1))) {  /* DMG and compatibility mode: bit 0 off blanks background and window */
+    int lcd_x = g->cgb ? x : x - g->m3.lcd_lag;
+    uint8_t lcdc = !g->cgb && lcd_x == 0 && g->lcdc_x0 ? (uint8_t)g->lcdc_x0 : g->lcdc;
+    if (!blank && (cgb_game(g) || (lcdc & 1))) {  /* DMG and compatibility mode: bit 0 off blanks background and window */
         int bit = attr & 0x20 ? g->m3.pos : 7 - g->m3.pos;
         ci = (g->m3.lo >> bit & 1) | (g->m3.hi >> bit & 1) << 1;
     }
     if (!blank) g->m3.pos++;
-    int lcd_x = g->cgb ? x : x - g->m3.lcd_lag;
     uint16_t *out = g->fb + g->ly * 160 + lcd_x;
     const int shade = g->io[0x47] >> (ci * 2) & 3;
     if (g->stop_blank && g->cpu.stopped) { *out = 0; return; }
@@ -327,7 +328,7 @@ static void put_pixel(Gb *g, int blank) {
     /* an object's priority bit decides against background colours 1-3 (CGB:
      * so does the map's; LCDC bit 0 off: the objects are always in front) */
     int oc = g->m3.ob_ci[x & 7];
-    if (!oc || !(g->lcdc & 2)) return;
+    if (!oc || !(lcdc & 2)) return;
     int fl = g->m3.ob_fl[x & 7];
     if (g->cgb) {
         if ((g->lcdc & 1) && ci && ((fl & 0x80) || (attr & 0x80))) return;
