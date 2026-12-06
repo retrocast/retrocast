@@ -5,6 +5,22 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-06 · Color HBlank DMA start and stop, and $FF72-$FF75
+
+- An HBlank DMA started while STAT shows mode 0 copies a block at once,
+  after SameBoy ea667ad (MIT), unless the line is past dot 448 (fitted to
+  Gambatte `hdma_late_enable`; a shortcut). Stopping a transfer loads the
+  written length, as SameBoy does.
+- $FF72-$FF73 are read/write, $FF74 read/write in Color mode only, $FF75
+  bits 4-6 read/write (Pan Docs "Undocumented registers").
+- SameSuite `hdma_mode0`, `hdma_lcd_off` and ashiepaws `bully` (Color) match
+  their pictures. Shootout rose from 249 to 252 of 261, with no case lost.
+- Gambatte Color rose from 2,153 to 2,154 (5 gained, 4 lost: the
+  `hdma_late_m0halt` and `hdma_m0halt_late_m3unhalt` pairs, where HALT wake
+  transfers are not modelled); DMG unchanged.
+- The Game Boy Python suite passed.
+- Not checked: the full game sweep.
+
 ## 2026-12-06 · DMG LCDC object size, and the first pixel's LCDC
 
 - On the DMG in mode 3, LCDC bit 2 (object size) reaches the fetcher three
