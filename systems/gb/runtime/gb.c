@@ -118,6 +118,7 @@ static void tick_with_ppu_write(Gb *g, int lcdc_write, int scx_write, int wx_wri
     unsigned previous_phase = g->double_speed_alignment & 1;
     if (g->lcdc & 0x80) g->double_speed_alignment = (uint8_t)(g->double_speed_alignment + ticks);
     int dots = (int)((ticks + previous_phase) / 2);
+    if (!g->cgb && g->cpu.stopped) dots = 0;  /* the DMG's PPU stops in STOP */
     /* SameBoy Core/sm83_cpu.c: LCDC.2 reaches the PPU one dot before
      * the end of a DMG or double-speed write. CGB single-speed changes
      * it at the normal write boundary. */
@@ -493,6 +494,7 @@ void gb_step(Gb *g) {
         return;
     }
     uint64_t before = c->cycles;
+    int was_stopped = c->stopped;
     GbRecompFn f = NULL;
     if (g->recomp_on && c->pc < 0x8000 && !c->halt_bug && !c->stopped && !c->jammed)
         f = gb_recomp_program->lookup(c->pc, gb_cart_bank(&g->cart, c->pc));
@@ -509,6 +511,17 @@ void gb_step(Gb *g) {
     /* HALT with IME off and an interrupt already pending does not halt; the
      * next opcode byte is read twice (the "HALT bug") */
     if (c->halted && !c->ime && (g->ie & g->ifl & 0x1F)) c->halted = 0, c->halt_bug = 1;
+    /* STOP without a speed switch, after SameBoy's Core/sm83_cpu.c and
+     * Core/display.c (MIT): the DMG's PPU stops and the LCD shows white;
+     * the CGB's keeps running but, unless STOP came in mode 3, its VRAM
+     * and palette reads are blocked and it draws black (daid stop_instr). */
+    if (c->stopped && !was_stopped && !(g->cgb && g->key1)) {
+        g->stop_blank = g->cgb && ppu_vmode(g) != 3;
+        if (!g->cgb && (g->lcdc & 0x80)) {
+            for (int i = 0; i < 160 * 144; i++) g->frame[i] = 0;
+            g->frame_count++;
+        }
+    }
     /* CGB: STOP resets DIV, then the CPU waits at the new speed. */
     if (c->stopped && g->cgb && g->key1) {
         /* With IF & IE pending, SameBoy executes the byte after STOP

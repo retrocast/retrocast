@@ -5,6 +5,23 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-06 · The screen during STOP
+
+- After SameBoy ea667ad (MIT): in a STOP that isn't a speed switch, the
+  DMG's PPU stops and the LCD shows white; the Color's PPU keeps running
+  but, unless STOP came in mode 3, its VRAM and palette reads are blocked
+  and it draws black.
+- daid `stop_instr` now matches the reference exactly on DMG and CGB-E
+  (0 mismatched pixels). Shootout rose from 183 to 185 of 261, no case
+  lost. The full Gambatte failure list is unchanged. The Game Boy Python
+  suite and the Hudson and MBC7 C tests passed.
+- daid `speed_switch_timing_ly` and `_stat` are each one sample late. A
+  longer single-to-double switch (+2 M-cycles) passes both but loses 22
+  Gambatte `speedchange` checks that SameBoy passes, so it was left out:
+  this needs SameBoy's T-cycle double-speed alignment.
+- Not checked: STOP entered during mode 3 on the Color (daid
+  `stop_instr_gbc_mode3` has no pass reference), and the full game sweep.
+
 ## 2026-12-06 · DMG OAM corruption bug
 
 - Port SameBoy ea667ad's (MIT) OAM bug for the DMG: during the OAM scan, a
