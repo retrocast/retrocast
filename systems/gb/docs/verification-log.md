@@ -5,6 +5,21 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-06 · DMG OAM corruption bug
+
+- Port SameBoy ea667ad's (MIT) OAM bug for the DMG: during the OAM scan, a
+  CPU read or write in $FE00-$FEFF, or an internal cycle with a 16-bit
+  register on the bus (INC/DEC rr, PUSH, CALL, RST, JR, LD SP,HL), glitches
+  the row the PPU is reading. The SM83 templates name that address
+  (`idle_at`). Only the DMG-B formulas are modelled.
+- blargg `oam_bug` 1-6 and 8 pass in `gb_headless --model dmg`; 7 still
+  times out, as the Shootout expects (not scored).
+- Shootout rose from 179 to 183 of 261 (Blargg 51 of 51), with no case
+  lost. The Game Boy Python suite (including the Gambatte floors) and the
+  Hudson and MBC7 C tests passed.
+- Not checked: the OAM bug at interrupt dispatch, MGB and SGB2 variants,
+  and the full game sweep.
+
 ## 2026-12-05 · STAT events, line 153, and the DMG fetcher and window
 
 - After SameBoy ea667ad (MIT):

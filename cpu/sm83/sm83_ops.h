@@ -10,6 +10,8 @@
 static inline uint8_t rd(GbCpu *c, uint16_t a) { c->cycles++; return gb_read(c, a); }
 static inline void wr(GbCpu *c, uint16_t a, uint8_t v) { c->cycles++; gb_write(c, a, v); }
 static inline void idle(GbCpu *c) { c->cycles++; gb_idle(c); }
+/* an internal cycle with a 16-bit register on the address bus */
+static inline void idle_at(GbCpu *c, uint16_t a) { c->cycles++; gb_idle_at(c, a); }
 /* recompiled code: a code byte read as the CPU does (the cycle, the bus),
  * the value known when it was recompiled.
  * shortcut: ROM code run during OAM DMA from ROM would read the DMA's byte;

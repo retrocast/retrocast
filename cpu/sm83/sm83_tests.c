@@ -41,6 +41,7 @@ void gb_idle(GbCpu *c) {
     if (log_n < MAX_LOG) log_[log_n] = (Access){0, 0, 0};
     log_n++;
 }
+void gb_idle_at(GbCpu *c, uint16_t a) { (void)a; gb_idle(c); }
 
 static const uint8_t *p_;
 static unsigned u8(void) { return *p_++; }

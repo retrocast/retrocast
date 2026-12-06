@@ -28,6 +28,7 @@ typedef struct GbCpu {
 uint8_t gb_read(GbCpu *c, uint16_t addr);
 void gb_write(GbCpu *c, uint16_t addr, uint8_t v);
 void gb_idle(GbCpu *c);  /* an internal cycle: no memory access */
+void gb_idle_at(GbCpu *c, uint16_t a);  /* one that puts a on the address bus */
 /* Interrupt entry, after pushing PC's high byte: the vector of the highest
  * pending enabled interrupt, its IF bit cleared; 0 if none is left. */
 uint16_t gb_irq_ack(GbCpu *c);
