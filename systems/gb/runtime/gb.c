@@ -148,20 +148,25 @@ static void tick_with_ppu_write(Gb *g, int lcdc_write, int scx_write, int wx_wri
         g->wx = old_wx;
     } else if (!g->cgb && scx_write >= 0 && dots == 4 && !dma_conflict(g, 0xFF43)) {
         /* After SameBoy's Core/sm83_cpu.c (MIT): DMG SCX writes reach
-         * the fetcher two dots before the write cycle ends. */
-        ppu_tick(g, 2, last_dot_lcdc & 4, ppu_scx, 0);
+         * the fetcher two dots before the write cycle ends; the tile
+         * column bits a dot earlier still (Mealybug m3_scx_high_5_bits). */
+        ppu_tick(g, 1, last_dot_lcdc & 4, ppu_scx, 0);
+        ppu_tick(g, 1, last_dot_lcdc & 4, (ppu_scx & 7) | (scx_write & ~7), 0);
         ppu_tick(g, 2, last_dot_lcdc & 4, scx_write, 0);
     } else if (pal_write >= 0 && dots == 4 && !g->double_speed && !dma_conflict(g, (uint16_t)(0xFF00 | pal_write >> 8))) {
         /* After SameBoy's Core/sm83_cpu.c (MIT): the LCD sees a palette
          * write early. The DMG shows old|new three dots before the cycle
-         * ends, then the new value (Mealybug m3_bgp_change); CGB-E two dots early, CGB-C one. */
-        uint8_t *r = &g->io[pal_write >> 8 & 0x7F], v = (uint8_t)pal_write;
+         * ends, then the new value (Mealybug m3_bgp_change); CGB-E two dots early, CGB-C one.
+         * A DMG SCY write reaches the fetcher three dots early too (m3_scy_change). */
+        int scy = (pal_write >> 8) == 0x42;
+        uint8_t *r = scy ? &g->scy : &g->io[pal_write >> 8 & 0x7F], v = (uint8_t)pal_write, old = *r;
         int early = !g->cgb ? 3 : g->cgb == 2 ? 2 : 1;
         ppu_tick(g, 4 - early, last_dot_lcdc & 4, ppu_scx, 0);
-        *r = g->cgb ? v : (uint8_t)(*r | v);
+        *r = g->cgb || scy ? v : (uint8_t)(*r | v);
         ppu_tick(g, 1, last_dot_lcdc & 4, ppu_scx, 0);
         *r = v;
         if (early > 1) ppu_tick(g, early - 1, last_dot_lcdc & 4, ppu_scx, 0);
+        if (scy) *r = old;  /* the write itself lands as usual */
     } else if (dots) ppu_tick(g, dots, last_dot_lcdc & 4, ppu_scx, 0);
     if (g->cgb || !g->cpu.stopped) apu_cycle(g);  /* the DMG's APU clock stops in STOP (SameBoy) */
     if (divider_held) return;
@@ -453,7 +458,7 @@ void gb_write(GbCpu *c, uint16_t a, uint8_t v) {
         return;
     }
     tick_with_ppu_write(g, a == 0xFF40 ? v : -1, a == 0xFF43 ? v : -1, a == 0xFF4B ? v : -1,
-                        a >= 0xFF47 && a <= 0xFF49 ? (a & 0xFF) << 8 | v : -1);
+                        (a >= 0xFF47 && a <= 0xFF49) || (a == 0xFF42 && !g->cgb) ? (a & 0xFF) << 8 | v : -1);
     hdma_poll(g);
     oam_bug_write(g, a);
     if (g->dma_on && a >= 0xFE00 && a < 0xFF00) return;
