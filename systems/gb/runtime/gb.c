@@ -129,7 +129,18 @@ static void tick_with_ppu_write(Gb *g, int lcdc_write, int scx_write, int wx_wri
     if (scx_write >= 0 && g->double_speed && !dma_conflict(g, 0xFF43)) ppu_scx = scx_write;
     /* The DMG window comparator can see WX on the write cycle's final dot.
      * SameBoy's Core/sm83_cpu.c (MIT) likewise handles WX at its own bus phase. */
-    if (!g->cgb && wx_write >= 0 && dots == 4 && g->mode == 3 && !dma_conflict(g, 0xFF4B)) {
+    if (!g->cgb && lcdc_write >= 0 && dots == 4 && g->mode == 3 && !((g->lcdc ^ lcdc_write) & 0x80) && !dma_conflict(g, 0xFF40)) {
+        /* DMG, mode 3: an LCDC write reaches the fetcher early, bits 3-6
+         * three dots before the cycle ends, bits 0-1 two, bit 2 one
+         * (Mealybug m3_lcdc_*); the write itself lands as usual. */
+        uint8_t old_lcdc = g->lcdc, v = (uint8_t)lcdc_write;
+        ppu_tick(g, 1, old_lcdc & 4, ppu_scx, 0);
+        g->lcdc = (uint8_t)((old_lcdc & ~0x78) | (v & 0x78));
+        ppu_tick(g, 1, old_lcdc & 4, ppu_scx, 0);
+        g->lcdc = (uint8_t)((g->lcdc & ~0x03) | (v & 0x03));
+        ppu_tick(g, 2, last_dot_lcdc & 4, ppu_scx, 0);
+        g->lcdc = old_lcdc;
+    } else if (!g->cgb && wx_write >= 0 && dots == 4 && g->mode == 3 && !dma_conflict(g, 0xFF4B)) {
         ppu_tick(g, 3, last_dot_lcdc & 4, ppu_scx, 0);
         uint8_t old_wx = g->wx;
         g->wx = (uint8_t)wx_write;

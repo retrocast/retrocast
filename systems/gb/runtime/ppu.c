@@ -139,8 +139,8 @@ void ppu_lcdc_write(Gb *g, uint8_t v) {
     }
     /* turned on: line 0 has no mode 2, starts in mode 0 and 4 dots in (452 long), mode 3 two dots late (mooneye lcdon_timing) */
     if (!(g->lcdc & 0x80) && (v & 0x80)) g->ly = g->ly_seen = 0, g->dot = 4, g->mode = 0, g->wy_hit = 0, g->win_line = 0;
-    /* LCDC.4 changed in mode 3: for 5 dots the tile data read finds the tile number instead (cgb-acid-hell) */
-    if (g->mode == 3 && ((g->lcdc ^ v) & 0x10) && (v & 0x80)) g->m3.glitch = 5;
+    /* CGB: LCDC.4 changed in mode 3: for 5 dots the tile data read finds the tile number instead (cgb-acid-hell) */
+    if (g->cgb && g->mode == 3 && ((g->lcdc ^ v) & 0x10) && (v & 0x80)) g->m3.glitch = 5;
     g->lcdc = v;
     g->wy_pending = !g->wy_hit && (v & 0x80);
     if (g->wy_pending && g->cgb && !g->double_speed && !(g->dot & 3)) wy_check(g);
