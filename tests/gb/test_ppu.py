@@ -95,6 +95,46 @@ class TestGbTiming(unittest.TestCase):
         )
         self.assertEqual(self.run_program(program), "B")
 
+    def test_mode3_wx_write_delays_hblank_stat_interrupt(self):
+        setup = bytes.fromhex(
+            "f3 af e0 40 e0 0f "  # Disable LCD and clear IF.
+            "e0 4a e0 43 "        # WY and SCX are zero.
+            "3e ff e0 45 e0 4b "  # Keep LYC and WX out of range.
+            "3e 08 e0 41 "        # Enable only the HBlank STAT source.
+            "3e b1 e0 40"         # Start a new LCD frame with window enabled.
+        )
+        report_if = bytes.fromhex("f0 0f e6 02 c6 30")
+        for cgb in (False, True):
+            for wx, delay, expected in ((255, 31, "2"), (80, 31, "0"), (80, 33, "2")):
+                with self.subTest(cgb=cgb, wx=wx, delay=delay):
+                    write_wx = bytes((0x3E, wx, 0xE0, 0x4B))
+                    program = setup + bytes(24) + write_wx + bytes(delay) + report_if
+                    self.assertEqual(self.run_program(program, cgb), expected)
+
+    def test_dmg_wx_zero_with_fine_scroll_delays_hblank(self):
+        setup = bytes.fromhex(
+            "f3 af e0 40 e0 4a e0 4b "  # LCD off, WY and WX zero.
+            "3e 03 e0 43 "              # SCX fine scroll of three pixels.
+            "3e b1 e0 40"              # LCD on, window enabled.
+        )
+        report_mode = bytes.fromhex("f0 41 e6 03 c6 30")
+        for delay, expected in ((62, "3"), (63, "0")):
+            with self.subTest(delay=delay):
+                self.assertEqual(self.run_program(setup + bytes(delay) + report_mode, False),
+                                 expected)
+
+    def test_dmg_window_delays_hblank_with_background_disabled(self):
+        setup = bytes.fromhex(
+            "f3 af e0 40 e0 4a "  # LCD off, WY zero.
+            "3e 50 e0 4b"         # WX=80, away from the screen edges.
+        )
+        report_mode = bytes.fromhex("f0 41 e6 03 c6 30")
+        for lcdc, expected in ((0xB0, "3"), (0xB1, "3"), (0x90, "0")):
+            with self.subTest(lcdc=lcdc):
+                lcd_on = bytes((0x3E, lcdc, 0xE0, 0x40))
+                self.assertEqual(self.run_program(setup + lcd_on + bytes(60) + report_mode,
+                                                  False), expected)
+
     def test_vram_access_after_boot(self):
         # The delay puts the VRAM write in mode 3 if startup begins at line 0.
         program = bytes(16) + bytes.fromhex("3e 42 ea 00 80 fa 00 80")
