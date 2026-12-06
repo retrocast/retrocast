@@ -104,7 +104,7 @@ detail yet.
 | [SameBoy](https://github.com/LIJI32/SameBoy) `BootROMs/cgb_boot.asm` (the title checksum list, the 4th-letter list, the palette per checksum, the palette combinations and the 30 palettes; not its extra palettes or key combinations) | `systems/gb/runtime/cgb_compat.c`: the colours of a Game Boy game on a Game Boy Color (compatibility mode). The tables are copied, the lookup follows the boot ROM's routine. No Nintendo boot ROM is used | Expat (MIT), (c) 2015-2026 Lior Halphon; checked in the repository's LICENSE: all files but the iOS and HexFiend directories | read |
 | [Gambatte hardware tests](https://github.com/pokemon-speedrunning/gambatte-core) via [Game Boy Test ROMs v7.0](https://github.com/c-sp/game-boy-test-roms/releases/tag/v7.0) | DMG and CGB output checks. The digit glyphs in the harness were drawn for this project | GPL-2.0 | used |
 | [SameSuite](https://github.com/LIJI32/SameSuite) via [Game Boy Test ROMs v7.0](https://github.com/c-sp/game-boy-test-roms/releases/tag/v7.0) | CGB-E hardware tests using the mooneye result protocol | X11 | used |
-| [SameBoy Core](https://github.com/LIJI32/SameBoy/tree/ea667ad/Core) | Game Boy timing reference, including DIV, serial, OAM DMA, LCD-off HDMA, STAT startup, PPU OAM scan and fetch stages and CGB PCM readback | Expat (MIT) | read |
+| [SameBoy Core](https://github.com/LIJI32/SameBoy/tree/ea667ad/Core) | Game Boy timing reference, including DIV, serial, OAM DMA, LCD-off HDMA, STAT startup, PPU OAM scan, fetch stages and pixel FIFOs and CGB PCM readback | Expat (MIT) | read |
 
 ## Libraries
 | Library | Used for | License |

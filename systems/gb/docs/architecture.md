@@ -23,13 +23,13 @@ per-cycle stepping is most of the time).
 
 ## PPU
 `ppu_tick` steps the PPU one dot at a time (4 a cycle, 2 in double speed).
-Mode 3 is drawn as it goes (`mode3_dot`): 12 dots + SCX mod 8 before the
-first pixel, then a pixel a dot, with stalls of 6 when the window starts
-and 6-11 for an object (the extra dots only for the first object in a
-background tile). The background is read a row at a time in three steps
-(map entry, low byte, high byte) at fixed pixels, so a write to LCDC,
-SCX, SCY or the palettes takes effect at its own pixel; objects are read
-whole when their X is reached. An LCDC.4 change a few dots before the high
+Mode 2 scans one OAM entry per two dots. Mode 3 starts with discarded
+FIFO pixels for startup and fine SCX. The background fetcher advances
+one phase per dot and waits to push when the FIFO is full. A sprite
+fetch waits for the background fetcher, reads its two tile planes,
+and overlays an eight-pixel object FIFO. The window restarts the
+background fetcher when WY is latched and WX matches its position.
+Mode 3 ends after the 160th visible pixel. An LCDC.4 change a few dots before the high
 byte is read makes it read the tile number instead (what cgb-acid-hell
 shows). The mode the CPU reads (STAT, VRAM, OAM, CGB palette RAM) is the
 one a dot before the cycle ends, and the STAT interrupt line uses the real

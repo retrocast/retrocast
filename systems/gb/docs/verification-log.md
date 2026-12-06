@@ -5,6 +5,112 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-05 · Game Boy Color STOP and LCD clock phase
+
+- Track the LCD phase in 8 MHz clocks across STOP, using SameBoy
+  ea667ad (MIT). Model the divider hold and speed-switch countdown
+  together. A pending enabled interrupt skips the halt and leaves the
+  padding byte to execute at the new speed. The M-cycle CPU core
+  approximates the reference's five-T-cycle hold at its cycle boundary.
+- Compared all 120 captured LY and STAT bytes from AGE's
+  spsw-mode0-cgbBCE against the expected values. All matched. Added
+  a regression test for the pending-interrupt padding byte.
+- Compared full Gambatte `--fails` runs. Every case matched the prior
+  build, with 1,267 of 1,651 DMG and 2,118 of 3,023 Color passes.
+  SameSuite stayed at 15 of 78 with identical per-ROM outcomes.
+  STAT group counts stayed at lycEnable 149/225, miscmstatirq 220/279,
+  enable_display 140/184, m1 121/170, m2enable 72/120, m2int_m0irq 40/72,
+  ly0 65/96 and halt m0stat 104/132. A separate STAT write experiment
+  gained three and lost nine checks, so it was left out.
+- Ran `RETROCAST_BUILD=build python -m unittest discover -s tests/gb -t .`
+  with 26 passing and two recompiled-ROM skips. The Hudson, MBC7 and SM83
+  C suites passed (500 SM83 inputs).
+- Timed five alternating runs of Blargg cpu_instrs with
+  `gb_headless --frames 3000 --exact`. The median was 2.921 s before
+  this change and 3.010 s after (3.1% slower).
+- Ran `tools/reference/gb_sameboy_sweep.py` against main a09bf44 and the
+  branch for all 3,564 ROM copies in `C:/projects/famicast/scratch/gb/roms`,
+  with `--sameboy C:/projects/famicast/.tools/sameboy-src`. Of 6,868
+  comparable frames, 6,854 had equal mapped pixel agreement, ten improved,
+  and four dropped. The largest drop was 0.12 percentage points in Tarzan.
+  Both builds reported 128 errors in common. The branch also stopped before
+  frame 120 in 4 in 1 (Sachen-Commin) and Gangdan Wuyu 2. Replaying those
+  games and the four lower-scoring frames on the pre-STOP branch reproduced
+  every result, so these differences predate this change.
+- Not checked: the two skipped recompilation tests. Exact STOP timing
+  within a CPU M-cycle and the remaining STAT differences are open.
+
+## 2026-12-05 · Game Boy Color OAM STAT at VBlank entry
+
+- Sample the mode-2 STAT source at CGB VBlank entry, as in SameBoy
+  ea667ad (MIT).
+- Compared full Gambatte `--fails` runs. CGB rose from 2,114 to 2,118
+  of 3,023 (m1 from 117 to 121 of 170), with no losses. DMG stayed
+  at 1,267 of 1,651. SameSuite stayed at 15 of 78.
+- Ran `RETROCAST_BUILD=build python -m unittest discover -s tests/gb -t .`
+  with 25 passing and two recompiled-ROM skips. The Hudson, MBC7 and SM83
+  C suites passed (500 SM83 inputs).
+- Timed three alternating Blargg cpu_instrs runs with
+  `gb_headless --frames 3000 --exact`. Relative to the branch baseline,
+  the median went from 3.602 s to 4.063 s (12.8% slower).
+- Used `tools/reference/gb_sameboy_sweep.py` with `--sameboy
+  C:/projects/famicast/.tools/sameboy-src` to compare a seven-game
+  sample against main a09bf44. Oracle of Ages, Pokemon Crystal, Pokemon
+  Red, Super Mario Land, Tetris, Tomb Raider and Trouballs had 100%
+  mapped pixel agreement at frames 120 and 600 on both builds.
+- Not checked: the remaining commercial games and the two skipped
+  recompilation tests. The experimental STOP clock change fails AGE
+  spsw-mode0-cgbBCE. A separate mode-2 STAT pulse experiment lost eight
+  Gambatte checks that SameBoy passes.
+
+## 2026-12-05 · Game Boy FIFO window activation
+
+- Latch WY at scanline boundaries and on the display clock after WY or
+  LCDC writes. Match WX against the FIFO position, including WX=0 in
+  pre-roll. Reset the fetcher and advance the window line on activation.
+  A subsequent map fetch samples LCDC.5. Uses SameBoy ea667ad (MIT).
+- Compared full Gambatte `--fails` runs and SameBoy's pass list. DMG rose
+  from 1,242 to 1,267 of 1,651 and CGB from 2,091 to 2,114 of 3,023.
+  Window rose from 241 to 287 of 440. There were 53 gains and five CGB
+  checks traded away. SameBoy also fails each of these:
+
+  - `window/arg/late_wy_1_dmg08_cgb04c_out0.gbc`
+  - `window/arg/late_wy_1toFF_lcdoffset1_1_cgb04c_out0.gbc`
+  - `window/late_wy_1_dmg08_cgb04c_out0.gbc`
+  - `window/late_wy_ds_1_cgb04c_out0.gbc`
+  - `window/late_wy_lcdoffset1_1_cgb04c_out0.gbc`
+
+- Ran `RETROCAST_BUILD=build python -m unittest discover -s tests/gb -t .`
+  with 25 passing and two recompiled-ROM skips. The Hudson, MBC7 and SM83
+  C suites passed (500 SM83 inputs).
+- Not checked: the commercial game sweep and the two skipped recompilation
+  tests. Right-edge window timing, STOP alignment and STAT remain open.
+
+## 2026-12-05 · Game Boy mode-3 pixel FIFOs
+
+- Advance one background fetch phase per dot and enqueue a tile row when
+  the FIFO empties. Discard fine-scroll pixels from the FIFO and overlay
+  sprite data in an eight-pixel FIFO. Sprite fetch timing follows the
+  background fetch phase. Based on SameBoy ea667ad (MIT). Save states
+  move from revision 3 to 4.
+- Compared full Gambatte `--fails` runs against the prior build and
+  `scratch/gb/sb_pass.txt`. DMG rose from 1,239 to 1,242 of 1,651 and
+  CGB from 2,080 to 2,091 of 3,023. There were 17 gains and three
+  traded CGB checks that SameBoy also fails:
+
+  - `m0enable/enable_wxA6_2x_spxA7_ds_3_cgb04c_out2.gbc`
+  - `m0enable/enable_wxA6_2x_spxA7_ds_4_cgb04c_out2.gbc`
+  - `oamdma/oamdma_late_speedchange_stat_1_cgb04c_out0.gbc`
+
+- Ran `RETROCAST_BUILD=build python -m unittest discover -s tests/gb -t .`
+  with 25 passing and two recompiled-ROM skips. The Hudson, MBC7 and SM83
+  C suites passed (500 SM83 inputs).
+- Timed three alternating runs of Blargg cpu_instrs in gb_headless with
+  `--frames 3000 --exact`. Median wall time rose from 3.686 s to 3.933 s
+  (6.7%). Both builds printed the ROM's pass message.
+- Not checked: the commercial game sweep and the two skipped recompilation
+  tests. Detailed window, speed-switch, and STAT timing remain open.
+
 ## 2026-12-05 · Every game against SameBoy, after the hardware-test work
 
 - **How**: `tools/reference/gb_sameboy_sweep.py` over the 3,564 .gb and

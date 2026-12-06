@@ -88,6 +88,13 @@ class TestGbTiming(unittest.TestCase):
                 switch_speed = bytes.fromhex("3e 01 e0 4d 10 00") if double_speed else b""
                 self.assertEqual(self.run_program(switch_speed + program, cgb), "7")
 
+    def test_stop_with_pending_interrupt_runs_padding_byte(self):
+        program = bytes.fromhex(
+            "f3 3e 01 ea ff ff e0 0f "  # DI, then set VBlank in IE and IF.
+            "e0 4d 3e 41 10 3c"       # Arm KEY1, load 'A', STOP, INC A.
+        )
+        self.assertEqual(self.run_program(program), "B")
+
     def test_vram_access_after_boot(self):
         # The delay puts the VRAM write in mode 3 if startup begins at line 0.
         program = bytes(16) + bytes.fromhex("3e 42 ea 00 80 fa 00 80")
