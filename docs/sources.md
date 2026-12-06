@@ -105,6 +105,7 @@ detail yet.
 | [Gambatte hardware tests](https://github.com/pokemon-speedrunning/gambatte-core) via [Game Boy Test ROMs v7.0](https://github.com/c-sp/game-boy-test-roms/releases/tag/v7.0) | DMG and CGB output checks. The digit glyphs in the harness were drawn for this project | GPL-2.0 | used |
 | [SameSuite](https://github.com/LIJI32/SameSuite) via [Game Boy Test ROMs v7.0](https://github.com/c-sp/game-boy-test-roms/releases/tag/v7.0) | CGB-E hardware tests using the mooneye result protocol | X11 | used |
 | [SameBoy Core](https://github.com/LIJI32/SameBoy/tree/ea667ad/Core) | Game Boy timing reference, including DIV, serial, OAM DMA, LCD-off HDMA, STAT startup, PPU OAM scan, fetch stages, pixel FIFOs, CGB PCM readback, pulse trigger delay and MBC3 RTC latching; the APU (`systems/gb/runtime/apu.c`) is ported from its Core/apu.c | Expat (MIT) | read; apu.c ported |
+| [DocBoy](https://github.com/Docheinstein/docboy/tree/63fba7b) `src/docboy/docboy/ppu/ppu.cpp` | Game Boy PPU reference: the DMG's first-pixel LCDC timing in `systems/gb/runtime/ppu.c` | MIT | read |
 
 ## Libraries
 | Library | Used for | License |
