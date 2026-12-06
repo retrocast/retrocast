@@ -42,6 +42,7 @@ typedef struct Gb {
     uint8_t double_speed_alignment;  /* LCD phase in 8 MHz clocks since LCD enable */
     uint8_t ppu_switch_tcycles, ppu_switch_freeze;  /* CPU T-cycles before the new rate and during the hold */
     uint16_t speed_wait;       /* M-cycles left in a CGB speed switch */
+    uint16_t lcdc_x0;  /* DMG: $100 | an LCDC write the x=0 pixel already sees, else 0 */
     uint8_t cyc_dot, if_late;  /* dots into this M-cycle; IF bits raised late in it (DMG HALT samples mid-cycle) */
     uint8_t during_div_write;  /* the APU sees a DIV write's edge (SameBoy) */
     uint16_t address_bus;      /* the CPU's last address: the DMG wave channel reads it */
