@@ -218,9 +218,12 @@ static uint8_t io_read(Gb *g, uint16_t a) {
     case 0xFF6B: return ppu_vmode(g) == 3 ? 0xFF : g->obj_pal[g->ocps & 0x3F];
     case 0xFF6C: return 0xFE | g->opri;
     case 0xFF70: return g->compat ? 0xFF : 0xF8 | g->svbk;
-    case 0xFF72: case 0xFF73: return 0x00;  /* undocumented */
+    /* undocumented (Pan Docs "Undocumented registers"): $FF72-$FF73 read
+     * and write, $FF74 only in Color mode, $FF75 bits 4-6 (ashiepaws bully) */
+    case 0xFF72: case 0xFF73: return g->io[a & 0x7F];
+    case 0xFF74: return g->compat ? 0xFF : g->io[0x74];
+    case 0xFF75: return 0x8F | (g->io[0x75] & 0x70);
     case 0xFF76: case 0xFF77: return apu_read(g, a);
-    case 0xFF75: return 0x8F;
     }
     return 0xFF;
 }
@@ -287,12 +290,16 @@ static void io_write(Gb *g, uint16_t a, uint8_t v) {
     case 0xFF53: g->hdma_dst = (uint16_t)((g->hdma_dst & 0xFF) | (v & 0x1F) << 8); return;
     case 0xFF54: g->hdma_dst = (uint16_t)((g->hdma_dst & 0x1F00) | (v & 0xF0)); return;
     case 0xFF55:
+        g->hdma_left = v & 0x7F;  /* a stop loads the length too (SameBoy Core/memory.c) */
         if (g->hdma_on && !(v & 0x80)) { g->hdma_on = 0; return; }  /* stops an HBlank transfer */
-        g->hdma_left = v & 0x7F;
         if (v & 0x80) {
             g->hdma_on = 1;
-            /* SameBoy Core/memory.c: LCD-off STAT is already in mode 0. */
-            if (!(g->lcdc & 0x80)) hdma_block(g);
+            /* SameBoy Core/memory.c: started while STAT shows mode 0 (LCD
+             * off included), a block goes at once (SameSuite hdma_mode0),
+             * unless the line is about to end (Gambatte hdma_late_enable).
+             * shortcut: the end is dot 448, fitted to Gambatte; HALT wake
+             * transfers (hdma_late_m0halt) are not modelled. */
+            if (!(g->lcdc & 0x80) || (ppu_vmode(g) == 0 && g->dot < 448)) hdma_block(g);
             return;
         }
         g->hdma_on = 1;  /* general purpose: every block now (the last one ends it) */
@@ -308,6 +315,7 @@ static void io_write(Gb *g, uint16_t a, uint8_t v) {
     }
     case 0xFF6C: g->opri = v & 1; return;
     case 0xFF70: g->svbk = v & 7; return;
+    case 0xFF72: case 0xFF73: case 0xFF74: case 0xFF75: g->io[a & 0x7F] = v; return;
     }
 }
 
