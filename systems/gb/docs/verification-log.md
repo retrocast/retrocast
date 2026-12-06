@@ -5,6 +5,32 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-06 · The APU, ported from SameBoy
+
+- `systems/gb/runtime/apu.c` is SameBoy ea667ad's Core/apu.c (Expat/MIT,
+  notice kept): the channels on the APU's 2 MHz clock, DIV's primary and
+  secondary events, the NRx2 and sweep glitches, PCM12/PCM34. SameBoy's
+  band-limited output stage is replaced by our mix. Our M-cycle tick adds
+  the 2 MHz cycles; DIV edges (including DIV writes and STOP's reset) go
+  to its DIV events. Kept from before: after a switch into double speed
+  with the APU on, every other switch delays DIV's APU event by an M-cycle.
+- Shootout rose from 185 to 230 of 261: SameSuite 19 to 64 of 68 (the four
+  left are two HDMA and two Super Game Boy cases). Blargg stays 51 of 51,
+  including dmg_sound and cgb_sound.
+- Gambatte: DMG 1,274 to 1,275, Color 2,155 to 2,153 (six gained, seven
+  lost; floors moved to match). All seven losses are channel 2's length
+  counter around NR52 or a speed switch; SameBoy passes four of them.
+  AGE `spsw-ch2-lc-delay-cgbBCE` now fails and is an expected failure.
+- Investigated: two other speed-switch delay rules (no gain), and the
+  Color game's boot DIV (`1EA0`, from Gambatte; SameBoy's own boot ROM
+  leaves `AC20`): a trace of `ch2_init_reset_length_counter_timing_nr52_3`
+  shows the APU powered on with DIV bit 12 set, so SameBoy's skipped first
+  DIV event applies. Other boot values gained nothing overall. What's left
+  needs STOP and the speed switch stepped in T-cycles.
+- The Game Boy Python suite and the Hudson and MBC7 C tests passed.
+- Not checked: the audio by ear, the two skipped recompilation tests and
+  the full game sweep.
+
 ## 2026-12-06 · Early palette writes
 
 - After SameBoy ea667ad (MIT): the LCD sees a BGP/OBP0/OBP1 write before

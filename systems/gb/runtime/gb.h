@@ -42,6 +42,8 @@ typedef struct Gb {
     uint8_t double_speed_alignment;  /* LCD phase in 8 MHz clocks since LCD enable */
     uint8_t ppu_switch_tcycles, ppu_switch_freeze;  /* CPU T-cycles before the new rate and during the hold */
     uint16_t speed_wait;       /* M-cycles left in a CGB speed switch */
+    uint8_t during_div_write;  /* the APU sees a DIV write's edge (SameBoy) */
+    uint16_t address_bus;      /* the CPU's last address: the DMG wave channel reads it */
     uint8_t stop_blank;        /* CGB: STOP entered outside mode 3, the PPU's reads are blocked */
     uint8_t serial_clk, serial_bits, serial_ofs;  /* the internal serial clock (DIV bit 7, halved) and bits shifted */
     char serial_out[4096];
