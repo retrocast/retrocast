@@ -75,7 +75,7 @@ static void hdma_poll(Gb *g) {  /* hblank began: a block, if the transfer still 
 /* One M-cycle of everything but the CPU. In double speed the CPU, timer,
  * serial and OAM DMA run twice as fast; the PPU (2 dots), sound and the
  * cartridge clock (every other cycle) keep their pace. */
-static void tick_with_ppu_write(Gb *g, int lcdc_write, int scx_write, int wx_write) {
+static void tick_with_ppu_write(Gb *g, int lcdc_write, int scx_write, int wx_write, int pal_write) {
     /* STOP holds DIV reset through the first halt cycle. The LCD
      * still consumes its speed-switch countdown during that cycle. */
     int divider_held = g->speed_wait > SPEED_SWITCH_CYCLES;
@@ -143,6 +143,17 @@ static void tick_with_ppu_write(Gb *g, int lcdc_write, int scx_write, int wx_wri
          * the fetcher two dots before the write cycle ends. */
         ppu_tick(g, 2, last_dot_lcdc & 4, ppu_scx, 0);
         ppu_tick(g, 2, last_dot_lcdc & 4, scx_write, 0);
+    } else if (pal_write >= 0 && dots == 4 && !g->double_speed && !dma_conflict(g, (uint16_t)(0xFF00 | pal_write >> 8))) {
+        /* After SameBoy's Core/sm83_cpu.c (MIT): the LCD sees a palette
+         * write early. The DMG shows old|new two dots before the cycle
+         * ends, then the new value; CGB-E two dots early, CGB-C one. */
+        uint8_t *r = &g->io[pal_write >> 8 & 0x7F], v = (uint8_t)pal_write;
+        int early = !g->cgb || g->cgb == 2 ? 2 : 1;
+        ppu_tick(g, 4 - early, last_dot_lcdc & 4, ppu_scx, 0);
+        *r = g->cgb ? v : (uint8_t)(*r | v);
+        ppu_tick(g, 1, last_dot_lcdc & 4, ppu_scx, 0);
+        *r = v;
+        if (early == 2) ppu_tick(g, 1, last_dot_lcdc & 4, ppu_scx, 0);
     } else if (dots) ppu_tick(g, dots, last_dot_lcdc & 4, ppu_scx, 0);
     if (divider_held) return;
     if (g->double_speed && (g->half ^= 1)) return;
@@ -150,7 +161,7 @@ static void tick_with_ppu_write(Gb *g, int lcdc_write, int scx_write, int wx_wri
     gb_cart_tick(&g->cart);
 }
 
-static void tick(Gb *g) { tick_with_ppu_write(g, -1, -1, -1); }
+static void tick(Gb *g) { tick_with_ppu_write(g, -1, -1, -1, -1); }
 
 /* ---- registers ---- */
 static uint8_t io_read(Gb *g, uint16_t a) {
@@ -429,7 +440,8 @@ void gb_write(GbCpu *c, uint16_t a, uint8_t v) {
         hdma_poll(g);
         return;
     }
-    tick_with_ppu_write(g, a == 0xFF40 ? v : -1, a == 0xFF43 ? v : -1, a == 0xFF4B ? v : -1);
+    tick_with_ppu_write(g, a == 0xFF40 ? v : -1, a == 0xFF43 ? v : -1, a == 0xFF4B ? v : -1,
+                        a >= 0xFF47 && a <= 0xFF49 ? (a & 0xFF) << 8 | v : -1);
     hdma_poll(g);
     oam_bug_write(g, a);
     if (g->dma_on && a >= 0xFE00 && a < 0xFF00) return;
