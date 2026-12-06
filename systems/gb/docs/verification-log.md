@@ -5,6 +5,22 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-06 · DMG LCDC writes in mode 3
+
+- On the DMG in mode 3, an LCDC write reaches the fetcher early: bits 3–6
+  three dots before the write cycle ends, bits 0–1 two, bit 2 one as
+  before. The LCDC.4 tile-number glitch is Color-only (it came from
+  cgb-acid-hell); on the DMG it drew the wrong tile.
+- Mealybug `m3_lcdc_bg_map_change`, `_win_map_change`,
+  `_win_en_change_multiple`, `_tile_sel_change` and `_tile_sel_win_change`
+  match their pictures; `_bg_en_change` and `_obj_en_change` differ only
+  at x=0.
+- Shootout rose from 238 to 243 of 261 (Mealybug 11 to 16), with no case
+  lost. Gambatte DMG rose from 1,328 to 1,335 (12 gained, 5 lost: window
+  `late_disable`/`late_reenable`); Color unchanged.
+- The Game Boy Python suite passed.
+- Not checked: the full game sweep.
+
 ## 2026-12-06 · DMG palette write timing and the boot logo in VRAM
 
 - A DMG palette write reaches the LCD three dots before its write cycle
