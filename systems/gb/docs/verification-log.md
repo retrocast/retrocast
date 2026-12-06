@@ -5,6 +5,17 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-05 · Pulse trigger delay
+
+- Delay a pulse channel's first frequency clock after a trigger: an idle
+  channel starts one M-cycle later than an active retrigger, following
+  SameBoy ea667ad (MIT) at the APU's M-cycle resolution.
+- Shootout rose from 167 to 172 of 261, with no case lost. SameSuite rose
+  from 14 to 19 of 68: both pulse channels' delay and STOP/DIV cases and
+  channel 2 volume. The register-result SameSuite run rose to 20 of 78.
+- The Game Boy Python suite and the Hudson and MBC7 C tests passed.
+- Not checked: the full game sweep.
+
 ## 2026-12-05 · GBEmulatorShootout harness and baseline
 
 - Added `tools/reference/gb_shootout.py`. It runs each of the 261 scored
