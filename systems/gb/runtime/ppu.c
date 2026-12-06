@@ -314,6 +314,7 @@ static void put_pixel(Gb *g, int blank) {
     int lcd_x = g->cgb ? x : x - g->m3.lcd_lag;
     uint16_t *out = g->fb + g->ly * 160 + lcd_x;
     const int shade = g->io[0x47] >> (ci * 2) & 3;
+    if (g->stop_blank && g->cpu.stopped) { *out = 0; return; }
     if (!g->cgb) *out = (uint16_t)shade;
     else *out = g->compat ? cgb_colour(g->bg_pal, 0, shade) : cgb_colour(g->bg_pal, attr & 7, ci);
     /* an object's priority bit decides against background colours 1-3 (CGB:
