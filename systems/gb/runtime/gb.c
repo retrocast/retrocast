@@ -347,12 +347,62 @@ static int ppu_owns(const Gb *g, uint16_t a, int write) {
     if (write) return seen == 3 || (oam && seen == 2 && mode == 2);
     return mode == 3 || seen == 3 || (oam && mode == 2);
 }
+/* The DMG's OAM corruption bug, after SameBoy's Core/memory.c (MIT): a
+ * CPU access or a 16-bit increment on $FE00-$FEFF during the OAM scan
+ * glitches the row the PPU is reading. The scan reads object i's row from
+ * dot 2i+2. shortcut: DMG-B formulas only (no MGB or SGB2 variants). */
+static int oam_row(const Gb *g) {
+    if (g->cgb || ppu_mode(g) != 2 || g->dot < 2 + 0) return -1;
+    return ((g->dot - 2 - 0) / 2 & ~1) * 4 + 8;
+}
+static uint16_t oam_word(const Gb *g, int at) { return (uint16_t)(g->oam[at] | g->oam[at + 1] << 8); }
+static void set_oam_word(Gb *g, int at, uint16_t v) { g->oam[at] = (uint8_t)v, g->oam[at + 1] = (uint8_t)(v >> 8); }
+static void oam_bug_write(Gb *g, uint16_t a) {
+    int r = oam_row(g);
+    if (a < 0xFE00 || a >= 0xFF00 || r < 8) return;
+    uint16_t x = oam_word(g, r), b = oam_word(g, r - 8), c = oam_word(g, r - 4);
+    set_oam_word(g, r, (uint16_t)(((x ^ c) & (b ^ c)) ^ c));
+    memcpy(g->oam + r + 2, g->oam + r - 6, 6);
+}
+static void oam_bug_read(Gb *g, uint16_t a) {
+    int r = oam_row(g);
+    if (a < 0xFE00 || a >= 0xFF00 || r < 8) return;
+    uint16_t w0 = oam_word(g, r), w2 = oam_word(g, r - 4), w4 = oam_word(g, r - 8);
+    if ((r & 0x18) == 0x08 || (r & 0x18) == 0x18) {
+        uint16_t v = (uint16_t)(w4 | (w0 & w2));
+        set_oam_word(g, r - 8, v), set_oam_word(g, r, v);
+    } else if (r < 0x98) {
+        uint16_t w8 = oam_word(g, r - 16), v;
+        if ((r & 0x18) == 0x10) v = (uint16_t)((w4 & (w8 | w0 | w2)) | (w8 & w0 & w2));
+        else {
+            uint16_t w16 = oam_word(g, r - 32);
+            if (r == 0x40) {
+                uint16_t d = oam_word(g, r - 6), f = oam_word(g, r - 14);
+                v = (uint16_t)((w4 & (w16 | w8 | (~d & f) | w2 | w0)) | (w2 & w8 & w16));
+            } else if (r == 0x20) v = (uint16_t)((w4 & (w0 | w2 | w8 | w16)) | (w0 & w2 & w8 & w16));
+            else if (r == 0x60) v = (uint16_t)((w4 & (w0 | w2 | w8 | w16)) | (w2 & w8 & w16));
+            else v = (uint16_t)(w4 | (w0 & w2 & w8 & w16));
+        }
+        set_oam_word(g, r - 8, v);
+        memcpy(g->oam + r - 16, g->oam + r - 8, 8);
+        if ((r & 0x18) == 0x00) memcpy(g->oam + r - 32, g->oam + r - 8, 8);
+    }
+    memcpy(g->oam + r, g->oam + r - 8, 8);
+}
+void gb_idle_at(GbCpu *c, uint16_t a) {
+    Gb *g = c->bus;
+    tick(g);
+    hdma_poll(g);
+    oam_bug_write(g, a);
+}
+
 /* An HBlank HDMA block is moved in the first CPU cycle after hblank began
  * (the CPU waits), in recompiled code as in the interpreter. */
 uint8_t gb_read(GbCpu *c, uint16_t a) {
     Gb *g = c->bus;
     tick(g);
     hdma_poll(g);
+    oam_bug_read(g, a);
     if (g->dma_on && a >= 0xFE00 && a < 0xFF00) return 0xFF;
     if (dma_conflict(g, a)) {
         int r = dma_redirect(g, a);
@@ -380,6 +430,7 @@ void gb_write(GbCpu *c, uint16_t a, uint8_t v) {
     }
     tick_with_ppu_write(g, a == 0xFF40 ? v : -1, a == 0xFF43 ? v : -1, a == 0xFF4B ? v : -1);
     hdma_poll(g);
+    oam_bug_write(g, a);
     if (g->dma_on && a >= 0xFE00 && a < 0xFF00) return;
     if (dma_conflict(g, a)) {  /* SameBoy's GB_write_memory for CGB C/E and DMG */
         int r = dma_redirect(g, a);

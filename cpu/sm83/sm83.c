@@ -115,12 +115,12 @@ void sm83_body(int op, int cb, Lines *o, char *name, size_t len) {
             lines_add(o, "int8_t e = (int8_t)@F;");
             if (y == 3) {
                 snprintf(name, len, "JR e");
-                lines_add(o, "idle(c);");
+                lines_add(o, "idle_at(c, @P);");
                 lines_add(o, "@J (uint16_t)(@P + e);");
             } else {
                 snprintf(name, len, "JR %s,e", CONDN[y - 4]);
                 lines_add(o, "if (%s) {", COND[y - 4]);
-                lines_add(o, "    idle(c);");
+                lines_add(o, "    idle_at(c, (uint16_t)(@P + e));");
                 lines_add(o, "    @B (uint16_t)(@P + e);");
                 lines_add(o, "}");
             }
@@ -147,7 +147,7 @@ void sm83_body(int op, int cb, Lines *o, char *name, size_t len) {
         }
         case 3:
             snprintf(name, len, "%s %s", q ? "DEC" : "INC", p == 3 ? "SP" : PAIRN[p]);
-            lines_add(o, "idle(c);");
+            lines_add(o, "idle_at(c, %s);", p == 3 ? "c->sp" : p == 0 ? "bc(c)" : p == 1 ? "de(c)" : "hl(c)");
             if (p == 3) lines_add(o, "c->sp%s;", q ? "--" : "++");
             else lines_add(o, "set_%s(c, (uint16_t)(%s(c) %s 1));", PAIR[p], PAIR[p], q ? "-" : "+");
             return;
@@ -231,7 +231,7 @@ void sm83_body(int op, int cb, Lines *o, char *name, size_t len) {
             lines_add(o, "@J hl(c);");
         } else {
             snprintf(name, len, "LD SP,HL");
-            lines_add(o, "idle(c);");
+            lines_add(o, "idle_at(c, hl(c));");
             lines_add(o, "c->sp = hl(c);");
         }
         return;
@@ -274,7 +274,7 @@ void sm83_body(int op, int cb, Lines *o, char *name, size_t len) {
     case 4: case 5:
         if (z == 5 && q == 0) {
             snprintf(name, len, "PUSH %s", p == 3 ? "AF" : PAIRN[p]);
-            lines_add(o, "idle(c);");
+            lines_add(o, "idle_at(c, c->sp);");
             lines_add(o, "wr(c, --c->sp, %s);", HI[p]);
             lines_add(o, "wr(c, --c->sp, %s);", LO[p]);
             return;
@@ -284,7 +284,7 @@ void sm83_body(int op, int cb, Lines *o, char *name, size_t len) {
         lines_add(o, "uint16_t lo = @F;");
         lines_add(o, "uint16_t t = lo | @F << 8;");
         if (z == 4) lines_add(o, "if (%s) {", COND[y]);
-        lines_add(o, "%sidle(c);", z == 4 ? "    " : "");
+        lines_add(o, "%sidle_at(c, c->sp);", z == 4 ? "    " : "");
         lines_add(o, "%swr(c, --c->sp, (uint8_t)(@P >> 8));", z == 4 ? "    " : "");
         lines_add(o, "%swr(c, --c->sp, (uint8_t)@P);", z == 4 ? "    " : "");
         if (z == 4) lines_add(o, "    @B t;"), lines_add(o, "}");
@@ -296,7 +296,7 @@ void sm83_body(int op, int cb, Lines *o, char *name, size_t len) {
         return;
     default:
         snprintf(name, len, "RST $%02X", y * 8);
-        lines_add(o, "idle(c);");
+        lines_add(o, "idle_at(c, c->sp);");
         lines_add(o, "wr(c, --c->sp, (uint8_t)(@P >> 8));");
         lines_add(o, "wr(c, --c->sp, (uint8_t)@P);");
         lines_add(o, "@J 0x%04X;", y * 8);
