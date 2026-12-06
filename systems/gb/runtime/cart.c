@@ -76,9 +76,19 @@ static uint32_t rom_bank(const GbCart *c, int high) {
 
 uint32_t gb_cart_bank(const GbCart *c, uint16_t a) { return rom_bank(c, a >= 0x4000); }
 
+/* Hardware readings in CasualPokePlayer's rtc-invalid-banks-test:
+ * the MBC3 RTC cartridge only decodes the selector's low nibble. */
+static uint8_t mbc3_rtc_bank(const GbCart *c) { return c->bank2 & 0x0F; }
+
 static int ram_offset(const GbCart *c, uint16_t a) {  /* -1: no RAM there */
     if (!c->ram_on || !c->ram_size) return -1;
     uint32_t bank = c->mbc == MBC_1 ? (c->mode ? c->bank2 : 0) : c->bank2;
+    if (c->mbc == MBC_3 && !c->has_rtc && bank >= 8) return -1;
+    if (c->mbc == MBC_3 && c->has_rtc) {
+        bank = mbc3_rtc_bank(c);
+        /* shortcut: unselected banks read $FF until we model cartridge open bus. */
+        if (bank >= 4 && c->ram_size <= 0x8000) return -1;
+    }
     return (int)((bank * 0x2000 + (a & 0x1FFF)) % c->ram_size);
 }
 
@@ -165,9 +175,10 @@ uint8_t gb_cart_read(const GbCart *c, uint16_t a) {
     if (a < 0x8000) return c->rom[rom_bank(c, a >= 0x4000) * 0x4000 + (a & 0x3FFF)];
     if (c->mbc == MBC_7) return mbc7_read(c, a);
     if (c->mbc == MBC_2) return c->ram_on ? (uint8_t)(0xF0 | c->ram[a & 0x1FF]) : 0xFF;
-    if (c->mbc == MBC_3 && c->bank2 >= 0x08) {  /* the clock, as latched */
+    if (c->mbc == MBC_3 && c->has_rtc && mbc3_rtc_bank(c) >= 0x08) {
+        uint8_t bank = mbc3_rtc_bank(c);
         static const uint8_t MASK[5] = {0x3F, 0x3F, 0x1F, 0xFF, 0xC1};
-        return c->ram_on && c->bank2 <= 0x0C ? (uint8_t)(c->rtc_latched[c->bank2 - 8] & MASK[c->bank2 - 8]) : 0xFF;
+        return c->ram_on && bank <= 0x0C ? (uint8_t)(c->rtc_latched[bank - 8] & MASK[bank - 8]) : 0xFF;
     }
     if (c->mbc == MBC_HUC1 && c->mode == 0x0E) return 0xC0;  /* no incoming IR */
     if (c->mbc == MBC_HUC3 && !c->ram_on) {
@@ -188,10 +199,11 @@ void gb_cart_write(GbCart *c, uint16_t a, uint8_t v) {
             mbc7_write(c, a, v);
         } else if (c->mbc == MBC_2) {
             if (c->ram_on) c->ram[a & 0x1FF] = v & 0x0F;
-        } else if (c->mbc == MBC_3 && c->bank2 >= 0x08) {
-            if (c->ram_on && c->bank2 <= 0x0C) {
-                c->rtc[c->bank2 - 8] = v;
-                if (c->bank2 == 0x08) c->rtc_cycles = 0;  /* writing the seconds restarts the second */
+        } else if (c->mbc == MBC_3 && c->has_rtc && mbc3_rtc_bank(c) >= 0x08) {
+            uint8_t bank = mbc3_rtc_bank(c);
+            if (c->ram_on && bank <= 0x0C) {
+                c->rtc[bank - 8] = v;
+                if (bank == 0x08) c->rtc_cycles = 0;  /* writing the seconds restarts the second */
             }
         } else if (c->mbc == MBC_HUC3 && c->mode != 0x0A) {
             if (c->mode == 0x0B) c->huc3.command = v & 0x7F;
@@ -219,9 +231,9 @@ void gb_cart_write(GbCart *c, uint16_t a, uint8_t v) {
         if (a < 0x2000) c->ram_on = (v & 0x0F) == 0x0A;
         else if (a < 0x4000) c->rom_bank = v & 0x7F;
         else if (a < 0x6000) c->bank2 = v;
-        else {  /* $00 then $01: copy the clock into the readable registers */
-            if (c->latch_prev == 0 && v == 1) memcpy(c->rtc_latched, c->rtc, 5);
-            c->latch_prev = v;
+        else if (c->has_rtc) {
+            /* SameBoy Core/memory.c (MIT): any write in this range latches the RTC. */
+            memcpy(c->rtc_latched, c->rtc, sizeof c->rtc_latched);
         }
         break;
     case MBC_HUC1:

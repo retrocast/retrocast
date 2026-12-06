@@ -5,6 +5,19 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-05 · MBC3 RTC latching and bank selection
+
+- Latch the five RTC registers on any write to $6000–$7FFF, following
+  SameBoy ea667ad (MIT). Decode only the selector's low four bits on a
+  cartridge with a clock, and leave banks $04–$07 unmapped on a plain
+  MBC3 (reads $FF until cartridge open bus is modelled), as
+  CasualPokePlayer's rtc-invalid-banks-test (708634c) shows.
+- Shootout rose from 172 to 175 of 261, with no case lost:
+  `cpp/latch-rtc-test.gb` and `cpp/rtc-invalid-banks-test.gb` pass, and
+  the later sample catches the existing `ax6/rtc3test-3.gb` pass.
+- The Game Boy Python suite and the Hudson and MBC7 C tests passed.
+- Not checked: the full game sweep.
+
 ## 2026-12-05 · Pulse trigger delay
 
 - Delay a pulse channel's first frequency clock after a trigger: an idle
