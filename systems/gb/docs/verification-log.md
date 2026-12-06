@@ -5,6 +5,40 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-05 · STAT events, line 153, and the DMG fetcher and window
+
+- After SameBoy ea667ad (MIT):
+  - The STAT line is evaluated on PPU events (mode and LY changes, the
+    VBlank coincidence and mode-2 pulse edges) and on register writes.
+  - Early CGB line 153: the coincidence flag clears before the LY latch,
+    the comparator gap is separate from the IRQ source, double speed
+    reads the earlier LY wrap, and LYC writes in the handoff are
+    compared on the PPU's edge. The CGB OAM STAT pulse ends at dot 6.
+  - The background fetcher runs in map, low-plane, high-plane and push
+    states, with addresses driven a dot before each read (DMG, early CGB
+    and CGB-E each with their own latching). A DMG sprite fetch aborts if
+    LCDC disables sprites first.
+  - The DMG sees SCX two dots and WX one dot before the write cycle ends.
+    The window waits a dot on a WX=0 restart with fine scroll, inserts a
+    pixel on a second WX match or after a late disable, can start a pixel
+    late, and still fetches when LCDC.0 disables background output.
+  - Sprite selection and fetch share the OAM bus with DMA.
+- Gambatte rose from 1,267 to 1,274 DMG and from 2,118 to 2,155 Color.
+  Two DMG checks were lost, and SameBoy fails both:
+  `oamdma/late_sp00x_2_dmg08_cgb04c_out3.gbc` and
+  `oamdma/late_sp02x_2_dmg08_cgb04c_out3.gbc`.
+- Shootout rose from 175 to 179 of 261 (Mealybug 1 to 4 of 24,
+  Strikethrough passes), with no case lost. Reproduced on the squashed
+  branch.
+- Regression ROMs in `tests/gb/test_ppu.py` cover the HBlank boundary with
+  WX=0 and SCX=3, and with the window and background output on and off.
+- Discarded experiments: a mode-3 startup delay (lost three Mooneye
+  passes), a CGB one-dot LCDC.4 conflict (broke cgb-acid-hell), a DMG
+  WX=166 carry (lost ten checks SameBoy passes).
+- Save-state version 4 to 5. The Game Boy Python suite (28 passes, two
+  recompilation skips) and the Hudson and MBC7 C tests passed.
+- Not checked: performance and the full game sweep.
+
 ## 2026-12-05 · MBC3 RTC latching and bank selection
 
 - Latch the five RTC registers on any write to $6000–$7FFF, following

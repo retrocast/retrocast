@@ -26,33 +26,62 @@ static int ly_at_dot(const Gb *g, int dot) {
 int ppu_read_ly(const Gb *g) {
     /* The counter wraps early on the final VBlank line. */
     if (g->double_speed && g->dot == 455) return (g->ly + 1) % 154;
-    return ly_at_dot(g, g->cgb ? 8 : 6);
+    /* Early CGB reaches the LY read boundary at dot 6 in double speed.
+     * The coincidence circuit still switches at its own dot. */
+    int early_wrap = !g->cgb || (g->cgb == 1 && g->double_speed);
+    return ly_at_dot(g, early_wrap ? 6 : 8);
+}
+
+static int ly_compare_wrap_dot(const Gb *g) {
+    return g->cgb == 1 && g->double_speed ? 10 : 12;
 }
 
 static int ly_matches(const Gb *g) {
-    /* The coincidence circuit reaches zero at dot 12, after FF44 does. */
+    /* The coincidence circuit reaches zero after FF44 does. */
     if (!g->cgb && g->ly == 153 && g->dot >= 8 && g->dot < 12) return 0;
-    return ly_at_dot(g, 12) == g->lyc;
+    return ly_at_dot(g, ly_compare_wrap_dot(g)) == g->lyc;
 }
 
 int ppu_coincidence(const Gb *g) {
-    return g->lcdc & 0x80 ? g->ly_seen == g->ly && ly_matches(g) : g->coin_hold;
+    if (!(g->lcdc & 0x80)) return g->coin_hold;
+    /* Early CGB clears the flag during the line-153 comparator gaps
+     * while the IRQ source holds (SameBoy Core/display.c, MIT). */
+    if (g->cgb == 1 && !g->double_speed && g->ly == 153 &&
+        (g->dot < 2 || (g->dot >= 8 && g->dot < 12))) return 0;
+    return g->ly_seen == g->ly && ly_matches(g);
 }
 
 /* The STAT interrupt line is the OR of its enabled sources; it fires on a rising edge.
  * DMG: the mode 2 source also pulses as vblank begins, line 144's first cycle (mooneye vblank_stat_intr). */
+enum { CGB_OAM_STAT_END = 6 };
+
 static int stat_line(const Gb *g, uint8_t stat) {
     int mode = ppu_mode(g);
     /* SameBoy Core/display.c: the first line has no mode-0 STAT source. */
     if (mode == 0 && g->ly == 0 && g->dot < 82) mode = -1;
-    return (g->lcdc & 0x80) && (((stat & 0x40) && ly_matches(g)) || ((stat & 0x20) && (mode == 2 || (!g->cgb && g->ly == 144 && g->dot < 4))) ||
+    /* shortcut: keep the mode-2 level with LYC also enabled until
+     * the two sources' handoff is modeled at the dot level. */
+    int oam = mode == 2 && (!g->cgb || (stat & 0x40) || g->dot < CGB_OAM_STAT_END);
+    return (g->lcdc & 0x80) && (((stat & 0x40) && ly_matches(g)) || ((stat & 0x20) && (oam || (!g->cgb && g->ly == 144 && g->dot < 4))) ||
                                 ((stat & 0x10) && mode == 1) || ((stat & 0x08) && mode == 0));
 }
-void ppu_stat_update(Gb *g) {
+static void stat_update(Gb *g, uint8_t enables) {
     if (!(g->lcdc & 0x80)) return;  /* LCD off: the comparison clock stops, the line holds (mooneye stat_lyc_onoff) */
-    uint8_t line = (uint8_t)stat_line(g, g->stat);
+    uint8_t line = (uint8_t)stat_line(g, enables);
     if (line && !g->stat_line) g->ifl |= INT_STAT;
     g->stat_line = line;
+}
+
+void ppu_stat_update(Gb *g) {
+    stat_update(g, g->stat);
+}
+
+void ppu_lyc_write(Gb *g, uint8_t value) {
+    g->lyc = value;
+    /* During the line-153 handoff, let the PPU's comparison edge
+     * evaluate the new LYC (SameBoy Core/memory.c, MIT). */
+    if (g->cgb == 1 && g->ly == 153 && g->dot < ly_compare_wrap_dot(g) && ppu_read_ly(g) == 0) return;
+    ppu_stat_update(g);
 }
 
 /* DMG quirk: a write to STAT enables every source for a moment, so in
@@ -61,8 +90,10 @@ void ppu_stat_update(Gb *g) {
  * STAT would re-enter itself until the stack overran). */
 void ppu_stat_write(Gb *g, uint8_t v) {
     if (!g->cgb && stat_line(g, 0x78) && !g->stat_line) g->ifl |= INT_STAT;
+    /* Enabling LYC cannot revive an OAM pulse that already ended. */
+    int oam_expired = g->cgb && g->mode == 2 && g->dot >= CGB_OAM_STAT_END && (g->stat & 0x60) == 0x20;
     g->stat = v & 0x78;
-    ppu_stat_update(g);
+    stat_update(g, oam_expired ? g->stat & ~0x20 : g->stat);
 }
 
 /* WY comparison is latched for the frame. Writes schedule a fresh
@@ -76,7 +107,21 @@ void ppu_wy_write(Gb *g, uint8_t v) {
     g->wy_pending = !g->wy_hit && (g->lcdc & 0x80);
 }
 
+/* Countdown values also identify the bus phase while a sprite owns the fetcher. */
+enum {
+    OBJ_FETCH_IDLE,
+    OBJ_FETCH_HIGH,
+    OBJ_FETCH_HIGH_WAIT,
+    OBJ_FETCH_LOW,
+    OBJ_FETCH_LOW_WAIT,
+    OBJ_FETCH_OAM,
+};
+
 void ppu_lcdc_write(Gb *g, uint8_t v) {
+    /* After SameBoy's Core/display.c (MIT): on DMG, disabling sprites
+     * aborts the active fetch before it overlays the object FIFO. */
+    if (!g->cgb && g->mode == 3 && (g->lcdc & 2) && !(v & 2))
+        g->m3.stall = OBJ_FETCH_IDLE;
     /* Restart the LCD clock phase after SameBoy's Core/memory.c (MIT). */
     if ((g->lcdc ^ v) & 0x80) g->double_speed_alignment = 0;
     if ((g->lcdc & 0x80) && !(v & 0x80)) {  /* LCD off: line 0, a blank screen; the LY=LYC flag stays as it is */
@@ -105,61 +150,131 @@ static unsigned tile_row(const Gb *g, uint8_t tile, int y) {  /* BG/window: LCDC
     return g->lcdc & 0x10 ? tile * 16u + y * 2u : (unsigned)(0x1000 + (int8_t)tile * 16 + y * 2);
 }
 
+static int ppu_oam_dma_active(const Gb *g) {
+    return g->dma_on && g->dma_pos > 0 && g->dma_pos < 0xA0;
+}
+
+/* After SameBoy's Core/display.c (MIT): OAM DMA drives the word
+ * address, while the PPU still selects the byte lane. */
+static const uint8_t *ppu_oam_pair(const Gb *g, unsigned at) {
+    if (ppu_oam_dma_active(g)) at = (unsigned)g->dma_pos & ~1u;
+    return g->oam + at;
+}
+
 /* Mode 2 latches one OAM entry per two dots. Keep the first ten matches
  * in OAM order, then dequeue by X in mode 3. */
 static void scan_object(Gb *g, int index, int obj_size) {
-    /* shortcut: reads OAM directly during DMA, model the DMA byte or $FF when scan bus timing is covered. */
-    const uint8_t *o = g->oam + index * 4;
-    int row = g->ly - o[0] + 16;
+    int dma = ppu_oam_dma_active(g);
+    int cpu_waiting = g->cpu.halted || g->cpu.stopped;
+    /* The Y/X scan and tile/flags fetch share the same OAM data latch.
+     * With the CPU running, DMA leaves the previous pair on the scan bus. */
+    if (!dma || cpu_waiting) {
+        const uint8_t *o = ppu_oam_pair(g, (unsigned)index * 4);
+        g->m3.obj_tile = o[0];
+        g->m3.obj_flags = o[1];
+    }
+    if (dma && cpu_waiting && g->cgb != 2) return;
+    uint8_t y = g->m3.obj_tile, x = g->m3.obj_flags;
+    int row = g->ly - y + 16;
     int h = obj_size ? 16 : 8;
     if (g->m3.nobj == 10 || row < 0 || row >= h) return;
     int at = g->m3.nobj++;
-    while (at > 0 && o[1] < g->m3.objs[at - 1].x) {
+    while (at > 0 && x < g->m3.objs[at - 1].x) {
         g->m3.objs[at] = g->m3.objs[at - 1];
         at--;
     }
     g->m3.objs[at].index = (uint8_t)index;
-    g->m3.objs[at].x = o[1];
-    g->m3.objs[at].y = o[0];
+    g->m3.objs[at].x = x;
+    g->m3.objs[at].y = y;
 }
 
-/* The next 8 background (or window) pixels, in three steps like the
- * hardware: the map entry (tile number, attributes), then the row's two
- * bytes; each reads the registers as they are at that dot. */
-static void fetch_step(Gb *g) {
-    if (g->m3.phase == 1) {
-        unsigned map, tx, ty;
-        if (g->m3.win) map = g->lcdc & 0x40 ? 0x1C00 : 0x1800, tx = g->m3.wcol++ & 31u, ty = (uint8_t)(g->win_line - 1);
-        else map = g->lcdc & 0x08 ? 0x1C00 : 0x1800, tx = ((g->scx >> 3) + g->m3.col++) & 31u, ty = (g->scy + g->ly) & 255u;
-        unsigned at = map + (ty / 8) * 32 + tx;
-        g->m3.ntile = g->vram[at];
-        /* CGB: bank 1 holds each map entry's attributes: palette, tile bank, flips, priority */
-        g->m3.nattr = cgb_game(g) ? g->vram[0x2000 + at] : 0;
-        g->m3.ny = (uint8_t)(g->m3.nattr & 0x40 ? 7 - (ty & 7) : ty & 7);
+/* After SameBoy's Core/display.c (MIT): tile index, low plane and high
+ * plane each take two dots. The last read can push without another dot. */
+enum {
+    FETCH_TILE_T1,
+    FETCH_TILE_T2,
+    FETCH_LOW_T1,
+    FETCH_LOW_T2,
+    FETCH_HIGH_T1,
+    FETCH_HIGH_T2,
+    FETCH_PUSH,
+};
+
+static unsigned fetch_map_address(Gb *g) {
+    unsigned map, tx, ty;
+    if (g->m3.win) {
+        map = g->lcdc & 0x40 ? 0x1C00 : 0x1800;
+        tx = g->m3.wcol++ & 31u;
+        ty = (uint8_t)(g->win_line - 1);
     } else {
-        unsigned row = tile_row(g, g->m3.ntile, g->m3.ny) + (g->m3.nattr & 8 ? 0x2000u : 0);
-        if (g->m3.phase == 3) g->m3.nlo = g->vram[row];
-        else g->m3.nhi = g->m3.glitch ? g->m3.ntile : g->vram[row + 1], g->m3.glitch = 0;
+        map = g->lcdc & 0x08 ? 0x1C00 : 0x1800;
+        if (!g->cgb) tx = ((g->scx + (g->m3.x < -8 ? 0 : g->m3.x + 8)) / 8) & 31u;
+        else tx = ((g->scx >> 3) + g->m3.bg_col++) & 31u;
+        ty = (g->scy + g->ly) & 255u;
     }
+    g->m3.ny = (uint8_t)(ty & 7);
+    return map + (ty / 8) * 32 + tx;
 }
 
-/* The background FIFO holds one row. The fetcher waits at push until
- * the LCD has consumed that row. */
+static void fetch_tile(Gb *g, unsigned at) {
+    g->m3.ntile = g->vram[at];
+    g->m3.nattr = cgb_game(g) ? g->vram[0x2000 + at] : 0;
+    if (g->m3.nattr & 0x40) g->m3.ny ^= 7;
+}
+
+static unsigned fetch_plane_address(const Gb *g) {
+    return tile_row(g, g->m3.ntile, g->m3.ny) + (g->m3.nattr & 8 ? 0x2000u : 0);
+}
+
+/* The background FIFO holds one row and the fetcher stalls while it is full. */
 static void fetch_dot(Gb *g) {
     switch (g->m3.phase) {
-    case 0:
+    case FETCH_TILE_T1:
         if (!(g->lcdc & 0x20)) g->m3.win = 0;
+        g->m3.fetch_address = (uint16_t)fetch_map_address(g);
         break;
-    case 1: case 3: case 5: fetch_step(g); break;
+    case FETCH_TILE_T2:
+        fetch_tile(g, g->m3.fetch_address);
+        break;
+    case FETCH_LOW_T1:
+    case FETCH_HIGH_T1:
+        /* After SameBoy's Core/display.c (MIT): through CGB-C each
+         * bitplane samples the current row. CGB-E uses the map's row. */
+        if (g->cgb != 2 && !g->m3.win) {
+            unsigned y = (g->scy + g->ly) & 7;
+            g->m3.ny = (uint8_t)(y ^ (g->m3.nattr & 0x40 ? 7 : 0));
+        }
+        g->m3.fetch_address = (uint16_t)fetch_plane_address(g);
+        break;
+    case FETCH_LOW_T2:
+        g->m3.nlo = g->vram[g->m3.fetch_address];
+        break;
+    case FETCH_HIGH_T2:
+        g->m3.nhi = g->m3.glitch ? g->m3.ntile : g->vram[g->m3.fetch_address + 1];
+        g->m3.glitch = 0;
+        break;
     }
-    if (g->m3.phase >= 5 && g->m3.pos == 8) {
-        g->m3.lo = g->m3.nlo;
-        g->m3.hi = g->m3.nhi;
-        g->m3.attr = g->m3.nattr;
-        g->m3.pos = g->m3.phase = 0;
-    } else if (g->m3.phase < 6) {
+    if (g->m3.phase < FETCH_HIGH_T2) {
         g->m3.phase++;
+        return;
     }
+    g->m3.phase = FETCH_PUSH;
+    if (g->m3.pos != 8) return;
+
+    /* After SameBoy's Core/display.c (MIT): on DMG a WX match
+     * can insert one blank pixel even with the window disabled. */
+    int wx = g->m3.x + 7;
+    if (wx < 0 || wx > 167) wx = 0;
+    if (!g->cgb && g->wy_hit && !(g->lcdc & 0x20) && g->wx == wx) {
+        g->m3.lo = g->m3.hi = g->m3.attr = 0;
+        g->m3.pos = 7;
+        return;
+    }
+    g->m3.lo = g->m3.nlo;
+    g->m3.hi = g->m3.nhi;
+    g->m3.attr = g->m3.nattr;
+    g->m3.pos = 0;
+    g->m3.phase = FETCH_TILE_T1;
 }
 
 static unsigned object_row(const Gb *g, int obj_size) {
@@ -189,14 +304,15 @@ static void push_object(Gb *g, uint8_t hi) {
     }
 }
 
-static void put_pixel(Gb *g) {
+static void put_pixel(Gb *g, int blank) {
     int x = g->m3.x, ci = 0, attr = g->m3.attr;
-    if (cgb_game(g) || (g->lcdc & 1)) {  /* DMG and compatibility mode: bit 0 off blanks background and window */
+    if (!blank && (cgb_game(g) || (g->lcdc & 1))) {  /* DMG and compatibility mode: bit 0 off blanks background and window */
         int bit = attr & 0x20 ? g->m3.pos : 7 - g->m3.pos;
         ci = (g->m3.lo >> bit & 1) | (g->m3.hi >> bit & 1) << 1;
     }
-    g->m3.pos++;
-    uint16_t *out = g->fb + g->ly * 160 + x;
+    if (!blank) g->m3.pos++;
+    int lcd_x = g->cgb ? x : x - g->m3.lcd_lag;
+    uint16_t *out = g->fb + g->ly * 160 + lcd_x;
     const int shade = g->io[0x47] >> (ci * 2) & 3;
     if (!g->cgb) *out = (uint16_t)shade;
     else *out = g->compat ? cgb_colour(g->bg_pal, 0, shade) : cgb_colour(g->bg_pal, attr & 7, ci);
@@ -220,31 +336,32 @@ static void mode3_start(Gb *g) {
     if (g->mode != 2) g->m3.nobj = 0;  /* LCD startup skips OAM scan */
     g->m3.next = 0;
     g->m3.x = -16;
-    g->m3.win = g->m3.col = g->m3.wcol = 0;
-    g->m3.phase = g->m3.pos = 0;
+    g->m3.win = g->m3.bg_col = g->m3.wcol = 0;
+    g->m3.phase = FETCH_TILE_T1;
+    g->m3.pos = 0;
     g->m3.lo = g->m3.hi = g->m3.attr = 0;
     g->wy_just_checked = 0;
     g->m3.startup = 4;  /* four idle dots, then eight dummy pixels plus fine SCX */
-    g->m3.stall = 0;
+    g->m3.stall = OBJ_FETCH_IDLE;
     memset(g->m3.ob_ci, 0, sizeof g->m3.ob_ci);
 }
 
 static void object_dot(Gb *g, int obj_size) {
     switch (g->m3.stall) {
-    case 5: {
-        const uint8_t *o = g->oam + g->m3.objs[g->m3.next - 1].index * 4;
+    case OBJ_FETCH_OAM: {
+        const uint8_t *o = ppu_oam_pair(g, g->m3.objs[g->m3.next - 1].index * 4u + 2);
         fetch_dot(g);
-        g->m3.obj_tile = o[2];
-        g->m3.obj_flags = o[3];
+        g->m3.obj_tile = o[0];
+        g->m3.obj_flags = o[1];
         break;
     }
-    case 3: g->m3.obj_lo = g->vram[object_row(g, obj_size)]; break;
-    case 1: push_object(g, g->vram[object_row(g, obj_size) + 1]); break;
+    case OBJ_FETCH_LOW: g->m3.obj_lo = g->vram[object_row(g, obj_size)]; break;
+    case OBJ_FETCH_HIGH: push_object(g, g->vram[object_row(g, obj_size) + 1]); break;
     }
     g->m3.stall--;
 }
 
-static void mode3_dot(Gb *g, int obj_size) {
+static void mode3_dot(Gb *g, int obj_size, int wx_written) {
     if (g->m3.glitch) g->m3.glitch--;
     if (g->m3.startup) {
         g->m3.startup--;
@@ -259,15 +376,24 @@ static void mode3_dot(Gb *g, int obj_size) {
      * after SameBoy's Core/display.c (MIT). */
     int wx_match = g->wx == 0 ? (x == -7 || (x < -8 && (x != -16 || (g->scx & 7))))
                               : (g->wx <= 166 && x == g->wx - 7);
+    /* After SameBoy's Core/display.c (MIT): on DMG a missed WX match
+     * can start the window one pixel late if WX was stable. */
+    int wx_late = !g->cgb && !wx_written && g->wx > 0 && g->wx < 166 && x == g->wx - 6;
     int wy_just_checked = g->wy_just_checked;
     g->wy_just_checked = 0;
+    /* After SameBoy's Core/display.c (MIT): LCDC.0 gates the mixer,
+     * but does not stop the window comparator or its fetch restart. */
     if (!wy_just_checked && !g->m3.win && g->wy_hit && (g->lcdc & 0x20) &&
-        (cgb_game(g) || (g->lcdc & 1)) && wx_match) {
+        (wx_match || wx_late)) {
+        if (wx_late && x > g->m3.lcd_lag) g->m3.lcd_lag++;
         g->m3.win = 1;
         g->win_line++;
         g->m3.wcol = 0;
-        g->m3.phase = 0;
+        g->m3.phase = FETCH_TILE_T1;
         g->m3.pos = 8;
+        /* After SameBoy's Core/display.c (MIT): WX=0 with fine SCX
+         * waits a dot before starting the DMG window fetch. */
+        if (!g->cgb && !g->wx && (g->scx & 7)) return;
     }
     int match = x < -8 ? 0 : x + 8;
     while (g->m3.next < g->m3.nobj) {
@@ -277,14 +403,14 @@ static void mode3_dot(Gb *g, int obj_size) {
             /* shortcut: DMG WX=166 keeps the final-pixel object ready across
              * the window reload, replace when the right-edge window is modeled. */
             int right_edge = !g->cgb && g->m3.win && g->wx == 166;
-            if (g->m3.pos == 8 || (!right_edge && g->m3.phase < 5)) {
+            if (g->m3.pos == 8 || (!right_edge && g->m3.phase < FETCH_HIGH_T2)) {
                 fetch_dot(g);
                 return;
             }
             fetch_dot(g);
             g->m3.obj_x = (uint8_t)ox;
             g->m3.obj_y = g->m3.objs[g->m3.next++].y;
-            g->m3.stall = 5;
+            g->m3.stall = OBJ_FETCH_OAM;
             return;
         }
         g->m3.next++;
@@ -292,25 +418,49 @@ static void mode3_dot(Gb *g, int obj_size) {
     if (g->m3.pos < 8) {
         if (x < -8 && (x & 7) == (g->scx & 7)) x = -8;
         if (x < 0) g->m3.pos++;
-        else put_pixel(g);
+        else {
+            /* After SameBoy's Core/display.c (MIT): a second WX match
+             * at the start of a window fetch inserts a color-zero pixel. */
+            int blank = !g->cgb && g->m3.win && g->m3.wcol > 1 &&
+                        wx_match && g->m3.phase == FETCH_TILE_T1 && g->m3.pos == 0;
+            put_pixel(g, blank);
+        }
         g->m3.ob_ci[x & 7] = 0;
         g->m3.x = x + 1;
     }
     fetch_dot(g);
     if (g->m3.x == 160) {
+        if (!g->cgb && g->m3.lcd_lag) {
+            uint16_t *line = g->fb + g->ly * 160;
+            for (int i = 160 - g->m3.lcd_lag; i < 160; i++) line[i] = line[i - 1];
+        }
         g->mode = 0, g->hdma_due = g->hdma_on;
+        /* Resolve the HBlank edge on the last pixel, before later CPU bus events. */
+        ppu_stat_update(g);
     }
 }
 
-void ppu_tick(Gb *g, int step, int last_dot_obj_size, int ppu_scx) {
+/* The next STAT source edge inside the current mode. */
+static int next_stat_dot(const Gb *g) {
+    if (g->cgb && g->mode == 2 && g->dot < CGB_OAM_STAT_END) return CGB_OAM_STAT_END;
+    if (!g->cgb && g->ly == 144 && g->dot < 4) return 4;
+    if (g->ly == 153) {
+        if (!g->cgb && g->dot < 8) return 8;
+        int wrap = ly_compare_wrap_dot(g);
+        if (g->dot < wrap) return wrap;
+    }
+    return 456;
+}
+
+void ppu_tick(Gb *g, int step, int last_dot_obj_size, int ppu_scx, int wx_written) {
     if (!(g->lcdc & 0x80)) {
         g->mode_seen = 0;
         return;
     }
     int next = g->dot + step;
-    if (!g->wy_pending && g->mode != 3 && g->mode != 2 && next < 456 && !(g->mode == 0 && g->ly == 0 && g->dot < 82 && next >= 82)) {
+    int stat_dot = next_stat_dot(g);
+    if (!g->wy_pending && g->mode != 3 && g->mode != 2 && next < stat_dot && !(g->mode == 0 && g->ly == 0 && g->dot < 82 && next >= 82)) {
         g->mode_seen = g->mode, g->ly_seen = g->ly, g->dot = next;  /* nothing happens inside this cycle */
-        ppu_stat_update(g);
         return;
     }
     uint8_t saved_scx = g->scx;
@@ -323,7 +473,7 @@ void ppu_tick(Gb *g, int step, int last_dot_obj_size, int ppu_scx) {
             g->wy_pending = 0;
             wy_check(g);
         }
-        if (g->mode == 3) mode3_dot(g, obj_size);
+        if (g->mode == 3) mode3_dot(g, obj_size, wx_written && !n);
         /* CGB samples at the start of each pair, DMG at its end. */
         if (g->mode == 2 && (g->dot & 1) == !!g->cgb)
             scan_object(g, (g->dot - 1) / 2, obj_size);
@@ -346,7 +496,10 @@ void ppu_tick(Gb *g, int step, int last_dot_obj_size, int ppu_scx) {
         } else if ((g->mode == 2 && g->dot == 80) || (g->mode == 0 && g->ly == 0 && g->dot == 82)) {
             mode3_start(g);
             g->mode = 3;
+            ppu_stat_update(g);
         }
+        /* Mode and coincidence edges belong to the dot that changes them. */
+        if (g->dot == 0 || g->dot == stat_dot) ppu_stat_update(g);
         if (g->mode == 2 && g->dot == 1 && (!g->cgb || g->double_speed)) wy_check(g);
         int wy_phase = g->double_speed ? 1 : g->cgb ? 0 : 3;
         if (g->wy_pending && (g->dot & 3) == wy_phase) {
@@ -356,5 +509,4 @@ void ppu_tick(Gb *g, int step, int last_dot_obj_size, int ppu_scx) {
         }
     }
     g->scx = saved_scx;
-    ppu_stat_update(g);
 }

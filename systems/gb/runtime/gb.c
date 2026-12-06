@@ -75,7 +75,7 @@ static void hdma_poll(Gb *g) {  /* hblank began: a block, if the transfer still 
 /* One M-cycle of everything but the CPU. In double speed the CPU, timer,
  * serial and OAM DMA run twice as fast; the PPU (2 dots), sound and the
  * cartridge clock (every other cycle) keep their pace. */
-static void tick_with_ppu_write(Gb *g, int lcdc_write, int scx_write) {
+static void tick_with_ppu_write(Gb *g, int lcdc_write, int scx_write, int wx_write) {
     /* STOP holds DIV reset through the first halt cycle. The LCD
      * still consumes its speed-switch countdown during that cycle. */
     int divider_held = g->speed_wait > SPEED_SWITCH_CYCLES;
@@ -129,14 +129,27 @@ static void tick_with_ppu_write(Gb *g, int lcdc_write, int scx_write) {
      * dot of the cycle, after SameBoy's Core/sm83_cpu.c (MIT). */
     int ppu_scx = g->scx;
     if (scx_write >= 0 && g->double_speed && !dma_conflict(g, 0xFF43)) ppu_scx = scx_write;
-    if (dots) ppu_tick(g, dots, last_dot_lcdc & 4, ppu_scx);
+    /* The DMG window comparator can see WX on the write cycle's final dot.
+     * SameBoy's Core/sm83_cpu.c (MIT) likewise handles WX at its own bus phase. */
+    if (!g->cgb && wx_write >= 0 && dots == 4 && g->mode == 3 && !dma_conflict(g, 0xFF4B)) {
+        ppu_tick(g, 3, last_dot_lcdc & 4, ppu_scx, 0);
+        uint8_t old_wx = g->wx;
+        g->wx = (uint8_t)wx_write;
+        ppu_tick(g, 1, last_dot_lcdc & 4, ppu_scx, 1);
+        g->wx = old_wx;
+    } else if (!g->cgb && scx_write >= 0 && dots == 4 && !dma_conflict(g, 0xFF43)) {
+        /* After SameBoy's Core/sm83_cpu.c (MIT): DMG SCX writes reach
+         * the fetcher two dots before the write cycle ends. */
+        ppu_tick(g, 2, last_dot_lcdc & 4, ppu_scx, 0);
+        ppu_tick(g, 2, last_dot_lcdc & 4, scx_write, 0);
+    } else if (dots) ppu_tick(g, dots, last_dot_lcdc & 4, ppu_scx, 0);
     if (divider_held) return;
     if (g->double_speed && (g->half ^= 1)) return;
     apu_tick(g);
     gb_cart_tick(&g->cart);
 }
 
-static void tick(Gb *g) { tick_with_ppu_write(g, -1, -1); }
+static void tick(Gb *g) { tick_with_ppu_write(g, -1, -1, -1); }
 
 /* ---- registers ---- */
 static uint8_t io_read(Gb *g, uint16_t a) {
@@ -230,7 +243,7 @@ static void io_write(Gb *g, uint16_t a, uint8_t v) {
     case 0xFF42: g->scy = v; return;
     case 0xFF43: g->scx = v; return;
     case 0xFF44: return;  /* LY is read-only */
-    case 0xFF45: g->lyc = v; ppu_stat_update(g); return;
+    case 0xFF45: ppu_lyc_write(g, v); return;
     case 0xFF46: g->dma_reg = v, g->dma_next = (uint16_t)(v << 8), g->dma_start = 2; return;  /* mooneye oam_dma_start: the next cycle still free */
     case 0xFF4A: ppu_wy_write(g, v); return;
     case 0xFF4B: g->wx = v; return;
@@ -365,7 +378,7 @@ void gb_write(GbCpu *c, uint16_t a, uint8_t v) {
         hdma_poll(g);
         return;
     }
-    tick_with_ppu_write(g, a == 0xFF40 ? v : -1, a == 0xFF43 ? v : -1);
+    tick_with_ppu_write(g, a == 0xFF40 ? v : -1, a == 0xFF43 ? v : -1, a == 0xFF4B ? v : -1);
     hdma_poll(g);
     if (g->dma_on && a >= 0xFE00 && a < 0xFF00) return;
     if (dma_conflict(g, a)) {  /* SameBoy's GB_write_memory for CGB C/E and DMG */
@@ -573,7 +586,7 @@ void gb_free(Gb *g) { gb_cart_free(&g->cart); }
 /* ---- save states: a header, then the Gb struct as it is in memory (the
  * same build reads it back; a field-wise format when states must outlive
  * program updates) ---- */
-enum { GB_STATE_VERSION = 4 };
+enum { GB_STATE_VERSION = 5 };
 typedef struct { char magic[4]; uint32_t version, size, rom_hash; } GbStateHeader;
 
 uint32_t gb_rom_hash(const Gb *g) {  /* FNV-1a */

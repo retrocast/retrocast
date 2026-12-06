@@ -32,8 +32,8 @@ background fetcher when WY is latched and WX matches its position.
 Mode 3 ends after the 160th visible pixel. An LCDC.4 change a few dots before the high
 byte is read makes it read the tile number instead (what cgb-acid-hell
 shows). The mode the CPU reads (STAT, VRAM, OAM, CGB palette RAM) is the
-one a dot before the cycle ends, and the STAT interrupt line uses the real
-one. After the LCD is turned on line 0 has no mode 2 and is 452 dots long.
+one a dot before the cycle ends. The STAT interrupt line updates on mode
+transitions, coincidence edges, and writes to its source registers. After the LCD is turned on line 0 has no mode 2 and is 452 dots long.
 
 ## Models
 A game whose header asks for the Color ($0143 bit 7) runs in CGB mode, any

@@ -59,7 +59,12 @@ typedef struct Gb {
         uint8_t pos;           /* next bit of the tile row in hand (8: fetch) */
         uint8_t lo, hi, attr;  /* that row's two bit planes and (CGB) its map attributes */
         uint8_t glitch, phase, ntile, nattr, ny, nlo, nhi;  /* fetch phase, tile number, attributes, row, and pending bytes */
-        uint8_t col, wcol, win;  /* background and window tile columns fetched; the window has started */
+        union {
+            uint8_t bg_col;    /* CGB background tile column */
+            uint8_t lcd_lag;   /* DMG dots by which LCD output trails logical X */
+        };
+        uint8_t wcol, win;     /* window tile column and active flag */
+        uint16_t fetch_address; /* VRAM address driven during the first fetch dot */
         uint8_t startup;
         uint8_t obj_x, obj_y, obj_tile, obj_flags, obj_lo;
         uint8_t nobj, next;
@@ -114,12 +119,13 @@ int gb_state_load(Gb *g, const char *path, char *err, size_t errlen);
 
 /* ppu.c */
 uint8_t gb_compat_palettes(Gb *g);  /* cgb_compat.c: the boot ROM's palette for this game; returns its title checksum */
-void ppu_tick(Gb *g, int step, int last_dot_obj_size, int ppu_scx);
+void ppu_tick(Gb *g, int step, int last_dot_obj_size, int ppu_scx, int wx_written);
 int ppu_mode(const Gb *g);
 int ppu_vmode(const Gb *g);
 int ppu_read_ly(const Gb *g);
 int ppu_coincidence(const Gb *g);
 void ppu_stat_update(Gb *g);
+void ppu_lyc_write(Gb *g, uint8_t value);
 void ppu_stat_write(Gb *g, uint8_t v);
 void ppu_lcdc_write(Gb *g, uint8_t v);
 void ppu_wy_write(Gb *g, uint8_t v);
