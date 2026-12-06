@@ -62,13 +62,20 @@ static int stat_line(const Gb *g, uint8_t stat) {
     /* shortcut: keep the mode-2 level with LYC also enabled until
      * the two sources' handoff is modeled at the dot level. */
     int oam = mode == 2 && (!g->cgb || (stat & 0x40) || g->dot < CGB_OAM_STAT_END);
+    /* DMG: the OAM STAT interrupt rises 4 dots before STAT shows mode 2, except
+     * on line 0 (SameBoy Core/display.c, MIT; Mealybug m3_* tests). */
+    if (!g->cgb && g->ly < 143 && g->dot >= 452) oam = 1;
     return (g->lcdc & 0x80) && (((stat & 0x40) && ly_matches(g)) || ((stat & 0x20) && (oam || (!g->cgb && g->ly == 144 && g->dot < 4))) ||
                                 ((stat & 0x10) && mode == 1) || ((stat & 0x08) && mode == 0));
 }
 static void stat_update(Gb *g, uint8_t enables) {
     if (!(g->lcdc & 0x80)) return;  /* LCD off: the comparison clock stops, the line holds (mooneye stat_lyc_onoff) */
     uint8_t line = (uint8_t)stat_line(g, enables);
-    if (line && !g->stat_line) g->ifl |= INT_STAT;
+    if (line && !g->stat_line) {
+        g->ifl |= INT_STAT;
+        /* a halted DMG samples IF mid-cycle: the early OAM interrupt wakes it a cycle later */
+        if (!g->cgb && g->cyc_dot > 2 && g->dot == 452) g->if_late |= INT_STAT;
+    }
     g->stat_line = line;
 }
 
@@ -445,6 +452,7 @@ static void mode3_dot(Gb *g, int obj_size, int wx_written) {
 static int next_stat_dot(const Gb *g) {
     if (g->cgb && g->mode == 2 && g->dot < CGB_OAM_STAT_END) return CGB_OAM_STAT_END;
     if (!g->cgb && g->ly == 144 && g->dot < 4) return 4;
+    if (!g->cgb && g->ly < 143 && g->dot < 452) return 452;
     if (g->ly == 153) {
         if (!g->cgb && g->dot < 8) return 8;
         int wrap = ly_compare_wrap_dot(g);
@@ -461,6 +469,7 @@ void ppu_tick(Gb *g, int step, int last_dot_obj_size, int ppu_scx, int wx_writte
     int next = g->dot + step;
     int stat_dot = next_stat_dot(g);
     if (!g->wy_pending && g->mode != 3 && g->mode != 2 && next < stat_dot && !(g->mode == 0 && g->ly == 0 && g->dot < 82 && next >= 82)) {
+        g->cyc_dot += step;
         g->mode_seen = g->mode, g->ly_seen = g->ly, g->dot = next;  /* nothing happens inside this cycle */
         return;
     }
@@ -469,6 +478,7 @@ void ppu_tick(Gb *g, int step, int last_dot_obj_size, int ppu_scx, int wx_writte
     for (int n = step; n--;) {
         if (!n) g->mode_seen = g->mode, g->ly_seen = g->ly;  /* a read finds the mode and LY a dot before the cycle's end */
         g->dot++;
+        g->cyc_dot++;
         int obj_size = n ? g->lcdc & 4 : last_dot_obj_size;
         if (g->wy_pending && g->double_speed && (g->dot & 3) == 1) {
             g->wy_pending = 0;
