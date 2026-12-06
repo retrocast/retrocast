@@ -88,7 +88,9 @@ static void trigger(Gb *g, int ch) {
         p->lfsr = 0x7FFF;
         return;
     }
-    p->timer[ch] = 2048 - freq(g, ch);
+    /* After SameBoy's Core/apu.c (MIT): an idle pulse starts one M-cycle
+     * later than an active pulse retrigger. Round to the APU tick. */
+    p->timer[ch] = 2048 - freq(g, ch) + (was_on ? 1 : 2);
     if (ch == 0) {
         int period = IO(0x10) >> 4 & 7, shift = IO(0x10) & 7;
         p->shadow = (uint16_t)freq(g, 0);
