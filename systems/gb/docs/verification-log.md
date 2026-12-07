@@ -5,6 +5,26 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-07 · Color VBlank flag a dot into line 144
+
+- **What**: the Color sets IF's VBlank bit at dot 1 of line 144, not at
+  dot 0, as SameBoy ea667ad does (Core/display.c sets it after the line's
+  first sleeps). The DMG is unchanged.
+- **How found**: line starts and the STOP time logged in our core and in
+  a traced SameBoy build for daid `speed_switch_timing_ly` and Gambatte
+  `speedchange_ly44_m3_stat_1`. Line 144 started on the same CPU cycle in
+  both, but our CPU left the VBlank HALT, and reached STOP, one M-cycle
+  before SameBoy's. Gambatte's test does not halt before its switch and
+  already agreed. Changing the switch's PPU freeze instead fixed daid but
+  lost 22 Gambatte speedchange checks.
+- **Result**: GBEmulatorShootout 252 → 254 of 261 (daid
+  `speed_switch_timing_ly` and `_stat`; `_div` still passes). Gambatte
+  cgb04c 2,154 → 2,160, none lost (enable_display m2irq counts, m1
+  lycint143 and m2m1irq_ifw in double speed); dmg08 1,335 unchanged. The
+  floor in `tests/gb/test_hw_suites.py` is raised. `tests/gb` passes.
+- Not checked: the game sweep; dots 2–4 gain more Gambatte checks but
+  lose 3–6, so 1 is the only value tried that loses nothing.
+
 ## 2026-12-07 · Game sweep for the Shootout branch
 
 - **How**: `tools/reference/gb_sameboy_sweep.py --jobs 8` over the 3,564
