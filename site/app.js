@@ -48,25 +48,6 @@ document.addEventListener("keydown", e => { if (e.key == "Escape") setMenu(false
 /* the search bar sticks just under the header, however tall it is */
 new ResizeObserver(() => document.documentElement.style.setProperty("--head", head.offsetHeight + "px")).observe(head);
 
-/* a bigger picture after the pointer rests on a game, never on touch screens */
-if (matchMedia("(hover:hover)").matches) {
-  let peekT; const peek = document.createElement("div"); peek.className = "peek"; document.body.appendChild(peek);
-  const hide = () => { clearTimeout(peekT); peek.classList.remove("on"); };
-  document.addEventListener("mouseover", e => {
-    const g = e.target.closest(".game"); if (!g) return; const img = g.querySelector(".pic img"); if (!img) return;
-    clearTimeout(peekT);
-    peekT = setTimeout(() => {
-      peek.innerHTML = `<img src="${img.src}" alt=""><div>${esc(g.querySelector("h4").textContent)}</div>`;
-      const r = g.getBoundingClientRect(), w = peek.offsetWidth || 520, h = w * 224 / 384 + 40;
-      let x = r.right + 12; if (x + w > innerWidth - 8) x = r.left - w - 12; if (x < 8) x = Math.max(8, (innerWidth - w) / 2);
-      const y = Math.min(Math.max(8, r.top + r.height / 2 - h / 2), innerHeight - h - 8);
-      peek.style.left = x + "px"; peek.style.top = y + "px"; peek.classList.add("on");
-    }, 450);
-  });
-  document.addEventListener("mouseout", e => { const g = e.target.closest(".game"); if (g && !g.contains(e.relatedTarget)) hide(); });
-  addEventListener("scroll", hide, {passive: true});
-}
-
 /* sections fade in, bars fill */
 const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) {
   e.target.classList.add("seen"); e.target.querySelectorAll(".bar i").forEach(b => b.style.width = b.dataset.w + "%"); } }), {threshold: .15});
@@ -90,21 +71,23 @@ if (S.wall) {
 }
 
 /* a system's page: the game list */
-let GAMES = [], F = "all", V = "grid";
+let GAMES = [], F = "all";
 const LABEL = {ok: "● BOOTS", partial: "● PARTIAL", no: "● NOT YET"}, CLS = {ok: "ok", partial: "part", no: "no"};
 function render() {
   const q = $("#q").value.toLowerCase().trim();
-  const list = GAMES.filter(g => (F == "all" || g.status == F) &&
+  const list = GAMES.filter(g => (F == "all" || g.status == F || F == "r:" + g.report) &&
     (!q || g.title.toLowerCase().includes(q) || g.versions.some(v => v.toLowerCase().includes(q))));
   const by = {};
   list.forEach(g => { const c = (g.title.normalize("NFD")[0] || "#"), L = /[a-z]/i.test(c) ? c.toUpperCase() : "0-9"; (by[L] = by[L] || []).push(g); });
   $("#az").innerHTML = ["0-9", ..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].map(L => `<a class="${by[L] ? "" : "off"}" data-l="${L}">${L}</a>`).join("");
   let d = 0;
-  $("#out").innerHTML = Object.keys(by).sort().map(L => `<div class="letter" id="L-${L}">${L}</div><div class="games ${V}">` + by[L].map(g => {
-    const pic = g.image ? `<img src="../img/${esc(S.id)}/${esc(g.image)}.webp" loading="lazy" alt="">` : `<div class="nopic">no picture yet</div>`;
+  $("#out").innerHTML = Object.keys(by).sort().map(L => `<div class="letter" id="L-${L}">${L}</div><div class="games list">` + by[L].map(g => {
     const more = g.versions.length > 1 ? `<button class="vers" aria-expanded="false">+${g.versions.length - 1} versions</button>` : "";
-    return `<div class="game" style="animation-delay:${Math.min(d++, 40) * 35}ms"><div class="pic">${pic}<span class="status ${CLS[g.status]}">${LABEL[g.status]}</span></div>` +
-      `<div class="body"><div><h4>${esc(g.title)}</h4><div class="meta"><span>${esc(g.id)}</span></div>` +
+    return `<div class="game" style="animation-delay:${Math.min(d++, 40) * 35}ms"><span class="status ${CLS[g.status]}">${LABEL[g.status]}</span>` +
+      `<div class="body"><div><h4>${esc(g.title)}</h4><div class="meta"><span>${esc(g.id)}</span>` +
+      (g.match ? `<span title="share of the picture that agrees with the reference emulator">match ${esc(g.match)}</span>` : "") +
+      (g.report ? `<span class="rep ${esc(g.report)}">${esc(g.report)}</span>` : "") + `</div>` +
+      (g.notes ? `<div class="notes">${esc(g.notes)}</div>` : "") +
       `<div class="vlist">${g.versions.map(v => esc(v) + ((g.failing || []).includes(v) ? ' <span class="arch">· not yet</span>' : "")).join("<br>")}</div></div><div class="meta">${more}</div></div></div>`;
   }).join("") + `</div>`).join("") || (q ? `<p class="sub">No game matches “${esc(q)}”.</p>` : `<p class="sub">No games in this group.</p>`);
 }
@@ -114,8 +97,13 @@ if (S.id && S.games) {
   $("#q").addEventListener("input", render);
   document.querySelectorAll(".chip").forEach(c => c.addEventListener("click", () => {
     document.querySelectorAll(".chip").forEach(x => x.classList.remove("on")); c.classList.add("on"); F = c.dataset.f; render(); }));
-  ["grid", "list"].forEach(v => $("#v-" + v).addEventListener("click", () => {
-    V = v; $("#v-grid").classList.toggle("on", v == "grid"); $("#v-list").classList.toggle("on", v == "list"); render(); }));
   $("#az").addEventListener("click", e => { const l = e.target.dataset.l; if (l) document.getElementById("L-" + l).scrollIntoView({behavior: "smooth", block: "center"}); });
   $("#out").addEventListener("click", e => { if (e.target.classList.contains("vers")) { const on = e.target.closest(".game").querySelector(".vlist").classList.toggle("on"); e.target.setAttribute("aria-expanded", on); } });
 }
+
+/* a system's page: the showcase strip scrolls a picture at a time */
+document.querySelectorAll(".show").forEach(sh => {
+  const strip = sh.querySelector(".strip"), step = d => strip.scrollBy({left: d * strip.clientWidth * .8, behavior: "smooth"});
+  sh.querySelector(".prev").addEventListener("click", () => step(-1));
+  sh.querySelector(".next").addEventListener("click", () => step(1));
+});

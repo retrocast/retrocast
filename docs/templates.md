@@ -109,7 +109,18 @@ entry. Unknown versions or commits are written `unknown`, never guessed.
 
 How the list was made (the date, the reference, the frames run).
 
-| Game | State | Notes |
-|---|---|---|
-| ... | ✅ plays / 🟡 issues / ❌ fails | what is wrong |
+| Game | Automatic | Match | Status | Notes |
+|---|---|---|---|---|
+| ... | ✅ boots / 🟡 partial / ❌ not yet | 99.9% | ✅ perfect / 🟢 playable / 🟡 issues / ❌ broken | what is wrong |
 ```
+
+- **Game**: the title, as the site lists it (its versions are grouped under it).
+- **Automatic** and **Match** are written by `tools/release/site_data.py`;
+  Match is the share of the picture that agrees with the reference emulator,
+  left empty where no reference sweep was run.
+- **Status** and **Notes** come from people who played the game, through the
+  game report issue form; empty until someone reports. A rerun of
+  `site_data.py` keeps them.
+- The site reads this file: it is the one source for a system's list.
+
+Arcade systems whose list is by set (CPS-2, Neo Geo) keep their own columns.
