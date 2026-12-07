@@ -56,6 +56,39 @@ def write(path, text):
         f.write(text)
 
 
+REPORTS = ("perfect", "playable", "issues", "broken")
+
+
+def compat(sid):
+    """{title: {match, report, notes}} from systems/SID/docs/compatibility.md (Game | Automatic | Match | Status | Notes)."""
+    path = os.path.join(SITE, "..", "systems", sid, "docs", "compatibility.md")
+    out = {}
+    if not os.path.exists(path):
+        return out
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            cells = [c.strip().replace("\\|", "|") for c in re.split(r" (?<!\\)\| ", line.strip().strip("|"))]
+            if len(cells) != 5 or cells[0] in ("Game", "---"):
+                continue
+            report = next((r for r in REPORTS if r in cells[3].lower()), "")
+            out[cells[0]] = {"match": cells[2], "report": report, "notes": cells[4]}
+    return out
+
+
+def showcase(sid, titles, games):
+    """The system's chosen games with a picture, as a strip to scroll."""
+    by = {g["title"]: g for g in games if g.get("image")}
+    items = [by[t] for t in titles if t in by]
+    if not items:
+        return ""
+    e = html.escape
+    cards = "".join(f'<figure><img src="../img/{e(sid)}/{e(g["image"])}.webp" alt=""><figcaption>{e(g["title"])}'
+                    + (f' <span class="rep {e(g["report"])}">{e(g["report"])}</span>' if g.get("report") else "")
+                    + '</figcaption></figure>' for g in items)
+    return ('<div class="show"><button class="prev" aria-label="Previous">‹</button>'
+            f'<div class="strip" tabindex="0">{cards}</div><button class="next" aria-label="Next">›</button></div>')
+
+
 def build(out_dir, data_dir=None, images_dir=None, release=None, fetch=True):
     data_dir = data_dir or os.path.join(images_dir or "", "data")  # the lists ship in site-images.zip
     if release is None and fetch:
@@ -78,6 +111,9 @@ def build(out_dir, data_dir=None, images_dir=None, release=None, fetch=True):
         p = os.path.join(data_dir, sid + ".json")
         data = load(p) if os.path.exists(p) else None
         games = data["games"] if data else []
+        reports = compat(sid)
+        for g in games:
+            g.update(reports.get(g["title"], {}))
         for g in games:  # keep a picture only if the thumbnails have it
             g.setdefault("image", None)
             if g.get("image") and not (images_dir and os.path.exists(os.path.join(images_dir, sid, g["image"] + ".webp"))):
@@ -101,9 +137,11 @@ def build(out_dir, data_dir=None, images_dir=None, release=None, fetch=True):
                      f'<div class="cpu">{e(s["cpu"])}</div>{bar}<div class="num">{num}</div></div></a>')
 
         if games:
-            body = (f'<div class="tools"><div class="search"><input id="q" placeholder="Search {len(games)} {e(s["name"])} games…" aria-label="Search"></div>'
+            rep_chips = "".join(f'<button class="chip" data-f="r:{r}">{r.capitalize()}</button>' for r in REPORTS
+                                if any(g.get("report") == r for g in games))
+            body = (showcase(sid, s.get("showcase", []), games) + f'<div class="tools"><div class="search"><input id="q" placeholder="Search {len(games)} {e(s["name"])} games…" aria-label="Search"></div>'
                     '<button class="chip on" data-f="all">All</button><button class="chip" data-f="ok">Boots</button>'
-                    '<button class="chip" data-f="partial">Partial</button><button class="chip" data-f="no">Not yet</button>'
+                    '<button class="chip" data-f="partial">Partial</button><button class="chip" data-f="no">Not yet</button>' + rep_chips +
                     '<div class="view"><button id="v-grid" class="on" aria-label="Grid">▦</button><button id="v-list" aria-label="List">☰</button></div></div>'
                     '<div class="az" id="az"></div><div id="out"></div>')
         else:

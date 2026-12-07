@@ -5,6 +5,22 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-07 · Compatibility list from SameBoy's method
+
+- **What**: `docs/compatibility.md` lists every title with its automatic
+  result, its match with SameBoy, and empty Status and Notes columns for
+  players' reports. `tools/release/site_data.py` now runs each Game Boy game
+  as SameBoy's automation does: 2,390 frames (40 s) left alone, then
+  7,170 frames (120 s) of Start and A taps if the screen was blank.
+- **How**: `python tools/release/site_data.py gb <the 3,564 dumps in scratch/>
+  --match <sweep>/sweep.csv --reference "SameBoy ea667ad"`; the site built
+  locally with `site_build.py` and looked at.
+- **Result**: 2,614 titles (3,544 versions): 2,418 boot, 162 partial
+  (a blank screen), 34 not yet; 251 versions not yet. The match column is
+  each title's first version with a sweep row, at frame 600.
+- Not checked: whether the partial titles show a picture later than
+  120 s; the games themselves, played.
+
 ## 2026-12-07 · Test-suite totals in docs/tests.md
 
 - **What**: `docs/tests.md` lists each suite's latest total, version and

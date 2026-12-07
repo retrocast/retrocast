@@ -1,6 +1,6 @@
 """The site's game data, from boot runs (local only: it needs the games).
 
-python tools/release/site_data.py SYSTEM FOLDER... [--frames N] [--images DIR] [--upload]
+python tools/release/site_data.py SYSTEM FOLDER... [--frames N] [--images DIR] [--upload] [--match SWEEP.csv --reference NAME]
 
 Runs every game of FOLDER in SYSTEM's headless program, sorts it into boots /
 partial / not yet, writes DIR/data/SYSTEM.json and a 256-wide
@@ -13,6 +13,7 @@ import argparse, concurrent.futures, datetime, hashlib, json, os, re, shutil, su
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 BUILD = os.environ.get("RETROCAST_BUILD", os.path.join(ROOT, "build"))
 EXE = ".exe" if os.name == "nt" else ""
+SYSTEMS_JSON = os.path.join(ROOT, "site", "systems.json")  # the display names
 SEVENZIP = shutil.which("7z") or r"C:\Program Files\7-Zip\7z.exe"
 # program, the game files it takes, frames to the title screen, whether it is played (play_args)
 SYSTEMS = {
@@ -28,6 +29,9 @@ SYSTEMS = {
     "atari7800": ("atari7800_headless", (".a78", ".bin"), 900, True),
     "atari5200": ("atari5200_headless", (".a52", ".bin", ".car"), 900, True),
 }
+# SameBoy's automation (sameboy.github.io/automation): 40 seconds left alone, then
+# 120 seconds of Start and A taps; the first that shows a picture counts.
+PLANS = {"gb": [(2390, []), (7170, ["--play"])]}
 STOPPED = re.compile(r"\bhalted\b|jammed=1|result: (halted|locked)")
 RANK = {"ok": 0, "partial": 1, "no": 2}
 NOT_GAMES = re.compile(r"\[BIOS\]|\(Pirate\)|\(Test Program\)|\(Program\)")  # BIOSes, pirate copies, test carts
@@ -171,7 +175,8 @@ def run_one(system, path, frames, tmp):
         if not rom:
             return "no", None, ""
     ppm = os.path.join(work, "f.ppm")
-    for n, inputs in [(n, i) for i in (input_variants(system) if play else [[]]) for n in attempts(frames)]:
+    plan = PLANS.get(system) or [(n, i) for i in (input_variants(system) if play else [[]]) for n in attempts(frames)]
+    for n, inputs in plan:
         if os.path.exists(ppm):
             os.remove(ppm)
         cmd = command(system, rom, n, ppm) + inputs
@@ -311,7 +316,53 @@ def neogeo_site(folders, frames, images):
         return list(pool.map(entry, groups.items()))
 
 
-def make(system, folders, frames=None, images=None):
+AUTO = {"ok": "✅ boots", "partial": "🟡 partial", "no": "❌ not yet"}
+
+
+def match_of(csv_path):
+    """{version: share} from a reference sweep's sweep.csv (gb_sameboy_sweep.py), its last frame."""
+    import csv
+    out = {}
+    with open(csv_path, encoding="utf-8") as f:
+        for r in csv.DictReader(f):
+            if r["pixels_mapped"]:
+                out[os.path.splitext(r["game"])[0]] = float(r["pixels_mapped"])  # later frames overwrite earlier
+    return out
+
+
+def write_compat(system, entries, match=None, reference=""):
+    """systems/SYSTEM/docs/compatibility.md: the automatic columns from this run,
+    Status and Notes kept from the file as people reported them."""
+    path = os.path.join(ROOT, "systems", system, "docs", "compatibility.md")
+    kept = {}
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                cells = [c.strip() for c in line.strip().strip("|").split(" | ")]
+                if len(cells) == 5 and cells[0] not in ("Game", "---"):
+                    kept[cells[0]] = cells[3:]
+    cell = lambda t: t.replace("|", "\\|")
+    plan = PLANS.get(system)
+    how = (f"{plan[0][0]} frames left alone, then {plan[1][0]} with Start and A taps (SameBoy's method)" if plan
+           else f"up to {SYSTEMS[system][2]} frames and longer while the screen stays blank")
+    name = next((x["name"] for x in json.load(open(SYSTEMS_JSON, encoding="utf-8"))
+                 if x["id"] == system), system)
+    lines = [f"# {name} compatibility", "",
+             f"Made {datetime.date.today().isoformat()} by `tools/release/site_data.py`: each game runs {how}.",
+             "**Automatic**: boots (a picture, the CPU running), partial (runs, blank screen), not yet (fails to load or halts).",
+             ("**Match**: the share of the last frame that agrees with " + reference + "." if match else "**Match**: no reference sweep yet."),
+             "**Status** and **Notes**: from players' reports (the game report issue form); empty until someone reports.", "",
+             "| Game | Automatic | Match | Status | Notes |", "|---|---|---|---|---|"]
+    for e in sorted(entries, key=lambda e: e["title"].lower()):
+        m = next((match[v] for v in e["versions"] if match and v in match), None)
+        st, notes = kept.get(cell(e["title"]), ["", ""])
+        lines.append(f"| {cell(e['title'])} | {AUTO[e['status']]} | {'' if m is None else f'{100 * m:.1f}%'} | {st} | {notes} |")
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write("\n".join(lines) + "\n")
+    print("wrote", path)
+
+
+def make(system, folders, frames=None, images=None, match=None, reference=""):
     frames = frames or SYSTEMS[system][2]
     if system in ("cps2", "neogeo"):  # MAME sets: by set name, grouped by parent
         site = cps2_site if system == "cps2" else neogeo_site
@@ -351,6 +402,7 @@ def make(system, folders, frames=None, images=None):
         entries.append({"title": t, "id": vs[0], "status": st, "versions": vs, "image": img,
                         "failing": [v for v in vs if result[v][0] != "ok"]})
     write_data(system, entries, images)
+    write_compat(system, entries, match_of(match) if match else None, reference)
 
 
 def write_data(system, entries, images):
@@ -419,8 +471,10 @@ def main(argv):
     ap.add_argument("--frames", type=int)
     ap.add_argument("--images", default=os.path.join(ROOT, "site-images"))
     ap.add_argument("--upload", action="store_true")
+    ap.add_argument("--match", help="a reference sweep's sweep.csv, for the Match column")
+    ap.add_argument("--reference", default="", help="what --match was checked against, e.g. 'SameBoy ea667ad'")
     a = ap.parse_args(argv)
-    make(a.system, a.folders, a.frames, a.images)
+    make(a.system, a.folders, a.frames, a.images, a.match, a.reference)
     if a.upload:
         upload(a.images)
     return 0

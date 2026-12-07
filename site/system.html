@@ -27,7 +27,9 @@
   </div>
   $body
   <details class="how"><summary>How games are tested</summary>
-  <p>Each game runs on its own in the built-in emulator for a few hundred to a thousand frames, with Start pressed; its last frame is kept as the picture. <b>Boots</b>: it shows a picture and the CPU never stopped. <b>Partial</b>: it runs, but the screen stays blank (it may need a longer intro, a button, or hardware we lack). <b>Not yet</b>: it fails to load, or the CPU halts. This is an automatic start-up test, not a play-through, and it is not the recompiler's cycle-by-cycle check (that one is run on chosen games). A game's versions are its regions, revisions and clones; the failing ones are marked in its list.</p></details>
+  <p>Each game runs on its own in the built-in emulator, with Start pressed (the Game Boy as SameBoy does: 40 seconds left alone, then 120 seconds of Start and A); its last frame is kept as the picture. <b>Boots</b>: it shows a picture and the CPU never stopped. <b>Partial</b>: it runs, but the screen stays blank (it may need a longer intro, a button, or hardware we lack). <b>Not yet</b>: it fails to load, or the CPU halts. This is an automatic start-up test, not a play-through, and it is not the recompiler's cycle-by-cycle check (that one is run on chosen games). A game's versions are its regions, revisions and clones; the failing ones are marked in its list.</p>
+  <p><b>Match</b>: where a reference emulator was run on the same games, the share of the picture that agrees with it. <b>Perfect, playable, issues, broken</b>: what players reported after playing; the list shows them once they are checked.</p>
+  <p><a class="vers" href="https://github.com/retrocast/retrocast/issues/new?template=game-report.yml">Report how a game plays ↗</a></p></details>
 </section>
 
 $footer

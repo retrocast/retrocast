@@ -94,7 +94,7 @@ let GAMES = [], F = "all", V = "grid";
 const LABEL = {ok: "● BOOTS", partial: "● PARTIAL", no: "● NOT YET"}, CLS = {ok: "ok", partial: "part", no: "no"};
 function render() {
   const q = $("#q").value.toLowerCase().trim();
-  const list = GAMES.filter(g => (F == "all" || g.status == F) &&
+  const list = GAMES.filter(g => (F == "all" || g.status == F || F == "r:" + g.report) &&
     (!q || g.title.toLowerCase().includes(q) || g.versions.some(v => v.toLowerCase().includes(q))));
   const by = {};
   list.forEach(g => { const c = (g.title.normalize("NFD")[0] || "#"), L = /[a-z]/i.test(c) ? c.toUpperCase() : "0-9"; (by[L] = by[L] || []).push(g); });
@@ -104,7 +104,10 @@ function render() {
     const pic = g.image ? `<img src="../img/${esc(S.id)}/${esc(g.image)}.webp" loading="lazy" alt="">` : `<div class="nopic">no picture yet</div>`;
     const more = g.versions.length > 1 ? `<button class="vers" aria-expanded="false">+${g.versions.length - 1} versions</button>` : "";
     return `<div class="game" style="animation-delay:${Math.min(d++, 40) * 35}ms"><div class="pic">${pic}<span class="status ${CLS[g.status]}">${LABEL[g.status]}</span></div>` +
-      `<div class="body"><div><h4>${esc(g.title)}</h4><div class="meta"><span>${esc(g.id)}</span></div>` +
+      `<div class="body"><div><h4>${esc(g.title)}</h4><div class="meta"><span>${esc(g.id)}</span>` +
+      (g.match ? `<span title="share of the picture that agrees with the reference emulator">match ${esc(g.match)}</span>` : "") +
+      (g.report ? `<span class="rep ${esc(g.report)}">${esc(g.report)}</span>` : "") + `</div>` +
+      (g.notes ? `<div class="notes">${esc(g.notes)}</div>` : "") +
       `<div class="vlist">${g.versions.map(v => esc(v) + ((g.failing || []).includes(v) ? ' <span class="arch">· not yet</span>' : "")).join("<br>")}</div></div><div class="meta">${more}</div></div></div>`;
   }).join("") + `</div>`).join("") || (q ? `<p class="sub">No game matches “${esc(q)}”.</p>` : `<p class="sub">No games in this group.</p>`);
 }
@@ -119,3 +122,10 @@ if (S.id && S.games) {
   $("#az").addEventListener("click", e => { const l = e.target.dataset.l; if (l) document.getElementById("L-" + l).scrollIntoView({behavior: "smooth", block: "center"}); });
   $("#out").addEventListener("click", e => { if (e.target.classList.contains("vers")) { const on = e.target.closest(".game").querySelector(".vlist").classList.toggle("on"); e.target.setAttribute("aria-expanded", on); } });
 }
+
+/* a system's page: the showcase strip scrolls a picture at a time */
+document.querySelectorAll(".show").forEach(sh => {
+  const strip = sh.querySelector(".strip"), step = d => strip.scrollBy({left: d * strip.clientWidth * .8, behavior: "smooth"});
+  sh.querySelector(".prev").addEventListener("click", () => step(-1));
+  sh.querySelector(".next").addEventListener("click", () => step(1));
+});

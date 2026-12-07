@@ -97,5 +97,30 @@ class Group(unittest.TestCase):
         self.assertTrue(u["sf2m3"].startswith("Street Fighter II'"))
 
 
+class Compatibility(unittest.TestCase):
+    def test_rerun_keeps_reports_and_the_site_reads_them(self):
+        import site_build
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, "systems", "gb", "docs"))
+            root, site = site_data.ROOT, site_build.SITE
+            site_data.ROOT, site_build.SITE = d, os.path.join(d, "site")
+            try:
+                games = [{"title": "Tetris", "status": "ok", "versions": ["Tetris (World)"]},
+                         {"title": "A | B", "status": "partial", "versions": ["A | B (Japan)"]}]
+                site_data.write_compat("gb", games, {"Tetris (World)": 0.9991}, "SameBoy ea667ad")
+                path = os.path.join(d, "systems", "gb", "docs", "compatibility.md")
+                with open(path, encoding="utf-8") as f:
+                    text = f.read().replace("| ✅ boots | 99.9% |  |  |", "| ✅ boots | 99.9% | 🟢 playable | the ending flickers |")
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write(text)
+                games[0]["status"] = "partial"
+                site_data.write_compat("gb", games, None)  # a rerun: the automatic columns change, the report stays
+                got = site_build.compat("gb")
+            finally:
+                site_data.ROOT, site_build.SITE = root, site
+        self.assertEqual(got["Tetris"], {"match": "", "report": "playable", "notes": "the ending flickers"})
+        self.assertEqual(got["A | B"], {"match": "", "report": "", "notes": ""})
+
+
 if __name__ == "__main__":
     unittest.main()

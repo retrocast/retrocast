@@ -1,0 +1,76 @@
+name: Game report
+description: Tell us how a game plays, so its line in the compatibility list can say so.
+title: "[Game report] <system>: <game>"
+labels: ["game report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you! A maintainer checks each report before it reaches the list on the site.
+        Please don't attach or link game files.
+  - type: dropdown
+    id: system
+    attributes:
+      label: System
+      options:
+        - NES / Famicom
+        - Game Boy / Color
+        - Genesis / Mega Drive
+        - Master System / Game Gear
+        - Atari 2600
+        - Capcom Play System I
+        - Capcom Play System II
+        - Neo Geo MVS / AES
+        - PC Engine / TurboGrafx-16
+        - Atari 7800
+        - Atari 5200
+    validations:
+      required: true
+  - type: input
+    id: game
+    attributes:
+      label: Game
+      description: The title as the site lists it.
+      placeholder: Tetris
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version of the game
+      description: The dump's full name, with its region and revision.
+      placeholder: Tetris (World) (Rev 1)
+    validations:
+      required: true
+  - type: input
+    id: build
+    attributes:
+      label: retrocast build
+      description: The release you downloaded (its file name), or the commit you built.
+      placeholder: retrocast-...-windows-x64.zip
+    validations:
+      required: true
+  - type: dropdown
+    id: status
+    attributes:
+      label: How it plays
+      options:
+        - perfect (no difference from the real console that you noticed)
+        - playable (can be finished; small glitches)
+        - issues (playable in parts; something gets in the way)
+        - broken (doesn't start, or can't be played)
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: What you saw
+      description: How far you played, what was wrong, and how to see it again. A screenshot helps.
+    validations:
+      required: true
+  - type: checkboxes
+    id: recompiled
+    attributes:
+      label: How you ran it
+      options:
+        - label: I played the recompiled version (not the emulator)

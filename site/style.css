@@ -133,3 +133,17 @@ footer p{margin:4px 0}
 button.chip,button.vers{font:inherit;font-size:13px}button.vers{background:none;border:0;padding:0;font-size:12px;font-weight:600}
 .chip:focus-visible,.vers:focus-visible,.view button:focus-visible,.az a:focus-visible{outline:2px solid var(--accent2);outline-offset:2px}
 .how{margin-top:28px;color:var(--dim);font-size:14px}.how summary{cursor:pointer;font-weight:700;color:var(--text)}.how p{max-width:820px}
+/* a system's showcase: chosen games, a strip that scrolls a picture at a time */
+.show{position:relative;margin:0 0 22px}
+.show .strip{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding:2px}
+.show .strip::-webkit-scrollbar{display:none}
+.show figure{flex:0 0 min(360px,80%);margin:0;scroll-snap-align:start;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.show img{display:block;width:100%;aspect-ratio:10/9;object-fit:cover;image-rendering:pixelated;background:#000}
+.show figcaption{padding:10px 12px;font-weight:600;font-size:14px;display:flex;justify-content:space-between;gap:8px}
+.show button{position:absolute;top:40%;z-index:1;width:40px;height:40px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:22px;cursor:pointer;box-shadow:var(--shadow)}
+.show .prev{left:-8px}.show .next{right:-8px}
+/* players' reports */
+.rep{font-size:11px;font-weight:800;padding:2px 8px;border-radius:99px;border:1px solid currentColor;text-transform:capitalize;white-space:nowrap}
+.rep.perfect{color:var(--ok)}.rep.playable{color:var(--accent2)}.rep.issues{color:var(--warn)}.rep.broken{color:var(--bad)}
+.game .meta{flex-wrap:wrap;gap:4px 10px}
+.game .notes{color:var(--dim);font-size:12px;margin-top:4px}
