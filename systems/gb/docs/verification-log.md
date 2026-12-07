@@ -27,7 +27,7 @@ Checks of shared parts: [docs/verification-log.md](../../../docs/verification-lo
   ea667ad), main before the DMG LCDC change (6d99f26) and this branch:
   all 6,866 compared frames show the same picture; the same 131 run
   errors on both; RAM differs in one more byte only in Darkman at frame
-  600. So this change and the previous entry's change no visible game
+  600. Neither this change nor the previous entry's changes a sampled game
   frame.
 - Not checked: frames between the two sampled ones.
 
