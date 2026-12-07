@@ -135,11 +135,15 @@ static void tick_with_ppu_write(Gb *g, int lcdc_write, int scx_write, int wx_wri
          * m3_lcdc_*); the write itself lands as usual. */
         uint8_t old_lcdc = g->lcdc, v = (uint8_t)lcdc_write;
         ppu_tick(g, 1, old_lcdc & 4, ppu_scx, 0);
-        g->lcdc = (uint8_t)((old_lcdc & ~0x7C) | (v & 0x7C));
+        /* Turning the window off reaches it with bits 2-6, turning it on a
+         * dot later with bits 0-1 (Mealybug m3_lcdc_win_en_change_multiple_wx;
+         * shortcut: 19 pixels of DocBoy's late-window glitches still differ,
+         * model them if a game shows the window a pixel off). */
+        g->lcdc = (uint8_t)((old_lcdc & ~0x7C) | (v & 0x5C) | (old_lcdc & v & 0x20));
         g->lcdc_x0 = 0x100 | v;  /* the first pixel sees bits 0-1 a dot sooner (DocBoy, MIT) */
         ppu_tick(g, 1, g->lcdc & 4, ppu_scx, 0);
         g->lcdc_x0 = 0;
-        g->lcdc = (uint8_t)((g->lcdc & ~0x03) | (v & 0x03));
+        g->lcdc = (uint8_t)((g->lcdc & ~0x23) | (v & 0x23));
         ppu_tick(g, 2, g->lcdc & 4, ppu_scx, 0);
         g->lcdc = old_lcdc;
     } else if (!g->cgb && wx_write >= 0 && dots == 4 && g->mode == 3 && !dma_conflict(g, 0xFF4B)) {

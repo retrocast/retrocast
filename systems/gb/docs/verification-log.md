@@ -5,6 +5,28 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-07 · DMG LCDC object and window enable in mode 3
+
+- **What**: on the DMG, a mode-3 LCDC write that turns objects off now
+  reaches the object matcher a dot before the pixel output, so a sprite
+  whose fetch would start on that dot is not fetched. Turning the window
+  off still lands three dots before the write's cycle ends; turning it on
+  lands a dot later, with bits 0-1.
+- **How found**: in `m3_lcdc_obj_en_change_variant` only the sprites at
+  X=16 and 17 were wrong, with the palette bar 3 pixels early: our fetch
+  started on the write's dot and was then aborted. For the window, the
+  clear and set dots were each tried at the three staging points; one
+  combination was clearly best.
+- **Result**: GBEmulatorShootout 254 → 255 of 261
+  (`m3_lcdc_obj_en_change_variant` passes); `m3_lcdc_win_en_change_multiple_wx`
+  167 → 19 differing pixels, still failing. Every other Mealybug DMG
+  test still matches. Gambatte dmg08 1,335 → 1,340, none lost
+  (`sprite_late_disable_spx1A`/`1B`, `sprite_late_late_disable_spx18`,
+  window `late_reenable` and `late_reenable_wx0f`); cgb04c 2,160
+  unchanged. The floor is raised. `tests/gb` passes.
+- Not checked: the game sweep. The window test's last 19 pixels are WX
+  matches on the toggle dot (DocBoy's late-window glitch), not modelled.
+
 ## 2026-12-07 · Color VBlank flag a dot into line 144
 
 - **What**: the Color sets IF's VBlank bit at dot 1 of line 144, not at
