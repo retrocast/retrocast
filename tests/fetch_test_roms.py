@@ -20,6 +20,9 @@ FILES = {
     "nestest.log": ("442c4dd5539c7e88b3fd73c7b732a7eadbd22b47c2cd9e58397ef147f64f6f8f", [
         "https://www.qmtpro.com/~nes/misc/nestest.log",
         "https://raw.githubusercontent.com/christopherpow/nes-test-roms/master/other/nestest.log"]),
+    # AccuracyCoin (github.com/100thCoin/AccuracyCoin), 147 tests on one NROM cart
+    "AccuracyCoin.nes": ("76081aeafa8e0df857eb7cace90a826cb562282aabed3b42123d5b8bd9a9d622", [
+        "https://raw.githubusercontent.com/100thCoin/AccuracyCoin/a4807f1cd4d0ef47e86a599b9acc04e5d09ab1b7/AccuracyCoin.nes"]),
 }
 TEXT = {"nestest.log"}  # stored with LF endings
 

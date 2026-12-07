@@ -11,7 +11,8 @@
  *           = DE B0 61, $6000 = $80 running, $81 reset wanted, <$80 result,
  *           text at $6004; see nesdev "Emulator tests"). Exit code = result.
  * --peek    after N frames print the byte at ADDR (hex), e.g. $F8 for the
- *           2005 blargg tests, which store their result code there.
+ *           2005 blargg tests, which store their result code there;
+ *           ADDR:N prints N bytes from ADDR (AccuracyCoin's results at $400).
  * --ppm     write the last frame as a PPM image.
  * --hash    print an FNV-1a hash of the last frame and the CPU cycle count
  *           (regression tests).
@@ -245,7 +246,7 @@ int main(int argc, char **argv) {
         fprintf(stderr, "usage: nes_headless ROM [--frames N] [--blargg] [--peek ADDR] [--ppm FILE] [--hash] ...\n");
         return 2;
     }
-    long frames = -1, peek = -1, play_seed = -1;
+    long frames = -1, peek = -1, npeek = 1, play_seed = -1;
     int blargg = 0, hash = 0, npress = 0, interp = 0, diff = 0, misses = 0, timing = 0, audio_hash = 0, coverage = 0, text = 0;
     int region = -1;  /* --region: REGION_*, or -1 = the header's */
     const char *wav = NULL;
@@ -256,7 +257,7 @@ int main(int argc, char **argv) {
     int disk_side[16], ndisk = 0;
     for (int i = rom_path ? 2 : 1; i < argc; i++) {
         if (!strcmp(argv[i], "--frames") && i + 1 < argc) frames = atol(argv[++i]);
-        else if (!strcmp(argv[i], "--peek") && i + 1 < argc) peek = strtol(argv[++i], NULL, 16);
+        else if (!strcmp(argv[i], "--peek") && i + 1 < argc && sscanf(argv[++i], "%lx:%ld", &peek, &npeek) >= 1) {}
         else if (!strcmp(argv[i], "--ppm") && i + 1 < argc) ppm = argv[++i];
         else if (!strcmp(argv[i], "--blargg")) blargg = 1;
         else if (!strcmp(argv[i], "--hash")) hash = 1;
@@ -396,7 +397,7 @@ int main(int argc, char **argv) {
         }
     }
     if (blargg && !blargg_ready(&nes)) { printf("TIMEOUT: no $6000 signature\n"); result = 255; }
-    if (peek >= 0) printf("PEEK $%04lX = %02X\n", peek, nes_peek(&nes, (uint16_t)peek));
+    for (long a = peek; peek >= 0 && a < peek + npeek; a++) printf("PEEK $%04lX = %02X\n", a, nes_peek(&nes, (uint16_t)a));
     if (hash) {
         uint32_t h = 2166136261u;
         for (int i = 0; i < 256 * 240; i++) h = (h ^ nes.ppu.fb[i]) * 16777619u;

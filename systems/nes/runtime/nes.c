@@ -118,12 +118,24 @@ static void after_ppu_access(Nes *n) {
     if (n->ppu.nmi_cancel) { n->cpu.nmi = 0; n->ppu.nmi_cancel = 0; }
 }
 
+/* The controller OUT pin follows $4016 only at the start of a put (odd APU)
+ * cycle: a write on a get cycle lands one cycle later, on a put cycle two
+ * (AccuracyCoin "Controller Strobing"; MesenCE NesControlManager). */
+enum { OUT_PARITY = 0 };  /* get-cycle parity of n->cpu.cycles, chosen by the test */
+static void out_update(Nes *n) {
+    if (!n->out_pending || n->cpu.cycles < n->out_at) return;
+    n->out_pending = 0;
+    n->strobe = n->out_value & 1;
+    if (n->strobe) { n->pad_shift[0] = n->pad[0]; n->pad_shift[1] = n->pad[1]; }
+}
+
 static uint8_t read_no_tick(Nes *n, uint16_t a) {
     if (a < 0x2000) return n->ram[a & 0x7FF];
     if (a < 0x4000) return ppu_reg_read(&n->ppu, a);
     if (a == 0x4016 || a == 0x4017) {
         int i = a & 1;
         uint8_t bit;
+        out_update(n);
         if (n->strobe) bit = n->pad[i] & 1;
         else { bit = n->pad_shift[i] & 1; n->pad_shift[i] = (uint8_t)(n->pad_shift[i] >> 1 | 0x80); }
         return (uint8_t)((n->cpu.open_bus & 0xE0) | bit);
@@ -156,10 +168,11 @@ static void map_memory(Nes *n);
 static uint8_t read_cycle(Nes *n, uint16_t a) {
     if (!is_ppu(a) && !cart_read_syncs(&n->cart, a)) {
         add_clocks(n, n->clk_cpu);
-        n->cpu.open_bus = read_no_tick(n, a);
+        uint8_t v = read_no_tick(n, a);
+        if (a != 0x4015) n->cpu.open_bus = v;  /* $4015 is inside the CPU: the data bus keeps its value (AccuracyCoin open bus 7) */
         sync_apu(n);
         plan_next_event(n);
-        return n->cpu.open_bus;
+        return v;
     }
     n->cpu.bus_pending += 2 * n->clk_dot;  /* 2 dots before the access */
     catch_up(n);
@@ -241,8 +254,10 @@ void cpu_write(Cpu *c, uint16_t a, uint8_t v) {
         add_clocks(n, n->clk_cpu);
         if (a < 0x2000) n->ram[a & 0x7FF] = v;
         else if (a == 0x4016) {
-            n->strobe = v & 1;
-            if (n->strobe) { n->pad_shift[0] = n->pad[0]; n->pad_shift[1] = n->pad[1]; }
+            out_update(n);
+            n->out_pending = 1;
+            n->out_value = v;
+            n->out_at = n->cpu.cycles + ((n->cpu.cycles & 1) == OUT_PARITY ? 1 : 2);
         }
         else if (n->cart.mapper == 20 && a >= 0x4040 && a < 0x4100) {  /* FDS sound: in the APU */
             if (n->cart.fds_io & 2) {
@@ -465,13 +480,13 @@ void nes_step(Nes *n) {
  * shortcut: the struct is stored raw, so a state only loads in builds with
  * the same layout (checked by size and version); write fields one by one
  * when states must survive program updates. */
-enum { STATE_VERSION = 17 };  /* 2: submapper, VRC2/VRC4 fields; 3: MMC5, Namco 163, 64 KB PRG RAM;
+enum { STATE_VERSION = 18 };  /* 2: submapper, VRC2/VRC4 fields; 3: MMC5, Namco 163, 64 KB PRG RAM;
                                 4: MMC2/MMC4, SS88006, FME-7; 5: Bandai FCG EEPROMs; 6: TxSROM;
                                 7: emphasis in the frame buffer; 8: TC0690 IRQ delay;
                                 9: Namco 163 sound; 10: MMC5 sound; 11: Sunsoft 5B;
                                 12: VRC6 sound; 13: VRC7;
                                 14: regions (master clocks); 15: FDS; 16: more boards (cart.c);
-                                17: MMC5 split */
+                                17: MMC5 split; 18: controller OUT, frame IRQ clear and DMC start delays */
 
 typedef struct {
     char magic[4];  /* "NESS" */

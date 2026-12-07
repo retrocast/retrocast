@@ -19,6 +19,8 @@ typedef struct Nes {
     uint8_t ram[0x800];
     uint8_t pad[2];       /* buttons held, set by the frontend */
     uint8_t pad_shift[2], strobe;
+    uint8_t out_pending, out_value;  /* $4016 written: OUT latches it at the next put cycle */
+    uint64_t out_at;                 /* the CPU cycle it takes effect */
     uint8_t nmi_prev;
     uint8_t oam_dma_pending, oam_dma_page;  /* $4014 written: DMA at the next read */
     int32_t clk_cpu, clk_dot, clk_rem;  /* master clocks per CPU cycle and per PPU dot
