@@ -5,7 +5,40 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
-## 2026-12-04 � Every game against Mesen2; NES 2.0 exponent sizes
+## 2026-12-08 · AccuracyCoin 105 → 123 of 147, against MesenCE
+- **How**: `tests/nes/test_accuracycoin.py` runs AccuracyCoin (commit
+  a4807f1, 147 tests) in `nes_headless`, Start held at frame 60, and reads
+  the results at $0400-$04FF at frame 8000 (`--peek 400:256`; low bits 01
+  pass, 10 fail with the error number above). MesenCE 2.2.1 (the continuation
+  of the archived Mesen2) run the same way through a Lua script scores
+  141; Mesen2 2.1.1 scores 128. The ROM's own results screen gives the same
+  totals.
+- **Fixed** (each after MesenCE's code, `docs/sources.md`):
+  - $4015 reads leave the data bus alone (open bus 7).
+  - SHA, SHS, SHX, SHY: a DMA that halts the CPU on the dummy read drops
+    the AND from the stored value (5 tests; `cpu/6502/c6502.c`).
+  - OAMADDR held at 0 on dots 257-320 of rendered lines: a nonzero OAMADDR
+    left by the previous test sent the OAM DMA to the wrong slots, so sprite
+    zero never hit (sprite 0 hit, sprite overflow, misaligned OAM DMA and others).
+  - Palette reads in greyscale mode come back ANDed with $30.
+  - $4016 writes reach the controllers at the next put cycle.
+  - The frame IRQ flag clears a cycle after the $4015 read (the IRQ line at
+    once), and is set for 2 cycles even when inhibited.
+  - The DMC's first fetch after a $4015 start waits 2 or 3 cycles, and a
+    timer tick in that wait doesn't fetch (DMC, DMA + $2002 read, DMA landing
+    on a write).
+  - `sprdma_and_dmc_dma` and `_512` now pass, their tables identical to
+    MesenCE's: off the pending list.
+- **Games**: every `.nes` (4,026) hashed at frames 120 and 600 on main and
+  on this branch; 26 pictures changed. Against MesenCE, 25 are closer (most
+  to 100%, mostly unlicensed games and Cosmic Wars); Ganbare Goemon!
+  Karakuri Douchuu at frame 600 drops from 100% to 99.84% (77 RAM bytes,
+  an item missing): its attract demo runs a cycle later after the DMC start
+  delay, which AccuracyCoin needs.
+- **Open**: 24 tests, in `PENDING` of the test; 6 fail in MesenCE too.
+  Save state version 18.
+
+## 2026-12-04 · Every game against Mesen2; NES 2.0 exponent sizes
 - **How**: `tools/reference/nes_mesen_sweep.py` runs each `.nes` from power-on
   with no input in Mesen2 2.1.1 (test-runner mode, RAM zero at power-on) and in
   `nes_headless`, and compares frames 120 and 600: CPU RAM byte for byte (each

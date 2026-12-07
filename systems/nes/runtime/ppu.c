@@ -233,6 +233,7 @@ static void extra_sprites(Ppu *p, int h) {
 }
 
 static void sprite_fetch_dot(Ppu *p) {
+    p->oamaddr = 0;  /* held at 0 through the sprite fetches (nesdev "PPU registers", OAMADDR) */
     int i = (p->dot - 257) >> 3, phase = (p->dot - 257) & 7;
     if (phase == 0 || phase == 2) {  /* garbage nametable / attribute fetch */
         mem_read(p, 0x2000 | (p->v & 0x0FFF));
@@ -577,7 +578,7 @@ uint8_t ppu_reg_read(Ppu *p, uint16_t reg) {
             latch_drive(p, p->read_buf, 0xFF);
             p->read_buf = mem_read(p, a);
         } else {  /* palette reads are not buffered; buffer gets the nametable below */
-            latch_drive(p, mem_read(p, a), 0x3F);  /* top 2 bits stay open bus */
+            latch_drive(p, mem_read(p, a) & ((p->mask & 0x01) ? 0x30 : 0x3F), 0x3F);  /* top 2 bits stay open bus; greyscale reads too */
             p->read_buf = mem_read(p, a - 0x1000);
         }
         p->v = (p->v + ((p->ctrl & 0x04) ? 32 : 1)) & 0x7FFF;

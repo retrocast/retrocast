@@ -10,7 +10,7 @@ In order of importance: the first item is the next one to do.
 | 2 | Kaijuu Monogatari: the title logo is garbled with RAM identical to Mesen2's; the game switches CHR banks mid-frame from the Namco 163 IRQ | the one licensed picture bug found with RAM matching |
 | 3 | NMI a few cycles off Mesen2: stack bytes $1E0-$1FF differ in about half the games (1-16 bytes) | timing; pictures agree |
 | 4 | Tecmo Super Bowl black at frame 600 (148 RAM bytes off); Family BASIC grey; Bionic Commando in Capcom Classics Mini Mix jams (header says mapper 0, 256 KB); Ganbare Goemon Gaiden (Virtual Console, mapper 25) jams at frame 7 | the other licensed games far from Mesen2 |
-| 5 | Test ROMs still open: `sprdma_and_dmc_dma`, `double_2007_read`, `mmc3_test_2` #6 (MMC3 rev A) | known timing differences, 1-2 clocks |
+| 5 | Test ROMs still open: AccuracyCoin's 24 pending tests (OAM, DMA and PPU corner cases; 6 fail in MesenCE too), `double_2007_read`, `mmc3_test_2` #6 (MMC3 rev A); Ganbare Goemon! Karakuri Douchuu a cycle off MesenCE | known timing differences, 1-2 clocks |
 | 6 | The Datach barcode reader | Datach games run, but cards can't be scanned |
 | 7 | FDS: Jingorou stays black, Graphic Editor Hokusai jams | unlicensed disks |
 | 8 | Marked shortcuts: PAL CPU/PPU phase and OAM refresh, MMC5 PCM read mode, the 5B's compression, VRC6 banking modes other than 0, Namco 163 CHR banks $E0+ from nametable RAM | approximations, noted in the code |

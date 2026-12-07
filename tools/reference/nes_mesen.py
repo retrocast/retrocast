@@ -1,9 +1,10 @@
-"""One NES game in Mesen2 and in ours, from power-on with no input, compared
+"""One NES game in MesenCE and in ours, from power-on with no input, compared
 at given frames: CPU RAM byte for byte and the picture.
 
     python tools/reference/nes_mesen.py GAME.nes OUT --frames 120,600 --headless PATH [--mesen DIR]
 
-Mesen2 (https://github.com/SourMesen/Mesen2; default DIR .tools/mesen) runs
+MesenCE (https://github.com/nesdev-org/MesenCE, 2.2.1, the continuation of the
+archived Mesen2; default DIR .tools/mesence) runs
 in its test-runner mode, without a window. A settings.json beside Mesen.exe
 makes it portable (no setup window, nothing in the user's Documents); the
 harness writes one if there is none, with script file access on (the Lua
@@ -49,7 +50,7 @@ def main():
     ap.add_argument("out")
     ap.add_argument("--frames", default="120,600")
     ap.add_argument("--headless", required=True)
-    ap.add_argument("--mesen", default=os.path.join(HERE, "..", "..", ".tools", "mesen"))
+    ap.add_argument("--mesen", default=os.path.join(HERE, "..", "..", ".tools", "mesence"))
     a = ap.parse_args()
     import numpy as np
     from PIL import Image

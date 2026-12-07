@@ -29,7 +29,7 @@ static float S5B_LEVEL[32];                /* Sunsoft 5B: 5-bit level -> amplitu
 static uint16_t LOGSIN[256], EXP[256];     /* VRC7: quarter sine as -log2 * 256; 2^x fraction * 1024 */
 /* $4017 writes take effect on even APU clocks: one cycle later when written
  * on the other parity (blargg 2005 "Clock Jitter"; parity chosen by test). */
-enum { FC_JITTER_PARITY = 1 };
+enum { FC_JITTER_PARITY = 1, IRQ_CLEAR_PARITY = 1, DMC_START_PARITY = 1 };
 
 static void quarter_frame(Apu *a);
 static void half_frame(Apu *a);
@@ -71,6 +71,7 @@ void apu_reset(Apu *a, Cart *cart, int power_on) {
         a->n163_gain = 0.1494f * k / 225.0f;
     }
     a->frame_irq = a->dmc_irq = 0;
+    a->frame_irq_clear = 0;
     if (!power_on) {
         /* reset: $4015 cleared, but only pulse/noise length counters are
          * zeroed and unhalted; the triangle's is unaffected (apu_reset
@@ -170,7 +171,9 @@ static void frame_counter(Apu *a) {
         else if (c == s[3] + 1) { quarter_frame(a); half_frame(a); irq = 1; }
         else if (c == s[3] + 2) { irq = 1; a->fc_count = 2; }
     } else if (c == s[4]) { quarter_frame(a); half_frame(a); a->fc_count = 1; }
-    if (irq && !a->fc_inhibit) a->frame_irq = 1;
+    /* the flag is set even when inhibited, cleared again on the last of the
+     * three cycles (AccuracyCoin "Frame Counter IRQ" J-M; MesenCE); the IRQ line needs it uninhibited */
+    if (irq) a->frame_irq = !(a->fc_inhibit && c == s[3] + 2), a->frame_irq_clear = 0;
 }
 
 /* ---- channel timers, one CPU cycle ---- */
@@ -194,7 +197,7 @@ static void dmc_clock(Apu *a) {
             d->silence = 0;
             d->shift = d->buffer;
             d->buffer_full = 0;
-            dmc_request_if_empty(a);
+            if (!d->start_delay) dmc_request_if_empty(a);  /* a $4015 start pending asks itself */
         }
     }
 }
@@ -656,7 +659,7 @@ static void vrc7_clock(Apu *a) {
  * its event, no frame counter step, no output sample, mixer up to date.
  * 0 with expansion sound (its own per-cycle clocks). */
 static int64_t quiet_cycles(const Apu *a, uint64_t target) {
-    if (a->mix_dirty || a->fc_delay || a->has_mmc5 || a->has_5b || a->has_vrc6 || a->has_vrc7 || a->has_fds ||
+    if (a->mix_dirty || a->fc_delay || a->dmc.start_delay || a->has_mmc5 || a->has_5b || a->has_vrc6 || a->has_vrc7 || a->has_fds ||
         (a->cart && a->cart->n163_sound))
         return 0;
     /* e: the first of the next cycles (1 = the next one) with an event */
@@ -697,6 +700,7 @@ void apu_run(Apu *a, uint64_t target) {
             continue;
         }
         a->cycle++;
+        if (a->dmc.start_delay && --a->dmc.start_delay == 0) dmc_request_if_empty(a);
         frame_counter(a);
         timers(a);
         if (a->cart && a->cart->n163_sound && cart_n163_clock(a->cart) && a->n163_gain != 0) a->mix_dirty = 1;
@@ -711,6 +715,7 @@ void apu_run(Apu *a, uint64_t target) {
 
 int64_t apu_cycles_to_event(const Apu *a) {
     if (a->dmc.dma_request) return 0;
+    if (a->dmc.start_delay) return a->dmc.start_delay;
     int64_t best = INT32_MAX;
     if (a->fc_delay) best = a->fc_delay;
     else if (a->fc_mode == 0 && !a->fc_inhibit) {
@@ -730,10 +735,13 @@ int64_t apu_cycles_to_event(const Apu *a) {
 }
 
 uint8_t apu_read_status(Apu *a, uint8_t open_bus) {
+    if (a->frame_irq_clear && a->cycle >= a->frame_irq_clear) a->frame_irq = 0, a->frame_irq_clear = 0;
     uint8_t v = (uint8_t)((open_bus & 0x20) | (a->pulse[0].len ? 1 : 0) | (a->pulse[1].len ? 2 : 0) |
                           (a->tri.len ? 4 : 0) | (a->noise.len ? 8 : 0) | (a->dmc.remaining ? 0x10 : 0) |
                           (a->frame_irq ? 0x40 : 0) | (a->dmc_irq ? 0x80 : 0));
-    a->frame_irq = 0;
+    /* the flag clears at the start of the next APU cycle (AccuracyCoin
+     * "Frame Counter IRQ" 6, 7; MesenCE ApuFrameCounter::GetIrqFlag) */
+    if (a->frame_irq && !a->frame_irq_clear) a->frame_irq_clear = a->cycle + ((a->cycle & 1) == IRQ_CLEAR_PARITY ? 2 : 1);
     return v;
 }
 
@@ -818,13 +826,15 @@ void apu_write(Apu *a, uint16_t addr, uint8_t v) {
         } else if (!a->dmc.remaining) {
             a->dmc.addr = a->dmc.start;
             a->dmc.remaining = a->dmc.length;
-            dmc_request_if_empty(a);
+            /* the fetch is asked for 2 or 3 cycles later, by parity (AccuracyCoin
+             * "Delta Modulation Channel" L-N; MesenCE DeltaModulationChannel::SetEnabled) */
+            a->dmc.start_delay = (a->cycle & 1) == DMC_START_PARITY ? 2 : 3;
         }
         break;
     case 0x4017:
         a->fc_last = v;
         a->fc_inhibit = (v >> 6) & 1;
-        if (a->fc_inhibit) a->frame_irq = 0;
+        if (a->fc_inhibit) a->frame_irq = 0, a->frame_irq_clear = 0;
         a->fc_new = v >> 7;
         if ((a->cycle & 1) == FC_JITTER_PARITY) {
             a->fc_mode = a->fc_new;

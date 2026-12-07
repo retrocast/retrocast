@@ -92,8 +92,9 @@ static const char *const *find(const char *const *t, size_t rows, size_t cols, c
  * un-carried address first when the index crosses a page (reads), or always
  * (writes and read-modify-write). */
 static void ea(Lines *o, const char *mode, int read) {
-    const char *fix = read ? "if ((ea ^ base) & 0xFF00) rd(c, (base & 0xFF00) | (ea & 0xFF));"
-                           : "rd(c, (base & 0xFF00) | (ea & 0xFF));";
+    const char *fix = read > 0 ? "if ((ea ^ base) & 0xFF00) rd(c, (base & 0xFF00) | (ea & 0xFF));"
+                    : read < 0 ? "uint64_t t0 = c->cycles; rd(c, (base & 0xFF00) | (ea & 0xFF));"  /* SH*: see below */
+                               : "rd(c, (base & 0xFF00) | (ea & 0xFF));";
     if (!strcmp(mode, "ZP")) {
         lines_add(o, "uint16_t ea = @F;");
     } else if (!strcmp(mode, "ZPX") || !strcmp(mode, "ZPY")) {
@@ -190,11 +191,14 @@ void body(const Op *op, Lines *o) {
     if ((row = FIND(UNSTABLE, mn))) {
         /* The stored value is ANDed with (base high byte + 1), and on a page
          * cross that value also replaces the address high byte (nesdev "CPU
-         * unofficial opcodes"; verified by SingleStepTests). */
-        ea(o, mode, 0);
+         * unofficial opcodes"; verified by SingleStepTests). A DMA that halts the
+         * CPU on the dummy read drops the AND from the value, not from the address
+         * (AccuracyCoin SH* 7; MesenCE SyaSxaAxa). */
+        ea(o, mode, -1);
         if (!strcmp(mn, "TAS")) lines_add(o, "c->s = c->a & c->x;");
-        lines_add(o, "uint8_t v = %s & (uint8_t)((base >> 8) + 1);", row[1]);
+        lines_add(o, "uint8_t r = %s, v = r & (uint8_t)((base >> 8) + 1);", row[1]);
         lines_add(o, "if ((ea ^ base) & 0xFF00) ea = (ea & 0xFF) | (v << 8);");
+        lines_add(o, "if (c->cycles - t0 > 1) v = r;");
         lines_add(o, "wr(c, ea, v);");
         return;
     }

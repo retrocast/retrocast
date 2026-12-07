@@ -37,6 +37,7 @@ typedef struct {
     uint8_t irq_on, loop, level, buffer, buffer_full, shift, bits, silence;
     uint16_t period, timer, start, length, addr, remaining;
     uint8_t dma_request;  /* buffer empty with bytes left: bus must fetch */
+    uint8_t start_delay;  /* $4015 enabled it: cycles until the first fetch is asked for */
 } Dmc;
 
 /* MMC5 sound (nesdev "MMC5 audio"): two pulses without sweep, envelope and
@@ -134,6 +135,7 @@ typedef struct Apu {
     uint8_t fc_new, fc_last;  /* pending mode; last value written (reset rewrites it) */
     uint64_t last_half_clock; /* cycle of the last length clock (reload rule) */
     uint8_t frame_irq, dmc_irq;
+    uint64_t frame_irq_clear;  /* $4015 read: the flag clears at this APU cycle, the IRQ line at once */
     /* audio out: box-filter resampling to 48 kHz, then the NES output filters */
     float acc;
     int acc_n;
@@ -163,7 +165,7 @@ uint8_t apu_read_status(Apu *a, uint8_t open_bus);   /* $4015 */
 void apu_write(Apu *a, uint16_t addr, uint8_t v);    /* $4000-$4013, $4015, $4017 */
 void apu_dmc_fill(Apu *a, uint8_t byte);             /* DMA delivered a sample byte */
 static inline int apu_irq(const Apu *a) {
-    return a->frame_irq || a->dmc_irq || (a->mmc5.pcm_irq && a->mmc5.pcm_irq_on);
+    return (a->frame_irq && !a->frame_irq_clear && !a->fc_inhibit) || a->dmc_irq || (a->mmc5.pcm_irq && a->mmc5.pcm_irq_on);
 }
 /* MMC5 sound registers: $5000-$5007, $5010, $5011, $5015 (reads: $5010, $5015) */
 void apu_mmc5_write(Apu *a, uint16_t addr, uint8_t v);

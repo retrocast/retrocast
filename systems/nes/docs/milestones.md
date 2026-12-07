@@ -110,8 +110,8 @@ M5b, speed:
   cpu_dummy_writes 2/2, dmc_dma_during_read4 4/5; pitch test.
 - [x] DMA model: halt on the next read, repeated halted reads, get/put
   cycles, DMC fetches inside OAM DMA (`run_dma`).
-- [ ] Pending, with reasons in `tests/nes/test_roms.py`: sprdma_and_dmc_dma (2;
-  expected table unknown, ours is 1-2 clocks off), double_2007_read (PPU
+- [x] sprdma_and_dmc_dma (2): pass since the DMC start delay (2026-12-08).
+- [ ] Pending, with reasons in `tests/nes/test_roms.py`: double_2007_read (PPU
   read-buffer timing for back-to-back $2007 reads).
 - [x] Battle City by ear: "sound is perfect" (user, 2026-11-15).
 - **Exit:** met except the pending items above.

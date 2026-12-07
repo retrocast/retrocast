@@ -15,9 +15,6 @@ from tests.games import built
 RUNNER = os.path.join(BUILD, "nes_headless.exe" if os.name == "nt" else "nes_headless")
 PENDING = {  # path -> why it is not expected to pass yet
     "mmc3_test_2/rom_singles/6-MMC3_alt.nes": "MMC3 rev A behaviour; we emulate rev B (5-MMC3 passes), the common chip",
-    "sprdma_and_dmc_dma/sprdma_and_dmc_dma.nes": "DMC DMA during OAM DMA modelled (nes.c run_dma) but the "
-        "table is off by 1-2 clocks; expected table unknown (one known value: 512 test, row 0B = 527)",
-    "sprdma_and_dmc_dma/sprdma_and_dmc_dma_512.nes": "as sprdma_and_dmc_dma",
     "dmc_dma_during_read4/double_2007_read.nes": "two $2007 reads on consecutive cycles: PPU read-buffer "
         "timing not modelled (2nd row prints 33 44 55 66 77)",
 }
