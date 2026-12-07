@@ -32,6 +32,20 @@ SYSTEMS = {
 # SameBoy's automation (sameboy.github.io/automation): 40 seconds left alone, then
 # 120 seconds of Start and A taps; the first that shows a picture counts.
 PLANS = {"gb": [(2390, []), (7170, ["--play"])]}
+# The games whose picture the site shows, as a strip on the system page (famous or hard ones);
+# every other game is listed without one. merged_zip drops the unused pictures.
+SHOWCASE = {
+    "gb": ["Tetris",
+           "Pokemon - Red Version",
+           "Legend of Zelda, The - Oracle of Seasons",
+           "Super Mario Land 2 - 6 Golden Coins",
+           "Metroid II - Return of Samus",
+           "Pokemon - Crystal Version",
+           "Wario Land 3",
+           "Shantae",
+           "Donkey Kong",
+           "Prehistorik Man"],
+}
 STOPPED = re.compile(r"\bhalted\b|jammed=1|result: (halted|locked)")
 RANK = {"ok": 0, "partial": 1, "no": 2}
 NOT_GAMES = re.compile(r"\[BIOS\]|\(Pirate\)|\(Test Program\)|\(Program\)")  # BIOSes, pirate copies, test carts
@@ -406,6 +420,9 @@ def make(system, folders, frames=None, images=None, match=None, reference=""):
 
 
 def write_data(system, entries, images):
+    for e in entries:
+        if e["title"] not in SHOWCASE.get(system, ()):
+            e["image"] = None
     entries.sort(key=lambda e: e["title"].lower())
     data = {"system": system, "made": datetime.date.today().isoformat(), "games": entries}
     path = os.path.join(images, "data", system + ".json")

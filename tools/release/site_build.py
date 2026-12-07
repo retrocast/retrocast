@@ -75,10 +75,9 @@ def compat(sid):
     return out
 
 
-def showcase(sid, titles, games):
-    """The system's chosen games with a picture, as a strip to scroll."""
-    by = {g["title"]: g for g in games if g.get("image")}
-    items = [by[t] for t in titles if t in by]
+def showcase(sid, games):
+    """The games with a picture (site_data.py's SHOWCASE), as a strip to scroll."""
+    items = [g for g in games if g.get("image")]
     if not items:
         return ""
     e = html.escape
@@ -139,10 +138,10 @@ def build(out_dir, data_dir=None, images_dir=None, release=None, fetch=True):
         if games:
             rep_chips = "".join(f'<button class="chip" data-f="r:{r}">{r.capitalize()}</button>' for r in REPORTS
                                 if any(g.get("report") == r for g in games))
-            body = (showcase(sid, s.get("showcase", []), games) + f'<div class="tools"><div class="search"><input id="q" placeholder="Search {len(games)} {e(s["name"])} games…" aria-label="Search"></div>'
+            body = (showcase(sid, games) + f'<div class="tools"><div class="search"><input id="q" placeholder="Search {len(games)} {e(s["name"])} games…" aria-label="Search"></div>'
                     '<button class="chip on" data-f="all">All</button><button class="chip" data-f="ok">Boots</button>'
                     '<button class="chip" data-f="partial">Partial</button><button class="chip" data-f="no">Not yet</button>' + rep_chips +
-                    '<div class="view"><button id="v-grid" class="on" aria-label="Grid">▦</button><button id="v-list" aria-label="List">☰</button></div></div>'
+                    '</div>'
                     '<div class="az" id="az"></div><div id="out"></div>')
         else:
             body = '<p class="sub">No games tested yet on this system. The list fills in when the boot runs are made.</p>'

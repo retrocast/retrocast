@@ -16,8 +16,8 @@ A change to `site/` reaches the site with the next release, or run the workflow.
   is committed and read by the build: it adds the Match column and the
   players' reports (perfect, playable, issues, broken, with notes) to the
   list. `site_data.py` rewrites its automatic columns and keeps the reports.
-- `systems.json`'s `showcase`: titles shown at the top of a system's page,
-  in that order, as a strip that scrolls (only those with a picture).
+- Pictures: only the games in `site_data.py`'s `SHOWCASE` get one, shown as
+  a strip at the top of the system page; the list itself has no pictures.
 
 ## Players' reports
 

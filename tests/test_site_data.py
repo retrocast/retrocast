@@ -97,6 +97,16 @@ class Group(unittest.TestCase):
         self.assertTrue(u["sf2m3"].startswith("Street Fighter II'"))
 
 
+class Showcase(unittest.TestCase):
+    def test_only_chosen_games_keep_a_picture(self):
+        with tempfile.TemporaryDirectory() as d:
+            games = [{"title": "Tetris", "status": "ok", "versions": ["t"], "image": "t"},
+                     {"title": "Other", "status": "ok", "versions": ["o"], "image": "o"}]
+            site_data.write_data("gb", games, d)
+            with open(os.path.join(d, "data", "gb.json"), encoding="utf-8") as f:
+                self.assertEqual(site_data.shown(f.read()), {"t.webp"})
+
+
 class Compatibility(unittest.TestCase):
     def test_rerun_keeps_reports_and_the_site_reads_them(self):
         import site_build
