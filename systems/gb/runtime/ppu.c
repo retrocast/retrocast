@@ -408,7 +408,10 @@ static void mode3_dot(Gb *g, int obj_size, int wx_written) {
     while (g->m3.next < g->m3.nobj) {
         int ox = g->m3.objs[g->m3.next].x;
         if (ox > match) break;
-        if (ox == match && ((g->lcdc & 2) || g->cgb)) {
+        /* The DMG's object matcher sees an LCDC write's bit 1 a dot
+         * before the pixel output does (Mealybug m3_lcdc_obj_en_change_variant). */
+        int obj_en = (g->lcdc_x0 ? g->lcdc_x0 : g->lcdc) & 2;
+        if (ox == match && (obj_en || g->cgb)) {
             /* shortcut: DMG WX=166 keeps the final-pixel object ready across
              * the window reload, replace when the right-edge window is modeled. */
             int right_edge = !g->cgb && g->m3.win && g->wx == 166;
