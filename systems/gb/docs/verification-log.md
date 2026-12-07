@@ -5,6 +5,23 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-07 · DMG window toggled at its WX match
+
+- **What**: a window turned on one dot after its WX match starts a pixel
+  late without SameBoy's output shift (DocBoy's rule), and the blank
+  pixel a WX match inserts with the window off no longer replaces the
+  window's own first tile. Save states move to version 6 (a new PPU field).
+- **How found**: per-dot traces of the WX comparator and fetcher on the
+  differing lines of `m3_lcdc_win_en_change_multiple_wx`: lines 16 and 44
+  took the late start with the shift; lines 3-7 and 31-35 turned the
+  window off while its first tile was pushed.
+- **Result**: GBEmulatorShootout 257 → 258 of 261; only the 3 SGB tests
+  fail. Every Mealybug DMG test matches. Gambatte unchanged (dmg08 1,340,
+  cgb04c 2,160). `tests/gb` passes. Game sweep (3,564 games, frames 120
+  and 600, SameBoy ea667ad) against main: no frame or RAM byte changed;
+  the same 131 run errors.
+- Not checked: frames between the two sampled ones.
+
 ## 2026-12-07 · daid ppu_scanline_bgp: CGB-E palette writes, halted DMG LYC=0
 
 - **What**: CGB-E palette writes reach the LCD three dots before the
