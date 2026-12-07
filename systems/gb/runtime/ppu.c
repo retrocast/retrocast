@@ -451,6 +451,7 @@ static void mode3_dot(Gb *g, int obj_size, int wx_written) {
 
 /* The next STAT source edge inside the current mode. */
 static int next_stat_dot(const Gb *g) {
+    if (g->cgb && g->ly == 144 && g->dot < 1) return 1;
     if (g->cgb && g->mode == 2 && g->dot < CGB_OAM_STAT_END) return CGB_OAM_STAT_END;
     if (!g->cgb && g->ly == 144 && g->dot < 4) return 4;
     if (!g->cgb && g->ly < 143 && g->dot < 452) return 452;
@@ -480,6 +481,9 @@ void ppu_tick(Gb *g, int step, int last_dot_obj_size, int ppu_scx, int wx_writte
         if (!n) g->mode_seen = g->mode, g->ly_seen = g->ly;  /* a read finds the mode and LY a dot before the cycle's end */
         g->dot++;
         g->cyc_dot++;
+        /* The CGB raises VBlank a dot into line 144, after SameBoy's
+         * Core/display.c (MIT); daid speed_switch_timing wakes from it. */
+        if (g->cgb && g->ly == 144 && g->dot == 1) g->ifl |= INT_VBLANK;
         int obj_size = n ? g->lcdc & 4 : last_dot_obj_size;
         if (g->wy_pending && g->double_speed && (g->dot & 3) == 1) {
             g->wy_pending = 0;
@@ -494,7 +498,7 @@ void ppu_tick(Gb *g, int step, int last_dot_obj_size, int ppu_scx, int wx_writte
             if (++g->ly == 154) g->ly = 0, g->wy_hit = 0, g->win_line = 0;
             if (g->ly == 144) {
                 g->mode = 1;
-                g->ifl |= INT_VBLANK;
+                if (!g->cgb) g->ifl |= INT_VBLANK;
                 /* The CGB also samples the mode-2 source at VBlank entry,
                  * after SameBoy's Core/display.c (MIT). */
                 if (g->cgb && !g->stat_line && (g->stat & 0x20)) g->ifl |= INT_STAT;
