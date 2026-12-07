@@ -5,6 +5,19 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-07 · Test-suite totals in docs/tests.md
+
+- **What**: `docs/tests.md` lists each suite's latest total, version and
+  reference (the new template in `docs/templates.md`); the README's status
+  table no longer carries test numbers; the roadmap puts the TAMA5, MBC6
+  and Pocket Camera boards first and moves the finished PPU, sound and
+  speed-switch work to Done.
+- **How**: every total copied from this log's entries and their runs
+  (Shootout `shoot_w`, Gambatte, sweep `sweep3`); versions from
+  `tests/fetch_test_roms.py` and the Shootout checkout.
+  `tests/test_docs_facts.py` passes.
+- Not checked: nothing re-run for this entry.
+
 ## 2026-12-07 · DMG window toggled at its WX match
 
 - **What**: a window turned on one dot after its WX match starts a pixel

@@ -86,7 +86,9 @@ in the same pull request:
 - Not checked: what was left out.
 ```
 
-Test results belong in the log, not in READMEs or roadmaps.
+Test results belong in the log, not in READMEs or roadmaps. The latest
+total of each suite is also kept in the system's `docs/tests.md`, updated
+in the same pull request as the log entry.
 
 ### Docs
 - Each system's docs follow [docs/templates.md](docs/templates.md).
