@@ -8,6 +8,7 @@ order, so a reader who knows one system can find anything in another.
 | `systems/<x>/README.md` | What works, how to play it, what is missing |
 | `systems/<x>/docs/roadmap.md` | What remains, most important first; what is done |
 | `systems/<x>/docs/verification-log.md` | What was checked, how, and the result |
+| `systems/<x>/docs/tests.md` | The test suites and their latest totals, with the reference each was checked against |
 | `systems/<x>/docs/compatibility.md` | Which games run, which do not (when there is a list) |
 
 Write for a person, not a search engine: short paragraphs, a table where
@@ -85,6 +86,21 @@ What was checked, how, and the result. Newest first.
 
 Every entry has a date and a ` · ` (U+00B7) between the date and the
 title. One entry per change, added in the PR that makes the change.
+
+## Test suites
+
+```markdown
+# <System> test suites
+
+The latest totals; how each was reached is in the [verification log](verification-log.md).
+
+| Suite | Version | Passed | Checked against | Date | Log |
+|---|---|---|---|---|---|
+| <suite> | <release, tag or commit> | 51 of 51 | <its own pass marks / emulator and commit> | YYYY-MM-DD | <log entry title> |
+```
+
+A row changes in the PR that changes its total, next to that PR's log
+entry. Unknown versions or commits are written `unknown`, never guessed.
 
 ## Compatibility list
 

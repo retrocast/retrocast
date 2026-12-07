@@ -8,15 +8,15 @@ turns one into a native program ([recompiling](#recompiling)).
 
 | Part | State | Notes |
 |---|---|---|
-| CPU (SM83) | ✅ works | passes SingleStepTests sm83, every opcode, cycle by cycle |
-| System | ✅ works | 155 blargg and mooneye test ROMs pass, none open; AGE speed-switch and gambatte start_stop tests |
-| Picture (PPU) | 🟡 partial | dmg-acid2, cgb-acid2, cgb-acid-hell pixel for pixel; drawn a dot at a time, but not a full pixel FIFO |
-| Sound (APU) | ✅ works | stereo, as the headphone output |
+| CPU (SM83) | ✅ works | every opcode, cycle by cycle |
+| System | ✅ works | timer, interrupts, DMA, serial (no partner), speed switch |
+| Picture (PPU) | ✅ works | drawn a dot at a time, with mid-line register writes; some OAM DMA and sprite timing differs from hardware |
+| Sound (APU) | ✅ works | ported from SameBoy; stereo, as the headphone output |
 | Game Boy Color | ✅ works | double speed, HDMA, palettes; compatibility mode for Game Boy games |
-| Cartridges | ✅ works | ROM only, MBC1 (and multicarts), MBC2, MBC3 with clock, MBC5, MBC7, HuC1, HuC3 |
-| Games | ✅ works | of the samples, 41 Game Boy and 36 Color games reach a title, menu or play screen |
+| Cartridges | 🟡 partial | ROM only, MBC1 (and multicarts), MBC2, MBC3 with clock, MBC5, MBC7, HuC1, HuC3; not TAMA5, MBC6 or the Pocket Camera |
+| Games | ✅ works | nearly every licensed game runs; the ones that don't use the boards above |
 | Saves | ✅ works | battery RAM, MBC7 EEPROM and the MBC3 clock in `ROM.sav`; save states F2, F4 |
-| Recompiler | ✅ works | 39 sampled games match the interpreter; code in RAM stays interpreted |
+| Recompiler | ✅ works | matches the interpreter; code in RAM stays interpreted |
 
 Speed: about 40 times real time (23 for a double-speed Color game),
 recompiled or not: the picture and sound hardware, stepped every cycle,
@@ -76,12 +76,10 @@ See the [root guide](../../docs/recompiling.md). For the Game Boy:
 
 ## Known gaps
 
-- Mid-line effects that depend on exact fetch timing (the mealybug-tearoom
-  tests) don't match.
 - In compatibility mode, the palettes picked by holding buttons at power-on
   aren't there.
 - No link cable, infrared or Super Game Boy features.
-- The Game Boy Camera and Net de Get (MBC6) don't load.
+- Tamagotchi (TAMA5), Net de Get (MBC6) and the Game Boy Camera don't load.
 
 The [roadmap](docs/roadmap.md) lists everything left, in order.
 
@@ -91,5 +89,6 @@ The [roadmap](docs/roadmap.md) lists everything left, in order.
 |---|---|
 | [roadmap.md](docs/roadmap.md) | What remains, most important first; what is done |
 | [verification-log.md](docs/verification-log.md) | What was checked, how, and the result |
+| [tests.md](docs/tests.md) | The test suites, their latest totals and references |
 | [milestones.md](docs/milestones.md) | How each milestone was built, G1 to G6 |
 | [architecture.md](docs/architecture.md) | Components, timing, models, recompiled regions |

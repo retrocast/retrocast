@@ -41,7 +41,7 @@ This file adds what an agent working in this repo needs on top.
 - Don't put personal details (names, emails) in commits, issues or
   requests to outside services.
 - Don't put test results in READMEs or roadmaps; they go in the
-  verification log.
+  verification log, and each suite's latest total in `docs/tests.md`.
 - Don't edit generated files (`build/gen/`, MAME-derived tables): change
   their generator in `tools/`.
 
