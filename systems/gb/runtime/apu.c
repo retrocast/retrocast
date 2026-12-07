@@ -1242,9 +1242,11 @@ static void nr43_write(GB_gameboy_t *gb, uint8_t new)
                                 gb->apu.noise_channel.lfsr &= ~2;
                             }
                         }
+                    /* fall through */
                     case 1: // Step and set the LFSR bit
                     case 8: // Step and set the LFSR bit conditionally
                         step_lfsr(gb, 0);
+                    /* fall through */
                     case 5: // Just set LFSR
                         if ((glitch != 8) || (old_lfsr & 3) != 2) {
                             gb->apu.noise_channel.lfsr |= lfsr_mask;
@@ -1327,6 +1329,7 @@ static void nr43_write(GB_gameboy_t *gb, uint8_t new)
                             gb->apu.noise_channel.lfsr &= ~8;
                         }
                         
+                    /* fall through */
                     case 3: /* No step, bit 0 = bit 1, some other bits have AND glitches with next*/
                         gb->apu.noise_channel.lfsr &= ~1;
                         gb->apu.noise_channel.lfsr |= (gb->apu.noise_channel.lfsr >> 1) & 1;
