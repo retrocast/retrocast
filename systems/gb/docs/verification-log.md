@@ -22,7 +22,14 @@ Checks of shared parts: [docs/verification-log.md](../../../docs/verification-lo
   `m3_lcdc_win_en_change_multiple_wx`. Gambatte unchanged (dmg08 1,340,
   cgb04c 2,160; it runs CGB-C). The Mealybug CGB tests, checked against
   their `_cgb_d` pictures, are no worse. `tests/gb` passes.
-- Not checked: the game sweep, and CGB-E palette timing on real games.
+- **Game sweep** (`tools/reference/gb_sameboy_sweep.py --jobs 8`, the 3,564
+  .gb and .gbc copies in `scratch/`, frames 120 and 600, against SameBoy
+  ea667ad), main before the DMG LCDC change (6d99f26) and this branch:
+  all 6,866 compared frames show the same picture; the same 131 run
+  errors on both; RAM differs in one more byte only in Darkman at frame
+  600. So this change and the previous entry's change no visible game
+  frame.
+- Not checked: frames between the two sampled ones.
 
 ## 2026-12-07 · DMG LCDC object and window enable in mode 3
 
