@@ -112,6 +112,7 @@ class Compatibility(unittest.TestCase):
         import site_build
         with tempfile.TemporaryDirectory() as d:
             os.makedirs(os.path.join(d, "systems", "gb", "docs"))
+            os.makedirs(os.path.join(d, "site"))  # SITE/../systems: Linux needs the folder to exist
             root, site = site_data.ROOT, site_build.SITE
             site_data.ROOT, site_build.SITE = d, os.path.join(d, "site")
             try:
