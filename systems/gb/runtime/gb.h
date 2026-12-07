@@ -60,6 +60,7 @@ typedef struct Gb {
     uint8_t wy_hit, win_line, wy_pending, wy_just_checked;  /* LY reached WY this frame; the window's own line counter */
     int dot;                   /* dot in the line (0-455) */
     struct {                   /* mode 3 of this line, drawn a dot at a time (ppu.c) */
+        uint8_t win_off;       /* LCDC.5 was off on the previous dot */
         int x, stall;          /* logical X including discarded pre-roll; remaining sprite-fetch dots */
         uint8_t pos;           /* next bit of the tile row in hand (8: fetch) */
         uint8_t lo, hi, attr;  /* that row's two bit planes and (CGB) its map attributes */

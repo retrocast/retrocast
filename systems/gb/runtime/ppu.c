@@ -274,10 +274,11 @@ static void fetch_dot(Gb *g) {
     if (g->m3.pos != 8) return;
 
     /* After SameBoy's Core/display.c (MIT): on DMG a WX match
-     * can insert one blank pixel even with the window disabled. */
+     * can insert one blank pixel even with the window disabled, but not
+     * over the window's own first tile (Mealybug m3_lcdc_win_en_change_multiple_wx). */
     int wx = g->m3.x + 7;
     if (wx < 0 || wx > 167) wx = 0;
-    if (!g->cgb && g->wy_hit && !(g->lcdc & 0x20) && g->wx == wx) {
+    if (!g->cgb && g->wy_hit && !(g->lcdc & 0x20) && g->wx == wx && !g->m3.win) {
         g->m3.lo = g->m3.hi = g->m3.attr = 0;
         g->m3.pos = 7;
         return;
@@ -376,6 +377,8 @@ static void object_dot(Gb *g, int obj_size) {
 }
 
 static void mode3_dot(Gb *g, int obj_size, int wx_written) {
+    int win_was_off = g->m3.win_off;
+    g->m3.win_off = !(g->lcdc & 0x20);
     if (g->m3.glitch) g->m3.glitch--;
     if (g->m3.startup) {
         g->m3.startup--;
@@ -399,7 +402,9 @@ static void mode3_dot(Gb *g, int obj_size, int wx_written) {
      * but does not stop the window comparator or its fetch restart. */
     if (!wy_just_checked && !g->m3.win && g->wy_hit && (g->lcdc & 0x20) &&
         (wx_match || wx_late)) {
-        if (wx_late && x > g->m3.lcd_lag) g->m3.lcd_lag++;
+        /* A window turned on just after its WX match starts a pixel late
+         * without the output shift (DocBoy, MIT; Mealybug m3_lcdc_win_en_change_multiple_wx). */
+        if (wx_late && x > g->m3.lcd_lag && !win_was_off) g->m3.lcd_lag++;
         g->m3.win = 1;
         g->win_line++;
         g->m3.wcol = 0;
