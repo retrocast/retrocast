@@ -162,11 +162,12 @@ static void tick_with_ppu_write(Gb *g, int lcdc_write, int scx_write, int wx_wri
     } else if (pal_write >= 0 && dots == 4 && !g->double_speed && !dma_conflict(g, (uint16_t)(0xFF00 | pal_write >> 8))) {
         /* After SameBoy's Core/sm83_cpu.c (MIT): the LCD sees a palette
          * write early. The DMG shows old|new three dots before the cycle
-         * ends, then the new value (Mealybug m3_bgp_change); CGB-E two dots early, CGB-C one.
+         * ends, then the new value (Mealybug m3_bgp_change); CGB-E three dots early
+         * (daid ppu_scanline_bgp, matching SameBoy's pixel), CGB-C one.
          * A DMG SCY write reaches the fetcher three dots early too (m3_scy_change). */
         int scy = (pal_write >> 8) == 0x42;
         uint8_t *r = scy ? &g->scy : &g->io[pal_write >> 8 & 0x7F], v = (uint8_t)pal_write, old = *r;
-        int early = !g->cgb ? 3 : g->cgb == 2 ? 2 : 1;
+        int early = !g->cgb ? 3 : g->cgb == 2 ? 3 : 1;
         ppu_tick(g, 4 - early, last_dot_lcdc & 4, ppu_scx, 0);
         *r = g->cgb || scy ? v : (uint8_t)(*r | v);
         ppu_tick(g, 1, last_dot_lcdc & 4, ppu_scx, 0);

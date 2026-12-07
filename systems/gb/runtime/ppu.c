@@ -65,7 +65,12 @@ static int stat_line(const Gb *g, uint8_t stat) {
     /* DMG: the OAM STAT interrupt rises 4 dots before STAT shows mode 2, except
      * on line 0 (SameBoy Core/display.c, MIT; Mealybug m3_* tests). */
     if (!g->cgb && g->ly < 143 && g->dot >= 452) oam = 1;
-    return (g->lcdc & 0x80) && (((stat & 0x40) && ly_matches(g)) || ((stat & 0x20) && (oam || (!g->cgb && g->ly == 144 && g->dot < 4))) ||
+    int lyc_irq = ly_matches(g);
+    /* A halted DMG sees the line-153 LYC=0 match from dot 8 (daid
+     * ppu_scanline_bgp; SameBoy steps a halted DMG in half M-cycles).
+     * shortcut: only this source, generalise if another halt test needs it. */
+    if (!g->cgb && g->cpu.halted && g->ly == 153) lyc_irq = ly_at_dot(g, 8) == g->lyc;
+    return (g->lcdc & 0x80) && (((stat & 0x40) && lyc_irq) || ((stat & 0x20) && (oam || (!g->cgb && g->ly == 144 && g->dot < 4))) ||
                                 ((stat & 0x10) && mode == 1) || ((stat & 0x08) && mode == 0));
 }
 static void stat_update(Gb *g, uint8_t enables) {
