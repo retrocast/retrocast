@@ -5,6 +5,25 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-07 · daid ppu_scanline_bgp: CGB-E palette writes, halted DMG LYC=0
+
+- **What**: CGB-E palette writes reach the LCD three dots before the
+  write's cycle ends (was two). A halted DMG takes the line-153 LYC=0
+  STAT interrupt from dot 8 instead of dot 12.
+- **How found**: BGP writes logged in our core and in a traced SameBoy
+  ea667ad build. On CGB-E, SameBoy's writes land at pixel 1, 17, 33…,
+  ours at 2, 18, 34…. On the DMG ours were a whole M-cycle late, from
+  the interrupt that wakes the test's HALT. Moving the LYC=0 match for
+  every case to dot 8 lost 4 Gambatte checks
+  (`lycint152_lyc0irq`, `lyc0_ff45_disable`, `lyc0_m1disable`), which
+  run awake; SameBoy steps a halted DMG in half M-cycles.
+- **Result**: GBEmulatorShootout 255 → 257 of 261 (daid
+  `ppu_scanline_bgp` DMG and CGB); left: the 3 SGB tests and Mealybug
+  `m3_lcdc_win_en_change_multiple_wx`. Gambatte unchanged (dmg08 1,340,
+  cgb04c 2,160; it runs CGB-C). The Mealybug CGB tests, checked against
+  their `_cgb_d` pictures, are no worse. `tests/gb` passes.
+- Not checked: the game sweep, and CGB-E palette timing on real games.
+
 ## 2026-12-07 · DMG LCDC object and window enable in mode 3
 
 - **What**: on the DMG, a mode-3 LCDC write that turns objects off now
