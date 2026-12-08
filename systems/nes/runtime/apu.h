@@ -38,6 +38,7 @@ typedef struct {
     uint16_t period, timer, start, length, addr, remaining;
     uint8_t dma_request;  /* buffer empty with bytes left: bus must fetch */
     uint8_t start_delay;  /* $4015 enabled it: cycles until the first fetch is asked for */
+    uint8_t stop_delay;   /* $4015 disabled it: cycles until it stops (a fetch not yet done is dropped) */
 } Dmc;
 
 /* MMC5 sound (nesdev "MMC5 audio"): two pulses without sweep, envelope and

@@ -145,7 +145,7 @@ void body(const Op *op, Lines *o) {
         lines_add(o, "if (%s) {", row[1]);
         lines_add(o, "    @R;");
         lines_add(o, "    uint16_t t = @P + off;");
-        lines_add(o, "    if ((t ^ @P) & 0xFF00) rd(c, (@P & 0xFF00) | (t & 0xFF));");
+        lines_add(o, "    if ((t ^ @P) & 0xFF00) { rd(c, (@P & 0xFF00) | (t & 0xFF)); c->poll_prev |= poll1; }");  /* either poll counts (AccuracyCoin I flag latency E; MesenCE) */
         lines_add(o, "    else c->poll_prev = poll1;");
         lines_add(o, "    @B t;");
         lines_add(o, "}");

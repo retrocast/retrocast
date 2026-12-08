@@ -199,6 +199,29 @@ static uint8_t read_cycle(Nes *n, uint16_t a) {
  * cycles, so its fetch usually costs 2 more. Interrupts arriving meanwhile
  * are seen by the resumed instruction's poll (cpu_interrupts_v2
  * 4-irq_and_dma). Checked by sprdma_and_dmc_dma and dmc_dma_during_read4. */
+/* A DMA read. The 2A03's own registers ($4015-$4017) answer only while the
+ * halted CPU's address is in $4000-$401F; then they answer for every DMA
+ * address with the same low 5 bits, in a bus conflict with the real read
+ * (AccuracyCoin "APU Register Activation", "DMA Bus Conflicts"; MesenCE
+ * NesCpu::ProcessDmaRead). */
+static uint8_t dma_read(Nes *n, uint16_t addr, uint16_t cpu_addr) {
+    uint16_t reg = (uint16_t)(0x4000 | (addr & 0x1F));
+    if ((cpu_addr & 0xFFE0) != 0x4000) {
+        if (addr < 0x4015 || addr > 0x401A) return read_cycle(n, addr);
+        add_clocks(n, n->clk_cpu);  /* the registers are not on the outside bus */
+        sync_apu(n);
+        plan_next_event(n);
+        return n->cpu.open_bus;
+    }
+    if (reg < 0x4015 || reg > 0x4017 || is_ppu(addr)) return read_cycle(n, addr);  /* shortcut: no conflict with PPU addresses, never seen */
+    uint8_t v = read_cycle(n, reg);
+    if (reg == addr) return v;
+    uint8_t ext = read_no_tick(n, addr);
+    if (reg == 0x4015) { n->cpu.open_bus = ext; return v; }
+    n->cpu.open_bus = (uint8_t)((ext & 0xE0) | (v & 0x1F));  /* the pad drives bits 0-4 last */
+    return (uint8_t)((ext & 0xE0) | (v & ext & 0x1F));
+}
+
 static void run_dma(Nes *n, uint16_t a) {
     int dmc = n->apu.dmc.dma_request, dmc_halt = 0, dmc_dummy = dmc;
     int oam = n->oam_dma_pending, count = 0;  /* count: OAM bytes read + written */
@@ -206,6 +229,7 @@ static void run_dma(Nes *n, uint16_t a) {
     uint8_t value = 0;
     n->oam_dma_pending = 0;
     read_cycle(n, a);  /* halt cycle */
+    if (dmc && !n->apu.dmc.dma_request) dmc = 0;  /* a $4015 disable during the halt aborts it (MesenCE); later ones don't */
     while (dmc || oam || n->apu.dmc.dma_request) {  /* a request in the last cycle joins in */
         n->cpu.cycles++;
         int get = !(n->cpu.cycles & 1);
@@ -214,18 +238,19 @@ static void run_dma(Nes *n, uint16_t a) {
         if (dmc_halt) dmc_halt = 0;    /* this cycle serves as the DMC's halt... */
         else if (dmc_dummy) dmc_dummy = 0;  /* ...or its dummy cycle */
         if (get && ready) {
-            uint8_t v = read_cycle(n, n->apu.dmc.addr);
+            uint8_t v = dma_read(n, n->apu.dmc.addr, a);
             apu_dmc_fill(&n->apu, v);
             n->cpu.irq = apu_irq(&n->apu) || cart_irq(n);
             plan_next_event(n);
             dmc = 0;
         } else if (get && oam) {
-            value = read_cycle(n, (uint16_t)(n->oam_dma_page << 8 | count / 2));
+            value = dma_read(n, (uint16_t)(n->oam_dma_page << 8 | count / 2), a);
             count++;
         } else if (!get && oam && (count & 1)) {
             n->cpu.bus_pending += n->clk_cpu;
             catch_up(n);  /* OAM is read by sprite evaluation: write at the exact dot */
             ppu_oam_dma_write(&n->ppu, value);
+            n->cpu.open_bus = value;  /* the write drives the data bus */
             sync_apu(n);
             plan_next_event(n);
             if (++count == 512) oam = 0;
@@ -242,7 +267,17 @@ static void run_dma(Nes *n, uint16_t a) {
 
 uint8_t cpu_read(Cpu *c, uint16_t a) {
     Nes *n = c->bus;
-    if (n->apu.dmc.dma_request || n->oam_dma_pending) run_dma(n, a);
+    if (n->apu.dmc.dma_request || n->oam_dma_pending) {
+        uint8_t inner = n->cpu.open_bus;  /* DMA reads change only the outside bus... */
+        run_dma(n, a);
+        if (a == 0x4015) {  /* ...and $4015's open bits come from the inside one (AccuracyCoin "Internal Data Bus") */
+            uint8_t outer = n->cpu.open_bus;
+            n->cpu.open_bus = inner;
+            uint8_t v = read_cycle(n, a);
+            n->cpu.open_bus = outer;
+            return v;
+        }
+    }
     return read_cycle(n, a);
 }
 
@@ -480,13 +515,14 @@ void nes_step(Nes *n) {
  * shortcut: the struct is stored raw, so a state only loads in builds with
  * the same layout (checked by size and version); write fields one by one
  * when states must survive program updates. */
-enum { STATE_VERSION = 18 };  /* 2: submapper, VRC2/VRC4 fields; 3: MMC5, Namco 163, 64 KB PRG RAM;
+enum { STATE_VERSION = 19 };  /* 2: submapper, VRC2/VRC4 fields; 3: MMC5, Namco 163, 64 KB PRG RAM;
                                 4: MMC2/MMC4, SS88006, FME-7; 5: Bandai FCG EEPROMs; 6: TxSROM;
                                 7: emphasis in the frame buffer; 8: TC0690 IRQ delay;
                                 9: Namco 163 sound; 10: MMC5 sound; 11: Sunsoft 5B;
                                 12: VRC6 sound; 13: VRC7;
                                 14: regions (master clocks); 15: FDS; 16: more boards (cart.c);
-                                17: MMC5 split; 18: controller OUT, frame IRQ clear and DMC start delays */
+                                17: MMC5 split; 18: controller OUT, frame IRQ clear and DMC start delays;
+                                19: sprite evaluation by OAMADDR, sprite slots, DMC stop delay */
 
 typedef struct {
     char magic[4];  /* "NESS" */
