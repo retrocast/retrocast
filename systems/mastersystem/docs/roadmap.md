@@ -6,7 +6,7 @@ In order of importance: the first item is the next one to do.
 
 | # | What | Why it matters |
 |---|---|---|
-| 1 | The licensed games furthest from Emulicious: Chicago Syndicate, Rise of the Robots, CutThroat Island (Game Gear), Ecco (Master System) | below 80% of Emulicious's picture at frame 600 |
+| 1 | Games that show a picture after the BIOS but not here: Empire Syndicate, Pac-Attack, Sonic's Edusoft, BreakThru!; CutThroat Island (Game Gear), Ecco (Master System) below 80% of Emulicious | blank or far from the reference |
 | 2 | Public test ROMs: FluBBa's VDP tests, the SMS Test Suite (SMS Power, behind a browser check) | the picture is checked by unit tests and games only |
 | 3 | The FM sound unit | Japanese games have FM music |
 | 4 | Game Gear stereo (port $06) | sound is mono |

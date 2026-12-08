@@ -62,6 +62,7 @@ typedef struct {
     uint8_t status;                 /* bit 7 frame interrupt, 6 sprite overflow, 5 collision */
     uint8_t line_flag;              /* the line interrupt is pending */
     uint8_t line_counter;
+    uint8_t irq_hold;               /* the frame flag just rose: one instruction runs before the interrupt */
     uint8_t latch, code, buffer;    /* control port's second byte expected; access code; read buffer */
     uint16_t addr;
     uint8_t vscroll;                /* register 9, latched at the top of the frame */

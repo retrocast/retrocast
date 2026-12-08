@@ -218,5 +218,5 @@ void sms_vdp_line(Sms *s, unsigned line) {
     } else {
         v->line_counter = v->reg[10];
     }
-    if (line == h + 1) v->status |= 0x80;
+    if (line == h + 1) v->status |= 0x80, v->irq_hold = 1;
 }

@@ -111,7 +111,7 @@ static void test_ports(void) {
     assert((z80_in(&s.cpu, 0xDD) & 0xC0) == 0x00);
     z80_out(&s.cpu, 0x3F, 0xF5);                            /* TH outputs, both high */
     assert((z80_in(&s.cpu, 0xDD) & 0xC0) == 0xC0);
-    assert(s.vdp.reg[1] == 0);                              /* $3F is not the VDP */
+    assert(s.vdp.reg[1] == 0x80);                           /* $3F is not the VDP (R1 as the BIOS leaves it) */
     s.line = 100;
     assert(z80_in(&s.cpu, 0x7E) == 100);
     s.line = 0xDB;
@@ -218,6 +218,7 @@ static void test_render(void) {
  * fixed palette (frame colours 32-47), and their 4-byte sprites. */
 static void test_tms_modes(void) {
     sms_init(&s, rom, sizeof rom, 0, 0);
+    vdp_reg(0, 0x00);                                       /* not mode 4 (the BIOS leaves $36) */
     vdp_reg(1, 0x40);                                       /* display on, Graphics I */
     vdp_reg(2, 0x0E);                                       /* names at $3800 */
     vdp_reg(3, 0x80);                                       /* colours at $2000 */
@@ -263,7 +264,7 @@ static void test_timing(void) {
     assert(s.n_samples == 735 || s.n_samples == 736);       /* 44100 / 59.92 */
     /* a line interrupt every 10 lines, lines 0-192 */
     sms_init(&s, rom, 0x8000, 0, 0);
-    s.vdp.reg[0] = 0x10, s.vdp.reg[10] = 9;
+    s.vdp.reg[0] = 0x10, s.vdp.reg[10] = 9, s.vdp.line_counter = 9;  /* as if loaded in the last vblank */
     sms_frame(&s, 0, 0);
     sms_frame(&s, 0, 0);
     assert(s.ram[0] >= 19 * 2 - 2 && s.ram[0] <= 20 * 2);

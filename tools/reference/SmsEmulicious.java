@@ -2,7 +2,7 @@
  * tools/reference/sms_emulicious.py: runs a game from power-on with no input
  * and no BIOS (ours starts the cartridge directly) and writes OUT/NNNNN.ram
  * (the 8 KB of work RAM) and OUT/NNNNN.ppm (the picture) at the given frames.
- *   java -cp Emulicious.jar SmsEmulicious.java ROM sms|gg FRAMES(a,b,...) OUT
+ *   java -cp Emulicious.jar SmsEmulicious.java ROM sms|gg FRAMES(a,b,...) OUT [BIOS]
  * Uses Emulicious's classes as its own window does (platform.Emulicious:
  * createMasterSystem, createGameGear); https://emulicious.net */
 import components.cartridge.SMSCartridge;
@@ -38,6 +38,7 @@ public class SmsEmulicious {
             public void addButtonListener(ButtonInputProvider.ButtonListener l) {}
             public void removeButtonListener(ButtonInputProvider.ButtonListener l) {}
         }));
+        if (a.length > 4) m.setBIOS(new SMSCartridge(a[4], null));  /* optional: the console's BIOS runs first */
         m.insertCartridge(new SMSCartridge(a[0], null));
         m.reset();
         for (int f = 1; f <= last; f++) {

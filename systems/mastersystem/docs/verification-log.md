@@ -5,6 +5,30 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-09 · The BIOS's VDP state, the frame flag before its interrupt
+- **What changed**: the VDP starts with the registers the BIOS leaves (R0 $36,
+  R1 $80, R2-R5 $FF, R6 $FB, R10 $FF, as Genesis Plus GX) and the line counter
+  at $FF; before, every register was 0. When the frame flag rises, one more
+  instruction runs before the interrupt is taken, so a loop polling the status
+  port can see the flag (it rises within an instruction on the console).
+- **How**: the 30 titles `site_data.py` marked partial (a blank screen) were run
+  in Emulicious with the console's BIOS (`SmsEmulicious.java` takes it as a
+  fifth argument; Game Gear BIOS (USA), Master System BIOS v1.3). Eight showed a
+  picture with it. Monster Truck Wars polls the status port at $11E8 with
+  interrupts on; our interrupt always took the flag first. Then the Emulicious
+  sweep (without the BIOS) over the 1,513 files again.
+- **Result**: Sega Chess, Gangster Town, Honoo no Toukyuuji - Dodge Danpei and
+  Monster Truck Wars now boot: 773 of 797 titles boot, 24 partial (was 767
+  and 30). Frame 600 pictures at 99.9% or better: 1,269 to 1,279; below 90%:
+  81 to 74. Chicago Syndicate and Rise of the Robots (Game Gear) to 100%.
+  Lower than Emulicious without its BIOS, but the same as Emulicious with it:
+  Speedball (63%) and Shooting Gallery (63%), whose title Emulicious without
+  the BIOS draws garbled; Monster Truck Wars (Emulicious without the BIOS stays
+  blank).
+- **Not checked**: Empire Syndicate, Pac-Attack, Sonic's Edusoft and BreakThru!
+  still stay blank here but show a picture in Emulicious with the BIOS; the
+  sweep itself still runs Emulicious without the BIOS.
+
 ## 2026-12-09 · Palette per line, the 224-line mode, ZEXALL
 - **What changed**: each line keeps the palette it was drawn with
   (`sms_pixel`), so palette changes between lines show. Mode 4's 224-line
@@ -19,7 +43,7 @@ Checks of shared parts: [docs/verification-log.md](../../../docs/verification-lo
   it on the next run, so a second sweep started those games from saved data.
   For a Game Gear game it also tries the 224-line LCD window (16 lines lower).
 - **How**: the Emulicious sweep (`tools/reference/sms_emulicious_sweep.py`,
-  Emulicious build of 2022-10-25) over 718 .sms and 795 .gg No-Intro dumps,
+  Emulicious build of 2026-03-27) over 718 .sms and 795 .gg No-Intro dumps,
   then again with these changes. ZEXDOC and ZEXALL 0.21 (maxim-zhao/zexall-sms)
   run for 1,500,000 frames with `--sram`. `site_data.py` made the
   compatibility list: 797 titles, 767 boot, 30 partial.
