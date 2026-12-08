@@ -31,7 +31,10 @@ SYSTEMS = {
 }
 # SameBoy's automation (sameboy.github.io/automation): 40 seconds left alone, then
 # 120 seconds of Start and A taps; the first that shows a picture counts.
-PLANS = {"gb": [(2390, []), (7170, ["--play"])]}
+PLANS = {"gb": [(2390, []), (7170, ["--play"])],
+         "nes": [(2400, []), (7200, ["--play", "1"])]}  # the same seconds; --play: Start, then scripted buttons
+PLAN_HOW = {"gb": "with Start and A taps (SameBoy's method)",
+            "nes": "of scripted play: Start, then pseudo-random buttons (SameBoy's method in seconds)"}
 # The games whose picture the site shows, as a strip on the system page (famous or hard ones);
 # every other game is listed without one. merged_zip drops the unused pictures.
 SHOWCASE = {
@@ -45,6 +48,16 @@ SHOWCASE = {
            "Shantae",
            "Donkey Kong",
            "Prehistorik Man"],
+    "nes": ["Super Mario Bros. 3",
+            "Legend of Zelda, The",
+            "Metroid",
+            "Mega Man 2",
+            "Castlevania III - Dracula's Curse",
+            "Kirby's Adventure",
+            "Battletoads",
+            "Mike Tyson's Punch-Out!!",
+            "Ninja Gaiden",
+            "Final Fantasy III"],
 }
 STOPPED = re.compile(r"\bhalted\b|jammed=1|result: (halted|locked)")
 RANK = {"ok": 0, "partial": 1, "no": 2}
@@ -112,9 +125,13 @@ def image_name(gid):
 
 
 def thumbnail(ppm_path, out_path):
+    """ppm_path: one frame, or a list of frames put side by side (title, then play)."""
     from PIL import Image, ImageDraw, ImageFont
-    im = Image.open(ppm_path).convert("RGB")
-    im = im.resize((256, round(im.height * 256 / im.width)), Image.LANCZOS)
+    frames = [Image.open(q).convert("RGB") for q in (ppm_path if isinstance(ppm_path, list) else [ppm_path])]
+    frames = [f.resize((256, round(f.height * 256 / f.width)), Image.LANCZOS) for f in frames]
+    im = Image.new("RGB", (256 * len(frames), max(f.height for f in frames)))
+    for i, f in enumerate(frames):
+        im.paste(f, (256 * i, 0))
     d = ImageDraw.Draw(im, "RGBA")
     font = ImageFont.load_default(size=10)
     text = "© its owner"
@@ -179,15 +196,34 @@ def command(system, rom, frames, ppm):
     return [exe, rom, "--frames", str(frames), "--ppm", ppm]
 
 
+def unpack(system, path, work):
+    """The ROM to run: the file, or the one picked from its archive (None if none)."""
+    if system == "cps1" or not path.lower().endswith((".7z", ".zip")):
+        return path
+    subprocess.run([SEVENZIP, "e", "-y", "-o" + work, path], capture_output=True)
+    return pick_rom(work, SYSTEMS[system][1])
+
+
+def title_and_play(system, path, tmp, out_path):
+    """A chosen game's picture: its frame after the plan's quiet run beside the one after play."""
+    work = tempfile.mkdtemp(dir=tmp)
+    rom = unpack(system, path, work)
+    ppms = []
+    for i, (n, inputs) in enumerate(PLANS[system]):
+        ppm = os.path.join(work, f"{i}.ppm")
+        subprocess.run(command(system, rom, n, ppm) + inputs, capture_output=True, timeout=600)
+        if os.path.exists(ppm) and colours(open(ppm, "rb").read()) > 2:  # a blank frame keeps the single picture
+            ppms.append(ppm)
+    if ppms:
+        thumbnail(ppms if len(ppms) == 2 else ppms[0], out_path)
+
+
 def run_one(system, path, frames, tmp):
     prog, _, _, play = SYSTEMS[system]
     work = tempfile.mkdtemp(dir=tmp)
-    rom = path
-    if system != "cps1" and path.lower().endswith((".7z", ".zip")):
-        subprocess.run([SEVENZIP, "e", "-y", "-o" + work, path], capture_output=True)
-        rom = pick_rom(work, SYSTEMS[system][1])
-        if not rom:
-            return "no", None, ""
+    rom = unpack(system, path, work)
+    if not rom:
+        return "no", None, ""
     ppm = os.path.join(work, "f.ppm")
     plan = PLANS.get(system) or [(n, i) for i in (input_variants(system) if play else [[]]) for n in attempts(frames)]
     for n, inputs in plan:
@@ -357,7 +393,7 @@ def write_compat(system, entries, match=None, reference=""):
                     kept[cells[0]] = cells[3:]
     cell = lambda t: t.replace("|", "\\|")
     plan = PLANS.get(system)
-    how = (f"{plan[0][0]} frames left alone, then {plan[1][0]} with Start and A taps (SameBoy's method)" if plan
+    how = (f"{plan[0][0]} frames left alone, then {plan[1][0]} {PLAN_HOW[system]}" if plan
            else f"up to {SYSTEMS[system][2]} frames and longer while the screen stays blank")
     name = next((x["name"] for x in json.load(open(SYSTEMS_JSON, encoding="utf-8"))
                  if x["id"] == system), system)
@@ -395,12 +431,16 @@ def make(system, folders, frames=None, images=None, match=None, reference=""):
         if system == "atari5200":
             A52_BIOS["path"] = find_a52_bios(folders, tmp)
 
+        chosen = {v for t, vs in groups.items() if t in SHOWCASE.get(system, ()) for v in vs}
+
         def job(gid):
             st, ppm, _ = run_one(system, games[gid], frames, tmp)
             img = None
             if ppm and images and st == "ok":
                 img = image_name(gid)
                 thumbnail(ppm, os.path.join(images, system, img + ".webp"))
+                if gid in chosen and system in PLANS:  # the site's strip: title screen | in play
+                    title_and_play(system, games[gid], tmp, os.path.join(images, system, img + ".webp"))
             return gid, st, img
         for gid, st, img in ex.map(job, [g for vs in groups.values() for g in vs]):
             result[gid] = (st, img)

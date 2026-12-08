@@ -5,6 +5,18 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-08 · Every game against MesenCE; compatibility list
+- **Game sweep**: `tools/reference/nes_mesen_sweep.py` (now MesenCE 2.2.1 by
+  default) on 4,026 files: 3,441 compared, 585 not run. Frame 120: 3,367 at
+  99.9%+ of MesenCE's picture, 26 below 90%, RAM identical in 1,548. Frame
+  600: 3,322 at 99.9%+, 36 below 90%, RAM identical in 1,562.
+- **Compatibility** (`systems/nes/docs/compatibility.md`, `site_data.py`):
+  each game 2,400 frames alone, then 7,200 of `--play 1` (Start, then
+  scripted buttons), the seconds of SameBoy's method. 2,196 titles, 3,393
+  versions: 1,994 boot, 7 partial, 195 not yet; 283 versions not yet. Match
+  from the sweep above at frame 600.
+- **Not checked**: the games played by hand; partial titles after 160 s.
+
 ## 2026-12-08 · AccuracyCoin 105 → 123 of 147, against MesenCE
 - **How**: `tests/nes/test_accuracycoin.py` runs AccuracyCoin (commit
   a4807f1, 147 tests) in `nes_headless`, Start held at frame 60, and reads
