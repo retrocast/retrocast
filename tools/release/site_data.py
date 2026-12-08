@@ -31,7 +31,10 @@ SYSTEMS = {
 }
 # SameBoy's automation (sameboy.github.io/automation): 40 seconds left alone, then
 # 120 seconds of Start and A taps; the first that shows a picture counts.
-PLANS = {"gb": [(2390, []), (7170, ["--play"])]}
+PLANS = {"gb": [(2390, []), (7170, ["--play"])],
+         "nes": [(2400, []), (7200, ["--play", "1"])]}  # the same seconds; --play: Start, then scripted buttons
+PLAN_HOW = {"gb": "with Start and A taps (SameBoy's method)",
+            "nes": "of scripted play: Start, then pseudo-random buttons (SameBoy's method in seconds)"}
 # The games whose picture the site shows, as a strip on the system page (famous or hard ones);
 # every other game is listed without one. merged_zip drops the unused pictures.
 SHOWCASE = {
@@ -45,6 +48,16 @@ SHOWCASE = {
            "Shantae",
            "Donkey Kong",
            "Prehistorik Man"],
+    "nes": ["Super Mario Bros. 3",
+            "Legend of Zelda, The",
+            "Metroid",
+            "Mega Man 2",
+            "Castlevania III - Dracula's Curse",
+            "Kirby's Adventure",
+            "Battletoads",
+            "Mike Tyson's Punch-Out!!",
+            "Ninja Gaiden",
+            "Final Fantasy III"],
 }
 STOPPED = re.compile(r"\bhalted\b|jammed=1|result: (halted|locked)")
 RANK = {"ok": 0, "partial": 1, "no": 2}
@@ -357,7 +370,7 @@ def write_compat(system, entries, match=None, reference=""):
                     kept[cells[0]] = cells[3:]
     cell = lambda t: t.replace("|", "\\|")
     plan = PLANS.get(system)
-    how = (f"{plan[0][0]} frames left alone, then {plan[1][0]} with Start and A taps (SameBoy's method)" if plan
+    how = (f"{plan[0][0]} frames left alone, then {plan[1][0]} {PLAN_HOW[system]}" if plan
            else f"up to {SYSTEMS[system][2]} frames and longer while the screen stays blank")
     name = next((x["name"] for x in json.load(open(SYSTEMS_JSON, encoding="utf-8"))
                  if x["id"] == system), system)
