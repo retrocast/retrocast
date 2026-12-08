@@ -168,6 +168,9 @@ void sms_reset(Sms *s) {
     uint8_t gg = s->vdp.gg;
     memset(&s->vdp, 0, sizeof s->vdp);
     s->vdp.gg = gg;
+    /* the registers as the BIOS leaves them (Genesis Plus GX): some games never set them all */
+    static const uint8_t bios_reg[16] = {0x36, 0x80, 0xFF, 0xFF, 0xFF, 0xFF, 0xFB, 0, 0, 0, 0xFF};
+    memcpy(s->vdp.reg, bios_reg, sizeof bios_reg); s->vdp.line_counter = 0xFF;
     s->cart.page[0] = 0, s->cart.page[1] = 0;
     s->cart.page[2] = sms_mapped_8k(&s->cart) ? 0 : 1;
     s->cart.page[3] = s->cart.mapper == SMS_MAPPER_SEGA || s->cart.mapper == SMS_MAPPER_KOREAN ? 2 : 0;
@@ -213,7 +216,9 @@ void sms_frame(Sms *s, uint16_t pad0, uint16_t pad1) {
         uint64_t end = s->line_start + SMS_LINE_TSTATES;
         s->line_end = end;
         while (s->cpu.tstates < end)
-            if (!sms_vdp_irq(&s->vdp) || !z80_interrupt(&s->cpu)) sms_step(s);
+            /* the flag rises within an instruction: one that reads the status port in it
+             * clears the flag before the interrupt is taken (Monster Truck Wars polls it) */
+            if (s->vdp.irq_hold || !sms_vdp_irq(&s->vdp) || !z80_interrupt(&s->cpu)) s->vdp.irq_hold = 0, sms_step(s);
         for (uint64_t t; (t = sample_time(s, s->samples_made + 1)) <= end; s->samples_made++) {
             sms_psg_run(&s->psg, t);
             if (s->n_samples < sizeof s->samples / sizeof s->samples[0])

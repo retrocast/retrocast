@@ -77,7 +77,8 @@ static int open_game(const char *path, const Settings *settings, SysInfo *info, 
     snprintf(info->tag, sizeof info->tag, "%s", pal ? "PAL" : "NTSC");
     snprintf(info->state_path, sizeof info->state_path, "%.*s.state", (int)(strlen(sav_path) - 4), sav_path);
     info->width = info->cols = machine.vdp.gg ? GG_WIDTH : SMS_WIDTH;
-    info->height = info->lines = machine.vdp.gg ? GG_HEIGHT : SMS_HEIGHT;
+    info->height = machine.vdp.gg ? GG_HEIGHT : SMS_MAX_HEIGHT;
+    info->lines = machine.vdp.gg ? GG_HEIGHT : SMS_HEIGHT;  /* the 224-line mode's middle 192 lines shown */
     info->fps = (double)(pal ? SMS_CLOCK_PAL : SMS_CLOCK_NTSC) / (sms_lines(&machine) * SMS_LINE_TSTATES);
     info->aspect = 8.0 / 7.0;  /* the NTSC pixel; close enough for PAL's */
     info->sample_rate = SMS_SAMPLE_RATE;
@@ -99,9 +100,15 @@ static int sys_frame(const InputFrame *in, uint32_t *rgb, float *samples, int ma
     if (machine.vdp.gg)
         for (unsigned y = 0; y < GG_HEIGHT; y++)
             for (unsigned x = 0; x < GG_WIDTH; x++)
-                rgb[y * GG_WIDTH + x] = sms_color(&machine, machine.vdp.frame[(y + GG_Y) * SMS_WIDTH + x + GG_X]);
-    else
-        for (unsigned i = 0; i < SMS_WIDTH * SMS_HEIGHT; i++) rgb[i] = sms_color(&machine, machine.vdp.frame[i]);
+                rgb[y * GG_WIDTH + x] = sms_pixel(&machine, (y + sms_gg_y(&machine)) * SMS_WIDTH + x + GG_X);
+    else {  /* the active lines centred in SMS_MAX_HEIGHT, the backdrop around them */
+        unsigned h = sms_height(&machine), top = (SMS_MAX_HEIGHT - h) / 2;
+        uint32_t border = sms_color(&machine, 16 | (machine.vdp.reg[7] & 15));
+        for (unsigned i = 0; i < SMS_WIDTH * SMS_MAX_HEIGHT; i++) {
+            unsigned y = i / SMS_WIDTH;
+            rgb[i] = y < top || y >= top + h ? border : sms_pixel(&machine, i - top * SMS_WIDTH);
+        }
+    }
     int n = (int)machine.n_samples < max ? (int)machine.n_samples : max;
     memcpy(samples, machine.samples, (size_t)n * sizeof *samples);
     return n;

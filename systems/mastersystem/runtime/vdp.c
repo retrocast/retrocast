@@ -1,4 +1,4 @@
-/* The Master System VDP in mode 4, 192 lines (Charles MacDonald, "Sega
+/* The Master System VDP in mode 4, 192 and 224 lines (Charles MacDonald, "Sega
  * Master System VDP documentation", SMS Power). Ports: the control port
  * takes an address and a 2-bit code (0 VRAM read, 1 VRAM write, 2 register
  * write, 3 CRAM write); the data port reads through a one-byte buffer.
@@ -58,9 +58,19 @@ uint8_t sms_vdp_read_status(SmsVdp *v) {
 /* The V counter jumps back after $DA (NTSC) or $F2 (PAL), so it fits a byte. */
 uint8_t sms_vdp_vcount(const Sms *s) {
     unsigned l = s->line;
+    if (sms_height(s) == 224) {  /* jumps after $EA (NTSC) or $102 (PAL) */
+        if (!s->pal) return (uint8_t)(l <= 0xEA ? l : l - 6);
+        return (uint8_t)(l <= 0x102 ? l : l - 0x39);
+    }
     if (!s->pal) return (uint8_t)(l <= 0xDA ? l : l - 6);
     return (uint8_t)(l <= 0xF2 ? l : l - 0x39);
 }
+
+unsigned sms_height(const Sms *s) {
+    const uint8_t *r = s->vdp.reg;  /* shortcut: no 240-line mode (M3 too, PAL only); add it if a game needs it */
+    return (r[0] & 6) == 6 && (r[1] & 0x18) == 0x10 ? 224 : 192;
+}
+unsigned sms_gg_y(const Sms *s) { return (sms_height(s) - GG_HEIGHT) / 2; }
 
 /* shortcut: the H counter as the position in the line, pixel clocks / 2, without the
  * real counter's jump in the blanking; exact values only matter to light guns */
@@ -74,13 +84,16 @@ uint8_t sms_vdp_hcount(const Sms *s) {
 static const uint8_t TMS[16] = {0x00, 0x00, 0x08, 0x0C, 0x10, 0x30, 0x01, 0x3C,
                                 0x02, 0x03, 0x05, 0x0F, 0x04, 0x33, 0x15, 0x3F};
 
-uint32_t sms_color(const Sms *s, unsigned index) {
-    unsigned c = index >= 32 ? TMS[index & 15] : s->vdp.cram[index & 31];
+static uint32_t rgb(const Sms *s, const uint16_t *cram, unsigned index) {
+    unsigned c = index >= 32 ? TMS[index & 15] : cram[index & 31];
     if (index >= 32) return 0xFF000000u | (uint32_t)(c & 3) * 85 << 16 | (uint32_t)(c >> 2 & 3) * 85 << 8 | (uint32_t)(c >> 4 & 3) * 85;
     if (s->vdp.gg)  /* ----BBBBGGGGRRRR */
         return 0xFF000000u | (c & 15) * 17u << 16 | (c >> 4 & 15) * 17u << 8 | (c >> 8 & 15) * 17u;
     return 0xFF000000u | (uint32_t)(c & 3) * 85 << 16 | (uint32_t)(c >> 2 & 3) * 85 << 8 | (uint32_t)(c >> 4 & 3) * 85;
 }
+
+uint32_t sms_color(const Sms *s, unsigned index) { return rgb(s, s->vdp.cram, index); }
+uint32_t sms_pixel(const Sms *s, unsigned i) { return rgb(s, s->vdp.line_cram[i / SMS_WIDTH], s->vdp.frame[i]); }
 
 /* ---- drawing ---- */
 /* A tile row: 4 bytes, one bitplane each, the leftmost pixel in bit 7. */
@@ -144,10 +157,11 @@ static void draw_line(Sms *s, unsigned line) {
     /* background: 32x28 tiles, scrolled; the top two rows (reg 0 bit 6) and
      * the right eight columns (bit 7) can be held still */
     uint8_t prio[SMS_WIDTH];
-    uint16_t names = (uint16_t)((v->reg[2] & 0x0E) << 10);
+    int tall = sms_height(s) == 224;  /* 32x32 names at (reg 2 & $0C) << 10 | $700, scrolled over 256 lines */
+    uint16_t names = (uint16_t)(tall ? (v->reg[2] & 0x0C) << 10 | 0x700 : (v->reg[2] & 0x0E) << 10);
     unsigned hs = (v->reg[0] & 0x40) && line < 16 ? 0 : v->reg[8];
     for (unsigned x = 0; x < SMS_WIDTH; x++) {
-        unsigned y = (line + ((v->reg[0] & 0x80) && x >= 192 ? 0 : v->vscroll)) % 224;
+        unsigned y = (line + ((v->reg[0] & 0x80) && x >= 192 ? 0 : v->vscroll)) % (tall ? 256 : 224);
         unsigned bx = (x - hs) & 255;  /* the scroll moves the plane right */
         const uint8_t *e = &v->vram[names + (y >> 3) * 64 + (bx >> 3) * 2];
         unsigned info = e[0] | e[1] << 8;
@@ -165,7 +179,7 @@ static void draw_line(Sms *s, unsigned line) {
     unsigned found = 0;
     for (unsigned i = 0; i < 64; i++) {
         unsigned y = sat[i];
-        if (y == 0xD0) break;  /* the end of the list in 192-line mode */
+        if (y == 0xD0 && !tall) break;  /* the end of the list in 192-line mode */
         unsigned r = (line - (y + 1)) & 0xFF;
         if (r >= h * zoom) continue;
         if (++found > 8) { v->status |= 0x40; break; }
@@ -186,13 +200,17 @@ static void draw_line(Sms *s, unsigned line) {
     if (v->reg[0] & 0x20) memset(out, backdrop, 8);  /* the left column hidden */
 }
 
-/* A line's start: draw it (0-191), count the line interrupt (0-192, reload
- * after), raise the frame interrupt at line 193. */
+/* A line's start: draw it (0 to height - 1), count the line interrupt (0 to height,
+ * reload after), raise the frame interrupt at the line after. */
 void sms_vdp_line(Sms *s, unsigned line) {
     SmsVdp *v = &s->vdp;
     if (line == 0) v->vscroll = v->reg[9];
-    if (line < SMS_HEIGHT) draw_line(s, line);
-    if (line <= SMS_HEIGHT) {
+    unsigned h = sms_height(s);
+    if (line < h) {
+        draw_line(s, line);
+        memcpy(v->line_cram[line], v->cram, sizeof v->cram);
+    }
+    if (line <= h) {
         if (v->line_counter-- == 0) {
             v->line_counter = v->reg[10];
             v->line_flag = 1;
@@ -200,5 +218,5 @@ void sms_vdp_line(Sms *s, unsigned line) {
     } else {
         v->line_counter = v->reg[10];
     }
-    if (line == SMS_HEIGHT + 1) v->status |= 0x80;
+    if (line == h + 1) v->status |= 0x80, v->irq_hold = 1;
 }
