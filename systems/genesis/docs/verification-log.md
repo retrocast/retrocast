@@ -5,6 +5,37 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-09 · Compatibility list and test suites page
+- **What**: `docs/compatibility.md` and `docs/tests.md`, as
+  [docs/templates.md](../../../docs/templates.md) asks; the site reads the list.
+- **How**: `python tools/release/site_data.py genesis scratch/mdroms --match
+  scratch/mdnew/sweep.csv --reference "BlastEm (libretro nightly, commit unknown)"`
+  over the 2,614 files of the sweep, grouped into 1,315 titles.
+- **Result**: 1,283 boot, 30 partial (blank screen), 2 not yet.
+- **Not checked**: the titles by hand; versions outside the sweep's set.
+
+## 2026-12-09 · VINT flag timing, interlace mode 2
+- **How**: the BlastEm sweep (`tools/reference/genesis_blastem_sweep.py`)
+  over 2,574 files with reference frames at 120 and 600, compared with a
+  sweep of the previous build. Delays of 28, 56 and 112 master clocks were
+  first tried on a 436-file subset; 28 and 56 gave the same results.
+- **VINT**: the F flag is set at vblank and the interrupt follows 28 master
+  clocks later, so games that poll F (Tyrants, Mega-lo-Mania) see it.
+  Fixed at frame 600: Ex-Mutants (47.8% to 100%), Mega-lo-Mania (71.8% to
+  100%), Tyrants (71.7% to 97.0%), Krusty's Super Fun House (78.7% to
+  96.0%), Mazin Saga USA (53.0% to 71.8%), two Crystal's Pony Tale betas
+  and a Dynamite Headdy beta (to 100%).
+- **Sweep result**: at frame 120, pictures at 99.9% or better rose from
+  2,496 to 2,503. At frame 600 they fell from 2,393 to 2,385; files below
+  90% stayed at 77. 39 files got better and 65 got worse. The largest
+  losses are the 12 Comix Zone files (100% to 90.4% or 86.0%): the
+  SEGA logo's slide is a few frames out of step with BlastEm. A Dynamite
+  Headdy Japan beta fell from 100% to 81.8%. Not explained yet.
+- **Interlace mode 2**: 8x16 tiles, field lines for planes, window and
+  sprites, a 10-bit sprite Y. Only the current field is drawn. Sonic 2's
+  two-player mode matched against a player's recording
+  (`genesis_headless --replay`); before, it was garbled.
+
 ## 2026-12-05 · Follow-up sweep for the VDP changes
 - **How**: compared the same 2,272 Genesis files with the cached BlastEm
   frames at 120 and 600, using the reference harness's RAM alignment and

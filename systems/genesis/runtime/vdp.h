@@ -23,6 +23,7 @@ typedef struct Vdp {
     uint8_t pending;         /* the first word of a command was written */
     uint8_t fill;            /* DMA fill armed, waiting for the FIFO to drain */
     uint8_t vint, hint;      /* pending (vint is also the status' F flag) */
+    uint64_t vint_at;        /* when the VINT reaches the 68000, after the F flag (0: it has) */
     uint8_t spr_status;      /* status bits 6 (too many sprites on a line) and 5 (collision) */
     uint8_t odd;             /* interlace: this frame's field */
     int hcount;              /* H interrupt counter */
@@ -43,6 +44,7 @@ int vdp_height(const struct Md *m);  /* lines of picture: 224, or 240 in V30 */
 uint16_t vdp_port_read(struct Md *m, uint32_t a);  /* $C00000-$C0000F */
 void vdp_port_write(struct Md *m, uint32_t a, uint16_t v);
 void vdp_vblank(struct Md *m);      /* the first line below the picture begins */
+void vdp_vint_raise(struct Md *m);  /* at vdp.vint_at: the 68000 sees the VINT */
 void vdp_line_end(struct Md *m, int line);  /* the CPUs ran through this line: draw it, count H interrupts */
 void vdp_iack(struct Md *m, int level);
 

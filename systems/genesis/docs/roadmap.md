@@ -13,12 +13,11 @@ In order of importance: the first item is the next one to do.
 | 5 | Public test ROMs: the 240p Test Suite, Nemesis' sprite tests, flamewing's 68k-bcd-verifier | more hardware coverage beyond Nemesis' VDP test ROM; licences to check first |
 | 6 | Compare sound with a reference (Genesis Plus GX or a console recording) | FM matches ymfm through the shared core; the whole mix isn't compared |
 | 7 | SSG-EG, CSM, the busy flag, the DAC's ladder effect | games that use them sound off |
-| 8 | Interlace mode | Sonic 2's two-player mode, a few others |
-| 9 | The VDP's exact slot timing: blanking and DMA access timing, per-byte VRAM writes, exact H counter positions, the sprite attribute cache | timing-sensitive games |
-| 10 | The console's colour levels, CRAM dots, the low-pass filter | small picture and sound differences |
-| 11 | Codemasters' J-Cart EEPROM | a few Codemasters games don't save |
-| 12 | Mode 4 (Master System mode) | Master System games run in `retrocast` as Master System games |
-| 13 | Recompiled speed | the sound chips and the Z80 take most of the time |
+| 8 | The VDP's exact slot timing: blanking and DMA access timing, per-byte VRAM writes, exact H counter positions, the sprite attribute cache | timing-sensitive games |
+| 9 | The console's colour levels, CRAM dots, the low-pass filter | small picture and sound differences |
+| 10 | Codemasters' J-Cart EEPROM | a few Codemasters games don't save |
+| 11 | Mode 4 (Master System mode) | Master System games run in `retrocast` as Master System games |
+| 12 | Recompiled speed | the sound chips and the Z80 take most of the time |
 
 ## Done
 
@@ -31,6 +30,7 @@ In order of importance: the first item is the next one to do.
 | D3 · Window program | Picture, pads, battery saves, states, recordings | |
 | D4 · Sound | PSG and YM2612, stereo | `md_tests` known answers; music on the A440 grid |
 | D5 · Recompiler | 68000 to C, `--diff`, misses | 8 games in lockstep for 3,000 frames; a random-instruction ROM in CI |
+| D6 · Interlace | Mode 2's 8×16 tiles and field lines, the current field drawn | Sonic 2 two-player against a player's recording |
 
 How each was checked: [verification log](verification-log.md). The hardware
 facts: [hardware.md](hardware.md).

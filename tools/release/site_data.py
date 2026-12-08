@@ -58,6 +58,16 @@ SHOWCASE = {
             "Mike Tyson's Punch-Out!!",
             "Ninja Gaiden",
             "Final Fantasy III"],
+    "genesis": ["Sonic The Hedgehog 2",
+                "Streets of Rage 2",
+                "Gunstar Heroes",
+                "Phantasy Star IV",
+                "Castlevania - Bloodlines",
+                "Contra - Hard Corps",
+                "Earthworm Jim",
+                "Ecco the Dolphin",
+                "Thunder Force IV",
+                "Shining Force II"],
 }
 STOPPED = re.compile(r"\bhalted\b|jammed=1|result: (halted|locked)")
 RANK = {"ok": 0, "partial": 1, "no": 2}
