@@ -719,7 +719,7 @@ Made 2026-12-08 by `tools/release/site_data.py`: each game runs 2400 frames left
 | Ganbare Goemon 2 | ✅ boots | 100.0% |  |  |
 | Ganbare Goemon Gaiden - Kieta Ougon Kiseru | ✅ boots | 100.0% |  |  |
 | Ganbare Goemon Gaiden 2 - Tenka no Zaihou | ✅ boots | 100.0% |  |  |
-| Ganbare Goemon! - Karakuri Douchuu | ✅ boots | 99.8% |  |  |
+| Ganbare Goemon! - Karakuri Douchuu | ✅ boots | 100.0% |  |  |
 | Ganbare Pennant Race! | ✅ boots | 100.0% |  |  |
 | Ganso Saiyuuki - Super Monkey Daibouken | ✅ boots | 100.0% |  |  |
 | Gardman | ❌ not yet |  |  |  |
@@ -1018,7 +1018,7 @@ Made 2026-12-08 by `tools/release/site_data.py`: each game runs 2400 frames left
 | Ki no Bouken - The Quest of Ki | ✅ boots | 100.0% |  |  |
 | Kick Off | ✅ boots | 100.0% |  |  |
 | Kickle Cubicle | ✅ boots | 100.0% |  |  |
-| KickMaster | ✅ boots | 89.6% |  |  |
+| KickMaster | ✅ boots | 89.4% |  |  |
 | Kid Dracula | 🟡 partial | 100.0% |  |  |
 | Kid Icarus | ✅ boots | 100.0% |  |  |
 | Kid Klown in Night Mayor World | ✅ boots | 100.0% |  |  |
@@ -1108,7 +1108,7 @@ Made 2026-12-08 by `tools/release/site_data.py`: each game runs 2400 frames left
 | Little Mermaid - Ningyo Hime | ✅ boots | 100.0% |  |  |
 | Little Mermaid, The | ✅ boots | 100.0% |  |  |
 | Little Nemo - The Dream Master | ✅ boots | 100.0% |  |  |
-| Little Ninja Brothers | ✅ boots | 97.5% |  |  |
+| Little Ninja Brothers | ✅ boots | 100.0% |  |  |
 | Little Red Hood | ✅ boots | 100.0% |  |  |
 | Little Red Hood - Xiao Hong Mao | ✅ boots | 99.2% |  |  |
 | Little Samson | ✅ boots | 100.0% |  |  |
@@ -1242,7 +1242,7 @@ Made 2026-12-08 by `tools/release/site_data.py`: each game runs 2400 frames left
 | Mickey Mousecapade | ✅ boots | 100.0% |  |  |
 | Mickey's Adventure in Numberland | ✅ boots | 100.0% |  |  |
 | Mickey's Safari in Letterland | ✅ boots | 100.0% |  |  |
-| Micro Machines | ✅ boots | 99.8% |  |  |
+| Micro Machines | ✅ boots | 100.0% |  |  |
 | MiG 29 - Soviet Fighter | ✅ boots | 100.0% |  |  |
 | Might & Magic - Secret of the Inner Sanctum | ✅ boots | 100.0% |  |  |
 | Might and Magic - Book One - Secret of the Inner Sanctum | ✅ boots | 100.0% |  |  |
@@ -1854,7 +1854,7 @@ Made 2026-12-08 by `tools/release/site_data.py`: each game runs 2400 frames left
 | Super Mario Bros. + Tetris + Nintendo World Cup | ✅ boots | 100.0% |  |  |
 | Super Mario Bros. - 25th Anniversary | ✅ boots | 100.0% |  |  |
 | Super Mario Bros. 2 | ✅ boots | 100.0% |  |  |
-| Super Mario Bros. 3 | ✅ boots | 97.5% |  |  |
+| Super Mario Bros. 3 | ✅ boots | 100.0% |  |  |
 | Super Mario USA | ✅ boots | 100.0% |  |  |
 | Super Maruo | ✅ boots | 100.0% |  |  |
 | Super Mogura Tataki!! - Pokkun Mogurar | ✅ boots | 100.0% |  |  |
@@ -1946,7 +1946,7 @@ Made 2026-12-08 by `tools/release/site_data.py`: each game runs 2400 frames left
 | Tenkaichi Bushi - Keru Naguuru | ✅ boots | 100.0% |  |  |
 | Tennis | ✅ boots | 100.0% |  |  |
 | Terao no Dosukoi Oozumou | ✅ boots | 100.0% |  |  |
-| Terminator 2 | ✅ boots | 57.3% |  |  |
+| Terminator 2 | ✅ boots | 56.8% |  |  |
 | Terminator 2 - Judgment Day | ✅ boots | 56.7% |  |  |
 | Terminator, The | ✅ boots | 100.0% |  |  |
 | Terra Cresta | ✅ boots | 100.0% |  |  |
@@ -2183,7 +2183,7 @@ Made 2026-12-08 by `tools/release/site_data.py`: each game runs 2400 frames left
 | Yu Yu Hakusho - Bakutou Ankoku Bujutsukai | ✅ boots | 80.3% |  |  |
 | Yume Penguin Monogatari | ✅ boots | 100.0% |  |  |
 | Zanac | ✅ boots | 100.0% |  |  |
-| Zelda II - The Adventure of Link | ✅ boots | 85.3% |  |  |
+| Zelda II - The Adventure of Link | ✅ boots | 100.0% |  |  |
 | Zelda no Densetsu 1 - The Hyrule Fantasy | ✅ boots | 100.0% |  |  |
 | Zen - Intergalactic Ninja | ✅ boots | 100.0% |  |  |
 | Zenbei Pro Basket | ✅ boots | 100.0% |  |  |

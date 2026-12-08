@@ -30,7 +30,8 @@ Checks of shared parts: [docs/verification-log.md](../../../docs/verification-lo
   48 within 0.5 points of before: KickMaster frame 600 89.65% → 89.37%,
   Terminator 2 (Japan) 57.28% → 56.78%, Super Mario Bros. 3 (Japan) 99.97% →
   99.99%, Magician beta 1 RAM 15 → 8 bytes off; the rest the same to 0.01%.
-  Bionic Commando (Mini Mix) doesn't run in MesenCE.
+  Bionic Commando (Mini Mix) doesn't run in MesenCE. All 394 .fds disks
+  (BIOS Rev 1) hashed at frames 120, 600 and 1800 against main: none changed.
 - **Not checked**: games by hand; PAL timing of these changes.
 
 ## 2026-12-08 · AccuracyCoin 135 → 140 of 147, after R2NESV2's notes
