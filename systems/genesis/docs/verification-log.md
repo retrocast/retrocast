@@ -5,6 +5,15 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-09 · Compatibility list and test suites page
+- **What**: `docs/compatibility.md` and `docs/tests.md`, as
+  [docs/templates.md](../../../docs/templates.md) asks; the site reads the list.
+- **How**: `python tools/release/site_data.py genesis scratch/mdroms --match
+  scratch/mdnew/sweep.csv --reference "BlastEm (libretro nightly, commit unknown)"`
+  over the 2,614 files of the sweep, grouped into 1,315 titles.
+- **Result**: 1,283 boot, 30 partial (blank screen), 2 not yet.
+- **Not checked**: the titles by hand; versions outside the sweep's set.
+
 ## 2026-12-09 · VINT flag timing, interlace mode 2
 - **How**: the BlastEm sweep (`tools/reference/genesis_blastem_sweep.py`)
   over 2,574 files with reference frames at 120 and 600, compared with a
