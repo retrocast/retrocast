@@ -11,7 +11,7 @@ without a window, for tests. `genesisrecomp` turns one into a native program
 | 68000 | ✅ works | passes SingleStepTests m68000, all 127 families, bus clocks included |
 | Z80 (sound CPU) | ✅ works | passes every SingleStepTests z80 file |
 | Cartridges | ✅ works | battery RAM, serial EEPROM (not Codemasters' J-Cart), SSF2 banking, TMSS; 1,556 of 1,566 licensed games start |
-| Picture (VDP) | 🟡 partial | planes, window, sprites, shadow/highlight, DMA, a line at a time; no mid-line changes or interlace |
+| Picture (VDP) | 🟡 partial | planes, window, sprites, shadow/highlight, DMA, a line at a time, interlace mode 2 (the current field only); no mid-line changes |
 | Sound (YM2612, PSG) | 🟡 partial | stereo at 53,267 Hz; no SSG-EG, CSM or DAC ladder effect |
 | Controllers | ✅ works | 3- and 6-button pads, two players |
 | Saves | ✅ works | battery saves (`ROM.sav`), save states F2, F4 |

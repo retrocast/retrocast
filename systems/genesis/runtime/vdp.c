@@ -21,13 +21,13 @@ static uint16_t vram16(const Vdp *d, uint32_t a) {
 /* ---- interrupts: VINT level 6, HINT level 4 ---- */
 static void update_ipl(Md *m) {
     Vdp *d = &m->vdp;
-    m->cpu.ipl = (uint8_t)(d->vint && (R(1) & 0x20) ? 6 : d->hint && (R(0) & 0x10) ? 4 : 0);
+    m->cpu.ipl = (uint8_t)(d->vint && !d->vint_at && (R(1) & 0x20) ? 6 : d->hint && (R(0) & 0x10) ? 4 : 0);
 }
 /* The acknowledge clears what is asserted then, V before H, whatever level
  * the 68000 took (BlastEm's vdp_int_ack; Fatal Rewind depends on it). */
 void vdp_iack(Md *m, int level) {
     (void)level;
-    if (m->vdp.vint && (R(1) & 0x20)) m->vdp.vint = 0;
+    if (m->vdp.vint && !m->vdp.vint_at && (R(1) & 0x20)) m->vdp.vint = 0;
     else if (m->vdp.hint && (R(0) & 0x10)) m->vdp.hint = 0;
     update_ipl(m);
 }
@@ -282,9 +282,13 @@ typedef struct { uint32_t key; uint8_t px[8]; } Row;
 /* Row y of name table entry e (flips applied), x 0-7, from its 4 bytes. A
  * pixel as the layers give it: bit 7 priority, bits 5-4 palette, 3-0 colour
  * (0: transparent). */
-static void decode_row(const Vdp *d, uint16_t e, int y, uint8_t px[8]) {
-    if (e & 0x1000) y ^= 7;
-    uint32_t at = (e & 0x7FFu) * 32 + (uint32_t)y * 4;
+/* Interlace mode 2 (Sonic 2's two players): tiles are 8x16, 64 bytes, and
+ * planes, the window and sprites count lines of both fields (th 16). */
+static int th(const Md *m) { return (R(12) & 6) == 6 ? 16 : 8; }
+
+static void decode_row(const Vdp *d, uint16_t e, int y, int h, uint8_t px[8]) {
+    if (e & 0x1000) y ^= h - 1;
+    uint32_t at = (e & 0x7FFu) * (uint32_t)h * 4 + (uint32_t)y * 4;
     uint8_t high = (uint8_t)((e >> 8 & 0x80) | (e >> 9 & 0x30));
     for (int k = 0; k < 4; k++) {
         uint8_t b = d->vram[(at + (uint32_t)k) & 0xFFFF];
@@ -294,11 +298,11 @@ static void decode_row(const Vdp *d, uint16_t e, int y, uint8_t px[8]) {
     }
 }
 
-static const uint8_t *tile_row(const Vdp *d, Row *r, uint16_t e, int y) {
-    uint32_t key = (uint32_t)e << 3 | (uint32_t)y;
+static const uint8_t *tile_row(const Vdp *d, Row *r, uint16_t e, int y, int h) {
+    uint32_t key = (uint32_t)e << 4 | (uint32_t)y;
     if (r->key != key) {
         r->key = key;
-        decode_row(d, e, y, r->px);
+        decode_row(d, e, y, h, r->px);
     }
     return r->px;
 }
@@ -311,12 +315,13 @@ static void plane(const Md *m, int line, int b, uint8_t *out, int w) {
     uint32_t nt = b ? (uint32_t)(R(4) & 7) << 13 : (uint32_t)(R(2) & 0x38) << 10;
     int hl = (R(11) & 3) == 0 ? 0 : (R(11) & 3) == 2 ? line & ~7 : (R(11) & 3) == 3 ? line : line & 7;
     int hs = vram16(d, ((uint32_t)(R(13) & 0x3F) << 10) + (uint32_t)hl * 4 + (uint32_t)b * 2) & 0x3FF;
+    int h = th(m), sh = h == 16 ? 4 : 3, fl = h == 16 ? line * 2 + d->odd : line;  /* fl: the line in the field's units */
     for (int x = 0; x < w;) {  /* a run of pixels from one tile row */
         /* per 2-cell column of the screen. shortcut: the partly shown column of a fine scroll is not special */
-        int vs = d->vsram[R(11) & 4 ? (x >> 4) * 2 + b : b] & 0x3FF;
-        int px = (x - hs) & (pw * 8 - 1), py = (line + vs) & (ph * 8 - 1);
+        int vs = d->vsram[R(11) & 4 ? (x >> 4) * 2 + b : b] & (h == 16 ? 0x7FF : 0x3FF);
+        int px = (x - hs) & (pw * 8 - 1), py = (fl + vs) & (ph * h - 1);
         uint8_t row[8];
-        decode_row(d, vram16(d, nt + (uint32_t)((py >> 3) * pw + (px >> 3)) * 2), py & 7, row);
+        decode_row(d, vram16(d, nt + (uint32_t)((py >> sh) * pw + (px >> 3)) * 2), py & (h - 1), h, row);
         int n = 8 - (px & 7);
         if (R(11) & 4 && n > 16 - (x & 15)) n = 16 - (x & 15);  /* the next column's scroll */
         if (n > w - x) n = w - x;
@@ -331,10 +336,11 @@ static void window(const Md *m, int line, uint8_t *a, int w) {
     int all = R(18) & 0x80 ? line >= wv : line < wv;
     uint32_t nt = h40(m) ? (uint32_t)(R(3) & 0x3C) << 10 : (uint32_t)(R(3) & 0x3E) << 10;
     int ww = h40(m) ? 64 : 32;
+    int h = th(m), fl = h == 16 ? line * 2 + d->odd : line;
     Row r = {UINT32_MAX, {0}};
     for (int x = 0; x < w; x++)
         if (all || (R(17) & 0x80 ? x >= wh : x < wh))
-            a[x] = tile_row(d, &r, vram16(d, nt + (uint32_t)((line >> 3) * ww + (x >> 3)) * 2), line & 7)[x & 7];
+            a[x] = tile_row(d, &r, vram16(d, nt + (uint32_t)((fl / h) * ww + (x >> 3)) * 2), fl & (h - 1), h)[x & 7];
 }
 
 static void sprites(Md *m, int line, uint8_t *out, int w) {
@@ -342,26 +348,27 @@ static void sprites(Md *m, int line, uint8_t *out, int w) {
     uint32_t sat = h40(m) ? (uint32_t)(R(5) & 0x7E) << 9 : (uint32_t)(R(5) & 0x7F) << 9;
     int max = h40(m) ? 80 : 64, per_line = h40(m) ? 20 : 16, dots = w;  /* dots: sprite pixels a line can fetch */
     int n = 0, masked = 0, shown = 0, idx = 0;
+    int h = th(m), fl = h == 16 ? line * 2 + d->odd : line;  /* interlace 2: Y has 10 bits, 256 above the top */
     memset(out, 0, (size_t)w);
     for (int count = 0; count < max; count++) {
         uint32_t e = sat + (uint32_t)idx * 8;
-        int y = (vram16(d, e) & 0x1FF) - 128, size = d->vram[(e + 2) & 0xFFFF];
+        int y = h == 16 ? (vram16(d, e) & 0x3FF) - 256 : (vram16(d, e) & 0x1FF) - 128, size = d->vram[(e + 2) & 0xFFFF];
         int wc = (size >> 2 & 3) + 1, hc = (size & 3) + 1, link = d->vram[(e + 3) & 0xFFFF] & 0x7F;
-        if (line >= y && line < y + hc * 8) {
+        if (fl >= y && fl < y + hc * h) {
             if (++n > per_line) { d->spr_status |= 0x40; break; }
             uint16_t attr = vram16(d, e + 4);
             int x = vram16(d, e + 6) & 0x1FF;
             if (x == 0) masked |= shown;  /* x = 0 hides the rest of the line, after another sprite */
             else shown = 1;
-            int row = line - y;
-            if (attr & 0x1000) row = hc * 8 - 1 - row;
+            int row = fl - y;
+            if (attr & 0x1000) row = hc * h - 1 - row;
             Row r = {UINT32_MAX, {0}};
             for (int i = 0; i < wc * 8; i++) {
                 if (dots-- <= 0) { d->spr_status |= 0x40; return; }
                 int col = attr & 0x0800 ? wc * 8 - 1 - i : i, sx = x - 128 + i;
                 if (masked || sx < 0 || sx >= w) continue;
-                uint16_t t = (uint16_t)((attr & 0xF800) | ((attr + (col >> 3) * hc + (row >> 3)) & 0x7FF));
-                uint8_t p = tile_row(d, &r, t & 0xE7FF, row & 7)[col & 7];  /* flips already applied */
+                uint16_t t = (uint16_t)((attr & 0xF800) | ((attr + (col >> 3) * hc + row / h) & 0x7FF));
+                uint8_t p = tile_row(d, &r, t & 0xE7FF, row & (h - 1), h)[col & 7];  /* flips already applied */
                 if (!(p & 0xF)) continue;
                 if (out[sx] & 0xF) d->spr_status |= 0x20;  /* the first sprite in the list stays in front */
                 else out[sx] = p;
@@ -437,9 +444,12 @@ static void draw_line(Md *m, int line) {
 }
 
 /* ---- the frame ---- */
+void vdp_vint_raise(Md *m) { m->vdp.vint_at = 0; update_ipl(m); }
+
 void vdp_vblank(Md *m) {
     Vdp *d = &m->vdp;
-    d->vint = 1;
+    d->vint = 1;  /* the F flag now; the 68000 sees the VINT a little later (Tyrants, Mega-lo-Mania poll F) */
+    d->vint_at = md_now(m) + 28;  /* 4 CPU cycles */
     update_ipl(m);
     d->frame_w = h40(m) ? 320 : 256;
     d->frame_h = vdp_height(m);

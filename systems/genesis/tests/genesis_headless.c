@@ -6,6 +6,7 @@
  *   --boot   stop at the game's first VDP port write (D1's boot check)
  *   --ppm    write the last whole frame (256 or 320 by 224 or 240)
  *   --wav    write the sound (16-bit stereo at the YM2612's rate, 53,267 Hz NTSC)
+ *   --replay a recording's input (core/input_log.h); N defaults to its length.
  *   --press  hold pad 1's buttons (core/input_log.h PAD_* bits, hex) for
  *            6 frames from frame F
  *   --misses write the ROM code the interpreter ran ("MISS $PC", entries
@@ -22,6 +23,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "input_log.h"
 #include "capture.h"
 #include "file.h"
 #include "md.h"
@@ -56,22 +58,27 @@ int main(int argc, char **argv) {
         fprintf(stderr, "usage: genesis_headless ROM [--frames N]\n");
         return 2;
     }
-    int frames = 300, boot = 0, npress = 0, press_at[64];
+    int frames = 300, frames_given = 0, boot = 0, npress = 0, press_at[64];
     unsigned press_pad[64];
-    const char *ppm = NULL, *wav = NULL, *misses = NULL;
+    const char *ppm = NULL, *wav = NULL, *misses = NULL, *replay = NULL;
+    InputLog log = {0};
     int diff = 0, coverage = 0;
     for (int i = 2; i < argc; i++) {
-        if (!strcmp(argv[i], "--frames") && i + 1 < argc) frames = atoi(argv[++i]);
+        if (!strcmp(argv[i], "--frames") && i + 1 < argc) frames = atoi(argv[++i]), frames_given = 1;
         else if (!strcmp(argv[i], "--boot")) boot = 1;
         else if (!strcmp(argv[i], "--misses") && i + 1 < argc) misses = argv[++i];
         else if (!strcmp(argv[i], "--diff")) diff = 1;
         else if (!strcmp(argv[i], "--coverage")) coverage = 1;
         else if (!strcmp(argv[i], "--ppm") && i + 1 < argc) ppm = argv[++i];
+        else if (!strcmp(argv[i], "--replay") && i + 1 < argc) replay = argv[++i];
         else if (!strcmp(argv[i], "--wav") && i + 1 < argc) wav = argv[++i];
         else if (!strcmp(argv[i], "--press") && i + 1 < argc && npress < 64 &&
                  sscanf(argv[++i], "%d:%x", &press_at[npress], &press_pad[npress]) == 2) npress++;
         else { fprintf(stderr, "genesis_headless: bad argument %s\n", argv[i]); return 2; }
     }
+    if (replay && input_log_load(replay, &log) != 0) { fprintf(stderr, "%s: not an input recording\n", replay); return 2; }
+    if (replay && strcmp(log.system, "md")) { fprintf(stderr, "%s: recorded on another system (%s)\n", replay, log.system); return 2; }
+    if (replay && !frames_given) frames = (int)log.count;
     size_t size;
     uint8_t *rom = file_read(argv[1], &size);
     if (!rom) {
@@ -97,7 +104,8 @@ int main(int argc, char **argv) {
     static float buf[2 * SND_BUF];
     FILE *ram_log = getenv("GEN_RAM") ? fopen(getenv("GEN_RAM"), "wb") : NULL;  /* 68000 RAM after every frame */
     for (int f = 0; f < frames && !m.cpu.halted && !(boot && m.vdp_writes); f++) {
-        m.pad[0] = 0;
+        m.pad[0] = f < log.count ? log.frames[f].pad[0] : 0;
+        m.pad[1] = f < log.count ? log.frames[f].pad[1] : 0;
         for (int k = 0; k < npress; k++)
             if (f >= press_at[k] && f < press_at[k] + 6) m.pad[0] |= (uint16_t)press_pad[k];
         if (diff) {
