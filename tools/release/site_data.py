@@ -125,9 +125,13 @@ def image_name(gid):
 
 
 def thumbnail(ppm_path, out_path):
+    """ppm_path: one frame, or a list of frames put side by side (title, then play)."""
     from PIL import Image, ImageDraw, ImageFont
-    im = Image.open(ppm_path).convert("RGB")
-    im = im.resize((256, round(im.height * 256 / im.width)), Image.LANCZOS)
+    frames = [Image.open(q).convert("RGB") for q in (ppm_path if isinstance(ppm_path, list) else [ppm_path])]
+    frames = [f.resize((256, round(f.height * 256 / f.width)), Image.LANCZOS) for f in frames]
+    im = Image.new("RGB", (256 * len(frames), max(f.height for f in frames)))
+    for i, f in enumerate(frames):
+        im.paste(f, (256 * i, 0))
     d = ImageDraw.Draw(im, "RGBA")
     font = ImageFont.load_default(size=10)
     text = "© its owner"
@@ -192,15 +196,34 @@ def command(system, rom, frames, ppm):
     return [exe, rom, "--frames", str(frames), "--ppm", ppm]
 
 
+def unpack(system, path, work):
+    """The ROM to run: the file, or the one picked from its archive (None if none)."""
+    if system == "cps1" or not path.lower().endswith((".7z", ".zip")):
+        return path
+    subprocess.run([SEVENZIP, "e", "-y", "-o" + work, path], capture_output=True)
+    return pick_rom(work, SYSTEMS[system][1])
+
+
+def title_and_play(system, path, tmp, out_path):
+    """A chosen game's picture: its frame after the plan's quiet run beside the one after play."""
+    work = tempfile.mkdtemp(dir=tmp)
+    rom = unpack(system, path, work)
+    ppms = []
+    for i, (n, inputs) in enumerate(PLANS[system]):
+        ppm = os.path.join(work, f"{i}.ppm")
+        subprocess.run(command(system, rom, n, ppm) + inputs, capture_output=True, timeout=600)
+        if os.path.exists(ppm) and colours(open(ppm, "rb").read()) > 2:  # a blank frame keeps the single picture
+            ppms.append(ppm)
+    if ppms:
+        thumbnail(ppms if len(ppms) == 2 else ppms[0], out_path)
+
+
 def run_one(system, path, frames, tmp):
     prog, _, _, play = SYSTEMS[system]
     work = tempfile.mkdtemp(dir=tmp)
-    rom = path
-    if system != "cps1" and path.lower().endswith((".7z", ".zip")):
-        subprocess.run([SEVENZIP, "e", "-y", "-o" + work, path], capture_output=True)
-        rom = pick_rom(work, SYSTEMS[system][1])
-        if not rom:
-            return "no", None, ""
+    rom = unpack(system, path, work)
+    if not rom:
+        return "no", None, ""
     ppm = os.path.join(work, "f.ppm")
     plan = PLANS.get(system) or [(n, i) for i in (input_variants(system) if play else [[]]) for n in attempts(frames)]
     for n, inputs in plan:
@@ -408,12 +431,16 @@ def make(system, folders, frames=None, images=None, match=None, reference=""):
         if system == "atari5200":
             A52_BIOS["path"] = find_a52_bios(folders, tmp)
 
+        chosen = {v for t, vs in groups.items() if t in SHOWCASE.get(system, ()) for v in vs}
+
         def job(gid):
             st, ppm, _ = run_one(system, games[gid], frames, tmp)
             img = None
             if ppm and images and st == "ok":
                 img = image_name(gid)
                 thumbnail(ppm, os.path.join(images, system, img + ".webp"))
+                if gid in chosen and system in PLANS:  # the site's strip: title screen | in play
+                    title_and_play(system, games[gid], tmp, os.path.join(images, system, img + ".webp"))
             return gid, st, img
         for gid, st, img in ex.map(job, [g for vs in groups.values() for g in vs]):
             result[gid] = (st, img)

@@ -17,7 +17,8 @@ A change to `site/` reaches the site with the next release, or run the workflow.
   players' reports (perfect, playable, issues, broken, with notes) to the
   list. `site_data.py` rewrites its automatic columns and keeps the reports.
 - Pictures: only the games in `site_data.py`'s `SHOWCASE` get one, shown as
-  a strip at the top of the system page; the list itself has no pictures.
+  a strip at the top of the system page; the list itself has no pictures. With a
+  run plan (`PLANS`), the picture is the title frame beside the in-play one.
 
 ## Players' reports
 

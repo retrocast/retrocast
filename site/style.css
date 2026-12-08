@@ -127,8 +127,8 @@ button.chip,button.vers{font:inherit;font-size:13px}button.vers{background:none;
 .show{position:relative;margin:0 0 22px}
 .show .strip{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding:2px}
 .show .strip::-webkit-scrollbar{display:none}
-.show figure{flex:0 0 min(360px,80%);margin:0;scroll-snap-align:start;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
-.show img{display:block;width:100%;aspect-ratio:10/9;object-fit:cover;image-rendering:pixelated;background:#000}
+.show figure{flex:0 0 auto;max-width:92%;margin:0;scroll-snap-align:start;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.show img{display:block;height:min(280px,45vw);width:auto;max-width:100%;object-fit:contain;image-rendering:pixelated;background:#000}
 .show figcaption{padding:10px 12px;font-weight:600;font-size:14px;display:flex;justify-content:space-between;gap:8px}
 .show button{position:absolute;top:40%;z-index:1;width:40px;height:40px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:22px;cursor:pointer;box-shadow:var(--shadow)}
 .show .prev{left:-8px}.show .next{right:-8px}

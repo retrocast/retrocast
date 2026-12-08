@@ -98,6 +98,17 @@ class Group(unittest.TestCase):
 
 
 class Showcase(unittest.TestCase):
+    def test_title_and_play_side_by_side(self):
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as d:
+            frames = []
+            for i in range(2):
+                frames.append(os.path.join(d, f"{i}.ppm"))
+                with open(frames[-1], "wb") as f:
+                    f.write(ppm(50, 160, 144))
+            site_data.thumbnail(frames, os.path.join(d, "out.webp"))
+            self.assertEqual(Image.open(os.path.join(d, "out.webp")).size, (512, 230))
+
     def test_only_chosen_games_keep_a_picture(self):
         with tempfile.TemporaryDirectory() as d:
             games = [{"title": "Tetris", "status": "ok", "versions": ["t"], "image": "t"},
