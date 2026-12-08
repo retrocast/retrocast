@@ -19,17 +19,12 @@ RUNNER = os.path.join(BUILD, "nes_headless.exe" if os.name == "nt" else "nes_hea
 # MESENCE: MesenCE 2.2.1 fails these too.
 MESENCE = "fails in MesenCE 2.2.1 too"
 PENDING = {
-    0x47B: "OAM_Corruption, error 2",
     0x487: "BGSerialIn, error 2; " + MESENCE,
-    0x48A: "Rendering2007Read, error 2",
-    0x48C: "2004_Stress, error 2",
-    0x48D: "2002FlagClearTiming, error 1",
     0x48E: "2007_Stress, error 2",
     0x48F: "StaleSpriteShiftRegs, error 6; " + MESENCE,
     0x491: "ALERead, error 2; " + MESENCE,
     0x492: "HybridAddresses, error 2; " + MESENCE,
     0x493: "FrozenOAM2Inc, error 2; " + MESENCE,
-    0x495: "MisalignedOAM2Addr, error 4",
     0x497: "DMCReloadTiming, error 1; " + MESENCE,
 }
 

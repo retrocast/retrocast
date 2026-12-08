@@ -7,12 +7,12 @@ The latest totals; how each was reached is in the [verification log](verificatio
 | nestest | the 2004 ROM and log | 8,991 of 8,991 log lines | its log (registers and cycles) | 2026-11-15 | M2: reference interpreter |
 | SingleStepTests nes6502 | commit b9cfa8b | 244 of 244 non-KIL opcodes, 10,000 tests each | its own expected states | 2026-11-15 | M2: reference interpreter |
 | blargg and others from nes-test-roms | christopherpow mirror, commit 95d8f62 | 97 of 99 ROMs | each ROM's own pass mark | 2026-12-08 | AccuracyCoin 105 → 123 of 147 |
-| AccuracyCoin | commit a4807f1 | 135 of 147 (MesenCE 2.2.1: 141) | its own pass marks | 2026-12-08 | AccuracyCoin 123 → 135 of 147 |
+| AccuracyCoin | commit a4807f1 | 140 of 147 (MesenCE 2.2.1: 141) | its own pass marks | 2026-12-08 | AccuracyCoin 135 → 140 of 147 |
 | Game sweep, frame 120 | 4,026 .nes dumps | 3,367 of 3,441 at 99.9%+ of MesenCE's picture; 585 not run | MesenCE 2.2.1 | 2026-12-08 | Every game against MesenCE |
 | Game sweep, frame 600 | same | 3,322 of 3,441 at 99.9%+ | MesenCE 2.2.1 | 2026-12-08 | same |
 
 The 2 nes-test-roms not passing are `mmc3_test_2` 6-MMC3_alt (MMC3 rev A;
-we emulate rev B) and `double_2007_read`. The 12 AccuracyCoin tests not
+we emulate rev B) and `double_2007_read`. The 7 AccuracyCoin tests not
 passing are listed with their error numbers in `tests/nes/test_accuracycoin.py`;
 6 of them fail in MesenCE too. SingleStepTests' LXA ($AB) follows blargg's
 hardware-checked instr_test instead (`tests/nes/test_cpu.py`).

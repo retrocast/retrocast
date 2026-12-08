@@ -5,6 +5,33 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-08 · AccuracyCoin 135 → 140 of 147, after R2NESV2's notes
+- **How**: as below; MesenCE 2.2.1's code first, R2NESV2's notes
+  (`docs/ACCURACYCOIN_RESULTS.md`) for what MesenCE doesn't pass, each
+  checked against the test's comments and the ROM's stored results.
+- **Fixed**:
+  - $2002 read on pre-render dots 0-1 sees the sprite bits already clear;
+    overflow shows from the read of the 9th in-range Y ($2002 flag timing).
+  - The secondary OAM address runs through the sprite fetches (dots
+    257-321); turning rendering off reaches it 2 dots late; $2004 reads
+    after the fetches use it (Misaligned OAM2 address).
+  - $2004 reads take the OAM bus a dot later; attribute bytes read without
+    bits 2-4 ($2004 stress test: all 341 bytes of both keys).
+  - A $2007 read while rendering steps v by $1001 ($2007 read w/ rendering).
+  - Rendering turned off while secondary OAM is cleared leaves that row;
+    turned back on, the row at OAMADDR is copied over it (OAM corruption; NTSC).
+- **Checked**: NES unit tests 107 (5 skipped), ctest. All 4,026 .nes files
+  hashed against PR #226: 40 changed. Against MesenCE: Super Mario Bros. 3
+  (all versions) 97.5% → 99.99-100%, Zelda II 85.3% → 100%, Ganbare Goemon!
+  99.84% → 100% (the DMC start-delay gap), Little Ninja Brothers, Super
+  Chinese 2, Tecmo Bowl and S. M. Bros. 1988 to 99.99-100%; Rolling Thunder
+  (Unl) 99.99% → 99.79% at frame 120, World Grand-Prix 99.97% → 99.86% at
+  frame 120 (99.92% at 600); the rest unchanged.
+- **Tried and left out**: the $2007 buffer filled by the rendering fetch a
+  few dots after the read ($2007 stress test stays at error 2 for every delay).
+- **Not passing**: 7, in `PENDING`; 6 fail in MesenCE too.
+- **Not checked**: games by hand; PAL timing of these changes.
+
 ## 2026-12-08 · AccuracyCoin 123 → 135 of 147, against MesenCE
 - **How**: as in the entry below (`tests/nes/test_accuracycoin.py`, results
   at frame 8000); each fix ported from MesenCE 2.2.1's code.
