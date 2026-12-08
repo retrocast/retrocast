@@ -10,7 +10,7 @@ turns one into a native program ([recompiling](../../docs/recompiling.md)).
 |---|---|---|
 | CPU (Z80) | ✅ works | the shared Z80; passes every SingleStepTests file |
 | Cartridges | ✅ works | Sega and Codemasters mappers, cartridge RAM, copier headers; Korean $A000 and MSX mappers by CRC |
-| Picture (VDP) | 🟡 partial | mode 4 at 192 lines, TMS9918 Graphics I and II; no text or multicolour modes, no 224/240-line modes, no mid-frame palette changes |
+| Picture (VDP) | 🟡 partial | mode 4 at 192 and 224 lines, palette changes between lines, TMS9918 Graphics I and II; no text or multicolour modes, no 240-line mode |
 | Sound (PSG) | 🟡 partial | 44,100 Hz mono; no FM sound unit |
 | Game Gear | 🟡 partial | 160x144 LCD, 12-bit palette; mono only |
 | Games | 🟡 partial | of every 5th No-Intro game, 124 of 137 reach a title screen or play |
@@ -62,7 +62,6 @@ the interpreter: drawing the picture costs far more than the Z80.
 - Games using the FM sound unit play its PSG music only.
 - The Game Gear's stereo is mono.
 - The light phaser and paddles aren't there.
-- Colour changes within a frame (Madou Monogatari A's fade) are lost.
 
 The [roadmap](docs/roadmap.md) lists everything left, in order.
 
@@ -72,6 +71,8 @@ The [roadmap](docs/roadmap.md) lists everything left, in order.
 |---|---|
 | [roadmap.md](docs/roadmap.md) | What remains, most important first; what is done |
 | [verification-log.md](docs/verification-log.md) | What was checked, how, and the result |
+| [tests.md](docs/tests.md) | The test suites and their latest totals |
+| [compatibility.md](docs/compatibility.md) | Which games run, with their match to Emulicious |
 
 Tests: `python -m unittest discover -s tests/mastersystem -t .`. The boot
 tests play four games from `roms/Sega - Master System - Mark III` (or

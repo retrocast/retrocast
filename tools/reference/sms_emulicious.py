@@ -21,6 +21,7 @@ import csv
 import os
 import shutil
 import subprocess
+import tempfile
 
 from gb_sameboy import mapped  # noqa: E402  (same folder)
 
@@ -66,8 +67,13 @@ def main():
         raise SystemExit("ours ran no frame")
 
     gg = game.lower().endswith(".gg")
-    r = subprocess.run(["java", "-cp", jar, os.path.join(HERE, "SmsEmulicious.java"), game, "gg" if gg else "sms",
-                        ",".join(map(str, frames)), theirs], capture_output=True, text=True, timeout=300)
+    # Emulicious keeps cartridge RAM in a .sav beside the game and loads it next time:
+    # run it on a copy in an empty folder so every run starts from power-on
+    with tempfile.TemporaryDirectory() as tmp:
+        copy = os.path.join(tmp, os.path.basename(game))
+        shutil.copyfile(game, copy)
+        r = subprocess.run(["java", "-cp", jar, os.path.join(HERE, "SmsEmulicious.java"), copy, "gg" if gg else "sms",
+                            ",".join(map(str, frames)), theirs], capture_output=True, text=True, timeout=300)
     if r.returncode:
         lines = [x for x in (r.stderr + r.stdout).strip().splitlines() if x.strip()]
         raise SystemExit("Emulicious: " + (lines[0][:160] if lines else "exit %d" % r.returncode))
@@ -93,7 +99,8 @@ def main():
             if p > 0 and os.path.exists(ppm):
                 o = np.asarray(Image.open(ppm).convert("RGB"))
                 y, x = AREA["gg" if gg else "sms"]
-                m = mapped(o, theirs_px[y:y + o.shape[0], x:x + o.shape[1]])
+                # the Game Gear's LCD is 16 lines lower in the 224-line mode
+                m = max(mapped(o, theirs_px[t:t + o.shape[0], x:x + o.shape[1]]) for t in ((y, y + 16) if gg else (y,)))
                 if share == "" or m > float(share):
                     share, picture = "%.4f" % m, p
         rows.append([f, g, diff, " ".join(first), share, picture])

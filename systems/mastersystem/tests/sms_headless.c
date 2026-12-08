@@ -2,7 +2,7 @@
  * (button 1 taps, and Start on a Game Gear, to get past title screens, then
  * walking right), --ppm FILE
  * (the last frame), --wav FILE, --state-at N FILE, --load-state FILE,
- * --pal/--ntsc, --misses FILE (a trace for smsrecomp), --diff (run the
+ * --pal/--ntsc, --sram FILE (the cartridge RAM at the end), --misses FILE (a trace for smsrecomp), --diff (run the
  * interpreter alongside the recompiled code) and --coverage. A Game Gear
  * game (sms_gg_mode) runs in that mode; --ppm and the colour count are then
  * its LCD's 160x144. */
@@ -70,10 +70,10 @@ int main(int argc, char **argv) {
     if (argc < 2 || argv[1][0] == '-') {
         fprintf(stderr, "usage: sms_headless ROM [--frames N] [--play] [--ppm FILE] [--wav FILE]\n"
                         "       [--state-at N FILE] [--load-state FILE] [--pal|--ntsc]\n"
-                        "       [--misses FILE] [--diff] [--coverage]\n");
+                        "       [--misses FILE] [--diff] [--coverage] [--sram FILE]\n");
         return 2;
     }
-    const char *path = argv[1], *ppm = NULL, *wav = NULL, *state_out = NULL, *state_in = NULL, *misses = NULL;
+    const char *path = argv[1], *ppm = NULL, *wav = NULL, *state_out = NULL, *state_in = NULL, *misses = NULL, *sram = NULL;
     long frames = 600, state_at = -1;
     int play = 0, pal = strstr(path, "(Europe)") != NULL, diff = 0, coverage = 0, gg;
     for (int i = 2; i < argc; i++) {
@@ -88,6 +88,7 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[i], "--misses") && i + 1 < argc) misses = argv[++i];
         else if (!strcmp(argv[i], "--diff")) diff = 1;
         else if (!strcmp(argv[i], "--coverage")) coverage = 1;
+        else if (!strcmp(argv[i], "--sram") && i + 1 < argc) sram = argv[++i];
         else { fprintf(stderr, "sms_headless: unknown option %s\n", argv[i]); return 2; }
     }
     uint8_t *rom;
@@ -136,13 +137,17 @@ int main(int argc, char **argv) {
         }
     }
     if (ram_log) fclose(ram_log);
+    if (sram) {  /* the cartridge RAM at the end (ZEXALL writes its report there) */
+        FILE *f = fopen(sram, "wb");
+        if (!f || fwrite(s.cart.ram, 1, sizeof s.cart.ram, f) != sizeof s.cart.ram || fclose(f)) { perror(sram); return 2; }
+    }
     if (w && (write_wav(w, samples) || fclose(w))) { perror(wav); return 2; }
-    unsigned w0 = gg ? GG_WIDTH : SMS_WIDTH, h0 = gg ? GG_HEIGHT : SMS_HEIGHT, x0 = gg ? GG_X : 0, y0 = gg ? GG_Y : 0;
+    unsigned w0 = gg ? GG_WIDTH : SMS_WIDTH, h0 = gg ? GG_HEIGHT : sms_height(&s), x0 = gg ? GG_X : 0, y0 = gg ? sms_gg_y(&s) : 0;
     static uint8_t seen[4096];
     unsigned colours = 0;
     for (unsigned y = 0; y < h0; y++)
         for (unsigned x = 0; x < w0; x++) {
-            uint32_t rgb = sms_color(&s, s.vdp.frame[(y + y0) * SMS_WIDTH + x + x0]);
+            uint32_t rgb = sms_pixel(&s, (y + y0) * SMS_WIDTH + x + x0);
             unsigned c = (rgb >> 20 & 15) << 8 | (rgb >> 12 & 15) << 4 | (rgb >> 4 & 15);
             colours += !seen[c], seen[c] = 1;
         }
@@ -163,9 +168,9 @@ int main(int argc, char **argv) {
         }
     }
     if (ppm) {
-        static uint32_t rgb[SMS_WIDTH * SMS_HEIGHT];
+        static uint32_t rgb[SMS_WIDTH * SMS_MAX_HEIGHT];
         for (unsigned y = 0; y < h0; y++)
-            for (unsigned x = 0; x < w0; x++) rgb[y * w0 + x] = sms_color(&s, s.vdp.frame[(y + y0) * SMS_WIDTH + x + x0]);
+            for (unsigned x = 0; x < w0; x++) rgb[y * w0 + x] = sms_pixel(&s, (y + y0) * SMS_WIDTH + x + x0);
         if (capture_ppm(ppm, rgb, (int)w0, (int)h0, (int)w0)) { perror(ppm); return 2; }
     }
     free(trace);

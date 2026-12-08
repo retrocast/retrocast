@@ -5,7 +5,37 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
-## 2026-12-04 � Every game against Emulicious; .gg and .sms decide the mode
+## 2026-12-09 · Palette per line, the 224-line mode, ZEXALL
+- **What changed**: each line keeps the palette it was drawn with
+  (`sms_pixel`), so palette changes between lines show. Mode 4's 224-line
+  mode (M1 and M2): names at (reg 2 & $0C) << 10 | $700, vertical scroll
+  over 256 lines, no $D0 end of the sprite list, vblank and the line
+  counter at line 224, the V counter's jump after $EA (NTSC) or $102 (PAL).
+  The Game Gear's LCD stays at the active area's centre (line 40 in 224-line
+  mode); the window program shows the middle 192 lines of a 224-line picture.
+  `sms_headless --sram FILE` writes the cartridge RAM at the end.
+- **Harness**: `sms_emulicious.py` now runs Emulicious on a copy of the game in
+  an empty folder: it keeps cartridge RAM in a .sav beside the game and loaded
+  it on the next run, so a second sweep started those games from saved data.
+  For a Game Gear game it also tries the 224-line LCD window (16 lines lower).
+- **How**: the Emulicious sweep (`tools/reference/sms_emulicious_sweep.py`,
+  Emulicious build of 2022-10-25) over 718 .sms and 795 .gg No-Intro dumps,
+  then again with these changes. ZEXDOC and ZEXALL 0.21 (maxim-zhao/zexall-sms)
+  run for 1,500,000 frames with `--sram`. `site_data.py` made the
+  compatibility list: 797 titles, 767 boot, 30 partial.
+- **Result**: ZEXDOC and ZEXALL: "Tests complete", 79 of 79 lines OK.
+  Frame 600 pictures at 99.9% or better: 1,249 to 1,269 of 1,513; below 90%:
+  94 to 81. Frame 120: 1,263 to 1,264. Fixed: World Cup Italia '90 (68% to
+  100%, palette), Micro Machines and Micro Machines 2 (Game Gear), Cosmic
+  Spacehead (Game Gear) (62-68% to 100%, 224-line mode), The Excellent Dizzy
+  Collection (35% to 100%), GG Aleste II and Power Strike II (47% to 98% and
+  96%). 130 files better, 111 worse, most of the worse by less than 1% (the
+  frame the picture pairs with). Worse by more: Memoria Master and Sitio do
+  Picapau Amarelo (Brazil), which Emulicious draws garbled.
+- **Not checked**: Madou Monogatari A's fade by eye; the 240-line mode; the
+  window program's picture in the 224-line mode.
+
+## 2026-12-04 · Every game against Emulicious; .gg and .sms decide the mode
 - **How**: `tools/reference/sms_emulicious_sweep.py` runs each `.sms` and `.gg`
   from power-on with no input in Emulicious (its core classes driven by
   `SmsEmulicious.java`, no BIOS) and in `sms_headless`, and compares frames

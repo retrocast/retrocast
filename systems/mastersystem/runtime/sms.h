@@ -20,6 +20,7 @@
 
 #define SMS_WIDTH 256
 #define SMS_HEIGHT 192
+#define SMS_MAX_HEIGHT 224          /* mode 4's 224-line mode (sms_height) */
 #define GG_WIDTH 160                /* the Game Gear's LCD: the picture's centre */
 #define GG_HEIGHT 144
 #define GG_X 48
@@ -64,7 +65,8 @@ typedef struct {
     uint8_t latch, code, buffer;    /* control port's second byte expected; access code; read buffer */
     uint16_t addr;
     uint8_t vscroll;                /* register 9, latched at the top of the frame */
-    uint8_t frame[SMS_WIDTH * SMS_HEIGHT];  /* CRAM indices 0-31; 32-47 the TMS9918 palette */
+    uint8_t frame[SMS_WIDTH * SMS_MAX_HEIGHT];  /* CRAM indices 0-31; 32-47 the TMS9918 palette */
+    uint16_t line_cram[SMS_MAX_HEIGHT][32];     /* CRAM as each line was drawn: raster palette changes */
 } SmsVdp;
 
 typedef struct {
@@ -114,6 +116,9 @@ int sms_save(const Sms *s, const char *path);
 int sms_load(Sms *s, const char *path, char *err, size_t errlen);
 /* XRGB8888 of CRAM entry 0-31. */
 uint32_t sms_color(const Sms *s, unsigned index);
+uint32_t sms_pixel(const Sms *s, unsigned i);
+unsigned sms_height(const Sms *s);  /* the active lines: 192, or 224 (mode 4 with M1 and M2) */
+unsigned sms_gg_y(const Sms *s);    /* the Game Gear LCD's first line: the active area's centre */  /* frame[i] in the colours of its line */
 unsigned sms_lines(const Sms *s);
 /* FNV-1a of the ROM, as the recompiler computes it. */
 uint32_t sms_rom_hash(const uint8_t *rom, size_t size);
