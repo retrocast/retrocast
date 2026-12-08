@@ -42,13 +42,15 @@ static inline void bus_address(Ppu *p, uint16_t a) {
 
 static uint8_t mem_read(Ppu *p, uint16_t a) {
     a &= 0x3FFF;
+    if (p->ale_hold) { a = (uint16_t)((a & 0x3F00) | (p->ale_hold & 0xFF)); p->ale_hold = 0; }
+    p->addr_lo = (uint8_t)a;
     bus_address(p, a);
     if (a < 0x2000) {
         uint8_t v = cart_chr_read(p->cart, a);
         if (p->cart->mapper == 9 || p->cart->mapper == 10) cart_chr_latch(p->cart, a);  /* MMC2/MMC4 */
-        return v;
+        return p->bus_data = v;
     }
-    if (a < 0x3F00) return cart_custom_nt(p->cart) ? cart_nt_read(p->cart, p->nt, a) : p->nt[cart_nt_index(p->cart, a)];
+    if (a < 0x3F00) return p->bus_data = cart_custom_nt(p->cart) ? cart_nt_read(p->cart, p->nt, a) : p->nt[cart_nt_index(p->cart, a)];
     return p->pal[pal_index(a)];
 }
 
@@ -148,6 +150,8 @@ static int y_in_range(Ppu *p, uint8_t y) {
  * secondary OAM address, ev_buf the byte read (what $2004 returns), ev_copying
  * "sprite in range", ev_n the overflow realign counter, ev_done "all of OAM seen". */
 static void evaluation_dot(Ppu *p, int dot) {
+    /* cleared at dots 63, 255 and 339 with rendering on */
+    if (dot == 63 || dot == 255) p->oam2_full = 0;
     if (dot < 65) {  /* clear secondary OAM */
         p->ev_buf = 0xFF;
         p->sec_oam[p->ev_found & 31] = 0xFF;
@@ -176,7 +180,7 @@ static void evaluation_dot(Ppu *p, int dot) {
             if (p->ev_copying) {
                 if (dot == 66) p->sp_zero_next = 1;  /* the first Y read, whatever OAMADDR was */
                 l++;
-                p->ev_found++;
+                if (++p->ev_found == 32) p->oam2_full = 1;
                 if (l >= 4) {
                     h = (h + 1) & 63;
                     l = 0;
@@ -244,7 +248,7 @@ static void extra_sprites(Ppu *p, int h) {
 static void sprite_fetch_dot(Ppu *p) {
     p->oamaddr = 0;  /* held at 0 through the sprite fetches (nesdev "PPU registers", OAMADDR) */
     /* secondary OAM address: 0 at 257, then up on the first 4 dots of each 8 (MesenCE) */
-    p->ev_found = p->dot == 257 ? 0 : (uint8_t)(p->ev_found + !((p->dot - 1) & 4));
+    p->ev_found = p->dot == 257 ? 0 : (uint8_t)(p->ev_found + (!((p->dot - 1) & 4) && !p->oam2_full));
     p->sp_zero_on_line = p->sp_zero_next;  /* kept from the last evaluation, even across F-blank (MesenCE) */
     int i = (p->dot - 257) >> 3, phase = (p->dot - 257) & 7;
     if (phase == 0 || phase == 2) {  /* garbage nametable / attribute fetch */
@@ -256,7 +260,8 @@ static void sprite_fetch_dot(Ppu *p) {
     /* every slot is loaded; the in-range check uses the line's low 8 bits,
      * so the pre-render line acts as line 5 (261) and its sprites show on
      * line 0 (AccuracyCoin "Sprites On Scanline 0"; MesenCE LoadSprite) */
-    const uint8_t *s = &p->sec_oam[i * 4];
+    uint8_t frozen[4] = {p->sec_oam[0], p->sec_oam[0], p->sec_oam[0], p->sec_oam[0]};
+    const uint8_t *s = p->oam2_full ? frozen : &p->sec_oam[i * 4];  /* the address stuck at 0 */
     uint8_t y = s[0], tile = s[1], attr = s[2];
     int row = (uint8_t)p->scanline - y;
     int in_range = row >= 0 && row < h;
@@ -275,8 +280,9 @@ static void sprite_fetch_dot(Ppu *p) {
     p->sp_hi[i] = hi;
     /* slots are drawn as they load (lower slot wins), so a line whose
      * fetches stop early (rendering turned off) keeps the ones loaded */
-    if (i == 0) { p->sp_in = 0; memset(p->sp_line, 0, sizeof p->sp_line); }
+    if (i == 0) { p->sp_in = 0; p->sp_first = 256; memset(p->sp_line, 0, sizeof p->sp_line); }
     p->sp_in |= (uint8_t)(in_range << i);
+    if (in_range && s[3] < p->sp_first) p->sp_first = s[3];
     int n = 0;
     for (int k = 0; k < 8; k++) n += (p->sp_in >> k) & 1;
     p->sp_count = n;
@@ -288,6 +294,7 @@ static void sprite_fetch_dot(Ppu *p) {
  * starts at once (AccuracyCoin "Stale BG Shift Registers" 4) */
 static void sprites_at_x0(Ppu *p) {
     memset(p->sp_line, 0, sizeof p->sp_line);
+    p->sp_first = 0;
     for (int k = 0; k < 8; k++) sprite_to_line(p, 0, p->sp_lo[k], p->sp_hi[k], p->sp_attr[k], k == 0);
 }
 
@@ -329,9 +336,7 @@ static void render_pixel(Ppu *p) {
 static void oam_corruption(Ppu *p) {
     int line = p->scanline, rendered = line < 240 || line == p->pre_line;
     if (p->pre_line != 261) return;
-    if (!RENDERING(p) && p->rendering_prev && line < 240 && p->dot >= 1 && p->dot <= 64)
-        p->corrupt_row = (uint8_t)(0x80 | (p->ev_found & 31));
-    else if ((p->corrupt_row & 0x80) && RENDERING(p) && rendered) {
+    if ((p->corrupt_row & 0x80) && RENDERING(p) && !p->mask_delay && rendered) {
         int src = p->oamaddr >> 3, dst = p->corrupt_row & 31;
         if (src != dst) {
             memmove(&p->oam[dst * 8], &p->oam[src * 8], 8);
@@ -345,27 +350,32 @@ void ppu_step(Ppu *p) {
     int line = p->scanline, dot = p->dot;
     p->dots++;
     int visible = line < 240, pre = line == p->pre_line;
+    /* the $2007 read lands on a fetch's address cycle: the latch keeps the
+     * last data byte, so the fetch (and the buffer) read from that low byte */
+    if (p->buf_fill == 1 && (visible || pre) && RENDERING(p) && (dot & 1)) p->ale_hold = 0x100 | p->bus_data;
     if (dot == 0 && line <= 240 && p->cart->mapper == 5) cart_mmc5_scanline(p->cart, line, RENDERING(p) != 0);
 
-    if ((visible || pre) && !RENDERING(p) && p->rendering_prev && dot > 257 && dot <= 320)
-        p->ev_found = (uint8_t)(p->ev_found + !((dot - 1) & 4) + (dot < 320 && !(dot & 4)));  /* turning rendering off takes effect 2 dots later (AccuracyCoin "Misaligned OAM2 address") */
     if ((visible || pre) && RENDERING(p)) {
-        if (dot == 321) p->ev_found++;  /* the last increment (AccuracyCoin "Misaligned OAM2 address") */
+        if (dot == 321 && !p->oam2_full && ++p->ev_found == 32) p->oam2_full = 1;  /* the last increment (AccuracyCoin "Misaligned OAM2 address") */
         if ((dot >= 2 && dot <= 257) || (dot >= 322 && dot <= 337)) {
             /* the background shifters run with only sprites on, too (AccuracyCoin "Rendering Flag Behavior") */
             p->bg_lo <<= 1; p->bg_hi = (uint16_t)(p->bg_hi << 1 | 1);  /* fills with 1s (MesenCE; AccuracyCoin "Stale BG Shift Registers") */ p->at_lo <<= 1; p->at_hi <<= 1;
         }
         if ((dot >= 1 && dot <= 256) || (dot >= 321 && dot <= 336)) fetch_step(p);
         if (dot == 256) inc_y(p);
+        if (visible && dot >= 1 && dot <= 256) evaluation_dot(p, dot);
+        if (dot >= 257 && dot <= 320) sprite_fetch_dot(p);  /* dot 257's nametable fetch still sees the old v (AccuracyCoin "$2007 stress test") */
         if (dot == 257) { load_shifters(p); copy_x(p); }
         if (pre && dot >= 280 && dot <= 304) copy_y(p);
-        if (visible && dot >= 1 && dot <= 256) evaluation_dot(p, dot);
-        if (dot >= 257 && dot <= 320) sprite_fetch_dot(p);
         if (dot == 337 || dot == 339) mem_read(p, 0x2000 | (p->v & 0x0FFF));  /* unused NT fetches */
+        if (dot == 339 || (pre && (dot == 63 || dot == 255))) p->oam2_full = 0;
     }
     if (visible && dot >= 1 && dot <= 256) {
         render_pixel(p);
-        if (!RENDERING(p)) p->sp_lag++;  /* sprite X counters only count while rendering */
+        /* the X counters count in F-blank too; a sprite already started stops
+         * shifting (AccuracyCoin "Stale Sprite Shift Registers", "BG Serial In").
+         * shortcut: one lag for the line from the leftmost sprite on; per-sprite if a game needs it */
+        if (!RENDERING(p) && dot - 1 >= p->sp_first) p->sp_lag++;
     }
     if (dot == 339 && (visible || pre) && !RENDERING(p) && p->sp_count) sprites_at_x0(p);
     if (dot == 340) {  /* sprites fetched on this line are drawn on the next */
@@ -379,11 +389,32 @@ void ppu_step(Ppu *p) {
         p->frame_done = 1;
     }
     if (pre && dot == 1) p->status &= 0x1F;  /* clear vblank, sprite 0 hit, overflow */
+    if (p->mask_delay && !--p->mask_delay) p->mask = (uint8_t)((p->mask & ~0x18) | p->mask_next);
+    if (p->v_delay && !--p->v_delay) {
+        /* v changes between a nametable fetch's address and read cycles: the
+         * read takes v's new high byte and the latched low byte (AccuracyCoin "Hybrid Addresses") */
+        int hybrid = (visible || pre) && RENDERING(p) && ((dot >= 1 && dot <= 256) || (dot >= 321 && dot <= 336)) && !((dot - 1) & 7);
+        p->v = p->t;
+        if (hybrid) p->nt_byte = mem_read(p, (uint16_t)(0x2000 | (p->v & 0x0F00) | p->addr_lo));
+        bus_address(p, p->v & 0x3FFF);
+    }
+    if (p->buf_fill && !--p->buf_fill) {
+        if (RENDERING(p) && (visible || pre)) {
+            p->read_buf = p->bus_data;
+            inc_x(p);  /* while rendering: coarse X and Y both step, v += $1001 (AccuracyCoin "$2007 read w/ rendering") */
+            inc_y(p);
+        } else {  /* rendering turned off meanwhile: an ordinary read */
+            p->read_buf = mem_read(p, (p->v & 0x3FFF) < 0x3F00 ? p->v : p->v - 0x1000);
+            p->v = (p->v + ((p->ctrl & 0x04) ? 32 : 1)) & 0x7FFF;
+        }
+    }
     p->nmi_out = (p->status & 0x80) && (p->ctrl & 0x80);
 
     /* advance; odd frames skip the last dot of the pre-render line when rendering */
     /* the skip uses the rendering-enable state as of the previous dot (blargg 10-even_odd_timing) */
-    if (pre && dot == 339 && p->odd_frame && p->rendering_prev && p->pre_line == 261) p->dot = 340;
+    /* it reads $2001 itself: an enable still on its way to the pipeline counts once written a dot ago */
+    int was_on = (p->mask_delay && p->mask_delay < 3) ? p->mask_next != 0 : p->rendering_prev;
+    if (pre && dot == 339 && p->odd_frame && was_on && p->pre_line == 261) p->dot = 340;
     p->rendering_prev = RENDERING(p) != 0;
     if (++p->dot > 340) {
         p->dot = 0;
@@ -519,9 +550,9 @@ static void visible_dots(Ppu *p, int n) {
  * Skip them in one step, up to the vblank dot and from just past it. */
 void ppu_run(Ppu *p, int k) {
     while (k > 0) {
-        if (p->corrupt_row || (p->rendering_prev && !RENDERING(p))) oam_corruption(p);
+        if (p->corrupt_row) oam_corruption(p);
         int line = p->scanline;
-        int idle = line > 240 && line < p->pre_line && !(line == p->vbl_line && p->dot < 2);
+        int idle = !p->mask_delay && !p->v_delay && line > 240 && line < p->pre_line && !(line == p->vbl_line && p->dot < 2);
         if (idle) {
             int end = line < p->vbl_line ? p->vbl_line * 341 + 1 : p->pre_line * 341;  /* (vbl, 1) or (pre, 0) */
             int left = end - line * 341 - p->dot;
@@ -535,7 +566,7 @@ void ppu_run(Ppu *p, int k) {
             k -= n;
             continue;
         }
-        if ((line < 240 || line == p->pre_line) && p->dot >= 258 && p->dot <= 320 && RENDERING(p)) {
+        if ((line < 240 || line == p->pre_line) && p->dot >= 258 && p->dot <= 320 && RENDERING(p) && !p->buf_fill && !p->mask_delay && !p->v_delay) {
             /* sprite fetches: what ppu_step does at these dots (and copy_y on the
              * pre-render line); no shifts, no background fetches, no pixels */
             int n = 321 - p->dot;
@@ -551,7 +582,7 @@ void ppu_run(Ppu *p, int k) {
             k -= n;
             continue;
         }
-        if (line < 240 && p->dot >= 1 && p->dot <= 256 && RENDERING(p)) {
+        if (line < 240 && p->dot >= 1 && p->dot <= 256 && RENDERING(p) && !p->buf_fill && !p->mask_delay && !p->v_delay) {
             int n = 257 - p->dot;
             if (n > k) n = k;
             visible_dots(p, n);
@@ -619,20 +650,17 @@ uint8_t ppu_reg_read(Ppu *p, uint16_t reg) {
     case 7: {
         uint16_t a = p->v & 0x3FFF;
         int rendered = RENDERING(p) && (p->scanline < 240 || p->scanline == p->pre_line);
-        if (a < 0x3F00) {
-            latch_drive(p, p->read_buf, 0xFF);
-            p->read_buf = mem_read(p, a);
-        } else {  /* palette reads are not buffered; buffer gets the nametable below */
-            latch_drive(p, mem_read(p, a) & ((p->mask & 0x01) ? 0x30 : 0x3F), 0x3F);  /* top 2 bits stay open bus; greyscale reads too */
-            p->read_buf = mem_read(p, a - 0x1000);
-        }
+        if (a < 0x3F00) latch_drive(p, p->read_buf, 0xFF);
+        else latch_drive(p, mem_read(p, a) & ((p->mask & 0x01) ? 0x30 : 0x3F), 0x3F);  /* palette: not buffered; top 2 bits stay open bus; greyscale reads too */
         if (rendered) {
-            inc_x(p);  /* while rendering: coarse X and Y both step, v += $1001 (AccuracyCoin "$2007 read w/ rendering") */
-            inc_y(p);
+            /* the buffer fills (and v steps) 6 dots later, with whatever the
+             * rendering fetch read on that dot (AccuracyCoin "$2007 stress test") */
+            p->buf_fill = 6;
         } else {
+            p->read_buf = mem_read(p, a < 0x3F00 ? a : a - 0x1000);  /* palette: the nametable below */
             p->v = (p->v + ((p->ctrl & 0x04) ? 32 : 1)) & 0x7FFF;
+            bus_address(p, p->v & 0x3FFF);  /* the bus then shows the new address (MMC3 A12) */
         }
-        bus_address(p, p->v & 0x3FFF);  /* the bus then shows the new address (MMC3 A12) */
         break;
     }
     default: break;  /* write-only registers return the latch */
@@ -651,7 +679,21 @@ void ppu_reg_write(Ppu *p, uint16_t reg, uint8_t v) {
         p->t = (uint16_t)((p->t & 0xF3FF) | ((v & 3) << 10));
         p->nmi_out = (p->status & 0x80) && (p->ctrl & 0x80);
         break;
-    case 1: p->mask = v; break;
+    case 1: {
+        /* turning rendering on or off reaches the pipeline 4 dots later (nesdev
+         * "PPU registers": 3-4 dots; AccuracyCoin "Frozen OAM2 Increment",
+         * "Stale BG Shift Registers", "BG Serial In"); the other bits act now */
+        int on = (v & 0x18) != 0, was = p->mask_delay ? p->mask_next != 0 : (p->mask & 0x18) != 0;
+        if (on != was) {
+            /* turned off in dots 1-64: the row secondary OAM is clearing gets corrupted (oam_corruption) */
+            if (!on && p->scanline < 240 && p->dot >= 1 && p->dot <= 64 && p->pre_line == 261)
+                p->corrupt_row = (uint8_t)(0x80 | (p->ev_found & 31));
+            p->mask_delay = 4;
+        }
+        p->mask_next = v & 0x18;
+        p->mask = (uint8_t)(p->mask_delay ? (p->mask & 0x18) | (v & ~0x18) : v);
+        break;
+    }
     case 3: p->oamaddr = v; break;
     case 4:
         if ((p->scanline < 240 || p->scanline == p->pre_line) && RENDERING(p))
@@ -666,7 +708,12 @@ void ppu_reg_write(Ppu *p, uint16_t reg, uint8_t v) {
         break;
     case 6:
         if (!p->w) p->t = (uint16_t)((p->t & 0x00FF) | ((v & 0x3F) << 8));
-        else { p->t = (p->t & 0xFF00) | v; p->v = p->t; bus_address(p, p->v & 0x3FFF); }
+        else {
+            p->t = (p->t & 0xFF00) | v;
+            if ((p->scanline < 240 || p->scanline == p->pre_line) && RENDERING(p))
+                p->v_delay = 3;  /* while rendering, v takes t 3 dots later (as MesenCE's VRAM address delay) */
+            else { p->v = p->t; p->v_delay = 0; bus_address(p, p->v & 0x3FFF); }
+        }
         p->w ^= 1;
         break;
     case 7:

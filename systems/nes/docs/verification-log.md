@@ -5,6 +5,34 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-08 · AccuracyCoin 140 → 147 of 147
+- **How**: as below; each test's own comments in `AccuracyCoin.asm`, its
+  answer keys and RAM dumps at the frame it finishes (6 of the 7 fail in
+  MesenCE 2.2.1 too).
+- **Fixed**:
+  - Turning rendering on or off reaches the pipeline 4 dots after the $2001
+    write (nesdev: 3-4); the odd-frame skip still reads the bit itself; the
+    OAM corruption row is taken at the write (Frozen OAM2 Increment, Stale
+    Sprite Shift Registers 6, BG Serial In).
+  - Sprite X counters run in F-blank; only a sprite already started stops
+    shifting (Stale Sprite Shift Registers, BG Serial In).
+  - The secondary OAM address can't step once it overflows (8 sprites found,
+    or dot 321) until dot 63, 255 or 339 with rendering on (Frozen OAM2 Increment).
+  - A $2007 read while rendering fills the buffer, and steps v, 6 dots later,
+    with the byte the fetch read then; dot 257's nametable fetch uses the old v
+    ($2007 stress test). Landing on a fetch's address cycle, it keeps the low
+    address byte at the last data byte (ALE + Read).
+  - While rendering, the second $2006 write reaches v 3 dots later; a nametable
+    read in between takes v's new high byte and the latched low byte (Hybrid Addresses).
+  - A $4010 write on the cycle the DMC timer reloads sets the new rate (DMC Reload Timing).
+- **Checked**: NES unit tests 107 (5 skipped), ctest. All 4,026 .nes files
+  hashed at frames 120 and 600 against main: 48 changed. Against MesenCE all
+  48 within 0.5 points of before: KickMaster frame 600 89.65% → 89.37%,
+  Terminator 2 (Japan) 57.28% → 56.78%, Super Mario Bros. 3 (Japan) 99.97% →
+  99.99%, Magician beta 1 RAM 15 → 8 bytes off; the rest the same to 0.01%.
+  Bionic Commando (Mini Mix) doesn't run in MesenCE.
+- **Not checked**: games by hand; PAL timing of these changes.
+
 ## 2026-12-08 · AccuracyCoin 135 → 140 of 147, after R2NESV2's notes
 - **How**: as below; MesenCE 2.2.1's code first, R2NESV2's notes
   (`docs/ACCURACYCOIN_RESULTS.md`) for what MesenCE doesn't pass, each

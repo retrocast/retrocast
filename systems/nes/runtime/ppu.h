@@ -16,6 +16,12 @@ typedef struct Ppu {
     uint8_t latch;      /* PPU I/O open bus (last value written/read) */
     uint64_t latch_frame[8];  /* frame each latch bit was last driven (decay) */
     uint8_t read_buf;   /* $2007 read buffer */
+    uint8_t bus_data;   /* last byte read on the PPU bus */
+    uint8_t mask_next, mask_delay;  /* $2001 rendering bits, dots until they apply */
+    uint8_t buf_fill;   /* dots until a $2007 read during rendering fills read_buf from the bus */
+    uint8_t v_delay;    /* dots until the second $2006 write reaches v */
+    uint8_t addr_lo;    /* the octal latch: low byte of the last PPU bus address */
+    uint16_t ale_hold;  /* bit 8: the next fetch keeps the latch at bits 0-7 (AccuracyCoin "ALE + Read") */
     uint16_t v, t;      /* loopy current / temporary VRAM address */
     uint8_t fine_x, w;  /* fine X scroll, $2005/$2006 write toggle */
     /* memory */
@@ -40,11 +46,13 @@ typedef struct Ppu {
     uint8_t sp_fetch_lo;
     uint8_t sp_in;        /* slots found in range so far in this line's sprite fetches */
     uint8_t corrupt_row;  /* bit 7: an OAM row corruption is pending, bits 0-4 the row */
-    uint16_t sp_lag;      /* dots 1-256 of this line with rendering off */
+    uint16_t sp_lag;      /* dots 1-256 of this line with rendering off, from sp_first on */
+    uint16_t sp_first;    /* X of the leftmost in-range sprite (256: none) */
     uint8_t sp_zero_on_line, sp_zero_next;
     /* sprite evaluation state (dots 1-256) */
     uint8_t sec_oam[32];
     uint8_t ev_n, ev_found, ev_done, ev_copying, ev_buf;
+    uint8_t oam2_full;    /* secondary OAM address overflowed: it can't step (AccuracyCoin "Frozen OAM2 Increment") */
     /* outputs */
     uint8_t nmi_out;      /* NMI line level (vblank && ctrl bit 7) */
     uint8_t nmi_cancel;   /* race near vblank start: drop an NMI edge just seen */

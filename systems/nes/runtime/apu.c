@@ -812,6 +812,8 @@ void apu_write(Apu *a, uint16_t addr, uint8_t v) {
     case 0x4010:
         a->dmc.irq_on = v >> 7;
         a->dmc.loop = (v >> 6) & 1;
+        /* a reload on this same cycle takes the new rate (AccuracyCoin "DMC Reload Timing") */
+        if (a->dmc.timer == a->dmc.period) a->dmc.timer = DMC_PERIOD[a->pal][v & 15];
         a->dmc.period = DMC_PERIOD[a->pal][v & 15];
         if (!a->dmc.irq_on) a->dmc_irq = 0;
         break;
