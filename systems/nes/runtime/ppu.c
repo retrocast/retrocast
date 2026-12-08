@@ -160,6 +160,9 @@ static void evaluation_dot(Ppu *p, int dot) {
             p->ev_copying = p->ev_found = p->ev_n = p->ev_done = 0;
         }
         p->ev_buf = p->oam[p->oamaddr];
+        if ((p->oamaddr & 3) == 2) p->ev_buf &= 0xE3;  /* attribute bits 2-4 don't exist */
+        if (p->ev_found >= 32 && !p->ev_done && !p->ev_copying && y_in_range(p, p->ev_buf))
+            p->status |= 0x20;  /* overflow shows from the read of the 9th Y (AccuracyCoin "$2002 flag timing") */
         return;
     }
     int h = p->oamaddr >> 2, l = p->oamaddr & 3;
@@ -240,6 +243,8 @@ static void extra_sprites(Ppu *p, int h) {
 
 static void sprite_fetch_dot(Ppu *p) {
     p->oamaddr = 0;  /* held at 0 through the sprite fetches (nesdev "PPU registers", OAMADDR) */
+    /* secondary OAM address: 0 at 257, then up on the first 4 dots of each 8 (MesenCE) */
+    p->ev_found = p->dot == 257 ? 0 : (uint8_t)(p->ev_found + !((p->dot - 1) & 4));
     p->sp_zero_on_line = p->sp_zero_next;  /* kept from the last evaluation, even across F-blank (MesenCE) */
     int i = (p->dot - 257) >> 3, phase = (p->dot - 257) & 7;
     if (phase == 0 || phase == 2) {  /* garbage nametable / attribute fetch */
@@ -317,13 +322,35 @@ static void render_pixel(Ppu *p) {
     p->fb[p->scanline * 256 + x] = (uint16_t)(color | emphasis(p));
 }
 
+/* OAM row corruption (nesdev "Errata"; AccuracyCoin "OAM corruption", after
+ * R2NESV2's notes): rendering turned off while secondary OAM is being cleared
+ * leaves that row address; when the PPU next uses OAM with rendering on, the
+ * row at OAMADDR is copied over it. NTSC only. */
+static void oam_corruption(Ppu *p) {
+    int line = p->scanline, rendered = line < 240 || line == p->pre_line;
+    if (p->pre_line != 261) return;
+    if (!RENDERING(p) && p->rendering_prev && line < 240 && p->dot >= 1 && p->dot <= 64)
+        p->corrupt_row = (uint8_t)(0x80 | (p->ev_found & 31));
+    else if ((p->corrupt_row & 0x80) && RENDERING(p) && rendered) {
+        int src = p->oamaddr >> 3, dst = p->corrupt_row & 31;
+        if (src != dst) {
+            memmove(&p->oam[dst * 8], &p->oam[src * 8], 8);
+            p->sec_oam[dst] = p->sec_oam[src];
+        }
+        p->corrupt_row = 0;
+    }
+}
+
 void ppu_step(Ppu *p) {
     int line = p->scanline, dot = p->dot;
     p->dots++;
     int visible = line < 240, pre = line == p->pre_line;
     if (dot == 0 && line <= 240 && p->cart->mapper == 5) cart_mmc5_scanline(p->cart, line, RENDERING(p) != 0);
 
+    if ((visible || pre) && !RENDERING(p) && p->rendering_prev && dot > 257 && dot <= 320)
+        p->ev_found = (uint8_t)(p->ev_found + !((dot - 1) & 4) + (dot < 320 && !(dot & 4)));  /* turning rendering off takes effect 2 dots later (AccuracyCoin "Misaligned OAM2 address") */
     if ((visible || pre) && RENDERING(p)) {
+        if (dot == 321) p->ev_found++;  /* the last increment (AccuracyCoin "Misaligned OAM2 address") */
         if ((dot >= 2 && dot <= 257) || (dot >= 322 && dot <= 337)) {
             /* the background shifters run with only sprites on, too (AccuracyCoin "Rendering Flag Behavior") */
             p->bg_lo <<= 1; p->bg_hi = (uint16_t)(p->bg_hi << 1 | 1);  /* fills with 1s (MesenCE; AccuracyCoin "Stale BG Shift Registers") */ p->at_lo <<= 1; p->at_hi <<= 1;
@@ -492,6 +519,7 @@ static void visible_dots(Ppu *p, int n) {
  * Skip them in one step, up to the vblank dot and from just past it. */
 void ppu_run(Ppu *p, int k) {
     while (k > 0) {
+        if (p->corrupt_row || (p->rendering_prev && !RENDERING(p))) oam_corruption(p);
         int line = p->scanline;
         int idle = line > 240 && line < p->pre_line && !(line == p->vbl_line && p->dot < 2);
         if (idle) {
@@ -559,7 +587,14 @@ uint8_t ppu_reg_read(Ppu *p, uint16_t reg) {
          * read on the set dot or the next one -> flag reads set, but no NMI. */
         if (p->scanline == p->vbl_line && p->dot == 1) p->vbl_suppress = 1;
         if (p->scanline == p->vbl_line && (p->dot == 2 || p->dot == 3)) p->nmi_cancel = 1;
-        latch_drive(p, (uint8_t)((p->status & 0xE0) | (latch_value(p) & 0x1F)), 0xE0);
+        {   /* VBlank is read at the start, the sprite bits 2 dots later: a read
+             * just before the pre-render clear sees them clear (AccuracyCoin
+             * "$2002 flag clear timing"; R2NESV2 notes) */
+            uint8_t st = p->status;
+            int at_clear = p->scanline == p->pre_line && p->dot <= 1;
+            if (at_clear) st &= 0x9F;
+            latch_drive(p, (uint8_t)((st & 0xE0) | (latch_value(p) & 0x1F)), 0xE0);
+        }
         p->status &= ~0x80;
         p->w = 0;
         break;
@@ -568,9 +603,11 @@ uint8_t ppu_reg_read(Ppu *p, uint16_t reg) {
          * evaluation's read on dots 1-256 ($FF while clearing), secondary OAM
          * through the sprite fetches */
         if (p->scanline < 240 && RENDERING(p)) {
-            int d = p->dot, i = (d - 257) >> 3, ph = (d - 257) & 7;
+            /* the read takes the bus a dot after p->dot's update (nes.c), so each
+             * phase shows a dot late (AccuracyCoin "$2004 stress test") */
+            int d = p->dot - 1, i = (d - 257) >> 3, ph = (d - 257) & 7;
             uint8_t v = (d >= 1 && d <= 256) ? p->ev_buf
-                      : p->sec_oam[(d >= 257 && d <= 320) ? (i * 4 + (ph < 3 ? ph : 3)) & 31 : 0];
+                      : p->sec_oam[(d >= 257 && d <= 320) ? (i * 4 + (ph < 3 ? ph : 3)) & 31 : p->ev_found & 31];
             latch_drive(p, v, 0xFF);
             break;
         }
@@ -581,6 +618,7 @@ uint8_t ppu_reg_read(Ppu *p, uint16_t reg) {
     }
     case 7: {
         uint16_t a = p->v & 0x3FFF;
+        int rendered = RENDERING(p) && (p->scanline < 240 || p->scanline == p->pre_line);
         if (a < 0x3F00) {
             latch_drive(p, p->read_buf, 0xFF);
             p->read_buf = mem_read(p, a);
@@ -588,7 +626,12 @@ uint8_t ppu_reg_read(Ppu *p, uint16_t reg) {
             latch_drive(p, mem_read(p, a) & ((p->mask & 0x01) ? 0x30 : 0x3F), 0x3F);  /* top 2 bits stay open bus; greyscale reads too */
             p->read_buf = mem_read(p, a - 0x1000);
         }
-        p->v = (p->v + ((p->ctrl & 0x04) ? 32 : 1)) & 0x7FFF;
+        if (rendered) {
+            inc_x(p);  /* while rendering: coarse X and Y both step, v += $1001 (AccuracyCoin "$2007 read w/ rendering") */
+            inc_y(p);
+        } else {
+            p->v = (p->v + ((p->ctrl & 0x04) ? 32 : 1)) & 0x7FFF;
+        }
         bus_address(p, p->v & 0x3FFF);  /* the bus then shows the new address (MMC3 A12) */
         break;
     }

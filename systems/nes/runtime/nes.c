@@ -174,13 +174,14 @@ static uint8_t read_cycle(Nes *n, uint16_t a) {
         plan_next_event(n);
         return v;
     }
-    n->cpu.bus_pending += 2 * n->clk_dot;  /* 2 dots before the access */
+    int late = (a & 7) == 4 ? 3 : 2;  /* $2004 reads take the OAM bus a dot later (AccuracyCoin "$2004 stress test") */
+    n->cpu.bus_pending += late * n->clk_dot;  /* 2 dots before the access */
     catch_up(n);
     n->cpu.open_bus = read_no_tick(n, a);
     after_ppu_access(n);
     /* the rest of this cycle runs now: a $2000 write or $2002 read can change
      * the NMI line, and the edge must be seen on the following dot */
-    n->cpu.bus_pending += n->clk_cpu - 2 * n->clk_dot;
+    n->cpu.bus_pending += n->clk_cpu - late * n->clk_dot;
     catch_up(n);
     sync_apu(n);
     plan_next_event(n);
@@ -515,14 +516,15 @@ void nes_step(Nes *n) {
  * shortcut: the struct is stored raw, so a state only loads in builds with
  * the same layout (checked by size and version); write fields one by one
  * when states must survive program updates. */
-enum { STATE_VERSION = 19 };  /* 2: submapper, VRC2/VRC4 fields; 3: MMC5, Namco 163, 64 KB PRG RAM;
+enum { STATE_VERSION = 20 };  /* 2: submapper, VRC2/VRC4 fields; 3: MMC5, Namco 163, 64 KB PRG RAM;
                                 4: MMC2/MMC4, SS88006, FME-7; 5: Bandai FCG EEPROMs; 6: TxSROM;
                                 7: emphasis in the frame buffer; 8: TC0690 IRQ delay;
                                 9: Namco 163 sound; 10: MMC5 sound; 11: Sunsoft 5B;
                                 12: VRC6 sound; 13: VRC7;
                                 14: regions (master clocks); 15: FDS; 16: more boards (cart.c);
                                 17: MMC5 split; 18: controller OUT, frame IRQ clear and DMC start delays;
-                                19: sprite evaluation by OAMADDR, sprite slots, DMC stop delay */
+                                19: sprite evaluation by OAMADDR, sprite slots, DMC stop delay;
+                                20: OAM row corruption */
 
 typedef struct {
     char magic[4];  /* "NESS" */

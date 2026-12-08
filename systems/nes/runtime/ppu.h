@@ -39,6 +39,7 @@ typedef struct Ppu {
     uint8_t sp_line[256];
     uint8_t sp_fetch_lo;
     uint8_t sp_in;        /* slots found in range so far in this line's sprite fetches */
+    uint8_t corrupt_row;  /* bit 7: an OAM row corruption is pending, bits 0-4 the row */
     uint16_t sp_lag;      /* dots 1-256 of this line with rendering off */
     uint8_t sp_zero_on_line, sp_zero_next;
     /* sprite evaluation state (dots 1-256) */
