@@ -101,9 +101,9 @@ if (S.id && S.games) {
   $("#out").addEventListener("click", e => { if (e.target.classList.contains("vers")) { const on = e.target.closest(".game").querySelector(".vlist").classList.toggle("on"); e.target.setAttribute("aria-expanded", on); } });
 }
 
-/* a system's page: the showcase strip scrolls a picture at a time */
+/* a system's page: the showcase strip shows one game at a time */
 document.querySelectorAll(".show").forEach(sh => {
-  const strip = sh.querySelector(".strip"), step = d => strip.scrollBy({left: d * strip.clientWidth * .8, behavior: "smooth"});
+  const strip = sh.querySelector(".strip"), step = d => strip.scrollBy({left: d * strip.clientWidth, behavior: "smooth"});
   sh.querySelector(".prev").addEventListener("click", () => step(-1));
   sh.querySelector(".next").addEventListener("click", () => step(1));
 });
