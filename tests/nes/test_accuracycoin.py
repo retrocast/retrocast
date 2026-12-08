@@ -15,18 +15,6 @@ from tests.nes.test_cpu import BUILD
 from tests.games import built
 
 RUNNER = os.path.join(BUILD, "nes_headless.exe" if os.name == "nt" else "nes_headless")
-# result address -> the test (its name in AccuracyCoin.asm) and its error number now.
-# MESENCE: MesenCE 2.2.1 fails these too.
-MESENCE = "fails in MesenCE 2.2.1 too"
-PENDING = {
-    0x487: "BGSerialIn, error 2; " + MESENCE,
-    0x48E: "2007_Stress, error 2",
-    0x48F: "StaleSpriteShiftRegs, error 6; " + MESENCE,
-    0x491: "ALERead, error 2; " + MESENCE,
-    0x492: "HybridAddresses, error 2; " + MESENCE,
-    0x493: "FrozenOAM2Inc, error 2; " + MESENCE,
-    0x497: "DMCReloadTiming, error 1; " + MESENCE,
-}
 
 
 @built(RUNNER, "build the C runtime first (see tests/nes/test_cpu.py)")
@@ -35,11 +23,10 @@ class TestAccuracyCoin(unittest.TestCase):
         r = subprocess.run([RUNNER, fetch("AccuracyCoin.nes"), "--frames", "8000", "--press", "60:08",
                             "--peek", "400:256"], capture_output=True, text=True, timeout=600)
         got = {int(a, 16): int(v, 16) for a, v in re.findall(r"PEEK \$(\w+) = (\w+)", r.stdout)}
-        failing = {a for a, v in got.items() if v & 3 == 2}
-        passing = {a for a, v in got.items() if v & 3 == 1}
-        self.assertGreaterEqual(len(passing) + len(failing), 140, "the run did not finish")
-        self.assertEqual(sorted(hex(a) for a in failing - set(PENDING)), [], "newly failing")
-        self.assertEqual(sorted(PENDING[a] for a in set(PENDING) & passing), [], "now passing: drop from PENDING")
+        failing = sorted("$%X = %02X" % (a, v) for a, v in got.items() if v & 3 == 2)
+        passing = [a for a, v in got.items() if v & 3 == 1]
+        self.assertEqual(failing, [], "failing (address = result; error number in bits 2-7)")
+        self.assertEqual(len(passing), 147, "the run did not finish")
 
 
 if __name__ == "__main__":
