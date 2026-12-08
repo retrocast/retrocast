@@ -141,62 +141,68 @@ static int y_in_range(Ppu *p, uint8_t y) {
     return row >= 0 && row < ((p->ctrl & 0x20) ? 16 : 8);
 }
 
+/* Sprite evaluation, one dot of a visible line (MesenCE NesPpu::ProcessSpriteEvaluation).
+ * It walks primary OAM through OAMADDR itself, so a nonzero or misaligned
+ * OAMADDR changes which sprite counts as sprite 0 and how entries line up
+ * (AccuracyCoin "Misaligned OAM", "Arbitrary Sprite Zero"). ev_found is the
+ * secondary OAM address, ev_buf the byte read (what $2004 returns), ev_copying
+ * "sprite in range", ev_n the overflow realign counter, ev_done "all of OAM seen". */
 static void evaluation_dot(Ppu *p, int dot) {
-    if (dot <= 64) {
-        if (!(dot & 1)) p->sec_oam[(dot - 1) >> 1] = 0xFF;
+    if (dot < 65) {  /* clear secondary OAM */
+        p->ev_buf = 0xFF;
+        p->sec_oam[p->ev_found & 31] = 0xFF;
+        p->ev_found += !(dot & 1);
         return;
-    }
-    if (dot == 65) {
-        p->ev_n = p->ev_m = p->ev_found = 0;
-        p->ev_done = p->ev_copying = 0;
-        p->sp_zero_next = 0;
     }
     if (dot & 1) {  /* read cycle */
-        p->ev_buf = p->oam[(p->ev_n * 4 + p->ev_m) & 0xFF];
+        if (dot == 65) {
+            p->sp_zero_next = 0;
+            p->ev_copying = p->ev_found = p->ev_n = p->ev_done = 0;
+        }
+        p->ev_buf = p->oam[p->oamaddr];
         return;
     }
-    if (p->ev_done) return;  /* step 4: reads continue, nothing changes */
-    if (p->ev_found < 32) {  /* fewer than 8 sprites: copy */
-        p->sec_oam[p->ev_found] = p->ev_buf;
-        if (!p->ev_copying) {
-            if (!y_in_range(p, p->ev_buf)) {
-                p->ev_n = (p->ev_n + 1) & 63;
-                if (!p->ev_n) p->ev_done = 1;
-                return;
-            }
-            if (p->ev_n == 0) p->sp_zero_next = 1;
-            p->ev_copying = 1;
-        }
-        p->ev_found++;
-        if (++p->ev_m == 4) {
-            p->ev_m = 0;
-            p->ev_copying = 0;
-            p->ev_n = (p->ev_n + 1) & 63;
-            if (!p->ev_n) p->ev_done = 1;
-        }
-        return;
-    }
-    /* 8 sprites found: overflow search (writes to secondary OAM are ignored) */
-    if (p->ev_copying) {  /* reading the 3 bytes after a hit */
-        if (++p->ev_m == 4) {
-            p->ev_m = 0;
-            p->ev_n = (p->ev_n + 1) & 63;
-        }
-        if (--p->ev_copying == 0) p->ev_done = 1;
-        return;
-    }
-    if (y_in_range(p, p->ev_buf)) {
-        p->status |= 0x20;
-        p->ev_copying = 3;
-        if (++p->ev_m == 4) {
-            p->ev_m = 0;
-            p->ev_n = (p->ev_n + 1) & 63;
-        }
+    int h = p->oamaddr >> 2, l = p->oamaddr & 3;
+    if (p->ev_done) {  /* writes to secondary OAM turn into reads */
+        h = (h + 1) & 63;
+        p->ev_buf = p->sec_oam[p->ev_found & 31];
     } else {
-        p->ev_n = (p->ev_n + 1) & 63;
-        p->ev_m = (p->ev_m + 1) & 3;  /* hardware bug: m should stay 0 */
-        if (!p->ev_n) p->ev_done = 1;
+        if (!p->ev_copying && y_in_range(p, p->ev_buf)) p->ev_copying = 1;
+        if (p->ev_found < 32) {
+            p->sec_oam[p->ev_found] = p->ev_buf;
+            if (p->ev_copying) {
+                if (dot == 66) p->sp_zero_next = 1;  /* the first Y read, whatever OAMADDR was */
+                l++;
+                p->ev_found++;
+                if (l >= 4) {
+                    h = (h + 1) & 63;
+                    l = 0;
+                    if (!h) p->ev_done = 1;
+                }
+                if (!(p->ev_found & 3)) {  /* 4 bytes copied */
+                    p->ev_copying = 0;
+                    if (l && !y_in_range(p, p->ev_buf)) l = 0;  /* realigns unless the last byte is "in range" */
+                }
+            } else {
+                h = (h + 1) & 63;
+                l = 0;
+                if (!h) p->ev_done = 1;
+            }
+        } else {  /* 8 found: the overflow search, with its diagonal bug */
+            p->ev_buf = p->sec_oam[p->ev_found & 31];
+            if (p->ev_copying) {
+                p->status |= 0x20;
+                if (++l == 4) { h = (h + 1) & 63; l = 0; }
+                if (p->ev_n == 0) p->ev_n = 3;
+                else if (--p->ev_n == 0) { p->ev_done = 1; l = 0; }
+            } else {
+                h = (h + 1) & 63;
+                l = (l + 1) & 3;
+                if (!h) p->ev_done = 1;
+            }
+        }
     }
+    p->oamaddr = (uint8_t)(l | h << 2);
 }
 
 int ppu_all_sprites;
@@ -210,7 +216,7 @@ static uint16_t sprite_addr(const Ppu *p, uint8_t tile, int row, int h) {
 static void sprite_to_line(Ppu *p, uint8_t x0, uint8_t lo, uint8_t hi, uint8_t attr, int zero) {
     for (int off = 0; off < 8 && x0 + off < 256; off++) {
         uint8_t px = (uint8_t)(((lo >> (7 - off)) & 1) | (((hi >> (7 - off)) & 1) << 1));
-        if (px) p->sp_line[x0 + off] = (uint8_t)(px | ((attr & 3) + 4) << 2 | (attr & 0x20) | (zero ? 0x40 : 0));
+        if (px && !p->sp_line[x0 + off]) p->sp_line[x0 + off] = (uint8_t)(px | ((attr & 3) + 4) << 2 | (attr & 0x20) | (zero ? 0x40 : 0));
     }
 }
 
@@ -221,8 +227,8 @@ static void extra_sprites(Ppu *p, int h) {
     int idx[64], m = 0, seen = 0;
     for (int k = 0; k < 64; k++)
         if (y_in_range(p, p->oam[k * 4]) && ++seen > 8) idx[m++] = k;
-    while (m--) {
-        const uint8_t *o = &p->oam[idx[m] * 4];
+    for (int j = 0; j < m; j++) {
+        const uint8_t *o = &p->oam[idx[j] * 4];
         int row = p->scanline - o[0];
         if (o[2] & 0x80) row = h - 1 - row;
         uint16_t a = sprite_addr(p, o[1], row, h);
@@ -234,6 +240,7 @@ static void extra_sprites(Ppu *p, int h) {
 
 static void sprite_fetch_dot(Ppu *p) {
     p->oamaddr = 0;  /* held at 0 through the sprite fetches (nesdev "PPU registers", OAMADDR) */
+    p->sp_zero_on_line = p->sp_zero_next;  /* kept from the last evaluation, even across F-blank (MesenCE) */
     int i = (p->dot - 257) >> 3, phase = (p->dot - 257) & 7;
     if (phase == 0 || phase == 2) {  /* garbage nametable / attribute fetch */
         mem_read(p, 0x2000 | (p->v & 0x0FFF));
@@ -241,31 +248,42 @@ static void sprite_fetch_dot(Ppu *p) {
     }
     if (phase != 4 && phase != 6) return;
     int h = (p->ctrl & 0x20) ? 16 : 8;
-    int n = p->scanline == p->pre_line ? 0 : p->ev_found / 4;
+    /* every slot is loaded; the in-range check uses the line's low 8 bits,
+     * so the pre-render line acts as line 5 (261) and its sprites show on
+     * line 0 (AccuracyCoin "Sprites On Scanline 0"; MesenCE LoadSprite) */
     const uint8_t *s = &p->sec_oam[i * 4];
-    uint8_t y = i < n ? s[0] : 0xFF, tile = i < n ? s[1] : 0xFF, attr = i < n ? s[2] : 0xFF;
-    int row = (p->scanline - y) & (h - 1);
-    if (i < n && (attr & 0x80)) row = h - 1 - row;
-    uint16_t addr = sprite_addr(p, tile, row, h);
+    uint8_t y = s[0], tile = s[1], attr = s[2];
+    int row = (uint8_t)p->scanline - y;
+    int in_range = row >= 0 && row < h;
+    if (attr & 0x80) row ^= h - 1;
+    uint16_t addr = sprite_addr(p, tile, row & (h - 1), h);
     if (phase == 4) {
         p->sp_fetch_lo = mem_read(p, addr);
         return;
     }
     uint8_t lo = p->sp_fetch_lo, hi = mem_read(p, addr + 8);
-    if (i < n) {
-        if (attr & 0x40) { lo = reverse8(lo); hi = reverse8(hi); }
-        p->sp_x[i] = s[3];
-        p->sp_attr[i] = attr;
-        p->sp_lo[i] = lo;
-        p->sp_hi[i] = hi;
-    }
-    if (i < 7) return;
+    if (!in_range) lo = hi = 0;
+    else if (attr & 0x40) { lo = reverse8(lo); hi = reverse8(hi); }
+    p->sp_x[i] = s[3];
+    p->sp_attr[i] = attr;
+    p->sp_lo[i] = lo;
+    p->sp_hi[i] = hi;
+    /* slots are drawn as they load (lower slot wins), so a line whose
+     * fetches stop early (rendering turned off) keeps the ones loaded */
+    if (i == 0) { p->sp_in = 0; memset(p->sp_line, 0, sizeof p->sp_line); }
+    p->sp_in |= (uint8_t)(in_range << i);
+    int n = 0;
+    for (int k = 0; k < 8; k++) n += (p->sp_in >> k) & 1;
     p->sp_count = n;
-    /* front-most opaque sprite per pixel (lower slot wins), as render_pixel
-     * would find it by scanning the 8 slots */
+    sprite_to_line(p, s[3], lo, hi, attr, i == 0);
+    if (i == 7 && ppu_all_sprites && n == 8) extra_sprites(p, h);
+}
+
+/* rendering off at dot 339: the sprite X counters never load, every sprite
+ * starts at once (AccuracyCoin "Stale BG Shift Registers" 4) */
+static void sprites_at_x0(Ppu *p) {
     memset(p->sp_line, 0, sizeof p->sp_line);
-    if (ppu_all_sprites && n == 8) extra_sprites(p, h);
-    for (int k = n - 1; k >= 0; k--) sprite_to_line(p, p->sp_x[k], p->sp_lo[k], p->sp_hi[k], p->sp_attr[k], k == 0);
+    for (int k = 0; k < 8; k++) sprite_to_line(p, 0, p->sp_lo[k], p->sp_hi[k], p->sp_attr[k], k == 0);
 }
 
 static void render_pixel(Ppu *p) {
@@ -278,7 +296,7 @@ static void render_pixel(Ppu *p) {
         bg_pal = (uint8_t)(((p->at_lo & bit) ? 1 : 0) | ((p->at_hi & bit) ? 2 : 0));
     }
     if (p->sp_count && (p->mask & 0x10) && (x >= 8 || (p->mask & 0x04))) {
-        uint8_t s = p->sp_line[x];
+        uint8_t s = x >= p->sp_lag ? p->sp_line[x - p->sp_lag] : 0;
         sp = s & 3;
         sp_pal = (s >> 2) & 7;
         sp_behind = s & 0x20;
@@ -307,23 +325,25 @@ void ppu_step(Ppu *p) {
 
     if ((visible || pre) && RENDERING(p)) {
         if ((dot >= 2 && dot <= 257) || (dot >= 322 && dot <= 337)) {
-            if (p->mask & 0x08) {
-                p->bg_lo <<= 1; p->bg_hi <<= 1; p->at_lo <<= 1; p->at_hi <<= 1;
-            }
+            /* the background shifters run with only sprites on, too (AccuracyCoin "Rendering Flag Behavior") */
+            p->bg_lo <<= 1; p->bg_hi = (uint16_t)(p->bg_hi << 1 | 1);  /* fills with 1s (MesenCE; AccuracyCoin "Stale BG Shift Registers") */ p->at_lo <<= 1; p->at_hi <<= 1;
         }
         if ((dot >= 1 && dot <= 256) || (dot >= 321 && dot <= 336)) fetch_step(p);
         if (dot == 256) inc_y(p);
         if (dot == 257) { load_shifters(p); copy_x(p); }
         if (pre && dot >= 280 && dot <= 304) copy_y(p);
         if (visible && dot >= 1 && dot <= 256) evaluation_dot(p, dot);
-        if (pre && dot == 257) p->sp_zero_next = 0;
         if (dot >= 257 && dot <= 320) sprite_fetch_dot(p);
         if (dot == 337 || dot == 339) mem_read(p, 0x2000 | (p->v & 0x0FFF));  /* unused NT fetches */
     }
-    if (visible && dot >= 1 && dot <= 256) render_pixel(p);
-    if (dot == 340) {  /* sprites evaluated on this line are drawn on the next */
-        if (!RENDERING(p) || !(visible || pre)) p->sp_count = 0, p->sp_zero_next = 0;
-        p->sp_zero_on_line = p->sp_zero_next;
+    if (visible && dot >= 1 && dot <= 256) {
+        render_pixel(p);
+        if (!RENDERING(p)) p->sp_lag++;  /* sprite X counters only count while rendering */
+    }
+    if (dot == 339 && (visible || pre) && !RENDERING(p) && p->sp_count) sprites_at_x0(p);
+    if (dot == 340) {  /* sprites fetched on this line are drawn on the next */
+        p->sp_lag = 0;
+        if (!(visible || pre)) p->sp_count = 0;
     }
 
     if (line == p->vbl_line && dot == 1) {
@@ -384,38 +404,15 @@ static void visible_dots(Ppu *p, int n) {
     const int plain = !cart_is_mmc3(cart) && cart->mapper != 5 && cart->mapper != 9 && cart->mapper != 10 &&
                       !cart_custom_nt(cart);
     /* sprite evaluation touches nothing the fetches and pixels use: run it
-     * for the whole span first; once all 64 sprites are examined only its
-     * reads go on, always of the same OAM byte */
-    for (int dot = p->dot, end = p->dot + n; dot < end; dot++) {
-        if (dot <= 64) {  /* clearing secondary OAM: even dots */
-            int stop = end < 65 ? end : 65;
-            for (int d = dot + (dot & 1); d < stop; d += 2) p->sec_oam[(d - 1) >> 1] = 0xFF;
-            dot = stop - 1;
-            continue;
-        }
-        /* a sprite not on this line: checked on an even dot, the next read on the odd one */
-        while (dot >= 66 && !(dot & 1) && dot + 1 < end && !p->ev_done && p->ev_found < 32 && !p->ev_copying &&
-               !y_in_range(p, p->ev_buf)) {
-            p->sec_oam[p->ev_found] = p->ev_buf;
-            p->ev_n = (p->ev_n + 1) & 63;
-            if (!p->ev_n) p->ev_done = 1;
-            p->ev_buf = p->oam[(p->ev_n * 4 + p->ev_m) & 0xFF];
-            dot += 2;
-        }
-        if (dot >= end) break;
-        if (p->ev_done && dot > 65) {
-            if ((dot | 1) < end) p->ev_buf = p->oam[(p->ev_n * 4 + p->ev_m) & 0xFF];  /* an odd (read) dot left */
-            break;
-        }
-        evaluation_dot(p, dot);
-    }
+     * for the whole span first */
+    for (int dot = p->dot, end = p->dot + n; dot < end; dot++) evaluation_dot(p, dot);
     for (; n > 0; n--) {
         int dot = p->dot, x = dot - 1;
         if (n >= 8 && !(x & 7)) {
             /* a whole tile: the fetches at their dots (p->dots as the
              * mapper sees them), then 8 pixels from the shifters as loaded */
             uint64_t dots = p->dots;
-            if (bg_on && dot >= 2) { p->bg_lo <<= 1; p->bg_hi <<= 1; p->at_lo <<= 1; p->at_hi <<= 1; }
+            if (dot >= 2) { p->bg_lo <<= 1; p->bg_hi = (uint16_t)(p->bg_hi << 1 | 1); p->at_lo <<= 1; p->at_hi <<= 1; }
             if (plain) {  /* what fetch_step does, without the mapper hooks */
                 Cart *c = p->cart;
                 load_shifters(p);
@@ -444,7 +441,7 @@ static void visible_dots(Ppu *p, int n) {
             const int keep = bg_on && (x >= 8 || bg_left), shift = 8 - fine_x;
             const unsigned blo = keep ? (uint8_t)(p->bg_lo >> shift) : 0, bhi = keep ? (uint8_t)(p->bg_hi >> shift) : 0;
             const unsigned alo = (uint8_t)(p->at_lo >> shift), ahi = (uint8_t)(p->at_hi >> shift);
-            const uint8_t *sl = (sp_on && (x >= 8 || sp_left)) ? p->sp_line + x : no_sprites;
+            const uint8_t *sl = (sp_on && (x >= 8 || sp_left)) ? p->sp_line + x - p->sp_lag : no_sprites;
             uint64_t sprites;
             memcpy(&sprites, sl, 8);
             if (!sprites) {  /* background only: the 8 palette indices at once, a byte each */
@@ -459,14 +456,14 @@ static void visible_dots(Ppu *p, int n) {
                 unsigned idx = (!sp || (bg && (s & 0x20))) ? (bg ? bg_pal * 4 + bg : 0) : ((s >> 2) & 7) * 4 + sp;
                 line[x + j] = pal[idx];
             }
-            if (bg_on) { p->bg_lo <<= 7; p->bg_hi <<= 7; p->at_lo <<= 7; p->at_hi <<= 7; }
+            { p->bg_lo <<= 7; p->bg_hi = (uint16_t)(p->bg_hi << 7 | 0x7F); p->at_lo <<= 7; p->at_hi <<= 7; }
             p->dot = dot + 8;
             n -= 7;
             continue;
         }
         p->dots++;
-        if (bg_on && dot >= 2) {
-            p->bg_lo <<= 1; p->bg_hi <<= 1; p->at_lo <<= 1; p->at_hi <<= 1;
+        if (dot >= 2) {
+            p->bg_lo <<= 1; p->bg_hi = (uint16_t)(p->bg_hi << 1 | 1); p->at_lo <<= 1; p->at_hi <<= 1;
         }
         fetch_step(p);
         if (dot == 256) inc_y(p);
@@ -476,7 +473,7 @@ static void visible_dots(Ppu *p, int n) {
             bg = (uint8_t)(((p->bg_lo & bit) ? 1 : 0) | ((p->bg_hi & bit) ? 2 : 0));
             bg_pal = (uint8_t)(((p->at_lo & bit) ? 1 : 0) | ((p->at_hi & bit) ? 2 : 0));
         }
-        uint8_t s = (sp_on && (x >= 8 || sp_left)) ? p->sp_line[x] : 0, sp = s & 3;
+        uint8_t s = (sp_on && (x >= 8 || sp_left)) ? p->sp_line[x - p->sp_lag] : 0, sp = s & 3;
         if ((s & 0x40) && p->sp_zero_on_line && bg && x != 255) p->status |= 0x40;  /* sprite 0 hit */
         uint8_t idx = (!sp || (bg && (s & 0x20))) ? (uint8_t)(bg ? bg_pal * 4 + bg : 0)
                                                     : (uint8_t)(((s >> 2) & 7) * 4 + sp);
@@ -567,6 +564,16 @@ uint8_t ppu_reg_read(Ppu *p, uint16_t reg) {
         p->w = 0;
         break;
     case 4: {
+        /* while rendering, the byte the sprite logic is using (MesenCE): the
+         * evaluation's read on dots 1-256 ($FF while clearing), secondary OAM
+         * through the sprite fetches */
+        if (p->scanline < 240 && RENDERING(p)) {
+            int d = p->dot, i = (d - 257) >> 3, ph = (d - 257) & 7;
+            uint8_t v = (d >= 1 && d <= 256) ? p->ev_buf
+                      : p->sec_oam[(d >= 257 && d <= 320) ? (i * 4 + (ph < 3 ? ph : 3)) & 31 : 0];
+            latch_drive(p, v, 0xFF);
+            break;
+        }
         uint8_t v = p->oam[p->oamaddr];
         if ((p->oamaddr & 3) == 2) v &= 0xE3;  /* unused attribute bits read as 0 */
         latch_drive(p, v, 0xFF);
@@ -603,7 +610,12 @@ void ppu_reg_write(Ppu *p, uint16_t reg, uint8_t v) {
         break;
     case 1: p->mask = v; break;
     case 3: p->oamaddr = v; break;
-    case 4: p->oam[p->oamaddr++] = v; break;
+    case 4:
+        if ((p->scanline < 240 || p->scanline == p->pre_line) && RENDERING(p))
+            p->oamaddr = (uint8_t)((p->oamaddr + 4) & 0xFC);  /* rendering: no write, a glitchy +4 (MesenCE) */
+        else
+            p->oam[p->oamaddr++] = v;
+        break;
     case 5:
         if (!p->w) { p->t = (p->t & 0xFFE0) | (v >> 3); p->fine_x = v & 7; }
         else p->t = (uint16_t)((p->t & 0x8C1F) | ((v & 7) << 12) | ((v & 0xF8) << 2));

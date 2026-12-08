@@ -659,7 +659,7 @@ static void vrc7_clock(Apu *a) {
  * its event, no frame counter step, no output sample, mixer up to date.
  * 0 with expansion sound (its own per-cycle clocks). */
 static int64_t quiet_cycles(const Apu *a, uint64_t target) {
-    if (a->mix_dirty || a->fc_delay || a->dmc.start_delay || a->has_mmc5 || a->has_5b || a->has_vrc6 || a->has_vrc7 || a->has_fds ||
+    if (a->mix_dirty || a->fc_delay || a->dmc.start_delay || a->dmc.stop_delay || a->has_mmc5 || a->has_5b || a->has_vrc6 || a->has_vrc7 || a->has_fds ||
         (a->cart && a->cart->n163_sound))
         return 0;
     /* e: the first of the next cycles (1 = the next one) with an event */
@@ -700,6 +700,10 @@ void apu_run(Apu *a, uint64_t target) {
             continue;
         }
         a->cycle++;
+        if (a->dmc.stop_delay && --a->dmc.stop_delay == 0) {
+            a->dmc.remaining = 0;
+            a->dmc.dma_request = 0;  /* cancelled, or aborted inside run_dma */
+        }
         if (a->dmc.start_delay && --a->dmc.start_delay == 0) dmc_request_if_empty(a);
         frame_counter(a);
         timers(a);
@@ -715,7 +719,7 @@ void apu_run(Apu *a, uint64_t target) {
 
 int64_t apu_cycles_to_event(const Apu *a) {
     if (a->dmc.dma_request) return 0;
-    if (a->dmc.start_delay) return a->dmc.start_delay;
+    if (a->dmc.start_delay || a->dmc.stop_delay) return 1;
     int64_t best = INT32_MAX;
     if (a->fc_delay) best = a->fc_delay;
     else if (a->fc_mode == 0 && !a->fc_inhibit) {
@@ -822,7 +826,9 @@ void apu_write(Apu *a, uint16_t addr, uint8_t v) {
         if (!(v & 8)) a->noise.len = 0;
         a->dmc_irq = 0;
         if (!(v & 0x10)) {
-            a->dmc.remaining = 0;
+            /* stops 2 or 3 cycles later; a fetch asked for meanwhile is dropped
+             * (AccuracyCoin "DMA abort"; MesenCE DeltaModulationChannel::SetEnabled) */
+            if (!a->dmc.stop_delay) a->dmc.stop_delay = (a->cycle & 1) == DMC_START_PARITY ? 2 : 3;
         } else if (!a->dmc.remaining) {
             a->dmc.addr = a->dmc.start;
             a->dmc.remaining = a->dmc.length;
@@ -971,6 +977,15 @@ void apu_dmc_fill(Apu *a, uint8_t byte) {
         } else if (d->irq_on) {
             a->dmc_irq = 1;
         }
+    }
+    /* a 1-byte sample whose fetch ends the cycle before the bit counter
+     * resets: a fetch is asked for and dropped again, one halted CPU cycle
+     * (MesenCE Dmc.cpp; AccuracyCoin "Implicit DMA Abort") */
+    if (d->length == 1 && !d->loop && d->bits == 1 && d->timer <= 2) {
+        d->shift = byte;
+        d->addr = d->start;
+        d->remaining = 1;
+        d->stop_delay = 3;
     }
 }
 

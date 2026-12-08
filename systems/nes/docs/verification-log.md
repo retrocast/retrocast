@@ -5,6 +5,37 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-08 · AccuracyCoin 123 → 135 of 147, against MesenCE
+- **How**: as in the entry below (`tests/nes/test_accuracycoin.py`, results
+  at frame 8000); each fix ported from MesenCE 2.2.1's code.
+- **Fixed**:
+  - Sprite evaluation walks OAMADDR byte by byte, and $2004 reads and
+    writes while rendering act on that walk (Arbitrary Sprite Zero,
+    Misaligned OAM, $2004 behavior).
+  - Sprite fetches load all 8 slots with an 8-bit in-range check, so the
+    pre-render line's sprites show on line 0; the sprite-0 flag survives
+    F-blank (Sprites on scanline 0).
+  - Sprite X counters stand still while rendering is off, and start at 0 if
+    it is off at dot 339; background shifters run with only sprites on, the
+    high one filling with 1s (Rendering flag behavior, Stale BG shift registers).
+  - DMC: a $4015 stop takes 2 or 3 cycles and cancels a fetch only in its
+    halt cycle; a 1-byte sample ending just before the bit counter resets
+    asks for a fetch and drops it (Implicit and Explicit DMA abort).
+  - DMA reads see $4015-$4017 only while the halted CPU's address is in
+    $4000-$401F, in a bus conflict with the real read; OAM DMA writes drive
+    the data bus; $4015 after a DMA takes its open bits from the CPU's own
+    bus (APU register activation, DMA bus conflicts, Internal data bus).
+  - A taken branch that crosses a page takes an IRQ seen at either poll
+    (I flag latency; `cpu/6502/c6502.c`).
+- **Checked**: NES unit tests 107 (5 skipped) and ctest; Atari 2600/5200/7800
+  build and ctest 12 of 12, Atari 2600 unit tests. Picture hashes of all 4,026
+  .nes files at frames 120 and 600 against main: 34 changed; against MesenCE
+  6 closer, 27 the same, Elite (Europe) frame 120 0.9999 (was 1.0000).
+- **Not passing**: 12, listed in `PENDING`; 6 fail in MesenCE too. MesenCE's
+  OAM row corruption was tried and left out (it broke $2004 behavior without
+  passing OAM corruption).
+- **Not checked**: games by hand (the 5200 and 7800 have no Python tests).
+
 ## 2026-12-08 · Every game against MesenCE; compatibility list
 - **Game sweep**: `tools/reference/nes_mesen_sweep.py` (now MesenCE 2.2.1 by
   default) on 4,026 files: 3,441 compared, 585 not run. Frame 120: 3,367 at

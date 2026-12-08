@@ -38,10 +38,12 @@ typedef struct Ppu {
      * bits 0-1 pixel, 2-4 palette (4-7), 5 behind background, 6 sprite 0 */
     uint8_t sp_line[256];
     uint8_t sp_fetch_lo;
+    uint8_t sp_in;        /* slots found in range so far in this line's sprite fetches */
+    uint16_t sp_lag;      /* dots 1-256 of this line with rendering off */
     uint8_t sp_zero_on_line, sp_zero_next;
     /* sprite evaluation state (dots 1-256) */
     uint8_t sec_oam[32];
-    uint8_t ev_n, ev_m, ev_found, ev_done, ev_copying, ev_buf;
+    uint8_t ev_n, ev_found, ev_done, ev_copying, ev_buf;
     /* outputs */
     uint8_t nmi_out;      /* NMI line level (vblank && ctrl bit 7) */
     uint8_t nmi_cancel;   /* race near vblank start: drop an NMI edge just seen */
