@@ -211,7 +211,7 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Columns III - Taiketsu! Columns World | ✅ boots | 100.0% |  |  |
 | Combat Aces | ✅ boots | 100.0% |  |  |
 | Combat Cars | ✅ boots | 100.0% |  |  |
-| Comix Zone | ✅ boots | 90.4% |  |  |
+| Comix Zone | ✅ boots | 100.0% |  |  |
 | Congo - The Game | ✅ boots | 100.0% |  |  |
 | Contra - Hard Corps | ✅ boots | 100.0% |  |  |
 | Contra - The Hard Corps | ✅ boots | 100.0% |  |  |
@@ -226,7 +226,7 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Crue Ball - Heavy Metal Pinball | ✅ boots | 100.0% |  |  |
 | Crusader of Centy | ✅ boots | 100.0% |  |  |
 | Crying - Aseimei Sensou | ✅ boots | 100.0% |  |  |
-| Crystal's Pony Tale | ✅ boots | 88.6% |  |  |
+| Crystal's Pony Tale | ✅ boots | 88.9% |  |  |
 | Curse | ✅ boots | 100.0% |  |  |
 | Cutie Suzuki no Ringside Angel | ✅ boots | 100.0% |  |  |
 | CutThroat Island | ✅ boots | 100.0% |  |  |
@@ -296,7 +296,7 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Dragon Ball Z - L'Appel du Destin | ✅ boots | 100.0% |  |  |
 | Dragon Slayer - Eiyuu Densetsu | ✅ boots | 100.0% |  |  |
 | Dragon Slayer - Eiyuu Densetsu II | ✅ boots | 100.0% |  |  |
-| Dragon's Eye Plus - Shanghai III | ✅ boots | 97.7% |  |  |
+| Dragon's Eye Plus - Shanghai III | ✅ boots | 97.9% |  |  |
 | Dragon's Fury | ✅ boots | 100.0% |  |  |
 | Dragon's Lair | ✅ boots | 100.0% |  |  |
 | Dragon's Revenge | ✅ boots | 100.0% |  |  |
@@ -411,7 +411,7 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Garou Densetsu 2 - Aratanaru Tatakai | ✅ boots | 100.0% |  |  |
 | Garry Kitchen's Super Battletank - War in the Gulf | ✅ boots | 100.0% |  |  |
 | Gauntlet | ✅ boots | 100.0% |  |  |
-| Gauntlet IV | ✅ boots | 99.9% |  |  |
+| Gauntlet IV | ✅ boots | 99.2% |  |  |
 | Gemfire | ✅ boots | 100.0% |  |  |
 | General Chaos | ✅ boots | 100.0% |  |  |
 | General Chaos Daikonsen | ✅ boots | 100.0% |  |  |
@@ -426,9 +426,9 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Gods | ✅ boots | 100.0% |  |  |
 | Golden Axe | ✅ boots | 100.0% |  |  |
 | Golden Axe II | ✅ boots | 100.0% |  |  |
-| Golden Axe III | ✅ boots | 51.9% |  |  |
+| Golden Axe III | ✅ boots | 100.0% |  |  |
 | Goofy's Hysterical History Tour | ✅ boots | 100.0% |  |  |
-| Gouketsuji Ichizoku | ✅ boots | 85.7% |  |  |
+| Gouketsuji Ichizoku | ✅ boots | 99.1% |  |  |
 | Granada | ✅ boots | 100.0% |  |  |
 | GrandSlam - The Tennis Tournament | ✅ boots | 100.0% |  |  |
 | GrandSlam - The Tennis Tournament '92 | ✅ boots | 100.0% |  |  |
@@ -561,7 +561,7 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Kiss Shot | ✅ boots | 100.0% |  |  |
 | Klax | ✅ boots | 99.9% |  |  |
 | Koutetsu Teikoku | ✅ boots | 100.0% |  |  |
-| Krusty's Super Fun House | ✅ boots | 96.0% |  |  |
+| Krusty's Super Fun House | ✅ boots | 100.0% |  |  |
 | Kujaku Ou 2 - Geneijou | ✅ boots | 100.0% |  |  |
 | Kuuga - Operation Code 'Vapor Trail' | ✅ boots | 100.0% |  |  |
 | Kyuukai Douchuuki | ✅ boots | 100.0% |  |  |
@@ -582,7 +582,7 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Legende de Thor, La | ✅ boots | 100.0% |  |  |
 | Leidian Chuanshuo II | ✅ boots | 98.7% |  |  |
 | Lemmings | ✅ boots | 100.0% |  |  |
-| Lemmings 2 - The Tribes | 🟡 partial | 83.4% |  |  |
+| Lemmings 2 - The Tribes | ✅ boots | 100.0% |  |  |
 | Lethal Enforcers | ✅ boots | 100.0% |  |  |
 | Lethal Enforcers II - Gun Fighters | ✅ boots | 99.9% |  |  |
 | LHX Attack Chopper | ✅ boots | 90.6% |  |  |
@@ -646,7 +646,7 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Mega lo Mania | ✅ boots | 96.2% |  |  |
 | Mega Man - The Wily Wars | ✅ boots | 100.0% |  |  |
 | Mega SWIV | ✅ boots | 100.0% |  |  |
-| Mega Turrican | ✅ boots | 89.7% |  |  |
+| Mega Turrican | ✅ boots | 100.0% |  |  |
 | Mega-lo-Mania | ✅ boots | 100.0% |  |  |
 | MegaMind | ✅ boots | 100.0% |  |  |
 | MegaPanel | ✅ boots | 100.0% |  |  |
@@ -685,7 +685,7 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Mortal Kombat 3 | ✅ boots | 100.0% |  |  |
 | Mortal Kombat II | ✅ boots | 100.0% |  |  |
 | Mr. Nutz | ✅ boots | 100.0% |  |  |
-| Mr. Nutz - Hoppin' Mad | 🟡 partial | 48.9% |  |  |
+| Mr. Nutz - Hoppin' Mad | ✅ boots | 48.9% |  |  |
 | Ms. Pac-Man | ✅ boots | 100.0% |  |  |
 | Mugen Senshi Valis | ✅ boots | 100.0% |  |  |
 | Muhammad Ali Heavyweight Boxing | ✅ boots | 100.0% |  |  |
@@ -875,7 +875,7 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Red Zone | ✅ boots | 100.0% |  |  |
 | Ren & Stimpy Show Presents, The - Stimpy's Invention | ✅ boots | 100.0% |  |  |
 | Rent a Hero | ✅ boots | 100.0% |  |  |
-| Resq | ✅ boots | 95.8% |  |  |
+| Resq | ✅ boots | 100.0% |  |  |
 | Revenge of Shinobi, The | ✅ boots | 100.0% |  |  |
 | Revolution X | ✅ boots | 100.0% |  |  |
 | Richard Scarry's Busytown | ✅ boots | 100.0% |  |  |
@@ -1081,7 +1081,7 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Super Real Basketball | ✅ boots | 100.0% |  |  |
 | Super Shinobi II, The | ✅ boots | 100.0% |  |  |
 | Super Shinobi, The | ✅ boots | 100.0% |  |  |
-| Super Skidmarks | ✅ boots | 47.9% |  |  |
+| Super Skidmarks | ✅ boots | 52.4% |  |  |
 | Super Smash T.V. | ✅ boots | 100.0% |  |  |
 | Super Street Fighter II | ✅ boots | 100.0% |  |  |
 | Super Street Fighter II - The New Challengers | ✅ boots | 100.0% |  |  |
@@ -1093,7 +1093,7 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Superman - The Man of Steel | ✅ boots | 100.0% |  |  |
 | Surging Aura | ✅ boots | 99.8% |  |  |
 | Swamp Thing | ✅ boots | 100.0% |  |  |
-| Sword of Sodan | ✅ boots | 82.0% |  |  |
+| Sword of Sodan | ✅ boots | 100.0% |  |  |
 | Sword of Vermilion | ✅ boots | 100.0% |  |  |
 | Syd of Valis | ✅ boots | 100.0% |  |  |
 | Sylvester & Tweety in Cagey Capers | ✅ boots | 100.0% |  |  |
@@ -1217,7 +1217,7 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Valis III | ✅ boots | 100.0% |  |  |
 | Vampire Killer | ✅ boots | 100.0% |  |  |
 | Vapor Trail | ✅ boots | 100.0% |  |  |
-| Vectorman | ✅ boots | 95.5% |  |  |
+| Vectorman | ✅ boots | 100.0% |  |  |
 | Vectorman 2 | ✅ boots | 100.0% |  |  |
 | Venom . Spider-Man - Separation Anxiety | ✅ boots | 100.0% |  |  |
 | Vermilion | ✅ boots | 100.0% |  |  |
@@ -1286,12 +1286,12 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Wrestle War | ✅ boots | 100.0% |  |  |
 | Wrestleball | ✅ boots | 100.0% |  |  |
 | Wukong Waizhuan | ✅ boots | 100.0% |  |  |
-| WWF RAW | ✅ boots | 92.9% |  |  |
+| WWF RAW | ✅ boots | 96.8% |  |  |
 | WWF Royal Rumble | ✅ boots | 100.0% |  |  |
 | WWF Super WrestleMania | ✅ boots | 100.0% |  |  |
 | WWF WrestleMania - The Arcade Game | ✅ boots | 100.0% |  |  |
 | X-Men | ✅ boots | 100.0% |  |  |
-| X-Men 2 - Clone Wars | ✅ boots | 61.5% |  |  |
+| X-Men 2 - Clone Wars | ✅ boots | 97.9% |  |  |
 | X-Perts | ✅ boots | 52.7% |  |  |
 | XDR - X-Dazedly-Ray | ✅ boots | 100.0% |  |  |
 | Xenon 2 - Megablast | ✅ boots | 100.0% |  |  |

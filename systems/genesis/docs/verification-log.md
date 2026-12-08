@@ -5,6 +5,31 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-09 · HINT and the V counter at the line change
+- **What changed**: the line counter counts on the moves into lines 0 to 224
+  (BlastEm's `vdp_advance_line`), not at the ends of lines 0 to 224, so HINT
+  comes one line earlier. HINT, the V counter's step and the drawing now
+  happen 720 master clocks (about 44 slots, H $A5) before the line boundary,
+  so a line interrupt comes before the VINT on the same line. Each line is drawn as V steps
+  to it, before its HINT is taken: a handler's writes reach the next line.
+- **How**: Lemmings 2's HINT handler waits for V = $CF with HINT every
+  other line; ours only gave even values, so it never left its first
+  handler (a black screen). OutRun and Comix Zone, compared frame by frame
+  with `tools/reference/genesis_blastem.py`, showed that drawing after the
+  handler put its writes on the wrong line. Then the BlastEm sweep over
+  2,574 files, compared with the sweep before.
+- **Result**: frame 120, pictures at 99.9% or better: 2,503 to 2,531,
+  below 90%: 14 to 8. Frame 600: 2,385 to 2,414, below 90%: 77 to 66.
+  79 files got better and 10 got worse. Fixed: Lemmings 2 (83% to 100%),
+  every Comix Zone file (back to 100%), Golden Axe III (52% to 100%),
+  X-Men 2 (62% to 98%), Vectorman (80% to 100% at frame 120), Sword of
+  Sodan (82% to 100%), Krusty's Super Fun House Rev A (79% to 100%).
+  Worse: four Crystal's Pony Tale betas (from 97-100% to 89-92%),
+  Gauntlet IV (99.9% to 99.2%), Spot Goes to Hollywood (100% to 98.8%).
+- **Not checked**: the worse files beyond their numbers; mid-line writes
+  other than HINT handlers; `md_tests` and the Python tests pass, Nemesis'
+  122 checks among them.
+
 ## 2026-12-09 · Compatibility list and test suites page
 - **What**: `docs/compatibility.md` and `docs/tests.md`, as
   [docs/templates.md](../../../docs/templates.md) asks; the site reads the list.

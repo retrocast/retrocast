@@ -45,6 +45,8 @@ static int h_now(const Md *m) {
     unsigned i = p * 171 / MD_LINE_CLOCKS;
     return (int)(i < 0x94 ? i : i - 0x94 + 0xE9);
 }
+/* the V counter steps MD_LINE_CHANGE clocks before our line boundary, with HINT */
+static int v_line(const Md *m) { return (int)((md_now(m) + MD_LINE_CHANGE - m->frame_start) / MD_LINE_CLOCKS); }
 static int v_count(const Md *m, int line) {
     if (m->pal) return (line <= (vdp_height(m) == 240 ? 0x10A : 0x102) ? line : line + 0xC7) & 0xFF;
     return (line <= 0xEA ? line : line - 6) & 0xFF;  /* shortcut: interlace counts are not modelled */
@@ -226,7 +228,7 @@ uint16_t vdp_port_read(Md *m, uint32_t a) {
         return s;
     }
     if ((R(1) & 4) && (R(0) & 2)) return d->hv_latch;
-    return (uint16_t)(v_count(m, line) << 8 | h);
+    return (uint16_t)(v_count(m, v_line(m)) << 8 | h);
 }
 
 void vdp_port_write(Md *m, uint32_t a, uint16_t v) {
@@ -266,7 +268,7 @@ void vdp_port_write(Md *m, uint32_t a, uint16_t v) {
         }
         unsigned r = v >> 8 & 0x1F;
         if (r == 0 && (v & 2) && !(R(0) & 2))
-            d->hv_latch = (uint16_t)(v_count(m, line_now(m)) << 8 | h_now(m));
+            d->hv_latch = (uint16_t)(v_count(m, v_line(m)) << 8 | h_now(m));
         if (r < (R(1) & 4 ? 24u : 11u)) R(r) = (uint8_t)v;  /* mode 4: the SMS registers only */
         uint8_t was = m->cpu.ipl;
         update_ipl(m);
@@ -461,9 +463,12 @@ void vdp_line_end(Md *m, int line) {
     Vdp *d = &m->vdp;
     fifo_run(m, md_now(m));
     int h = vdp_height(m);
-    if (line < h) draw_line(m, line);
-    /* the counter runs on the picture's lines and the first below; reloaded on the others */
-    if (line <= h) {
+    /* the next line is drawn as V steps to it, before its HINT is taken: a handler's writes reach the line after */
+    int next = line + 1 == (m->pal ? 313 : 262) ? 0 : line + 1;
+    if (next < h) draw_line(m, next);
+    /* the counter counts on the moves into the picture's lines and the first below (BlastEm);
+     * reloaded on the others */
+    if (line < h || line == (m->pal ? 312 : 261)) {
         if (d->hcount-- == 0) {
             d->hcount = R(10);
             d->hint = 1;

@@ -270,12 +270,17 @@ static void cpu_step(Md *m) {
 void md_run_line(Md *m) {
     int lines = m->pal ? 313 : 262;
     if (m->line == vdp_height(m)) vdp_vblank(m);
-    m->line_end = m->frame_start + (uint64_t)(m->line + 1) * MD_LINE_CLOCKS;
-    while (md_now(m) < m->line_end) {
-        if (m->vdp.vint_at && md_now(m) >= m->vdp.vint_at) vdp_vint_raise(m);
-        cpu_step(m);
+    uint64_t end = m->frame_start + (uint64_t)(m->line + 1) * MD_LINE_CLOCKS;
+    /* the line is drawn and HINT raised where the V counter steps, about 44 slots
+     * before the next line starts (BlastEm's LINE_CHANGE slot); vblank is at the start */
+    for (int part = 0; part < 2; part++) {
+        m->line_end = part ? end : end - MD_LINE_CHANGE;
+        while (md_now(m) < m->line_end) {
+            if (m->vdp.vint_at && md_now(m) >= m->vdp.vint_at) vdp_vint_raise(m);
+            cpu_step(m);
+        }
+        if (!part) vdp_line_end(m, m->line);
     }
-    vdp_line_end(m, m->line);
     if (++m->line < lines) return;
     m->line = 0;
     m->frame_start += (uint64_t)lines * MD_LINE_CLOCKS;
