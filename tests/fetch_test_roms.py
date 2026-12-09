@@ -354,6 +354,52 @@ def fetch_vdp_test():
     return path
 
 
+ACID800_URL = "https://www.virtualdub.org/downloads/Acid800-1.2.7z"
+ACID800_SHA = "4074e6a40db1833e97603e334ca130f5923bff34a0d4f8a83e2ecf9617de1b20"
+ACID5200_SHA = "99f0e374a80edd1301e514f153d95a350248409bb402d01ba2e83e2acdc2a731"
+
+
+def fetch_acid5200():
+    """Return the folder of Acid5200 (the 5200 part of Avery Lee's Acid800 1.2,
+    the Altirra test suite): acid5200.rom, all tests on one cartridge, and
+    standalone/, one cartridge a test. Taken from the .7z with the 7-Zip program
+    (7z or 7za; Python reads no .7z)."""
+    import glob
+    import shutil
+    import subprocess
+    import tempfile
+    path = os.path.join(ROMS, "atari5200", "acid5200")
+    rom = os.path.join(path, "acid5200.rom")
+    if os.path.exists(rom) and len(glob.glob(os.path.join(path, "standalone", "*.rom"))) == 48:
+        with open(rom, "rb") as f:
+            if hashlib.sha256(f.read()).hexdigest() == ACID5200_SHA:
+                return path
+    seven = shutil.which("7z") or shutil.which("7za") or next(
+        (p for p in (r"C:\Program Files\7-Zip\7z.exe",) if os.path.exists(p)), None)
+    if not seven:
+        raise RuntimeError("Acid5200: needs 7-Zip (7z) to unpack Acid800-1.2.7z")
+    req = urllib.request.Request(ACID800_URL, headers={"User-Agent": "retrocast-tests"})
+    data = urllib.request.urlopen(req, timeout=120).read()
+    if hashlib.sha256(data).hexdigest() != ACID800_SHA:
+        raise RuntimeError("Acid800-1.2.7z: hash mismatch")
+    with tempfile.TemporaryDirectory() as d:
+        archive = os.path.join(d, "acid.7z")
+        with open(archive, "wb") as f:
+            f.write(data)
+        subprocess.run([seven, "x", "-y", "-o" + d, archive, "out/Release/Acid5200/*.rom", "-r"],
+                       check=True, capture_output=True)
+        got = os.path.join(d, "out", "Release", "Acid5200")
+        with open(os.path.join(got, "acid5200.rom"), "rb") as f:
+            if hashlib.sha256(f.read()).hexdigest() != ACID5200_SHA:
+                raise RuntimeError("acid5200.rom: hash mismatch")
+        shutil.rmtree(path, ignore_errors=True)
+        os.makedirs(os.path.join(path, "standalone"))
+        shutil.copy(os.path.join(got, "acid5200.rom"), rom)
+        for f in glob.glob(os.path.join(got, "standalone", "*.rom")):
+            shutil.copy(f, os.path.join(path, "standalone"))
+    return path
+
+
 SM83_UNUSED ={0xCB, 0xD3, 0xDB, 0xDD, 0xE3, 0xE4, 0xEB, 0xEC, 0xED, 0xF4, 0xFC, 0xFD}  # no file
 SM83_FILES = ["%02x" % i for i in range(256) if i not in SM83_UNUSED] + ["cb %02x" % i for i in range(256)]
 
@@ -436,7 +482,7 @@ if __name__ == "__main__":
         print(p, "->", fetch_ntr(p))
     print("game-boy-test-roms ->", fetch_gb_test_roms())
     print("VDPFIFOTesting ->", fetch_vdp_test())
-    print("VDPFIFOTesting ->", fetch_vdp_test())
+    print("Acid5200 ->", fetch_acid5200())
     if "--sst" in sys.argv:  # ~1 GB download, ~150 MB on disk after conversion
         from concurrent.futures import ThreadPoolExecutor
         with ThreadPoolExecutor(8) as ex:

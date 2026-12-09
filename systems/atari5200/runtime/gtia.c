@@ -8,7 +8,7 @@ uint8_t a52_gtia_read(const A52Gtia *g, unsigned reg, uint8_t triggers) {
         if (g->reg[0x1d] & 4) triggers &= g->trigger_latch;
         return (triggers >> (reg - 16)) & 1;
     }
-    if (reg == 0x14) return 0x0f; /* NTSC. */
+    if (reg < 0x1f) return 0x0f; /* PAL ($14) reads NTSC; $15-$1E read $0F too (Acid5200 gtia_default) */
     if (reg == 0x1f) return (uint8_t)(7 & ~g->reg[0x1f]);
     return 0xff;
 }

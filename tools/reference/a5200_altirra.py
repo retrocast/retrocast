@@ -84,14 +84,16 @@ def settings(path):
     """Altirra's settings (its .ini, read with /portablealt): the BIOS at
     firmware\\5200.rom beside Altirra64.exe, registered under the id Altirra
     gives a path (FNV-1a of it in lower case, top bit set: firmwaremanager.cpp),
-    the point filter at 2x, our 192 colour clocks by 240 lines, RAM zero."""
+    the point filter at 2x, our 192 colour clocks by 240 lines, RAM zero; it runs
+    on without focus."""
     rel = "firmware\\5200.rom"
     h = 14695981039346656037
     for c in rel.lower():
         h = ((h ^ ord(c)) * 1099511628211) & (2 ** 64 - 1)
     key = "User\\Software\\virtualdub.org\\Altirra"
     view = ['"Display: Filter mode" = 0', '"Display: Stretch mode" = 3', '"Display: Show indicators" = 0',
-            '"GTIA: Overscan mode" = 1', '"GTIA: Vertical overscan mode" = 3', '"Memory: Cold start pattern" = 0']
+            '"GTIA: Overscan mode" = 1', '"GTIA: Vertical overscan mode" = 3', '"Memory: Cold start pattern" = 0',
+            '"Pause when inactive" = 0']  # a profile setting: a sweep's windows run on without focus
     lines = ["[%s]" % key, '"ShownSetupWizard" = 1', "",
              "[%s\\Firmware\\Available\\%016X]" % (key, h | 1 << 63),
              '"Name" = "5200 BIOS"', '"Path" = "%s"' % rel.replace("\\", "\\\\"), '"Type" = "kernel5200"', '"Flags" = 0', "",
@@ -167,6 +169,7 @@ def main():
     ap.add_argument("--headless", required=True)
     ap.add_argument("--altirra", default=os.path.join(HERE, "..", "..", ".tools", "altirra"))
     a = ap.parse_args()
+    a.headless = os.path.abspath(a.headless)  # run from another folder
     import numpy as np
     import zlib
     from PIL import Image

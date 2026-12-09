@@ -2,7 +2,7 @@
 # system's own folders and its CPU's (cpu/<cpu>/) select it, shared code
 # selects every system, docs none) in one job per compiler (GCC, Clang, MSVC, MinGW-w64 GCC),
 # warnings as errors. Test data (public test ROMs, nestest, SingleStepTests
-# 2A03, sm83, z80, m68000 and huc6280) is fetched once per version of tests/fetch_test_roms.py and
+# 2A03, sm83, z80, m68000 and huc6280, Acid5200) is fetched once per version of tests/fetch_test_roms.py and
 # kept in the Actions cache; it is never committed. No game ROMs: the tests of recompiled
 # games skip. The required check is ci-ok, which sums up the rest.
 name: ci
@@ -189,7 +189,9 @@ jobs:
           for s in ${SYSTEMS//;/ }; do
             echo "::group::$s"
             case $s in
-              atari7800|atari5200) ctest --test-dir build --output-on-failure --no-tests=error -R "^${s}_" ;;
+              atari7800) ctest --test-dir build --output-on-failure --no-tests=error -R "^${s}_" ;;
+              atari5200) ctest --test-dir build --output-on-failure --no-tests=error -R "^${s}_" &&
+                         python -m unittest discover -s "tests/$s" -t . -v ;;
               *) python -m unittest discover -s "tests/$s" -t . -v ;;
             esac || { failed="$failed $s"; echo "::error title=$s::$s tests failed"; }
             echo "::endgroup::"

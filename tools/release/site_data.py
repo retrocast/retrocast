@@ -110,6 +110,16 @@ SHOWCASE = {
                   "Xevious",
                   "Bentley Bear's Crystal Quest",
                   "Dragon's Descent"],
+    "atari5200": ["Star Raiders",
+                  "Pac-Man",
+                  "Robotron 2084",
+                  "Rescue on Fractalus!",
+                  "Ballblazer",
+                  "Defender",
+                  "Centipede",
+                  "Montezuma's Revenge - Featuring Panama Joe",
+                  "Space Dungeon",
+                  "Star Wars - The Arcade Game"],
 }
 STOPPED = re.compile(r"\bhalted\b|jammed=1|result: (halted|locked)")
 RANK = {"ok": 0, "partial": 1, "no": 2}

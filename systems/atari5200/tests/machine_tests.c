@@ -278,7 +278,8 @@ static int input(void) {
     CHECK(cpu_read(&machine.cpu, 0xe800) == A52_POT_CENTER && cpu_read(&machine.cpu, 0xe807) == A52_POT_CENTER);
     machine.ram[0x10] = 0x5a; /* nothing drives the bus: the last value on it */
     CHECK(cpu_read(&machine.cpu, 0x10) == 0x5a && cpu_read(&machine.cpu, 0xd000) == 0x5a && cpu_read(&machine.cpu, 0xf000) == 0x5a);
-    CHECK(cpu_read(&machine.cpu, 0xd400) == 0x5a);
+    CHECK(cpu_read(&machine.cpu, 0xd400) == 0xff); /* ANTIC drives $FF (Acid5200 antic_default) */
+    CHECK(cpu_read(&machine.cpu, 0xc015) == 0x0f); /* GTIA's unused reads (gtia_default) */
     CHECK(cpu_read(&machine.cpu, 0xe808) == 0 && cpu_read(&machine.cpu, 0xe80f) == 0xff);
     CHECK(cpu_read(&machine.cpu, 0xc010) == 1);
     /* VCOUNT takes the next line's value from cycle 111, $83 for that one cycle of the last line. */

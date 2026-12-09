@@ -29,7 +29,11 @@ int main(void) {
     for (int i = 0; i < 50; ++i) pokey_tick(&chip);
     CHECK(pokey_level(&chip) == 7);
     CHECK(pokey_read(&chip, 10) != 255);
+    /* Init mode: ones come into RANDOM from the top, then it reads $FF (Acid5200 pokey_noise). */
     pokey_write(&chip, 15, 0);
+    pokey_tick(&chip), pokey_tick(&chip);
+    CHECK((pokey_read(&chip, 10) & 0x80) == 0x80 && pokey_read(&chip, 10) != 255);
+    for (int i = 0; i < 9; ++i) pokey_tick(&chip);
     CHECK(pokey_read(&chip, 10) == 255);
     /* A joined fast pair clocks the upper channel on a 16-bit borrow. */
     chip = (Pokey){0};
