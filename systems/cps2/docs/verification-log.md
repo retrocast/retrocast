@@ -6,9 +6,9 @@ What was checked, how, and the result. Newest first.
 - `tools/reference/cps2_mame_sweep.py` (the CPS-1 sweep with CPS-2's driver and runner) runs MAME 0.289 and `cps2_headless` on each of `cps2.cpp`'s 324 sets to frames 600 and 1800, 8 at a time; a vertical game's picture is turned to MAME's before the compare.
 - First run: frame 600 192 of 277 at 99.9%+, frame 1800 only 50. Games ran the same until about frame 1,000 and then drifted apart (xmvsf, xmcota, cybots: attract screens out of step).
 - Cause: MAME runs the 68000 at 0.7375 of the 16 MHz clock (11.8 MHz, for RAM wait states it doesn't emulate; its notes measure 11.8 on the hardware). Ours ran it at 16. `machine.c` now scales the 68000's cycles the same way, the `cpu_speed` setting on top; video and sound keep the 16 MHz time.
-- After: frame 600 277 of 277 at 99.9%+; frame 1800 261 at 99.9%+, 265 at 99%+ and 95%+. xmvsf, xmcota and cybots 100% at 600, 1000, 1400 and 1800. Lowest: the ddtod sets 93-95% and ssf2tbd, ssf2ud, ssf2xjr1d 81-86% at 1800, the same screens a few frames apart.
-- Not compared: 43 sets the folder lacks, 3 MAME lacks files for (mmancp2u and its revisions), gigaman2 (MCU undumped).
-- The ROM folder tidied: 7 MAME `.eeprom` files, `megaman.zip` (CPS-1) and 14 zips under old MAME names moved out; 10 of them copied back under the current names (gigawinga, ecofghtra, ssf2xjr1d...), each verified by MAME.
+- After: frame 600 280 of 280 at 99.9%+; frame 1800 264 at 99.9%+, 268 at 99%+ and 95%+. xmvsf, xmcota and cybots 100% at 600, 1000, 1400 and 1800. Lowest: the ddtod sets 93-95% and ssf2tbd, ssf2ud, ssf2xjr1d 81-86% at 1800, the same screens a few frames apart.
+- Not compared: 43 sets the folder lacks (ours assembles them from the other zips' chips and boots them), gigaman2 (MCU undumped). mmancp2u, mmancp2ur1 and mmancp2ur2 take chips from their parent, the CPS-1 `megaman.zip`, which stays in the folder: 100% at both frames.
+- The ROM folder tidied: 7 MAME `.eeprom` files, and 14 zips under old MAME names moved out; 10 of them copied back under the current names (gigawinga, ecofghtra, ssf2xjr1d...), each verified by MAME.
 - `tests/cps2` OK. Not checked: the window by hand with the slower 68000, the recompiled builds.
 
 Docs: [compatibility](compatibility.md), [tests](tests.md), [roadmap](roadmap.md)

@@ -153,9 +153,9 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 1950 frame
 | Mega Man 2: The Power Fighters (Hispanic 960712) (megaman2h) | ✅ boots | 100.0% |  |  |
 | Mega Man 2: The Power Fighters (USA 960708 Phoenix Edition) (bootleg) (megamn2d) | ✅ boots | 100.0% |  |  |
 | Mega Man 2: The Power Fighters (USA 960708) (megaman2) | ✅ boots | 99.9% |  |  |
-| Mega Man: The Power Battle (CPS2, USA 950925, SAMPLE Version) (mmancp2ur2) | ❌ not yet |  |  |  |
-| Mega Man: The Power Battle (CPS2, USA 950926, SAMPLE Version) (mmancp2ur1) | ❌ not yet |  |  |  |
-| Mega Man: The Power Battle (CPS2, USA 951006, SAMPLE Version) (mmancp2u) | ❌ not yet |  |  |  |
+| Mega Man: The Power Battle (CPS2, USA 950925, SAMPLE Version) (mmancp2ur2) | ✅ boots | 100.0% |  |  |
+| Mega Man: The Power Battle (CPS2, USA 950926, SAMPLE Version) (mmancp2ur1) | ✅ boots | 100.0% |  |  |
+| Mega Man: The Power Battle (CPS2, USA 951006, SAMPLE Version) (mmancp2u) | ✅ boots | 100.0% |  |  |
 | Mighty! Pang (Asia 001010) (mpanga) | ✅ boots | 100.0% |  |  |
 | Mighty! Pang (Europe 000925) (mpangr1) | ✅ boots |  |  |  |
 | Mighty! Pang (Europe 001010) (mpang) | ✅ boots | 100.0% |  |  |
