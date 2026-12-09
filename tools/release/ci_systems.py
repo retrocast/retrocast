@@ -6,7 +6,8 @@
 A file under a system's folder (systems/nes/, tests/nes/) selects that system, one
 under a CPU's folder (cpu/6502/) the systems using that CPU (CPUS); docs
 (any .md, docs/, dist/, release notes and workflow) and the site (site/, its
-scripts and tests, run in CI's changes job) select nothing; anything
+scripts and tests, run in CI's changes job) select nothing; a reference
+tool (tools/reference/a2600_*) its system; anything
 else (core/, the root CMakeLists.txt, cmake/, shared tests and tools, the CI
 workflow) is shared and selects every system. No usable BASE (a new branch,
 a force push): every system.
@@ -17,6 +18,8 @@ import sys
 
 SYSTEMS = ["nes", "gb", "genesis", "atari2600", "atari7800", "atari5200", "mastersystem", "cps1", "pce"]  # CPS-2 runs in the CI data job
 CPUS = {"6502": ["nes", "atari2600", "atari7800", "atari5200"], "sm83": ["gb"], "m68k": ["genesis", "cps1"], "z80": ["genesis", "mastersystem", "cps1"], "huc6280": ["pce"]}  # cpu/<name>/ -> systems (CMakeLists.txt CPU_<system>)
+REFERENCE = {"a2600": "atari2600", "a5200": "atari5200", "a7800": "atari7800", "nes": "nes", "gb": "gb",
+             "genesis": "genesis", "sms": "mastersystem", "pce": "pce"}  # tools/reference/ name prefix -> system
 DOCS = ("docs/", "dist/", ".github/release-notes.md", ".github/workflows/release.yml", "tools/release/make_release.py",
         "site/", "tools/release/site_", "tests/test_site_", ".github/workflows/pages.yml")  # the site: its tests run in the changes job
 
@@ -27,6 +30,8 @@ def systems_for(files):
         if f.endswith(".md") or f.startswith(DOCS) or f in ("LICENSE", ".gitignore"):
             continue
         own = [s for s in SYSTEMS if f.startswith(("systems/%s/" % s, "tests/%s/" % s))]
+        if f.startswith("tools/reference/"):  # a2600_stella.py: its system's tests use it
+            own = [REFERENCE[k] for k in REFERENCE if f[16:].lower().startswith(k)]
         if f.startswith("systems/atari2600/runtime/"):
             own.append("atari7800")
         parts = f.split("/")
