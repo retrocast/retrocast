@@ -1,3 +1,6 @@
+#if !defined(_WIN32) && !defined(_POSIX_C_SOURCE)
+#define _POSIX_C_SOURCE 200809L  /* readlink, S_ISREG under -std=c11 */
+#endif
 #include "file.h"
 
 #include <stdio.h>
@@ -12,6 +15,9 @@
 #endif
 #ifdef __APPLE__
 #include <mach-o/dyld.h>
+#endif
+#ifndef S_ISREG
+#define S_ISREG(m) (((m) & S_IFMT) == S_IFREG)  /* MSVC */
 #endif
 
 uint8_t *file_read(const char *path, size_t *size) {
@@ -40,7 +46,7 @@ int file_save(const char *path, const void *data, size_t size) {
 
 long long file_size(const char *path) {
     struct stat st;
-    return !stat(path, &st) && (st.st_mode & S_IFMT) == S_IFREG ? (long long)st.st_size : -1;
+    return !stat(path, &st) && S_ISREG(st.st_mode) ? (long long)st.st_size : -1;
 }
 
 int text_casecmp(const char *a, const char *b) {
