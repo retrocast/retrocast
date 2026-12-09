@@ -65,27 +65,50 @@ int main(int argc, char **argv) {
     CHECK(settings_set(path, NULL, SYS, "tv_frame", "1") == 0);
     CHECK(read_all(path, text, sizeof text) == 0 && strstr(text, "\ntv_frame = 1\n") && strstr(text, "\nregion = auto\n"));
 
-    /* sections (retrocast.ini): each its own values; a key a section lacks goes at its end, before the next */
+    /* sections (retrocast.ini): [retrocast] the frontend's for every system, a system's section its own and its
+     * overrides of the frontend's; a key a section lacks goes at its end, before the next */
     f = fopen(path, "w");
-    if (f) fputs("# head\n\n[nes]\nscale = integer\n\n[gb]\nscale = stretch\n", f), fclose(f);
-    CHECK(settings_value(path, "nes", SYS, "scale", value, sizeof value) && !strcmp(value, "integer"));
-    CHECK(settings_value(path, "gb", SYS, "scale", value, sizeof value) && !strcmp(value, "stretch"));
-    CHECK(settings_value(path, "gb", SYS, "region", value, sizeof value) && !strcmp(value, "auto"));  /* not set: the default */
-    CHECK(settings_set(path, "nes", SYS, "region", "pal") == 0);
-    CHECK(settings_set(path, "gb", SYS, "scale", "fit") == 0);
+    if (f) fputs("# head\n\n[retrocast]\nscale = integer\n\n[nes]\nregion = auto\n\n[gb]\nscale = stretch\n", f), fclose(f);
+    CHECK(settings_value(path, "nes", SYS, "scale", value, sizeof value) && !strcmp(value, "integer"));  /* [retrocast]'s */
+    CHECK(settings_value(path, "gb", SYS, "scale", value, sizeof value) && !strcmp(value, "stretch"));   /* gb's override */
+    CHECK(settings_value(path, "gb", SYS, "region", value, sizeof value) && !strcmp(value, "auto"));     /* not set: the default */
+    CHECK(settings_set(path, "nes", SYS, "scale", "fit") == 0);       /* no override: [retrocast]'s, every system's */
+    CHECK(settings_set(path, "gb", SYS, "scale", "integer") == 0);    /* gb's override changed, [retrocast] kept */
+    CHECK(settings_set(path, "nes", SYS, "region", "pal") == 0);      /* the system's own: in its section */
     CHECK(read_all(path, text, sizeof text) == 0 &&
-          !strcmp(text, "# head\n\n[nes]\nscale = integer\n\nregion = pal\n[gb]\nscale = fit\n"));
+          !strcmp(text, "# head\n\n[retrocast]\nscale = fit\n\n[nes]\nregion = pal\n\n[gb]\nscale = integer\n"));
     CHECK(settings_value(path, "gb", SYS, "region", value, sizeof value) && !strcmp(value, "auto"));  /* nes's stays nes's */
     settings_load(&s, path, "nes", SYS, taken);
+    CHECK(s.scale == SCALE_FIT);
+    settings_load(&s, path, "gb", SYS, taken);
     CHECK(s.scale == SCALE_INTEGER);
-    /* a section the file lacks: added at the end with the defaults; the others kept */
+
+    /* a section the file lacks: added at the end with the system's own defaults only */
     settings_load(&s, path, "md", SYS, taken);
     CHECK(s.scale == SCALE_FIT);
-    CHECK(read_all(path, text, sizeof text) == 0 && strstr(text, "[gb]\nscale = fit\n") && strstr(text, "\n[md]\n") &&
-          strstr(text, "[md]") < strstr(text, "region = auto"));
-    CHECK(settings_set(path, "md", SYS, "region", "ntsc") == 0);
-    CHECK(settings_value(path, "md", SYS, "region", value, sizeof value) && !strcmp(value, "ntsc"));
-    CHECK(settings_value(path, "nes", SYS, "region", value, sizeof value) && !strcmp(value, "pal"));
+    CHECK(read_all(path, text, sizeof text) == 0 && strstr(text, "\n[md]\n") && strstr(strstr(text, "[md]"), "region = auto") &&
+          !strstr(strstr(text, "[md]"), "scale ="));
+
+    /* no file: [retrocast] with the frontend's, then the system's section with its own */
+    remove(path);
+    settings_load(&s, path, "nes", SYS, taken);
+    CHECK(read_all(path, text, sizeof text) == 0 && strstr(text, "[retrocast]") && strstr(text, "[nes]") &&
+          strstr(text, "[retrocast]") < strstr(text, "scale = fit") && strstr(text, "scale = fit") < strstr(text, "[nes]") &&
+          strstr(text, "[nes]") < strstr(text, "region = auto") && !strstr(text, "record_misses"));
+
+    /* an older version's nes.ini: its keys into the section; frontend values only where they differ */
+    char old[1100];
+    snprintf(old, sizeof old, "%s.old", path);
+    f = fopen(old, "w");
+    if (f) fputs("# old\nscale = stretch\ntv_frame = 0\nregion = pal\nkey_a = X\nrecord_misses = 1\n", f), fclose(f);
+    CHECK(settings_import(path, "a26", SYS, old) == 0);
+    CHECK(read_all(path, text, sizeof text) == 0 && strstr(text, "[a26]"));
+    const char *a26 = strstr(text, "[a26]");
+    CHECK(a26 && strstr(a26, "\nscale = stretch\n") && strstr(a26, "\nregion = pal\n") && strstr(a26, "\nkey_a = X\n") &&
+          !strstr(a26, "tv_frame") && !strstr(a26, "record_misses"));
+    settings_load(&s, path, "a26", SYS, taken);
+    CHECK(s.scale == SCALE_STRETCH);
+    remove(old);
 
     remove(path);
     if (!failures) puts("settings: all checks passed");

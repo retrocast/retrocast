@@ -51,16 +51,16 @@ static void write_options(FILE *f, const SettingOption *o) {
     }
 }
 
-/* The defaults with their comments: a new file (mode "w", the head first), or a section added at the end ("a");
- * section NULL: the file has none. */
+/* The defaults with their comments: a new file (mode "w", the head first), or a section added at the end ("a").
+ * section NULL: a file without sections, everything in it; GLOBAL: the frontend's; a system's: its own only. */
 static int write_defaults(const char *path, const char *section, const SettingOption *sys, const char *mode) {
     FILE *f = fopen(path, mode);
     if (!f) return -1;
     if (*mode == 'w') fputs(HEAD, f);
     if (section) fprintf(f, "\n[%s]\n", section);
-    write_options(f, settings_options);
-    write_options(f, sys);
-    write_options(f, TAIL);
+    if (!section || !strcmp(section, SETTINGS_GLOBAL)) write_options(f, settings_options);
+    if (!section || strcmp(section, SETTINGS_GLOBAL)) write_options(f, sys);
+    if (!section) write_options(f, TAIL);
     return fclose(f) ? -1 : 0;
 }
 
@@ -90,11 +90,14 @@ static int has_section(const char *path, const char *section) {
     return found;
 }
 
-/* No file: written with the defaults; a file without the section: the section added with them. */
+/* No file: written with the defaults; a section the file lacks (and, for a system's, the frontend's): added with
+ * them. */
 static int ensure(const char *path, const char *section, const SettingOption *sys) {
     FILE *f = fopen(path, "r");
-    if (!f) return write_defaults(path, section, sys, "w");
-    fclose(f);
+    if (!f && write_defaults(path, section && strcmp(section, SETTINGS_GLOBAL) ? SETTINGS_GLOBAL : section, sys, "w"))
+        return -1;
+    if (f) fclose(f);
+    if (section && !has_section(path, SETTINGS_GLOBAL) && write_defaults(path, SETTINGS_GLOBAL, sys, "a")) return -1;
     return section && !has_section(path, section) ? write_defaults(path, section, sys, "a") : 0;
 }
 
@@ -104,7 +107,10 @@ static const char *default_of(const SettingOption *o, const char *key) {
     return NULL;
 }
 
-int settings_value(const char *path, const char *section, const SettingOption *sys, const char *key, char *out, size_t size) {
+int settings_is_global(const char *key) { return default_of(settings_options, key) != NULL; }
+
+/* key in section only (NULL: anywhere in the file): 1 with its value in out. */
+static int value_in(const char *path, const char *section, const char *key, char *out, size_t size) {
     FILE *f = fopen(path, "r");
     char line[1024], k[32], v[512], current[32] = "";
     int found = 0;
@@ -112,16 +118,22 @@ int settings_value(const char *path, const char *section, const SettingOption *s
         if (section_line(line, current)) continue;
         else if (in_section(section, current) && parse_line(line, k, v) && !strcmp(k, key)) found = 1, snprintf(out, size, "%s", v);
     if (f) fclose(f);
-    if (found) return 1;
+    return found;
+}
+
+int settings_value(const char *path, const char *section, const SettingOption *sys, const char *key, char *out, size_t size) {
+    if (value_in(path, section, key, out, size)) return 1;
+    if (section && settings_is_global(key) && value_in(path, SETTINGS_GLOBAL, key, out, size)) return 1;
     const char *def = default_of(settings_options, key);
     if (!def) def = default_of(sys, key);
     if (!def) def = default_of(TAIL, key);
     return def ? (snprintf(out, size, "%s", def), 1) : 0;
 }
 
-int settings_set(const char *path, const char *section, const SettingOption *sys, const char *key, const char *value) {
-    FILE *in = NULL;
-    if (ensure(path, section, sys) || !(in = fopen(path, "r"))) return -1;
+/* key = value in section, as it stands: the line replaced, or added at the section's end. */
+static int set_in(const char *path, const char *section, const char *key, const char *value) {
+    FILE *in = fopen(path, "r");
+    if (!in) return -1;
     char tmp[1100];
     snprintf(tmp, sizeof tmp, "%s.new", path);
     FILE *out = fopen(tmp, "w");
@@ -157,17 +169,37 @@ int settings_set(const char *path, const char *section, const SettingOption *sys
     return rename(tmp, path) ? -1 : 0;
 }
 
+int settings_set(const char *path, const char *section, const SettingOption *sys, const char *key, const char *value) {
+    if (ensure(path, section, sys)) return -1;
+    char have[512];  /* a frontend setting: the frontend's section, unless the system's overrides it */
+    if (section && settings_is_global(key) && !value_in(path, section, key, have, sizeof have)) section = SETTINGS_GLOBAL;
+    return set_in(path, section, key, value);
+}
+
+int settings_import(const char *path, const char *section, const SettingOption *sys, const char *old) {
+    FILE *f = fopen(old, "r");
+    if (!f) return -1;
+    int failed = ensure(path, section, sys);
+    char line[1024], k[32], v[512], global[512];
+    while (!failed && fgets(line, sizeof line, f)) {
+        if (!parse_line(line, k, v) || default_of(TAIL, k)) continue;  /* TAIL: recompiled games' only */
+        if (settings_is_global(k) && value_in(path, SETTINGS_GLOBAL, k, global, sizeof global) && !strcmp(v, global))
+            continue;  /* as the frontend's: nothing to override */
+        failed = set_in(path, section, k, v);
+    }
+    fclose(f);
+    return failed;
+}
+
 int settings_bool(const char *v, int *out) {
     if (!strcmp(v, "1") || !strcmp(v, "on") || !strcmp(v, "yes") || !strcmp(v, "true")) return *out = 1, 1;
     if (!strcmp(v, "0") || !strcmp(v, "off") || !strcmp(v, "no") || !strcmp(v, "false")) return *out = 0, 1;
     return 0;
 }
 
-void settings_load(Settings *s, const char *path, const char *section, const SettingOption *sys,
-                   int (*sys_setting)(const char *key, const char *value)) {
-    *s = (Settings){.scale = SCALE_FIT, .window_scale = 3, .record_misses = 1, .aspect_tv = 1};
-    if (!path) return;  /* the defaults, no file (retrocast --headless) */
-    ensure(path, section, sys);
+/* section's lines into s (frontend keys) and sys_setting (the rest; only_global: the rest skipped) */
+static void load_lines(Settings *s, const char *path, const char *section, int only_global,
+                       int (*sys_setting)(const char *key, const char *value)) {
     FILE *f = fopen(path, "r");
     if (!f) return;
     char line[1024], current[32] = "";
@@ -195,10 +227,21 @@ void settings_load(Settings *s, const char *path, const char *section, const Set
         } else if (!strcmp(key, "window_scale")) {
             int k = atoi(val);
             if (k >= 1 && k <= 8) s->window_scale = k, ok = 1;
+        } else if (only_global) {
+            continue;  /* the frontend's section: a system's key there is not this system's */
         } else {
             ok = sys_setting(key, val);
         }
         if (!ok) fprintf(stderr, "%s:%d: ignored '%s = %s'\n", path, n, key, val);
     }
     fclose(f);
+}
+
+void settings_load(Settings *s, const char *path, const char *section, const SettingOption *sys,
+                   int (*sys_setting)(const char *key, const char *value)) {
+    *s = (Settings){.scale = SCALE_FIT, .window_scale = 3, .record_misses = 1, .aspect_tv = 1};
+    if (!path) return;  /* the defaults, no file (retrocast --headless) */
+    ensure(path, section, sys);
+    if (section && strcmp(section, SETTINGS_GLOBAL)) load_lines(s, path, SETTINGS_GLOBAL, 1, sys_setting);
+    load_lines(s, path, section, 0, sys_setting);  /* the system's: its own, and overrides of the frontend's */
 }

@@ -480,30 +480,31 @@ static const char *settings_dir(void) {
     return dir;
 }
 
-/* retrocast.ini (path) when there is none yet: the per-system files earlier versions kept beside the program
- * (nes.ini, gb.ini, ...), each as its section, so no setting is lost; those files are left as they are. */
+/* retrocast.ini (path) when there is none yet, from the per-system files earlier versions kept beside the program
+ * (nes.ini, gb.ini, ...), so no setting is lost: each frontend setting the value most of them had, into
+ * [retrocast]; each file's own settings and keys, and the frontend values it had otherwise, into its section.
+ * Those files are left as they are. */
 static void settings_move(const char *path) {
     if (SDL_GetPathInfo(path, NULL)) return;
-    SDL_IOStream *out = NULL;
-    for (int i = 0; system_list[i]; i++) {
-        char old[1100];
-        SDL_snprintf(old, sizeof old, "%s%s.ini", SDL_GetBasePath(), system_list[i]->app);
-        size_t size;
-        char *text = SDL_LoadFile(old, &size);
-        if (!text) continue;
-        if (!out && !(out = SDL_IOFromFile(path, "w"))) {
-            SDL_free(text);
-            return;
-        }
-        if (!SDL_TellIO(out))
-            SDL_IOprintf(out, "# retrocast settings: changed by the menu (Esc) while playing, or edit\n"
-                              "# this file and restart the game. A section per system.\n");
-        SDL_IOprintf(out, "\n[%s]\n# from %s.ini (no longer read)\n", system_list[i]->app, system_list[i]->app);
-        SDL_WriteIO(out, text, size);
-        if (size && text[size - 1] != '\n') SDL_IOprintf(out, "\n");
-        SDL_free(text);
+    char old[16][1100];
+    const System *from[16];
+    int n = 0;
+    for (int i = 0; system_list[i] && n < 16; i++) {
+        SDL_snprintf(old[n], sizeof old[n], "%s%s.ini", SDL_GetBasePath(), system_list[i]->app);
+        if (SDL_GetPathInfo(old[n], NULL)) from[n++] = system_list[i];
     }
-    if (out) SDL_CloseIO(out);
+    for (const SettingOption *o = settings_options; n && o->key; o++) {
+        char values[16][MENU_VALUE];
+        int best = 0, most = 0;
+        for (int i = 0; i < n; i++) settings_value(old[i], NULL, from[i]->settings, o->key, values[i], sizeof values[i]);
+        for (int i = 0; i < n; i++) {  /* the most common; a tie: the first of them */
+            int count = 0;
+            for (int j = 0; j < n; j++) count += !strcmp(values[i], values[j]);
+            if (count > most) best = i, most = count;
+        }
+        settings_set(path, SETTINGS_GLOBAL, NULL, o->key, values[best]);
+    }
+    for (int i = 0; i < n; i++) settings_import(path, from[i]->app, from[i]->settings, old[i]);
 }
 
 /* The recent games (recent.txt beside retrocast.ini: a path a line, the last played first), up to RECENT. */

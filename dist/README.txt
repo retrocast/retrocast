@@ -103,10 +103,13 @@ stick_response in [atari5200] sets how fine it is near the centre): upper fire =
 CPS-1: buttons 1, 2, 3 = Z, X, S (gamepad South, East, North); a coin =
 Right Shift (Back); Start = Enter; Street Fighter II's kicks = A, Q, W;
 Forgotten Worlds' dial = Q, W.
-Settings are in retrocast.ini, a section per system ([nes], [gb], [genesis],
-[atari2600], [mastersystem], [gamegear], [cps1], [cps2], [neogeo], [pce],
-[atari7800], [atari5200]), each written on first use with every setting's
-help. The menu (Esc) changes them and writes the file at once. The games
+Settings are in retrocast.ini. Its [retrocast] section holds the window and
+picture settings shared by every system (scale, tv_frame, fullscreen, aspect,
+window_scale); a section per system ([nes], [gb], [genesis], [atari2600],
+[mastersystem], [gamegear], [cps1], [cps2], [neogeo], [pce], [atari7800],
+[atari5200]) holds its own, each written on first use with every setting's
+help. A shared setting written in a system's section applies to that system
+alone. The menu (Esc) changes them and writes the file at once. The games
 played last are in recent.txt, shown on the start screen.
 Where: next to retrocast while portable.txt is there (it comes with this
 archive); delete portable.txt, or put retrocast in a folder it cannot write

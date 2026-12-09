@@ -1,7 +1,10 @@
 /* Frontend settings: an INI-style file, created with defaults and comments
  * when missing: a recompiled game's <program>.ini next to it; retrocast's
- * retrocast.ini, a [section] per system (sdl3_main.c: where it is). Each
- * function takes the section, NULL for a file without them. The settings are tables (SettingOption): the
+ * retrocast.ini (sdl3_main.c: where it is): [retrocast] for the frontend's
+ * own settings (settings_options: one for every system), and a [section] per
+ * system for its settings and keys, where a frontend setting written there
+ * overrides [retrocast]'s for that system. Each function takes the system's
+ * section, NULL for a file without sections. The settings are tables (SettingOption): the
  * frontend's own (settings_options) and each system's (System.settings);
  * one entry gives the file its comment and default and the window's menu
  * its line. Keys the frontend does not know go to the system
@@ -12,6 +15,8 @@
 #include <stddef.h>
 
 enum { SCALE_FIT, SCALE_INTEGER, SCALE_STRETCH };
+
+#define SETTINGS_GLOBAL "retrocast"  /* the frontend's section */
 
 typedef struct {
     int fullscreen;    /* 0/1 */
@@ -53,12 +58,21 @@ void settings_load(Settings *s, const char *path, const char *section, const Set
 /* "1"/"on"/"yes"/"true" or "0"/"off"/"no"/"false" into *out; 0 if neither. */
 int settings_bool(const char *value, int *out);
 
-/* A key's value: from the file, else its default (sys: the system's). 1 if found. */
+/* A key's value: from the file (the section, then for a frontend setting [retrocast]), else its default
+ * (sys: the system's). 1 if found. */
 int settings_value(const char *path, const char *section, const SettingOption *sys, const char *key, char *out, size_t size);
 
 /* Set a key in the file's section, keeping every other line and comment (a
  * key not in it is added at the section's end; no file or section: written
  * with the defaults first). 0 on success. */
 int settings_set(const char *path, const char *section, const SettingOption *sys, const char *key, const char *value);
+/* A frontend setting goes to [retrocast] there, unless the section overrides it (then the section's). */
+
+/* 1 if key is one of the frontend's own settings (settings_options). */
+int settings_is_global(const char *key);
+
+/* An older version's file for one system (old: nes.ini, ...) into path's section: its keys, and its frontend
+ * settings that differ from [retrocast]'s (overrides). 0 on success. */
+int settings_import(const char *path, const char *section, const SettingOption *sys, const char *old);
 
 #endif
