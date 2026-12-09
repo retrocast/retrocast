@@ -15,7 +15,7 @@ program ([recompiling](#recompiling)).
 | CPUs | ✅ works | the 12 MHz 68000 and 4 MHz Z80 |
 | Picture | ✅ works | 320×224, the LSPC line by line: sprites with shrink, chaining and auto animation, the fix layer |
 | Sound | ✅ works | the YM2610 (FM, SSG, ADPCM-A and B) sample for sample with MAME's ymfm, stereo at 55,555.6 Hz |
-| AES | ✅ works | the AES BIOS and the memory card; 254 of 270 comparable sets match MAME's `aes` frame for frame ([AES compatibility](docs/compatibility-aes.md)) |
+| AES | ✅ works | the AES BIOS and the memory card; 265 of 270 comparable sets match MAME's `aes` at frame 1800 at 99.9%+ ([AES compatibility](docs/compatibility-aes.md)) |
 | Saves | ✅ works | backup RAM in `SET.nv`; save states F2, F4 in `SET.state` (`SET.aes.state` on the AES) |
 | Recompiler | 🟡 partial | the fixed P ROM as C, 61-89% of 68000 clocks, lockstep clean on 12 sets; no faster than the interpreter |
 

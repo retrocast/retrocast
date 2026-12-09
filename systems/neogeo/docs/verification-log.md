@@ -8,7 +8,8 @@ What was checked, how, and the result. Newest first.
 - 283 games; 280 compared. Frame 600: 273 at 99.9%+ of MAME's picture; frame 1800: 269 at 99.9%+, 271 at 99%+ and 95%+.
 - Below: `irrmaze` (MAME's snapshot is its whole layout, 460x504), the `vliner` sets 89% (MAME opens GAME CONFIG), `kof2k4se` 26% at 1800 (known), `rotdh` 94% at 600 and 12% at 1800 (its logo out of step; `rotd` matches), `janshin` 93% at 1800 (another attract scene).
 - Not compared: `dragonsh`, `lbowling`, `trally` (chips MAME lists as undumped). `mvstemp` (a development board) scores 100% but black against black: not yet on the page.
-- The page is now per set, as MAME names it, from `tools/release/site_data.py neogeo FOLDER --match`; the AES page is unchanged.
+- The AES too (`--aes`: MAME's `aes` driver with the set as its cartridge, `-cart SET` from its `neogeo` software list; ours `NEOGEO_MODE=aes`): 270 sets compared. Frame 600: 267 at 99.9%+; frame 1800: 265 at 99.9%+, 267 at 99%+, 268 at 95%+. Below: `kof2k4se`, `diggerma`, `mslug2` (named before). MAME's list lacks 8 (`kizuna4p`, `mslug2t`, `mvstemp`, the `vliner` sets); `roboarmya` misses a file for MAME.
+- Both pages are now per set, as MAME names them, from `tools/release/site_data.py neogeo FOLDER --match MVS.csv --aes AES.csv`. A picture that stays (Zed Blade's title, Jockey Grand Prix's credit menu on the AES) now counts as booting, as a moving one does; a blank one doesn't.
 
 Docs: [compatibility](compatibility.md), [tests](tests.md), [roadmap](roadmap.md)
 

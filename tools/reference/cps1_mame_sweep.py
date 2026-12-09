@@ -61,6 +61,11 @@ def mapped_arrays(a, b):
 SOURCE = "/cps1.cpp"  # MAME's driver; cps2_mame_sweep.py sets its own, and ours_run()
 
 
+def mame_args(name):
+    """The machine and its media on MAME's command line, and the folder its snapshots go to."""
+    return [name], name
+
+
 def ours_run(a, name, f, ours):
     """Ours to frame f, its picture into ours."""
     return subprocess.run([a.headless, os.path.join(a.roms, name + ".zip"), "--frames", str(f), "--ppm", ours],
@@ -87,17 +92,18 @@ def one(name, a):
         if not os.path.exists(theirs):
             with tempfile.TemporaryDirectory() as t:
                 env = dict(os.environ, NEOGEO_SNAP_FRAME=str(f))
-                r = subprocess.run([a.mame, name, "-rompath", a.mame_roms, "-snapshot_directory", t,
+                args, snaps = mame_args(name)
+                r = subprocess.run([a.mame, *args, "-rompath", a.mame_roms, "-hashpath", os.path.join(os.path.dirname(a.mame), "hash"), "-snapshot_directory", t,
                                     "-nvram_directory", os.path.join(t, "nv"), "-cfg_directory", os.path.join(t, "cfg"),
                                     "-autoboot_script", LUA, "-video", "none", "-sound", "none", "-nothrottle",
                                     "-skip_gameinfo", "-seconds_to_run", str(f // 50 + 30)],
                                    capture_output=True, text=True, env=env, cwd=t, timeout=600)
-                snap = os.path.join(t, name, "0000.png")
+                snap = os.path.join(t, snaps, "0000.png")
                 if not os.path.exists(snap):
                     msg = ((r.stdout + r.stderr).strip().splitlines() or ["no snapshot"])[-1]
                     return [[name, f, "", "mame: " + msg[:120]]]
                 shutil.copy(snap, theirs)
-                rtc = os.path.join(t, name, "rtc.txt")  # MAME's calendar start (neogeo_mame_snap.lua), for ours
+                rtc = os.path.join(t, snaps, "rtc.txt")  # MAME's calendar start (neogeo_mame_snap.lua), for ours
                 if os.path.exists(rtc):
                     shutil.copy(rtc, os.path.join(d, "rtc_%05d.txt" % f))
         if not os.path.exists(ours):

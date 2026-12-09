@@ -413,7 +413,7 @@ def cps2_site(folders, frames, images):
         return list(pool.map(entry, groups.items()))
 
 
-def neogeo_site(folders, frames, images):
+def neogeo_site(folders, frames, images, aes=False):
     """Neo Geo sets by parent, each probed as tools/arcade/neogeo_boot.py does (MAME's
     default BIOS, from power-on); a booting version's last frame is the picture."""
     sys.path.insert(0, os.path.join(ROOT, "tools", "arcade"))
@@ -434,7 +434,7 @@ def neogeo_site(folders, frames, images):
 
     def booted(gid):
         for folder in folders:
-            if probe(runner, folder, gid, frames, None)[0] == "Boot progress":
+            if probe(runner, folder, gid, frames, None, aes)[0] in ("Boot progress", "Still picture"):  # a title or menu that stays
                 return folder
         return None
 
@@ -446,7 +446,7 @@ def neogeo_site(folders, frames, images):
         versions = [parent] + sorted(gid for gid in members if gid != parent)
         compatible = [gid for gid in versions if where[gid]]
         image = None
-        if compatible:
+        if compatible and images:
             gid = compatible[0]
             with tempfile.TemporaryDirectory() as work:
                 ppm = os.path.join(work, "frame.ppm")
@@ -480,10 +480,10 @@ def match_of(csv_path):
     return out
 
 
-def write_compat(system, entries, match=None, reference=""):
-    """systems/SYSTEM/docs/compatibility.md: the automatic columns from this run,
-    Status and Notes kept from the file as people reported them."""
-    path = os.path.join(ROOT, "systems", system, "docs", "compatibility.md")
+def write_compat(system, entries, match=None, reference="", aes=False):
+    """systems/SYSTEM/docs/compatibility.md (aes: the Neo Geo's compatibility-aes.md): the automatic
+    columns from this run, Status and Notes kept from the file as people reported them."""
+    path = os.path.join(ROOT, "systems", system, "docs", "compatibility-aes.md" if aes else "compatibility.md")
     kept = {}
     if os.path.exists(path):
         with open(path, encoding="utf-8") as f:
@@ -497,8 +497,9 @@ def write_compat(system, entries, match=None, reference=""):
            else f"up to {SYSTEMS[system][2]} frames and longer while the screen stays blank")
     name = next((x["name"] for x in json.loads(Path(SYSTEMS_JSON).read_text(encoding="utf-8"))
                  if x["id"] == system), system)
-    lines = [f"# {name} compatibility", "",
-             f"Made {datetime.date.today().isoformat()} by `tools/release/site_data.py`: each game runs {how}.",
+    lines = [f"# {'Neo Geo AES' if aes else name} compatibility", "",
+             f"Made {datetime.date.today().isoformat()} by `tools/release/site_data.py`: each game runs {how}"
+             + (" on the AES console (`NEOGEO_MODE=aes`, no memory card)." if aes else "."),
              "**Automatic**: boots (a picture, the CPU running), partial (runs, blank screen), not yet (fails to load or halts).",
              ("**Match**: the share of the last frame that agrees with " + reference + "." if match else "**Match**: no reference sweep yet."),
              "**Status** and **Notes**: from players' reports (the game report issue form); empty until someone reports.", "",
@@ -512,7 +513,7 @@ def write_compat(system, entries, match=None, reference=""):
     print("wrote", path)
 
 
-def make(system, folders, frames=None, images=None, match=None, reference=""):
+def make(system, folders, frames=None, images=None, match=None, reference="", aes=None):
     frames = frames or SYSTEMS[system][2]
     if system in ("cps2", "neogeo"):  # MAME sets: by set name, grouped by parent
         site = cps2_site if system == "cps2" else neogeo_site
@@ -527,6 +528,9 @@ def make(system, folders, frames=None, images=None, match=None, reference=""):
             from neogeo_rom_audit import TABLE
             names = {gid: g["title"] for gid, g in read_table(TABLE, "neogeo").items()}
         write_compat(system, per_set(entries, names, match), match_of(match) if match else None, reference)
+        if aes:  # the Neo Geo's AES page, against neogeo_mame_sweep.py --aes
+            entries = neogeo_site(folders, frames, None, aes=True)
+            write_compat(system, per_set(entries, names, aes), match_of(aes), reference, aes=True)
         return
     games = {}
     for folder in folders:
@@ -663,8 +667,9 @@ def main(argv):
     ap.add_argument("--upload", action="store_true")
     ap.add_argument("--match", help="a reference sweep's sweep.csv, for the Match column")
     ap.add_argument("--reference", default="", help="what --match was checked against, e.g. 'SameBoy ea667ad'")
+    ap.add_argument("--aes", help="neogeo: neogeo_mame_sweep.py --aes's sweep.csv, for compatibility-aes.md")
     a = ap.parse_args(argv)
-    make(a.system, a.folders, a.frames, a.images, a.match, a.reference)
+    make(a.system, a.folders, a.frames, a.images, a.match, a.reference, a.aes)
     if a.upload:
         upload(a.images)
     return 0
