@@ -1,3 +1,9 @@
+# Once a month: the CPS-2 game table (systems/cps2/runtime/games.c) against
+# MAME's latest release. tools/arcade/cps2_table.py regenerates it from MAME's
+# cps2.cpp; tools/arcade/cps2_mame_diff.py lists what differs. Also MAME's 68000
+# clock scale, which systems/cps2/runtime/machine.c copies. A change (or a
+# generator that no longer reads MAME's source) opens one issue, or updates it
+# while open. Nothing in the repository is changed.
 name: MAME check (CPS-2)
 
 on:
@@ -27,6 +33,10 @@ jobs:
           else
             { echo "The generator failed on MAME's source:"; echo '```'; tail -20 gen.log; echo '```'; } > changes.md
           fi
+          if ! grep -q "set_clock_scale(0.7375)" mame/cps2.cpp; then
+            if grep -qx "no change" changes.md; then : > changes.md; fi
+            echo "- The 68000's clock scale changed: MAME has \`$(grep -o 'set_clock_scale([^)]*)' mame/cps2.cpp | head -1)\`, ours 0.7375 (\`systems/cps2/runtime/machine.c\`)." >> changes.md
+          fi
           cat changes.md
       - name: Open or update the issue
         run: |
@@ -37,7 +47,7 @@ jobs:
             echo
             cat changes.md
             echo
-            echo "Regenerate with \`python tools/arcade/cps2_table.py mame/cps2.cpp $TAG\` and rerun the CPS-2 audit and boot sweep."
+            echo "Regenerate with \`python tools/arcade/cps2_table.py mame/cps2.cpp $TAG\`; then \`tests/cps2\`, \`tools/reference/cps2_mame_sweep.py\` on a full folder and \`tools/release/site_data.py cps2 FOLDER --match SWEEP.csv --upload\`."
             echo
             echo "_Written by the scheduled MAME check (.github/workflows/mame-cps2.yml)._"
           } > body.md
