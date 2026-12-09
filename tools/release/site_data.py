@@ -142,13 +142,6 @@ def skipped(name):
     return bool(NOT_GAMES.search(name))
 
 
-def cps1_unsupported():
-    """{set: title} of the CPS-1 sets games.c doesn't hold, from systems/cps1/docs/unsupported.md."""
-    with open(os.path.join(ROOT, "systems", "cps1", "docs", "unsupported.md"), encoding="utf-8") as f:
-        part = f.read()
-    return {s: t for s, t in re.findall(r"^\| (\w+) \| (.+?) \| .+ \|$", part, re.M) if s != "Set"}
-
-
 def colours(ppm):
     """Distinct colours of a binary PPM (P6), or 0 if it isn't one."""
     parts = ppm.split(maxsplit=4)
@@ -179,6 +172,13 @@ def group(names):
     for n in names:
         out.setdefault(title_of(n), []).append(n)
     return {t: sorted(v, key=_region_first) for t, v in out.items()}
+
+
+def cps1_names():
+    """{set: MAME's full name} from games.c."""
+    sys.path.insert(0, os.path.join(ROOT, "tools", "arcade"))
+    import cps1_audit
+    return {gid: name for gid, name, *_ in cps1_audit.table()}
 
 
 def cps1_groups():
@@ -519,10 +519,6 @@ def make(system, folders, frames=None, images=None, match=None, reference=""):
         for gid, st, img in ex.map(job, [g for vs in groups.values() for g in vs]):
             result[gid] = (st, img)
             print(f"{st:8} {gid}", flush=True)
-    if system == "cps1":  # the sets games.c can't run yet are listed too, as not yet
-        for s, t in cps1_unsupported().items():
-            groups.setdefault(title_of(t), []).append(s)
-            result[s] = ("no", None)
     entries = []
     for t, vs in groups.items():
         st = min((result[v][0] for v in vs), key=RANK.get)
@@ -530,6 +526,10 @@ def make(system, folders, frames=None, images=None, match=None, reference=""):
         entries.append({"title": t, "id": vs[0], "status": st, "versions": vs, "image": img,
                         "failing": [v for v in vs if result[v][0] != "ok"]})
     write_data(system, entries, images)
+    if system == "cps1":  # an arcade page lists every set, as MAME names it: "Final Fight (World, set 1) (ffight)"
+        names = cps1_names()
+        entries = [{"title": f"{names[v]} ({v})", "versions": [v], "status": result[v][0]}
+                   for e in entries for v in e["versions"]]
     write_compat(system, entries, match_of(match) if match else None, reference)
 
 

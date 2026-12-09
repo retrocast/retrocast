@@ -91,10 +91,10 @@ class Group(unittest.TestCase):
             self.assertEqual(os.path.basename(site_data.pick_rom(d, (".bin",))), "game.bin")
             self.assertIsNone(site_data.pick_rom(d, (".nes",)))
 
-    def test_cps1_unsupported(self):
-        u = site_data.cps1_unsupported()
-        self.assertIn("ganbare", u)
-        self.assertTrue(u["sf2m3"].startswith("Street Fighter II'"))
+    def test_cps1_names(self):
+        n = site_data.cps1_names()
+        self.assertTrue(n["ffight"].startswith("Final Fight"))
+        self.assertNotIn("ganbare", n)  # games.c holds only the sets we run
 
 
 class Showcase(unittest.TestCase):

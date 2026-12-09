@@ -9,7 +9,7 @@ window, for tests. `cps1recomp` turns one into a native program
 
 | Part | State | Notes |
 |---|---|---|
-| Games | ✅ works | 210 sets: every set of MAME 0.289's `cps1.cpp` but the [unsupported](docs/unsupported.md) ones |
+| Games | ✅ works | 210 sets: the sets of MAME 0.289's `cps1.cpp` in `runtime/games.c`; [compatibility](docs/compatibility.md) lists each |
 | CPUs | ✅ works | the shared 68000 and Z80; the Z80 runs line by line after the 68000 |
 | Sound | ✅ works | YM2151 (same level and spectrum as ymfm) and OKI MSM6295 (bit-exact with MAME's), mono at 55,930 Hz |
 | Q-Sound board | ✅ works | Kabuki decoding as MAME's, the Q-Sound chip sample for sample with MAME's high-level version, stereo at 24,038 Hz |
@@ -99,7 +99,7 @@ See the [root guide](../../docs/recompiling.md). For the CPS-1:
 
 - DIP switch settings: each game keeps its defaults.
 - Bootlegs on their own memory maps, and a few other sets
-  ([unsupported](docs/unsupported.md)).
+  (`tools/arcade/cps1_gen_games.py --left` lists them, with the reason).
 - The Q-Sound DSP isn't emulated instruction by instruction.
 
 The [roadmap](docs/roadmap.md) lists everything left, in order.
@@ -112,5 +112,4 @@ The [roadmap](docs/roadmap.md) lists everything left, in order.
 | [tests.md](docs/tests.md) | The latest total of each test suite |
 | [roadmap.md](docs/roadmap.md) | What remains, most important first; what is done |
 | [verification-log.md](docs/verification-log.md) | What was checked, how, and the result |
-| [unsupported.md](docs/unsupported.md) | MAME's sets the table leaves out, and why |
 | [milestones.md](docs/milestones.md) | How each milestone was built, P1 to P8, with its exit test |

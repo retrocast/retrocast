@@ -73,6 +73,8 @@ def compat(sid):
                 continue
             report = next((r for r in REPORTS if r in cells[3].lower()), "")
             out[cells[0]] = {"match": cells[2], "report": report, "notes": cells[4]}
+            if m := re.search(r" \((\w+)\)$", cells[0]):  # an arcade row, "Name (set)": found by its set too
+                out.setdefault(m[1], out[cells[0]])
     return out
 
 
@@ -113,7 +115,7 @@ def build(out_dir, data_dir=None, images_dir=None, release=None, fetch=True):
         games = data["games"] if data else []
         reports = compat(sid)
         for g in games:
-            g.update(reports.get(g["title"], {}))
+            g.update(reports.get(g["title"]) or reports.get(g.get("id"), {}))
         for g in games:  # keep a picture only if the thumbnails have it
             g.setdefault("image", None)
             if g.get("image") and not (images_dir and os.path.exists(os.path.join(images_dir, sid, g["image"] + ".webp"))):

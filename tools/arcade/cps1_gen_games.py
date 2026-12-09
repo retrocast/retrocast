@@ -3,8 +3,7 @@ cps1_v.cpp (tag mame0289: src/mame/capcom/), which are not in this repository.
 
     python3 tools/arcade/cps1_gen_games.py MAME_DIR OUT_GAMES_C [--left OUT_MD]
 
---left writes the markdown rows of the sets left out, with the reason (the
-table of systems/cps1/docs/unsupported.md).
+--left writes the markdown rows of the sets left out, with the reason.
 """
 import re
 import sys
