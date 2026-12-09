@@ -29,7 +29,7 @@ class TestMameDiff(unittest.TestCase):
         changed = changed.replace('"Final Fight (World, set 1)"', '"Final Fight (World)"', 1)
         with tempfile.TemporaryDirectory() as d:
             new = os.path.join(d, "games.c")
-            open(new, "w", encoding="utf-8").write(changed)
+            Path(new).write_text(changed, encoding="utf-8")
             lines = diff(GAMES_C, new)
         text = "\n".join(lines)
         self.assertIn("ffightu", text)

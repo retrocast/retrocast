@@ -107,7 +107,8 @@ class Showcase(unittest.TestCase):
                 with open(frames[-1], "wb") as f:
                     f.write(ppm(50, 160, 144))
             site_data.thumbnail(frames, os.path.join(d, "out.webp"))
-            self.assertEqual(Image.open(os.path.join(d, "out.webp")).size, (512, 230))
+            with Image.open(os.path.join(d, "out.webp")) as im:
+                self.assertEqual(im.size, (512, 230))
 
     def test_only_chosen_games_keep_a_picture(self):
         with tempfile.TemporaryDirectory() as d:
