@@ -68,8 +68,10 @@ static int sys_open(const char *path, const Settings *settings, SysInfo *info, c
     }
     if (bad) return snprintf(err, errlen, "%s: %s", path, msg), 1;
     md.pad6[0] = md.pad6[1] = (uint8_t)six;
-    snprintf(sav_path, sizeof sav_path, "%s.sav", base);
-    snprintf(info->state_path, sizeof info->state_path, "%s.state", base);
+    if (snprintf(sav_path, sizeof sav_path, "%s.sav", base) >= (int)sizeof sav_path)
+        return snprintf(err, errlen, "%s: the path is too long", path), 1;
+    if (snprintf(info->state_path, sizeof info->state_path, "%s.state", base) >= (int)sizeof info->state_path)
+        return snprintf(err, errlen, "%s: the path is too long", path), 1;
     snprintf(misses_path, sizeof misses_path, "%s%s.misses", file_program_dir(), APP_NAME);
     if (md.recomp_on && settings->record_misses) md.misses = calloc(md_code_end(&md) / 2 + 1, 1);
     size_t n;

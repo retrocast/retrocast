@@ -64,7 +64,8 @@ static int sys_open(const char *path, const Settings *settings, SysInfo *info, c
     if (bad) return snprintf(err, errlen, "%s: not a HuCard image", path), 1;
     m.japan = japan;
     m.six = m.sf2 != 0;
-    snprintf(sav_path, sizeof sav_path, "%s.sav", base);
+    if (snprintf(sav_path, sizeof sav_path, "%s.sav", base) >= (int)sizeof sav_path)
+        return snprintf(err, errlen, "%s: the path is too long", path), 1;
     snprintf(misses_path, sizeof misses_path, "%s%s.misses", file_program_dir(), APP_NAME);
     if (m.recomp_on && settings->record_misses) m.misses = calloc(pce_code_index((unsigned)(m.rom_size / 0x2000), 0), 1);
     uint8_t *sav = file_read(sav_path, &size);
@@ -76,7 +77,8 @@ static int sys_open(const char *path, const Settings *settings, SysInfo *info, c
         if (*p == '/' || *p == '\\') name = p + 1;
     snprintf(info->name, sizeof info->name, "%s", name);
     snprintf(info->tag, sizeof info->tag, "%s", japan ? "PC Engine" : "TurboGrafx-16");
-    snprintf(info->state_path, sizeof info->state_path, "%s.state", base);
+    if (snprintf(info->state_path, sizeof info->state_path, "%s.state", base) >= (int)sizeof info->state_path)
+        return snprintf(err, errlen, "%s: the path is too long", path), 1;
     info->width = info->cols = COLS;
     info->height = PCE_HEIGHT;
     info->lines = 240;

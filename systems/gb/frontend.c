@@ -109,8 +109,10 @@ static int sys_open(const char *path, const Settings *settings, SysInfo *info, c
     }
     char msg[128];
     if (gb_load_model(&gb, rom, rom_size, model, msg, sizeof msg) != 0) return snprintf(err, errlen, "%s: %s", path, msg), 1;
-    snprintf(info->state_path, sizeof info->state_path, "%s.state", sav_path);
-    snprintf(sav_path + strlen(sav_path), sizeof sav_path - strlen(sav_path), ".sav");
+    if (snprintf(info->state_path, sizeof info->state_path, "%s.state", sav_path) >= (int)sizeof info->state_path)
+        return snprintf(err, errlen, "%s: the path is too long", path), 1;
+    if (snprintf(sav_path + strlen(sav_path), sizeof sav_path - strlen(sav_path), ".sav") >= (int)(sizeof sav_path - strlen(sav_path)))
+        return snprintf(err, errlen, "%s: the path is too long", path), 1;
     if (gb.cart.battery) load_sav();
     /* recompiled game: note the ROM code interpreted, in <program>.misses (read by the next build) */
     snprintf(misses_path, sizeof misses_path, "%s%s.misses", file_program_dir(), APP_NAME);
