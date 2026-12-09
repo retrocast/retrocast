@@ -118,6 +118,7 @@ def main():
     ap.add_argument("--headless", required=True)
     ap.add_argument("--stella", default=DEFAULT_STELLA)
     a = ap.parse_args()
+    a.headless = os.path.abspath(a.headless)  # ours() runs it from another folder
     frames = sorted(int(f) for f in a.frames.split(","))
     rom = os.path.abspath(a.rom)
     st = stella(rom, frames, os.path.abspath(os.path.join(a.out, "stella")), os.path.abspath(a.stella))

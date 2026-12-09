@@ -88,6 +88,16 @@ SHOWCASE = {
                 "Ecco the Dolphin",
                 "Thunder Force IV",
                 "Shining Force II"],
+    "atari2600": ["Pitfall! - Pitfall Harry's Jungle Adventure",
+                  "River Raid",
+                  "Adventure",
+                  "Space Invaders",
+                  "H.E.R.O.",
+                  "Yars' Revenge",
+                  "Enduro",
+                  "Demon Attack",
+                  "Missile Command",
+                  "Asteroids"],
 }
 STOPPED = re.compile(r"\bhalted\b|jammed=1|result: (halted|locked)")
 RANK = {"ok": 0, "partial": 1, "no": 2}

@@ -201,3 +201,21 @@ Checks of shared parts: [docs/verification-log.md](../../../docs/verification-lo
 - `cpu6502_recomp_tests` checks what the recompiler leaves to the interpreter: an
   instruction next to a page's edge and next to a byte that is not plain ROM.
   Each check was taken out, and the test failed.
+
+## 2026-12-09 · The Stella sweep again
+- All 841 No-Intro cartridges through `tools/reference/a2600_stella_sweep.py`
+  against Stella 7.0c, at frames 120 and 600, without input; 838 ran (32 in 1,
+  Escape from the Mindmaster and Pursuit of the Pink Panther did not).
+- Frame 600: 827 match Stella's picture at 95% or more; 370 at 99.9%+ and
+  773 at 99%+ (last sweep: 361, 771). RAM identical in 745, over 10 bytes
+  apart in 52 (last sweep: 57). Frame 120: 829 at 95%+, 391 at 99.9%+; RAM
+  identical in 755.
+- Below 90%: Base Attack (Europe) 68%, Maze Craze 85%, Garfield 86%, all with
+  RAM apart. Base Attack's RAM differs already at frame 120 and by frame 600
+  Stella's sky flashes grey while ours doesn't: attract-mode drift (roadmap
+  row 1). No fix in this round.
+- `a2600_stella.py` takes a relative `--headless` path (it ran it from another
+  folder). The 16 tests of `tests/atari2600`, `atari2600_bus_tests` and
+  `atari2600_cart_tests` pass.
+- compatibility.md written by `tools/release/site_data.py`: 666 titles, 659
+  boot, 4 partial, 3 not yet.
