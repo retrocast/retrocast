@@ -92,10 +92,9 @@ def settings(path):
         h = ((h ^ ord(c)) * 1099511628211) & (2 ** 64 - 1)
     key = "User\\Software\\virtualdub.org\\Altirra"
     view = ['"Display: Filter mode" = 0', '"Display: Stretch mode" = 3', '"Display: Show indicators" = 0',
-            '"GTIA: Overscan mode" = 1', '"GTIA: Vertical overscan mode" = 3', '"Memory: Cold start pattern" = 0']
-    # not paused when its window loses focus: a sweep runs several windows at once
-    lines = ["[%s]" % key, '"ShownSetupWizard" = 1', '"Pause when inactive" = 0', "",
-             "[%s\\Settings]" % key, '"Pause when inactive" = 0', "",
+            '"GTIA: Overscan mode" = 1', '"GTIA: Vertical overscan mode" = 3', '"Memory: Cold start pattern" = 0',
+            '"Pause when inactive" = 0']  # a profile setting: a sweep's windows run on without focus
+    lines = ["[%s]" % key, '"ShownSetupWizard" = 1', "",
              "[%s\\Firmware\\Available\\%016X]" % (key, h | 1 << 63),
              '"Name" = "5200 BIOS"', '"Path" = "%s"' % rel.replace("\\", "\\\\"), '"Type" = "kernel5200"', '"Flags" = 0', "",
              "[%s\\Profiles\\00000000]" % key] + view + ["", "[%s\\Profiles\\43A2A6AC]" % key,  # 43A2A6AC: "5200 Console"
