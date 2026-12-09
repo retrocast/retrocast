@@ -186,12 +186,19 @@ real BIOS.
 SKCTL two-tone mode, paddle inputs, the keyboard and serial I/O remain pending. Real POKEY cartridges and physical hardware remain unverified.
 
 ## 2026-12-09 · The A7800 sweep again
-- `a7800_sweep.py` on the 124 No-Intro cartridges against A7800 v5.2: the same
-  as on 2026-12-04. 123 compared (the Development Card jams); frame 600: 93 at
-  99.9%+ of A7800's picture, 110 at 99%+, 122 at 95%+; RAM identical in 12,
-  1-10 bytes in 71, more in 40; our matching frame up to 7 from A7800's.
-- Lowest: the High Score Cartridge prototype (36%, roadmap row 6), then Tomcat,
-  Pit Fighter and Sentinel at 95-97%, as before. No fix in this round.
-- The five ctest suites pass. compatibility.md written by
-  `tools/release/site_data.py`: 70 titles, 68 boot, 1 partial (the Diagnostic
-  Test Cartridge, a blank-looking test screen), 1 not yet (the Development Card).
+- `a7800_sweep.py` against A7800 v5.2 on a second set of 243 cartridges: 126
+  official dumps and 117 aftermarket homebrew (.a78, with headers). 238
+  compared at frames 120 and 600.
+- Official, frame 600: 95 of 125 at 99.9%+ of A7800's picture, 112 at 99%+,
+  124 at 95%+, as on 2026-12-04 with the No-Intro set (123: 93, 110, 122).
+- Homebrew, frame 600: 93 of 113 at 99.9%+, 103 at 99%+, 109 at 95%+; RAM
+  identical in 5. RAM over all 238: identical in 18, 1-10 bytes in 134, more
+  in 86.
+- Homebrew that fails: 1942 and 1942 (Extended) and Pac-Man Collection 40th
+  Anniversary declare a YM2151 at $460 (header bit 11); Attack of the PETSCII
+  Robots declares banksets and halt banked RAM (bits 13, 14): ours refuses all
+  four images ("unsupported A78 cartridge image"). Donkey Kong XM (XM
+  expansion) 84-86%, Drelbs 88%. Space Invaders v2.01 (PAL) scores 37% with
+  RAM identical: both pictures are the same stripes, out of phase.
+- The five ctest suites pass. compatibility.md now comes from this set
+  (`tools/release/site_data.py`): 148 titles, 139 boot, 5 partial, 4 not yet.
