@@ -78,5 +78,7 @@ The [roadmap](docs/roadmap.md) lists everything left, in order.
 
 | File | Content |
 |---|---|
+| [compatibility.md](docs/compatibility.md) | Every cartridge: boots or not, and its match with Stella |
+| [tests.md](docs/tests.md) | The test suites' latest totals |
 | [roadmap.md](docs/roadmap.md) | What remains, most important first; what is done |
 | [verification-log.md](docs/verification-log.md) | What was checked, how, and the result |

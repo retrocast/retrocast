@@ -6,7 +6,7 @@ In order of importance: the first item is the next one to do.
 
 | # | What | Why it matters |
 |---|---|---|
-| 1 | RAM and attract-mode drift across the cartridge library: 57 games over 10 bytes at frame 600, among them Cross Force, China Syndrome and Garfield (worse since #203) | startup values and timing can change the scene |
+| 1 | RAM and attract-mode drift across the cartridge library: 52 games over 10 bytes at frame 600 (2026-12-09), among them Cross Force, China Syndrome and Garfield (worse since #203) | startup values and timing can change the scene |
 | 2 | DPC+, CDF and multicarts | each blocks a handful of games |
 | 3 | Compare with input | the sweep runs without input, and River Raid's crash bug was found only by playing |
 | 4 | H.E.R.O.'s "POWER" O missing two pixels | a known TIA difference from Stella, not yet explained |
