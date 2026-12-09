@@ -183,8 +183,8 @@ uint8_t huc6280_read(Huc6280 *c, uint32_t a) {
                 if (m->six && m->six_scan) nibble = m->pad_sel ? 15 : pad >> 8;
                 else nibble = m->pad_sel ? pad >> 4 : pad;
             }
-            /* bit 7 reads 0, as in MAME (its CD-ROM signal); Kore ga Pro Yakyuu stops on 1 */
-            v = m->io_buffer = (uint8_t)((m->japan ? 0x40 : 0) | 0x30 | (~nibble & 15));
+            /* bit 7: 1 with no CD-ROM unit, as in Mednafen (the 240p Test Suite reads it; 0 made it report a Duo) */
+            v = m->io_buffer = (uint8_t)(0x80 | (m->japan ? 0x40 : 0) | 0x30 | (~nibble & 15));
         } else if (off < 0x1800) {
             if ((off & 3) == 2) v = m->io_buffer = (uint8_t)((m->io_buffer & 0xF8) | m->irq_mask);
             else if ((off & 3) == 3)

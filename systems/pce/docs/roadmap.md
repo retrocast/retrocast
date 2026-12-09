@@ -7,7 +7,7 @@ In order of importance: the first item is the next one to do.
 | # | What | Why it matters |
 |---|---|---|
 | 1 | A width or dot clock changed within a frame; games wider than 352 dots | those games draw wrong or lose columns |
-| 2 | The 256-dot games furthest from Mednafen: Genpei Toumaden, Saigo no Nindou (Ninja Spirit), Battle Royale, Populous, Champions Forever Boxing | below 90% of Mednafen's picture with RAM close |
+| 2 | The games furthest from Mednafen: Davis Cup Tennis (its menu some 100 frames late), Fantasy Zone (PC Engine Mini) | below 90% of Mednafen's picture |
 | 3 | Sprite 0 collision | games that use it for timing |
 | 4 | SuperGrafx (P9): the second VDC, the priority controller, the larger RAM | its few games don't run |
 | 5 | CD-ROM² (P10): disc images, the drive, ADPCM and CD audio, the user's own BIOS; planned with the Mega CD (#73) | the CD library |

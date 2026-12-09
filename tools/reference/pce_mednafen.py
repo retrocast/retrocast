@@ -31,14 +31,18 @@ ROOT = os.path.join(HERE, "..", "..")
 
 
 def best_offset(o, t):
-    """mapped() over the rows both pictures show, with ours moved up to 12 lines
-    either way (the two show different ranges of lines): the best."""
+    """mapped() over the part both pictures show, with ours moved up to 12 lines
+    and 12 columns either way (the two show different ranges of lines, and
+    Mednafen's core shows 343 columns of a wider line): the best."""
     best = 0.0
-    w = min(o.shape[1], t.shape[1])
     for dy in range(-12, 13):
         oy, ty = max(0, -dy), max(0, dy)  # row oy of ours over row ty of theirs
         h = min(o.shape[0] - oy, t.shape[0] - ty)
-        best = max(best, mapped(o[oy:oy + h, :w], t[ty:ty + h, :w]))
+        for dx in range(-12, 13):
+            ox, tx = max(0, dx), max(0, -dx)  # column ox of ours over column tx of theirs
+            w = min(o.shape[1] - ox, t.shape[1] - tx)
+            if w > 0:
+                best = max(best, mapped(o[oy:oy + h, ox:ox + w], t[ty:ty + h, tx:tx + w]))
     return best
 
 
