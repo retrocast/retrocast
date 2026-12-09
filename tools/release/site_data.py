@@ -120,6 +120,18 @@ SHOWCASE = {
                   "Montezuma's Revenge - Featuring Panama Joe",
                   "Space Dungeon",
                   "Star Wars - The Arcade Game"],
+    "cps1": ["Street Fighter II': Champion Edition",
+             "Final Fight",
+             "Street Fighter II': Hyper Fighting",
+             "Cadillacs and Dinosaurs",
+             "The Punisher",
+             "Knights of the Round",
+             "Strider",
+             "Ghouls'n Ghosts",
+             "Captain Commando",
+             "Warriors of Fate",
+             "Mercs",
+             "U.N. Squadron"],
 }
 STOPPED = re.compile(r"\bhalted\b|jammed=1|result: (halted|locked)")
 RANK = {"ok": 0, "partial": 1, "no": 2}

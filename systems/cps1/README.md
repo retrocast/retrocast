@@ -108,6 +108,8 @@ The [roadmap](docs/roadmap.md) lists everything left, in order.
 
 | File | Content |
 |---|---|
+| [compatibility.md](docs/compatibility.md) | Each game, whether it boots, and its match with MAME |
+| [tests.md](docs/tests.md) | The latest total of each test suite |
 | [roadmap.md](docs/roadmap.md) | What remains, most important first; what is done |
 | [verification-log.md](docs/verification-log.md) | What was checked, how, and the result |
 | [unsupported.md](docs/unsupported.md) | MAME's sets the table leaves out, and why |

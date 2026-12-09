@@ -5,6 +5,17 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-09 · The MAME sweep
+- `tools/reference/cps1_mame_sweep.py` runs MAME 0.289 and `cps1_headless` on each set to frames 600 and 1800, 8 at a time, and scores the share of pixels that agree after mapping colours (frame N is the same frame in both, checked on ffight).
+- MAME wants PLD files the ROM folder's sets lack: it was run on a copy in `scratch/` with zero-filled PLDs of the right size (MAME only warns about their CRC). Ours ran on the folder untouched.
+- 203 sets compared. Frame 600: 157 at 99.9%+, 171 at 99%+, 185 at 95%+. Frame 1800: 120 at 99.9%+, 143 at 99%+, 167 at 95%+. The official SF2 sets score 99.96-100%.
+- 24 sets not compared: 7 still miss files in MAME, some bootlegs ours refuses (dinopic, punipic3...), the rest odd MAME output.
+- SF2 bootlegs and hacks (sf2m4 family, `CPS1_INIT_SF2HACK`) score about 78% at frame 1800: MAME shows the "Japan only" warning at frame 600 and ours skips it, so ours runs ahead; our frames 1730-1770 match MAME's 1800 at 100%. Left for the roadmap.
+- `cps1_tests` pass; `tests/cps1` with `CPS1_ROMS_DIR`: 14 run, OK, 4 skipped (they need `-DROMS`).
+- Not checked: sound, the window, DIP switches.
+
+Docs: [compatibility](compatibility.md), [tests](tests.md), [roadmap](roadmap.md)
+
 ## 2026-12-04 · Docs on the template
 - README rewritten to the system template (status table, playing, controls, recompiling, known gaps); roadmap rewritten with *Remaining* in order of importance and *Done*.
 - Remaining holds only the open items the docs already stated; to be redone against MAME.
