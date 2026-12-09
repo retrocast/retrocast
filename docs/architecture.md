@@ -20,6 +20,11 @@ retrocast/
   core/              shared by every system
     input_log.c      input recordings, pad bits
     detect.c         which system a file is for, from its bytes; system_detect.c: the same as a program
+    zip.c, romset.c  zips; MAME sets: chips found by size and CRC, wired into regions
+    state_file.c     a save state's checked header
+    capture.c, file.c  the headless programs' PPM and WAV; a whole file read
+    audio/           sound chips used by two systems or more (fm, opn, qsound, pokey)
+    devices/         other chips used by two systems or more (the 93C46 EEPROM)
     frontend/        sdl3_main.c settings.c menu.c tv_frame.c; system.h: a system's interface (System)
     recomp/          template.c: instruction templates and their PC markers
   cpu/               CPUs, one folder each, shared by every system with that CPU
@@ -43,7 +48,9 @@ retrocast/
       frontend.c, tests/
     ...                the other systems, laid out the same way
   tests/             Python unittest suite: one folder per system; fetch_test_roms.py, shared helpers
-  tools/             bench.py, smoke_games.py, make_release.py, ci_systems.py, ...
+  tools/             arcade/ (MAME tables), reference/ (reference emulators, game sweeps),
+                     release/ (archives, site, CI), gen/ (generators): tools/README.md
+  site/              the website's templates
   dist/              README.txt for the release archives
   docs/              this: what is shared
 ```
@@ -151,16 +158,19 @@ that are its own. The frontend does the rest.
   SEGA" whose region tells the Master System from the Game Gear), a guess for the Atari
   2600 (no header: a cartridge size and a reset vector into the cartridge
   window), too weak to decide alone: the `.a26` extension confirms it.
-  The best score wins; the extension adds 20 (ties, and the Atari); two
-  sure answers or none is an error, and `--system` decides. The build's
-  `ROMS` list uses `cmake/detect_system.cmake`. The SDL detector recognizes
-  CPS-2 ZIPs by program chip size and CRC, and the loader selects the
-  revision by its MAME set name. The `ROMS` build generates a CPS-2 opcode
-  image and compiles the window and headless targets from it.
-- **Two systems on one CPU**: the NES and the Atari 2600 both run the
-  shared 6502, the Genesis and the Master System the Z80, each with its own
-  bus functions; each gets its own copy of the interpreter
-  (`cpu/README.md`). The Game Gear is a mode of the Master System, not a
+  The PC Engine, the Atari 7800 (its `.a78` header) and the 5200 have
+  theirs too. The arcade boards are zips: the CPS-1, CPS-2 and Neo Geo
+  detectors find a MAME set's chips by size and CRC (`core/romset.c`), and
+  the loader picks the set by its name. The best score wins; the extension
+  adds 20 (ties, and the Atari); two sure answers or none is an error, and
+  `--system` decides. The build's `ROMS` list uses
+  `cmake/detect_system.cmake`. The `ROMS` build of a CPS-2 set generates
+  its opcode image and compiles the window and headless targets from it.
+- **Several systems on one CPU**: the 6502 runs the NES, the Atari 2600,
+  7800 and 5200; the Z80 the Master System and the sound of the Genesis,
+  CPS-1, CPS-2 and Neo Geo; the 68000 the Genesis and the three arcade
+  boards. Each system has its own bus functions and its own copy of the
+  interpreter (the table: `cpu/README.md`). The Game Gear is a mode of the Master System, not a
   system of its own in the build, with its own detector and `System`
   table.
 - **Shared sound chips** (`core/audio/`): a chip lives in its system's
@@ -177,16 +187,18 @@ that are its own. The frontend does the rest.
   headless programs' pictures and sound (`capture.c`: PPM and WAV), zips
   (`zip.c`), recordings (`input_log.c`), detection (`detect.c`). A
   recompiled 68000 game's `NAME.misses` is written by
-  `cpu/m68k/m68k_misses.c`, for the Genesis and the CPS-1.
+  `cpu/m68k/m68k_misses.c`, for the Genesis, CPS-1, CPS-2 and Neo Geo.
 - **Sound**: the system names its rate and channels (`SysInfo`: the NES
   mono, the Game Boy stereo) and returns sample frames, interleaved.
 - **Input**: one set of 16-bit buttons per player for every system (A, B,
   X, Y, L, R, Select, Start, the directions; 4 bits free), from the
   keyboard and up to four gamepads; each system reads the ones its pad has,
-  and says how many players its game has (`SysInfo.players`).
+  and says how many players its game has (`SysInfo.players`). A system
+  that reads analog sticks (the 5200) says so (`SysInfo.analog`).
 - **Recordings** (`core/input_log.c`): version 2 names the system and keeps
   16 bits per pad; version 3 the same for four pads (a game with more than
-  two players); version 1 (NES, a byte per pad) still loads.
+  two players); version 4 the sticks too; version 1 (NES, a byte per pad)
+  still loads.
 
 The emulator runs on its own
 thread, so window moves and device changes do not stall the sound.
@@ -211,6 +223,11 @@ TV frame (`tv_frame.c`) and the picture scale together.
    interpreter build.
 7. Frame-hash regression for the recompiled games in a build (NES:
    `tests/nes/test_regression.py`).
+8. The game sweep: every game of a set (No-Intro, or MAME's sets for the
+   arcade boards) run in a reference emulator and in ours, the pictures
+   (and RAM, where the reference gives it) compared at fixed frames
+   (`tools/reference/*_sweep.py`). Each system's `docs/tests.md` has the
+   totals and its `compatibility.md` the match of each game.
 
 ## Adding a system
 Every system issue ends with the same phases, after its own emulation
