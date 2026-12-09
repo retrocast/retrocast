@@ -22,7 +22,7 @@ ap.add_argument("roms")
 ap.add_argument("out")
 ap.add_argument("--headless", required=True)
 ap.add_argument("--sameboy")
-ap.add_argument("--jobs", type=int, default=1)
+ap.add_argument("--jobs", type=int, default=min(8, os.cpu_count() or 1))  # games at once
 a = ap.parse_args()
 sys.path.insert(0, HERE)
 from gb_sameboy import ROOT, build  # once, before the jobs start

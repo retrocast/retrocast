@@ -22,7 +22,7 @@ ap.add_argument("roms")
 ap.add_argument("out")
 ap.add_argument("--headless", required=True)
 ap.add_argument("--emulicious")
-ap.add_argument("--jobs", type=int, default=1)
+ap.add_argument("--jobs", type=int, default=min(8, os.cpu_count() or 1))  # games at once
 a = ap.parse_args()
 out = os.path.abspath(a.out)
 os.makedirs(out, exist_ok=True)

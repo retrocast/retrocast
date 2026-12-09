@@ -12,7 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 ap = argparse.ArgumentParser()
 ap.add_argument("roms"); ap.add_argument("out")
 ap.add_argument("--bios", required=True); ap.add_argument("--headless", required=True)
-ap.add_argument("--jobs", type=int, default=1)
+ap.add_argument("--jobs", type=int, default=min(8, os.cpu_count() or 1))  # games at once
 a = ap.parse_args()
 HERE = os.path.dirname(os.path.abspath(__file__))
 roms, out = os.path.abspath(a.roms), os.path.abspath(a.out)
