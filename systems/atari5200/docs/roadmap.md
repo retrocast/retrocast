@@ -6,7 +6,7 @@ In order of importance: the first item is the next one to do.
 
 | # | What | Why it matters |
 |---|---|---|
-| 1 | CPU timing drift against Altirra: 76 of 181 cartridges' RAM differs by more than 10 bytes by frame 600, 13 of them by frame 120 (Astro Chase, Zone Ranger, Gyruss Rev 1) | attract modes and random numbers drift; traced in Decathlon to its POTGO write coming ~40 lines later than Altirra's |
+| 1 | CPU timing drift against Altirra: 76 of 181 cartridges' RAM differs by more than 10 bytes by frame 600, 13 of them by frame 120 (Astro Chase, Zone Ranger, Gyruss Rev 1); the Pac-Man kiosk demo stays on its "press start" screen where Altirra goes on to its copyright page | attract modes and random numbers drift; traced in Decathlon to its POTGO write coming ~40 lines later than Altirra's |
 | 2 | H.E.R.O.: the power bar is all red; in Altirra it is yellow with a red end | a wrong colour in a common game |
 | 3 | Beamrider: the title's horizon lines are spaced differently, with RAM identical to Altirra's | a drawing difference, likely a display-list interrupt's line |
 | 4 | Compare with input: the Altirra harness runs without controllers | play, past the attract modes, is unchecked |

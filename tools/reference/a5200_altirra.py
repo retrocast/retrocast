@@ -167,6 +167,7 @@ def main():
     ap.add_argument("--headless", required=True)
     ap.add_argument("--altirra", default=os.path.join(HERE, "..", "..", ".tools", "altirra"))
     a = ap.parse_args()
+    a.headless = os.path.abspath(a.headless)  # run from another folder
     import numpy as np
     import zlib
     from PIL import Image

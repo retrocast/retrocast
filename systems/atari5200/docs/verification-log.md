@@ -2,8 +2,26 @@
 
 What was checked, how, and the result. Newest first.
 
+## 2026-12-09 · The Altirra sweep again
+- `a5200_altirra_sweep.py` on the 181 No-Intro cartridges against Altirra 4.40,
+  no input, frames 120 and 600. All 181 ran (the sweep hung once and was
+  restarted; the games done were kept).
+- Frame 600: 135 at 99.9%+ of Altirra's picture, 151 at 99%+, 167 at 95%+.
+  RAM identical in 39, 1-10 bytes in 67, more in 75 (2026-12-04: 76 over
+  10 bytes). Frame 120: 171 at 99.9%+; RAM over 10 bytes in 13.
+- Lowest: Stargate (Proto 1) 63%, Countermeasure 80%, the Pac-Man kiosk demo
+  86%, then prototypes of Moon Patrol, Xari Arena, BerZerk and Tempest at
+  87-88%, all with RAM thousands of bytes apart: timing drift (roadmap row 1).
+  The kiosk demo's RAM matches at frame 120; by frame 600 Altirra shows its
+  copyright page and ours its "press start" screen, still there at 1,800.
+  No fix in this round.
+- `a5200_altirra.py` takes a relative `--headless` path. The four ctest
+  suites pass. compatibility.md written by `tools/release/site_data.py`: 107
+  titles, 105 boot, 2 partial (A.E. and Microgammon SB, two colours or
+  fewer, matching Altirra).
+
 ## 2026-12-04 · All cartridges against Altirra
-- Every one of the 181 No-Intro cartridges (`D:oms`, unpacked to a copy) ran in Altirra 4.40 and in `atari5200_headless`, with no controller input, compared at frames 120 and 600: RAM byte for byte and the picture (`tools/reference/a5200_altirra_sweep.py`).
+- Every one of the 181 No-Intro cartridges (`D:\roms`, unpacked to a copy) ran in Altirra 4.40 and in `atari5200_headless`, with no controller input, compared at frames 120 and 600: RAM byte for byte and the picture (`tools/reference/a5200_altirra_sweep.py`).
 - Harness fixes found on the way: Altirra queues its own `g` after the debugger batch, so it ran on and the window was ~30 frames past the RAM; a `bx vpos=1` breakpoint now stops it one line on (three screenshots over 3.6 s identical). And an output path with spaces is refused, as Altirra's `.logopen`/`.batch` split it and hung.
 - 43 cartridges match at both frames (RAM within one stack byte, picture 99.9%+); 62 differ by 10 bytes or fewer; 63 drift by more than 10 bytes by frame 600 only; 13 already by frame 120 (Astro Chase 2,596 bytes, Gyruss Rev 1 3,883, Zone Ranger 1,255).
 - 125 cartridges' pictures agree 99.9%+ at both frames. Looked at the rest: H.E.R.O.'s power bar (ours red, Altirra yellow with a red end) and Beamrider's horizon lines (RAM identical at frame 120) are drawing differences; Space Shuttle and Keystone Kapers differ only at the right edge, which Altirra shows wider.
