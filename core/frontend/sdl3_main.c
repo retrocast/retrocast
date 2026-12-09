@@ -555,7 +555,10 @@ static const char *start_screen(SDL_Window *win, SDL_Renderer *ren) {
         if (bs && (!slash || bs > slash)) slash = bs;
         names[i] = slash ? slash + 1 : recent[i];
     }
-    Menu m = {.heading = "retrocast", .start = 1, .recent = names, .nrecent = nrecent};
+    static char ini[1100];  /* Settings: [retrocast], after the old files moved in (else a first change would skip them) */
+    SDL_snprintf(ini, sizeof ini, "%sretrocast.ini", settings_dir());
+    settings_move(ini);
+    Menu m = {.heading = "retrocast", .start = 1, .recent = names, .nrecent = nrecent, .ini = ini, .section = SETTINGS_GLOBAL};
     SDL_SetWindowTitle(win, "retrocast");
     menu_show(&m);
     SDL_Event added[8];  /* the pads plugged in: given back to the game's loop, which assigns them */
@@ -579,6 +582,9 @@ static const char *start_screen(SDL_Window *win, SDL_Renderer *ren) {
             const MenuAction act = code && code != SDLK_ESCAPE ? menu_key(&m, code) : MENU_NONE;  /* Esc: nothing to go back to */
             if (act == MENU_QUIT) return NULL;
             if (act == MENU_PICK) SDL_strlcpy(picked, recent[m.picked], sizeof picked), game = picked;
+            int on;  /* the others take effect with the game */
+            if (act == MENU_SET && !SDL_strcmp(m.changed->key, "fullscreen") && settings_bool(m.changed_value, &on))
+                SDL_SetWindowFullscreen(win, on);
             if (act == MENU_OPEN) {
                 dialog = 1, m.status[0] = 0;
                 open_dialog(win);

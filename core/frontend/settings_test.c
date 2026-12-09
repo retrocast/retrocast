@@ -72,7 +72,7 @@ int main(int argc, char **argv) {
     CHECK(settings_value(path, "nes", SYS, "scale", value, sizeof value) && !strcmp(value, "integer"));  /* [retrocast]'s */
     CHECK(settings_value(path, "gb", SYS, "scale", value, sizeof value) && !strcmp(value, "stretch"));   /* gb's override */
     CHECK(settings_value(path, "gb", SYS, "region", value, sizeof value) && !strcmp(value, "auto"));     /* not set: the default */
-    CHECK(settings_set(path, "nes", SYS, "scale", "fit") == 0);       /* no override: [retrocast]'s, every system's */
+    CHECK(settings_set(path, SETTINGS_GLOBAL, SYS, "scale", "fit") == 0);  /* the start screen's Settings: every system's */
     CHECK(settings_set(path, "gb", SYS, "scale", "integer") == 0);    /* gb's override changed, [retrocast] kept */
     CHECK(settings_set(path, "nes", SYS, "region", "pal") == 0);      /* the system's own: in its section */
     CHECK(read_all(path, text, sizeof text) == 0 &&
@@ -82,6 +82,14 @@ int main(int argc, char **argv) {
     CHECK(s.scale == SCALE_FIT);
     settings_load(&s, path, "gb", SYS, taken);
     CHECK(s.scale == SCALE_INTEGER);
+    CHECK(settings_in(path, "gb", "scale", value, sizeof value) && !settings_in(path, "nes", "scale", value, sizeof value));
+    CHECK(settings_set(path, "gb", SYS, "scale", NULL) == 0);  /* Global: the override dropped */
+    CHECK(read_all(path, text, sizeof text) == 0 &&
+          !strcmp(text, "# head\n\n[retrocast]\nscale = fit\n\n[nes]\nregion = pal\n\n[gb]\n"));
+    settings_load(&s, path, "gb", SYS, taken);
+    CHECK(s.scale == SCALE_FIT);
+    CHECK(settings_set(path, "gb", SYS, "scale", "stretch") == 0 && settings_in(path, "gb", "scale", value, sizeof value) &&
+          !strcmp(value, "stretch"));  /* an override again: in [gb] */
 
     /* a section the file lacks: added at the end with the system's own defaults only */
     settings_load(&s, path, "md", SYS, taken);

@@ -110,7 +110,7 @@ static const char *default_of(const SettingOption *o, const char *key) {
 int settings_is_global(const char *key) { return default_of(settings_options, key) != NULL; }
 
 /* key in section only (NULL: anywhere in the file): 1 with its value in out. */
-static int value_in(const char *path, const char *section, const char *key, char *out, size_t size) {
+int settings_in(const char *path, const char *section, const char *key, char *out, size_t size) {
     FILE *f = fopen(path, "r");
     char line[1024], k[32], v[512], current[32] = "";
     int found = 0;
@@ -122,15 +122,15 @@ static int value_in(const char *path, const char *section, const char *key, char
 }
 
 int settings_value(const char *path, const char *section, const SettingOption *sys, const char *key, char *out, size_t size) {
-    if (value_in(path, section, key, out, size)) return 1;
-    if (section && settings_is_global(key) && value_in(path, SETTINGS_GLOBAL, key, out, size)) return 1;
+    if (settings_in(path, section, key, out, size)) return 1;
+    if (section && settings_is_global(key) && settings_in(path, SETTINGS_GLOBAL, key, out, size)) return 1;
     const char *def = default_of(settings_options, key);
     if (!def) def = default_of(sys, key);
     if (!def) def = default_of(TAIL, key);
     return def ? (snprintf(out, size, "%s", def), 1) : 0;
 }
 
-/* key = value in section, as it stands: the line replaced, or added at the section's end. */
+/* key = value in section, as it stands: the line replaced, or added at the section's end. value NULL: the line dropped. */
 static int set_in(const char *path, const char *section, const char *key, const char *value) {
     FILE *in = fopen(path, "r");
     if (!in) return -1;
@@ -143,7 +143,7 @@ static int set_in(const char *path, const char *section, const char *key, const 
     while (fgets(line, sizeof line, in)) {
         const char *eq = strchr(line, '=');
         if (section_line(line, name)) {  /* the section ends here: a key it lacks goes at its end */
-            if (!done && section && !strcmp(current, section)) fprintf(out, "%s = %s\n", key, value), done = 1;
+            if (!done && value && section && !strcmp(current, section)) fprintf(out, "%s = %s\n", key, value), done = 1;
             snprintf(current, sizeof current, "%s", name);
             fputs(line, out);
             continue;
@@ -152,6 +152,8 @@ static int set_in(const char *path, const char *section, const char *key, const 
             fputs(line, out);
             continue;
         }
+        done = 1;
+        if (!value) continue;
         const char *hash = strchr(eq, '#');  /* a comment after the value stays, as spaced */
         if (hash) {
             const char *gap = hash;
@@ -160,9 +162,8 @@ static int set_in(const char *path, const char *section, const char *key, const 
         } else {
             fprintf(out, "%.*s %s\n", (int)(eq - line + 1), line, value);
         }
-        done = 1;
     }
-    if (!done) fprintf(out, "%s = %s\n", key, value);
+    if (!done && value) fprintf(out, "%s = %s\n", key, value);
     fclose(in);
     if (fclose(out)) return remove(tmp), -1;
     remove(path);  /* rename does not replace a file on Windows */
@@ -170,10 +171,7 @@ static int set_in(const char *path, const char *section, const char *key, const 
 }
 
 int settings_set(const char *path, const char *section, const SettingOption *sys, const char *key, const char *value) {
-    if (ensure(path, section, sys)) return -1;
-    char have[512];  /* a frontend setting: the frontend's section, unless the system's overrides it */
-    if (section && settings_is_global(key) && !value_in(path, section, key, have, sizeof have)) section = SETTINGS_GLOBAL;
-    return set_in(path, section, key, value);
+    return ensure(path, section, sys) ? -1 : set_in(path, section, key, value);
 }
 
 int settings_import(const char *path, const char *section, const SettingOption *sys, const char *old) {
@@ -183,7 +181,7 @@ int settings_import(const char *path, const char *section, const SettingOption *
     char line[1024], k[32], v[512], global[512];
     while (!failed && fgets(line, sizeof line, f)) {
         if (!parse_line(line, k, v) || default_of(TAIL, k)) continue;  /* TAIL: recompiled games' only */
-        if (settings_is_global(k) && value_in(path, SETTINGS_GLOBAL, k, global, sizeof global) && !strcmp(v, global))
+        if (settings_is_global(k) && settings_in(path, SETTINGS_GLOBAL, k, global, sizeof global) && !strcmp(v, global))
             continue;  /* as the frontend's: nothing to override */
         failed = set_in(path, section, k, v);
     }

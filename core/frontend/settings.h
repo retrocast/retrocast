@@ -64,9 +64,10 @@ int settings_value(const char *path, const char *section, const SettingOption *s
 
 /* Set a key in the file's section, keeping every other line and comment (a
  * key not in it is added at the section's end; no file or section: written
- * with the defaults first). 0 on success. */
+ * with the defaults first; value NULL: its line removed, as a system's override dropped). 0 on success. */
 int settings_set(const char *path, const char *section, const SettingOption *sys, const char *key, const char *value);
-/* A frontend setting goes to [retrocast] there, unless the section overrides it (then the section's). */
+/* key in the section itself (no default, no [retrocast]'s): 1 with its value in out. */
+int settings_in(const char *path, const char *section, const char *key, char *out, size_t size);
 
 /* 1 if key is one of the frontend's own settings (settings_options). */
 int settings_is_global(const char *key);

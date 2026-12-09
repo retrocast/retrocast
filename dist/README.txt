@@ -109,8 +109,10 @@ window_scale); a section per system ([nes], [gb], [genesis], [atari2600],
 [mastersystem], [gamegear], [cps1], [cps2], [neogeo], [pce], [atari7800],
 [atari5200]) holds its own, each written on first use with every setting's
 help. A shared setting written in a system's section applies to that system
-alone. The menu (Esc) changes them and writes the file at once. The games
-played last are in recent.txt, shown on the start screen.
+alone. The menu changes them and writes the file at once: the start screen's
+Settings tab the shared ones, a game's Video tab (Esc) that system's, where
+"Global (...)" means [retrocast]'s value is used. The games
+played last are in recent.txt (the last 8), shown on the start screen.
 Where: next to retrocast while portable.txt is there (it comes with this
 archive); delete portable.txt, or put retrocast in a folder it cannot write
 to, and they go to your user folder instead (Windows: %APPDATA%\retrocast;
