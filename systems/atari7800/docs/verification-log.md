@@ -184,3 +184,21 @@ real BIOS.
 - For Food Fight and Ninja Golf, 240 frames per title were byte-identical to the P1 Retrocast captures. Against the stored MAME captures, 164 of 240 Food Fight frames and 154 of 240 Ninja Golf frames matched.
 
 SKCTL two-tone mode, paddle inputs, the keyboard and serial I/O remain pending. Real POKEY cartridges and physical hardware remain unverified.
+
+## 2026-12-09 · The A7800 sweep again
+- `a7800_sweep.py` against A7800 v5.2 on a second set of 243 cartridges: 126
+  official dumps and 117 aftermarket homebrew (.a78, with headers). 238
+  compared at frames 120 and 600.
+- Official, frame 600: 95 of 125 at 99.9%+ of A7800's picture, 112 at 99%+,
+  124 at 95%+, as on 2026-12-04 with the No-Intro set (123: 93, 110, 122).
+- Homebrew, frame 600: 93 of 113 at 99.9%+, 103 at 99%+, 109 at 95%+; RAM
+  identical in 5. RAM over all 238: identical in 18, 1-10 bytes in 134, more
+  in 86.
+- Homebrew that fails: 1942 and 1942 (Extended) and Pac-Man Collection 40th
+  Anniversary declare a YM2151 at $460 (header bit 11); Attack of the PETSCII
+  Robots declares banksets and halt banked RAM (bits 13, 14): ours refuses all
+  four images ("unsupported A78 cartridge image"). Donkey Kong XM (XM
+  expansion) 84-86%, Drelbs 88%. Space Invaders v2.01 (PAL) scores 37% with
+  RAM identical: both pictures are the same stripes, out of phase.
+- The five ctest suites pass. compatibility.md now comes from this set
+  (`tools/release/site_data.py`): 148 titles, 139 boot, 5 partial, 4 not yet.
