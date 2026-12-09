@@ -2,6 +2,21 @@
 
 What was checked, how, and the result. Newest first.
 
+## 2026-12-09 · Acid5200
+- Acid5200, the 5200 part of Altirra's Acid800 1.2 test suite
+  (virtualdub.org), run as the full-suite cartridge `acid5200.rom` (3,600
+  frames) and as its 48 standalone tests (each 1,200 frames, the result read
+  from screen RAM).
+- Altirra 4.40 passes 46 of 47. Ours passed 15 (31 failed, 1 skipped): every
+  CPU test passes; ANTIC passed 3 of 20, GTIA 2 of 11, POKEY 3 of 11.
+- Fixed: ANTIC's unused read registers read $FF (they returned the floating
+  bus since commit a54b23f), and GTIA's $15-$1E read $0F like $14. Now 17 of 47.
+  PAM Diagnostics v2.0 and Gorf, which that commit fixed, still run; the 181
+  cartridges against Altirra, frames 120 and 600, give the same RAM and
+  pictures as before the fix, every one.
+- The rest is roadmap row 2. Not checked: the standalone POKEY serial tests
+  (asyncrecv, seroc, timergranularity) show no result line in screen RAM.
+
 ## 2026-12-09 · The Altirra sweep again
 - `a5200_altirra_sweep.py` on the 181 No-Intro cartridges against Altirra 4.40,
   no input, frames 120 and 600. All 181 ran (the sweep hung once and was

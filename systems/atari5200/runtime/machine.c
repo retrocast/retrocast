@@ -216,7 +216,7 @@ uint8_t cpu_read(Cpu *cpu, uint16_t addr) {
         switch (addr & 15) {
         case 11: value = vcount(m); break;
         case 15: value = m->video.status | 0x1f; break;
-        default: value = cpu->open_bus; break;
+        default: value = 0xff; break; /* ANTIC drives $FF on its other reads (Acid5200 antic_default) */
         }
     } else if ((addr & 0xf800) == 0xe800) {
         value = pokey_read(&m->pokey, addr);
