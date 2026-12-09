@@ -35,6 +35,14 @@ target_include_directories(recomp_template PUBLIC core/recomp)
 # -DFRONTEND=OFF for headless builds (CI, tests). A prebuilt SDL3 in
 # SDL3_PREFIX (the release kit ships one in sdl3/) is used when present;
 # otherwise SDL3 is fetched and built (cmake/sdl3_options.cmake).
+# A system in retrocast and retrocast_headless: its frontend.c (settings in
+# <sys>.ini) with its libraries; no SDL, so it builds without FRONTEND.
+function(frontend_system sys)
+    add_library(${sys}_window OBJECT ${CMAKE_SOURCE_DIR}/systems/${sys}/frontend.c)
+    target_include_directories(${sys}_window PRIVATE ${CMAKE_SOURCE_DIR}/core/frontend)
+    target_link_libraries(${sys}_window PUBLIC ${ARGN} core)
+    set_property(GLOBAL APPEND PROPERTY RETROCAST_SYSTEMS ${sys})
+endfunction()
 option(FRONTEND "Build the SDL3 frontend" ON)
 set(SDL3_PREFIX "${CMAKE_SOURCE_DIR}/sdl3" CACHE PATH "Prebuilt static SDL3 (install prefix)")
 if(FRONTEND)
@@ -94,14 +102,6 @@ if(FRONTEND)
     function(frontend target sys)
         frontend_window(${target} ${sys})
         target_sources(${target} PRIVATE ${CMAKE_SOURCE_DIR}/systems/${sys}/frontend.c)
-    endfunction()
-    # A system in retrocast, the window program for every system in
-    # SYSTEMS: its frontend.c (settings in <sys>.ini) with its libraries.
-    function(frontend_system sys)
-        add_library(${sys}_window OBJECT ${CMAKE_SOURCE_DIR}/systems/${sys}/frontend.c)
-        target_include_directories(${sys}_window PRIVATE ${CMAKE_SOURCE_DIR}/core/frontend)
-        target_link_libraries(${sys}_window PUBLIC ${ARGN} core SDL3::SDL3-static)
-        set_property(GLOBAL APPEND PROPERTY RETROCAST_SYSTEMS ${sys})
     endfunction()
     if(TESTS)  # the menu's Controls tab, driven as the window drives it
         add_executable(menu_test core/frontend/menu_test.c core/frontend/menu.c core/frontend/settings.c ${GEN_DIR}/menu_font.c)
@@ -271,11 +271,31 @@ if(TESTS)
     endif()
 endif()
 
-if(FRONTEND)
-    # retrocast: plays a game of any system above, picked from the file's
-    # bytes (core/detect.h) or --system
-    get_property(window_systems GLOBAL PROPERTY RETROCAST_SYSTEMS)
-    if(window_systems)
+# retrocast: plays a game of any system above, picked from the file's bytes
+# (core/detect.h) or --system; retrocast_headless: the same without a window
+# (core/frontend/headless_main.c), built with or without FRONTEND
+get_property(window_systems GLOBAL PROPERTY RETROCAST_SYSTEMS)
+if(window_systems)
+    set(list ${GEN_DIR}/system_list_retrocast_headless.c)
+    set(text "#include \"system.h\"
+")
+    set(items "")
+    foreach(sys IN LISTS window_systems)
+        string(APPEND text "extern const System ${sys}_system;
+")
+        string(APPEND items "&${sys}_system, ")
+    endforeach()
+    string(APPEND text "const System *const system_list[] = {${items}NULL};
+")
+    file(CONFIGURE OUTPUT ${list} CONTENT "${text}")
+    add_executable(retrocast_headless core/frontend/headless_main.c core/frontend/settings.c ${list})
+    target_include_directories(retrocast_headless PRIVATE core/frontend)
+    target_link_libraries(retrocast_headless PRIVATE core)
+    set_target_properties(retrocast_headless PROPERTIES SEVERAL_SYSTEMS ON)
+    foreach(sys IN LISTS window_systems)
+        target_link_libraries(retrocast_headless PRIVATE ${sys}_window)
+    endforeach()
+    if(FRONTEND)
         frontend_window(retrocast ${window_systems})
         set_target_properties(retrocast PROPERTIES SEVERAL_SYSTEMS ON)
         foreach(sys IN LISTS window_systems)

@@ -25,9 +25,7 @@ endif()
 add_executable(cps1_headless tests/cps1_headless.c)
 target_link_libraries(cps1_headless PRIVATE cps1core cps1_recomp_none)
 
-if(FRONTEND)
-    frontend_system(cps1 cps1core cps1_recomp_none)
-endif()
+frontend_system(cps1 cps1core cps1_recomp_none)
 
 # cps1recomp: the 68000 recompiler, on the shared core (cpu/m68k/m68k_recomp.c).
 add_executable(cps1recomp recomp/main.c)

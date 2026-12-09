@@ -5,7 +5,12 @@
 #include "m68k_misses.h"
 #endif
 
-#include <SDL3/SDL.h>
+#include <errno.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "file.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -51,16 +56,16 @@ static void close_game(void)
 #ifdef CPS2_HAS_RECOMP
     if (machine.executed) {
         char path[1024];
-        SDL_snprintf(path, sizeof path, "%s%s.misses", SDL_GetBasePath(), APP_NAME);
+        snprintf(path, sizeof path, "%s%s.misses", file_program_dir(), APP_NAME);
         if (m68k_misses_save(path, machine.executed, (uint32_t)(machine.program_size / 2)))
-            SDL_Log("%s: cannot write", path);
-        SDL_free(machine.executed);
+            fprintf(stderr, "%s: cannot write\n", path);
+        free(machine.executed);
         machine.executed = NULL;
     }
 #endif
     if (folder && *eeprom_path &&
-        !SDL_SaveFile(eeprom_path, machine.eeprom.data, sizeof(machine.eeprom.data)))
-        SDL_Log("%s: %s", eeprom_path, SDL_GetError());
+        !file_save(eeprom_path, machine.eeprom.data, sizeof(machine.eeprom.data)))
+        fprintf(stderr, "%s: %s\n", eeprom_path, strerror(errno));
     cps2_machine_destroy(&machine);
     rom_unload(&rom);
     free(folder);
@@ -76,7 +81,7 @@ static int open_game(const char *path, const Settings *settings, SysInfo *info,
 #ifdef CPS2_EMBEDDED
     char embedded_path[1024];
     if (!path) {
-        snprintf(embedded_path, sizeof(embedded_path), "%s%s.zip", SDL_GetBasePath(), cps2_embedded.id);
+        snprintf(embedded_path, sizeof(embedded_path), "%s%s.zip", file_program_dir(), cps2_embedded.id);
         path = embedded_path;
         embedded_game = 1;
     }
@@ -89,7 +94,7 @@ static int open_game(const char *path, const Settings *settings, SysInfo *info,
             base = p + 1;
     size_t length = strlen(base);
     char id[32];
-    if (length <= 4 || length - 4 >= sizeof(id) || SDL_strcasecmp(base + length - 4, ".zip"))
+    if (length <= 4 || length - 4 >= sizeof(id) || text_casecmp(base + length - 4, ".zip"))
         return snprintf(error, error_size, "Expected a named CPS-2 MAME set ZIP"), 1;
     memcpy(id, base, length - 4);
     id[length - 4] = 0;
@@ -124,20 +129,20 @@ static int open_game(const char *path, const Settings *settings, SysInfo *info,
     }
 #ifdef CPS2_HAS_RECOMP
     if (settings->record_misses) {
-        machine.executed = SDL_calloc(machine.program_size / 2, 1);
+        machine.executed = calloc(machine.program_size / 2, 1);
         machine.record_misses = machine.executed != NULL;
         if (!machine.executed)
-            SDL_Log("Could not allocate CPS-2 misses bitmap: %s", SDL_GetError());
+            fprintf(stderr, "Could not allocate CPS-2 misses bitmap: %s\n", strerror(errno));
     }
 #endif
 
     snprintf(eeprom_path, sizeof(eeprom_path), "%s/%s.eeprom", folder, id);
     snprintf(info->state_path, sizeof(info->state_path), "%s/%s.state", folder, id);
     size_t size = 0;
-    void *saved = SDL_LoadFile(eeprom_path, &size);
+    void *saved = file_read(eeprom_path, &size);
     if (saved && size == sizeof(machine.eeprom.data))
         memcpy(machine.eeprom.data, saved, size);
-    SDL_free(saved);
+    free(saved);
     rotation = !strcmp(game->rotation, "ROT270") ? 270 : !strcmp(game->rotation, "ROT90") ? 90 : 0;
     players = strstr(game->inputs, "4p") || strstr(game->inputs, "3p") ? 4 : 2;
     six_buttons = strstr(game->inputs, "6b") != NULL;
@@ -248,4 +253,4 @@ static const PadShape PAD[] = {{0, 0, 0, 100, 46, 3}, PAD_STICK(20, 23, 28, 12),
     PAD_ROUND(PAD_Y, 48, 32, 11), PAD_ROUND(PAD_L, 62, 30, 11), PAD_ROUND(PAD_R, 76, 30, 11),
     PAD_ROUND(PAD_SELECT, 92, 10, 6), PAD_ROUND(PAD_START, 92, 28, 6), {0}};
 const System cps2_system = {&cps2_detector, "cps2", SETTINGS, setting, open_game, reset, frame,
-                            halted, save, load, key, close_game, NULL, BUTTONS, PAD};
+                            halted, save, load, key, close_game, NULL, BUTTONS, PAD, NULL};

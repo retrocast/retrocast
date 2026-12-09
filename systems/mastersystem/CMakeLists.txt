@@ -81,9 +81,7 @@ if(TESTS)
     sms_recompile(smstest_random ${random})
 endif()
 
-if(FRONTEND)
-    frontend_system(mastersystem smscore sms_loader sms_recomp_none)
-    # the Game Gear: gamegear_system is in the same frontend.c
-    set_property(GLOBAL APPEND PROPERTY RETROCAST_SYSTEMS gamegear)
-    add_library(gamegear_window INTERFACE)
-endif()
+frontend_system(mastersystem smscore sms_loader sms_recomp_none)
+# the Game Gear: gamegear_system is in the same frontend.c
+set_property(GLOBAL APPEND PROPERTY RETROCAST_SYSTEMS gamegear)
+add_library(gamegear_window INTERFACE)

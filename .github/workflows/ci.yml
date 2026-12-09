@@ -48,6 +48,11 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+      # compiled objects kept between runs; the newest cache seeds the next run
+      - uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: data
+          max-size: 200M
       - name: Build the CPS-2 opcode checker
         run: |
           gcc -std=c11 -Wall -Wextra -Werror systems/cps2/runtime/decrypt_main.c systems/cps2/runtime/cps2crypt.c -o "$RUNNER_TEMP/cps2-decrypt"
@@ -70,14 +75,14 @@ jobs:
           grep -Fx 'mslug cslot1:maincpu 201-p1.p1: missing or damaged chip' "$RUNNER_TEMP/neogeo-error"
       - name: Build and check the Neo Geo machine
         run: |
-          cmake -S . -B "$RUNNER_TEMP/neogeo-build" -DFRONTEND=OFF -DSYSTEMS=neogeo -DTESTS=ON -DWERROR=ON
+          cmake -S . -B "$RUNNER_TEMP/neogeo-build" -DCMAKE_C_COMPILER_LAUNCHER=ccache -DFRONTEND=OFF -DSYSTEMS=neogeo -DTESTS=ON -DWERROR=ON
           cmake --build "$RUNNER_TEMP/neogeo-build" --target neogeo_headless neogeo_machine_test neogeo_cart_test ym2610_test --parallel 2
           "$RUNNER_TEMP/neogeo-build/neogeo_machine_test"
           "$RUNNER_TEMP/neogeo-build/neogeo_cart_test"
           "$RUNNER_TEMP/neogeo-build/ym2610_test"
       - name: Build and check the CPS-2 machine
         run: |
-          cmake -S . -B "$RUNNER_TEMP/cps2-build" -DFRONTEND=OFF -DSYSTEMS=cps2 -DTESTS=ON -DWERROR=ON
+          cmake -S . -B "$RUNNER_TEMP/cps2-build" -DCMAKE_C_COMPILER_LAUNCHER=ccache -DFRONTEND=OFF -DSYSTEMS=cps2 -DTESTS=ON -DWERROR=ON
           cmake --build "$RUNNER_TEMP/cps2-build" --target cps2_headless cps2recomp cps2_machine_test --parallel 2
           "$RUNNER_TEMP/cps2-build/cps2_machine_test" "$RUNNER_TEMP/cps2-test.state"
           python -c 'from pathlib import Path; import sys; code = bytes.fromhex("00fffffc00000100702a60fe"); Path(sys.argv[1]).write_bytes(code[:8].ljust(256, bytes(1)) + code[:8].ljust(256, bytes(1)) + code[8:])' "$RUNNER_TEMP/cps2.op"
@@ -85,15 +90,14 @@ jobs:
           gcc -std=c11 -Wall -Wextra -Werror -DM68K_PREFIX=cps2_ -DZ80_PREFIX=cps2_ \
             -Icore -Icore/audio -Icore/devices -Icpu/m68k -Icpu/z80 -Isystems/cps2/runtime \
             -c "$RUNNER_TEMP/cps2-native.c" -o "$RUNNER_TEMP/cps2-native.o"
-      # The window code (systems/*/frontend.c) is built with gcc only in the release,
-      # which has no WERROR: compile it here with SDL3's headers (the release's tag).
+      # The window code (systems/*/frontend.c, no SDL) at -O2 with strict C11: GCC
+      # checks snprintf truncation only with the optimizer on
       - name: Compile the window code with gcc, warnings as errors
         run: |
-          git clone --quiet --depth 1 --branch release-3.4.20 https://github.com/libsdl-org/SDL.git "$RUNNER_TEMP/sdl3"
           for f in systems/*/frontend.c; do
             d=$(dirname "$f")
             gcc -std=c11 -O2 -Wall -Wextra -Werror -c -o /dev/null -DAPP_NAME='"check"' \
-              -I"$RUNNER_TEMP/sdl3/include" -Icore -Icore/frontend -Icore/audio -Icore/devices \
+              -Icore -Icore/frontend -Icore/audio -Icore/devices \
               -Icpu/m68k -Icpu/z80 -Icpu/6502 -Icpu/sm83 -Icpu/huc6280 -I"$d/runtime" -I"$d" -Isystems/atari2600/runtime "$f"
           done
       # computed here once: Windows checkouts have CRLF line endings, so hashFiles differs there
@@ -196,6 +200,8 @@ jobs:
             esac || { failed="$failed $s"; echo "::error title=$s::$s tests failed"; }
             echo "::endgroup::"
           done
+          # retrocast_headless builds without the SDL3 frontend (skipped when SYSTEMS has no NES)
+          python -m unittest tests.test_headless -v || failed="$failed retrocast_headless"
           if [ -n "$failed" ]; then echo "Failed:$failed"; exit 1; fi
 
   # The window program (retrocast, SDL3 built from source) with the touched
@@ -207,17 +213,22 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
+      # compiled objects kept between runs; the newest cache seeds the next run
+      - uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: frontend
+          max-size: 500M
       - name: Configure and build
         shell: cmd
         run: |
           for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do set VSDIR=%%i
           call "%VSDIR%\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
-          cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=cl -DWERROR=ON -DTESTS=ON "-DSYSTEMS=${{ needs.changes.outputs.cmake }};cps2;neogeo" || exit /b 1
+          cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=cl -DCMAKE_C_COMPILER_LAUNCHER=ccache -DWERROR=ON -DTESTS=ON "-DSYSTEMS=${{ needs.changes.outputs.cmake }};cps2;neogeo" || exit /b 1
           cmake --build build
       - name: Test system detection
         env:
           RETROCAST_STRICT: "1"
-        run: python -m unittest tests.test_detect tests.test_zip -v
+        run: python -m unittest tests.test_detect tests.test_zip tests.test_headless -v
 
   ci-ok:
     if: always()

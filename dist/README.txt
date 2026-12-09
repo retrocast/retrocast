@@ -17,44 +17,47 @@ WHAT IS IN HERE
                   ones .a26, .a78 or .a52 and HuCards .pce;
                   Sega 8-bit games without one: .sms or .gg).
 
-  One headless program and one recompiler per system:
+  retrocast_headless
+                  retrocast without a window, for every system: the game
+                  from power-on for --frames N (no input, --replay a
+                  recording, --play [SEED] the system's scripted play, or
+                  --press F:BITS buttons held 6 frames from frame F), the
+                  last picture to --ppm, the sound to --wav,
+                  settings with --set KEY=VALUE, states with --load/--save.
+                  Prints the system, the frames run and the picture's colours.
 
-    System                     Headless            Recompiler
-    NES, Famicom Disk System   nes_headless        nesrecomp
-    Game Boy, Game Boy Color   gb_headless         gbrecomp
-    Genesis / Mega Drive       genesis_headless    genesisrecomp
-    Atari 2600                 atari2600_headless  atari2600recomp
-    Master System, Game Gear   sms_headless        smsrecomp
-    CPS-1                      cps1_headless       cps1recomp
-    CPS-2                      cps2_headless       cps2recomp
-    Neo Geo MVS and AES        neogeo_headless     neogeorecomp
-    PC Engine / TurboGrafx-16  pce_headless        pcerecomp
-    Atari 7800                 atari7800_headless  atari7800recomp
-    Atari 5200                 atari5200_headless  atari5200recomp
+                  CPS-1, CPS-2 and Neo Geo games are their MAME set ZIPs:
+                  keep the set's parents' ZIPs beside it, with qsound.zip
+                  (CPS-2) or neogeo.zip (Neo Geo, the BIOS).
 
-    *_headless      Plays a game without a window, for scripts and checks
-                    (frames to run, pictures, sound, recordings, ...).
-    *recomp         Turns a game into C source (the kit below runs it).
-    Run one without arguments for its options.
+  recompilers/
+                  One recompiler per system: turns a game into C source.
+                  The kit below builds and runs its own; these are for
+                  running by hand. Run one without arguments for its options.
 
-    CPS-2 and Neo Geo take a MAME set name and its folder, not a file:
-        cps2_headless ROM_FOLDER SET_ID [CYCLES]
-        neogeo_headless ROM_FOLDER SET_ID FRAMES [BIOS]
-    Keep the set's ZIP and its parents' ZIPs in ROM_FOLDER, with qsound.zip
-    (CPS-2) or neogeo.zip (Neo Geo, the BIOS). See kit/systems/cps2/README.md
-    and kit/systems/neogeo/README.md for captures and recompiling.
+    System                     Recompiler
+    NES, Famicom Disk System   nesrecomp
+    Game Boy, Game Boy Color   gbrecomp
+    Genesis / Mega Drive       genesisrecomp
+    Atari 2600                 atari2600recomp
+    Master System, Game Gear   smsrecomp
+    CPS-1                      cps1recomp
+    CPS-2                      cps2recomp
+    Neo Geo MVS and AES        neogeorecomp
+    PC Engine / TurboGrafx-16  pcerecomp
+    Atari 7800                 atari7800recomp
+    Atari 5200                 atari5200recomp
 
     The Neo Geo also runs as the AES home console: mode = aes in neogeo.ini
-    (beside retrocast), or NEOGEO_MODE=aes for neogeo_headless. It needs aes.zip
+    (beside retrocast), or --set mode=aes for retrocast_headless. It needs aes.zip
     (the AES BIOS) beside the set, and no neogeo.zip; games save to the memory
     card, aes.card in the same folder. A recompiled game built from a folder with
     aes.zip carries the AES BIOS too; with only aes.zip it is built for the AES.
 
     Busy scenes slow down as on the hardware. On the 68000 systems (Genesis,
     CPS-1, CPS-2, Neo Geo), cpu_speed = 150 in the system's ini (genesis.ini,
-    cps1.ini, cps2.ini, neogeo.ini; 100 to 400 percent; GENESIS_CPU_SPEED,
-    CPS1_CPU_SPEED, CPS2_CPU_SPEED or NEOGEO_CPU_SPEED for the headless
-    programs) runs the 68000 faster, recompiled games too; a game timed to the
+    cps1.ini, cps2.ini, neogeo.ini; 100 to 400 percent; --set cpu_speed=150
+    for retrocast_headless) runs the 68000 faster, recompiled games too; a game timed to the
     CPU may then run wrong.
 
   kit/            Everything needed to build a recompiled game into a
@@ -191,8 +194,8 @@ on the project page.
 GAME GEAR
 
 Sega's and Codemasters' cartridges. The LCD shows the central 160x144 of
-the 256x192 picture, in 12-bit colour (sound is mono). sms_headless and
-smsrecomp run Game Gear games too. Games with cartridge RAM keep it in
+the 256x192 picture, in 12-bit colour (sound is mono). smsrecomp
+recompiles Game Gear games too. Games with cartridge RAM keep it in
 game.gg.sav next to the game. More: systems/mastersystem/README.md on the
 project page.
 

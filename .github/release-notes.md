@@ -11,21 +11,22 @@ No games are included: bring your own legally dumped ROMs and disk images (disk 
 Windows (x64, arm64), Linux (x64, arm64; glibc 2.35+), macOS (Apple Silicon: `macos-arm64`; Intel: `macos-x64`). Each archive has:
 
 - `retrocast` runs the systems with SDL support. It identifies the system from the file, with `--system` available for manual selection.
-- one headless program (`*_headless`: the game without a window, for scripts and checks) and one recompiler (`*recomp`: the game to C) per system; each prints its options when run without arguments:
+- `retrocast_headless` is `retrocast` without a window (and without SDL), for every system: frames to run, a recording to replay or the system's scripted play (`--play`, `--press`), the last picture (`--ppm`), the sound (`--wav`), settings (`--set`) and states (`--load`, `--save`).
+- `recompilers/`: one recompiler per system (the game to C; the kit builds and runs its own, these are for running by hand); each prints its options when run without arguments:
 
-| System | Headless | Recompiler |
-|---|---|---|
-| NES, Famicom Disk System | `nes_headless` | `nesrecomp` |
-| Game Boy, Game Boy Color | `gb_headless` | `gbrecomp` |
-| Genesis / Mega Drive | `genesis_headless` | `genesisrecomp` |
-| Atari 2600 | `atari2600_headless` | `atari2600recomp` |
-| Master System, Game Gear | `sms_headless` | `smsrecomp` |
-| CPS-1 | `cps1_headless` | `cps1recomp` |
-| CPS-2 | `cps2_headless` | `cps2recomp` |
-| Neo Geo MVS and AES | `neogeo_headless` | `neogeorecomp` |
-| PC Engine / TurboGrafx-16 | `pce_headless` | `pcerecomp` |
-| Atari 7800 | `atari7800_headless` | `atari7800recomp` |
-| Atari 5200 | `atari5200_headless` | `atari5200recomp` |
+| System | Recompiler |
+|---|---|
+| NES, Famicom Disk System | `nesrecomp` |
+| Game Boy, Game Boy Color | `gbrecomp` |
+| Genesis / Mega Drive | `genesisrecomp` |
+| Atari 2600 | `atari2600recomp` |
+| Master System, Game Gear | `smsrecomp` |
+| CPS-1 | `cps1recomp` |
+| CPS-2 | `cps2recomp` |
+| Neo Geo MVS and AES | `neogeorecomp` |
+| PC Engine / TurboGrafx-16 | `pcerecomp` |
+| Atari 7800 | `atari7800recomp` |
+| Atari 5200 | `atari5200recomp` |
 
 - `kit/`: recompiles your own ROMs into native programs with only CMake and a C compiler installed (SDL3 comes prebuilt)
 

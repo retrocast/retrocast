@@ -19,9 +19,7 @@ target_link_libraries(gb_recomp_none PUBLIC sm83)
 add_executable(gb_headless tests/gb_headless.c)
 target_link_libraries(gb_headless PRIVATE gbcore gb_recomp_none)
 
-if(FRONTEND)
-    frontend_system(gb gbcore gb_recomp_none)  # in retrocast
-endif()
+frontend_system(gb gbcore gb_recomp_none)  # in retrocast
 
 # gb_recompile(NAME ROM) generates ${GEN_DIR}/NAME.c with gbrecomp and builds
 # NAME_headless (and NAME with the frontend). AUTO_HINTS: the game is first

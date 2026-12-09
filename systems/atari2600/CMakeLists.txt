@@ -24,9 +24,7 @@ target_link_libraries(atari2600recomp PRIVATE atari2600_loader atari2600_core at
 add_executable(atari2600_headless tests/headless.c)
 target_link_libraries(atari2600_headless PRIVATE atari2600_core atari2600_loader atari2600_none)
 
-if(FRONTEND)
-    frontend_system(atari2600 atari2600_core atari2600_loader atari2600_none)  # in retrocast
-endif()
+frontend_system(atari2600 atari2600_core atari2600_loader atari2600_none)  # in retrocast
 
 if(TESTS)
     add_executable(atari2600_cart_tests tests/cart_tests.c)
