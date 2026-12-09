@@ -7,7 +7,7 @@ In order of importance: the first item is the next one to do.
 | # | What | Why it matters |
 |---|---|---|
 | 1 | The special inputs of `vliner`, `irrmaze`, `kizuna4p` and the mahjong sets | those games can't be played |
-| 2 | `pbobbl2n` (two frames ahead of MAME after its attract demo) and `kof2k4se` | their last frames don't match MAME's |
+| 2 | `pbobbl2n` (two frames ahead of MAME after its attract demo), `kof2k4se`, `rotdh` (its logo out of step by frame 600), `janshin` (another attract scene by frame 1800) | their frames don't match MAME's ([MAME sweep](tests.md)) |
 | 3 | The AES sets that don't match MAME's `aes` ([AES compatibility](compatibility-aes.md)) | 16 of 270 comparable sets |
 | 4 | Recompile `kof98`, `sbp`, `kof10th`, `kf2k3bl`, `kf2k3upl` | their cartridges change what the 68000 fetches from the fixed ROM |
 | 5 | Make recompiled code faster than the interpreter | generated code makes the same bus accesses |
