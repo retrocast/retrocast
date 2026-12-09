@@ -6,7 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-static const char MAGIC[8] = {'A', '5', '2', 'S', 'T', 'A', 'T', '6'}; /* 3: the per-cycle DMA map; 4: the key scan; 5: lines drawn as the beam goes; 6: the pot scan */
+static const char MAGIC[8] = {'A', '5', '2', 'S', 'T', 'A', 'T', '7'}; /* 7: POKEY's init shift-out; 3: the per-cycle DMA map; 4: the key scan; 5: lines drawn as the beam goes; 6: the pot scan */
 
 static uint32_t game(const A52Machine *m) {
     return cpu6502_rom_hash(m->cart.rom, m->cart.size) ^ cpu6502_rom_hash(m->bios, 2048);

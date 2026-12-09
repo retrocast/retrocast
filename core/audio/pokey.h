@@ -9,6 +9,7 @@ typedef struct {
     uint8_t audctl, skctl, irq_enable, irq_pending;
     unsigned clock28, clock114;
     unsigned poly4, poly5, poly9, poly17;
+    unsigned init_cycles; /* cycles since SKCTL entered init mode, up to 16 */
     /* Inverted, so that nothing connected (zero) reads as 255: POT0-7, KBCODE
      * and SKSTAT. allpot: the POTs are connected and their scan always done. */
     uint8_t pot[8], key, skstat, allpot;

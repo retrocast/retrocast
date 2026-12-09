@@ -29,7 +29,7 @@ static void clock_output(Pokey *chip, unsigned channel) {
     if (!(control & BYPASS_POLY5) && !(chip->poly5 & 1)) return;
     if (control & PURE_TONE) chip->output[channel] ^= 1;
     else if (control & NOISE_4) chip->output[channel] = chip->poly4 & 1;
-    else chip->output[channel] = (chip->audctl & POLY9 ? chip->poly9 : chip->poly17) & 1;
+    else chip->output[channel] = (chip->audctl & POLY9 ? chip->poly9 : chip->poly17 >> 8) & 1;
 }
 
 static void clock_pair(Pokey *chip, unsigned low, int joined) {
@@ -48,14 +48,23 @@ static void clock_pair(Pokey *chip, unsigned low, int joined) {
     }
 }
 
+/* In init mode the 9- and 17-bit registers shift on for a few cycles while
+ * ones fill RANDOM from the top (Altirra's pokey.cpp: the shift-out). */
+static void init_shift(Pokey *chip) {
+    if (chip->init_cycles >= 16) return;
+    ++chip->init_cycles;
+    unsigned p9 = chip->poly9, p17 = chip->poly17;
+    chip->poly9 = (p9 >> 1) | ((~((p9 << 8) ^ (p9 << 3)) & 0x100));
+    chip->poly17 = (p17 >> 1) | ((~((p17 << 16) ^ (p17 << 11)) & 0x10000));
+}
+
 static void clock_counters(Pokey *chip, unsigned ctl) {
     unsigned p4 = chip->poly4, p5 = chip->poly5;
     unsigned p9 = chip->poly9, p17 = chip->poly17;
     chip->poly4 = ((p4 << 1) | (~((p4 >> 2) ^ (p4 >> 3)) & 1)) & 15;
     chip->poly5 = ((p5 << 1) | (~((p5 >> 2) ^ (p5 >> 4)) & 1)) & 31;
-    chip->poly9 = (p9 >> 1) | (((p9 ^ (p9 >> 5)) & 1) << 8);
-    chip->poly17 = ((p17 >> 1) & 0xff7f) | (((p17 >> 8 ^ p17 >> 13) & 1) << 7) |
-                   ((p17 & 1) << 16);
+    chip->poly9 = (p9 >> 1) | ((~((p9 << 8) ^ (p9 << 3)) & 0x100));
+    chip->poly17 = (p17 >> 1) | ((~((p17 << 16) ^ (p17 << 11)) & 0x10000));
 
     if (++chip->clock28 == 28) chip->clock28 = 0;
     if (++chip->clock114 == 114) chip->clock114 = 0;
@@ -71,6 +80,7 @@ static void clock_counters(Pokey *chip, unsigned ctl) {
 void pokey_tick(Pokey *chip) {
     unsigned ctl = chip->audctl;
     if (chip->skctl & 3) clock_counters(chip, ctl);
+    else init_shift(chip);
     /* Reset stops the clocks while in-flight borrows continue to propagate. */
     clock_pair(chip, 2, ctl & JOIN_34);
     clock_pair(chip, 0, ctl & JOIN_12);
@@ -84,13 +94,16 @@ unsigned pokey_quiet(const Pokey *chip) {
 }
 
 void pokey_skip(Pokey *chip, unsigned cycles) {
-    if (!(chip->skctl & 3)) return;
+    if (!(chip->skctl & 3)) {
+        for (unsigned i = 0; i < cycles && chip->init_cycles < 16; ++i) init_shift(chip);
+        return;
+    }
     unsigned p4 = chip->poly4, p5 = chip->poly5, p9 = chip->poly9, p17 = chip->poly17;
     for (unsigned i = 0; i < cycles; ++i) {
         p4 = ((p4 << 1) | (~((p4 >> 2) ^ (p4 >> 3)) & 1)) & 15;
         p5 = ((p5 << 1) | (~((p5 >> 2) ^ (p5 >> 4)) & 1)) & 31;
-        p9 = (p9 >> 1) | (((p9 ^ (p9 >> 5)) & 1) << 8);
-        p17 = ((p17 >> 1) & 0xff7f) | (((p17 >> 8 ^ p17 >> 13) & 1) << 7) | ((p17 & 1) << 16);
+        p9 = (p9 >> 1) | ((~((p9 << 8) ^ (p9 << 3)) & 0x100));
+        p17 = (p17 >> 1) | ((~((p17 << 16) ^ (p17 << 11)) & 0x10000));
     }
     chip->poly4 = p4, chip->poly5 = p5, chip->poly9 = p9, chip->poly17 = p17;
     chip->clock28 = (chip->clock28 + cycles) % 28;
@@ -104,9 +117,16 @@ uint8_t pokey_read(const Pokey *chip, unsigned reg) {
     case 8: return (uint8_t)~chip->allpot;
     case 9: return (uint8_t)~chip->key;
     case 15: return (uint8_t)~chip->skstat;
-    case 10:
-        if (!(chip->skctl & 3)) return 255;
-        return (uint8_t)(chip->audctl & POLY9 ? chip->poly9 : chip->poly17 >> 8);
+    case 10: {
+        /* RANDOM: the flip-flops' inverted outputs. In init mode ones come in
+         * from the top for 10 cycles, then it reads $FF. */
+        uint8_t force = 0;
+        if (!(chip->skctl & 3)) {
+            if (chip->init_cycles > 10) return 255;
+            force = (uint8_t)(0xffe00u >> chip->init_cycles);
+        }
+        return (uint8_t)(~(chip->audctl & POLY9 ? chip->poly9 : chip->poly17 >> 8) | force);
+    }
     case 14: return (uint8_t)~chip->irq_pending;
     default: return 255;
     }
@@ -135,10 +155,12 @@ void pokey_write(Pokey *chip, unsigned reg, uint8_t value) {
     case 15:
         if (!(chip->skctl & 3) || !(value & 3)) {
             chip->poly4 = chip->poly5 = 1;
-            chip->poly9 = 0xff;
-            chip->poly17 = 0x1ff7f;
             chip->clock28 = chip->clock114 = 0;
         }
+        /* The 9- and 17-bit registers start from zero when init mode ends,
+         * and shift on for a while when it starts. */
+        if (!(chip->skctl & 3) && (value & 3)) chip->poly9 = chip->poly17 = 0;
+        if ((chip->skctl & 3) && !(value & 3)) chip->init_cycles = 0;
         if (!(value & 3)) chip->irq_enable = chip->irq_pending = 0;
         chip->skctl = value;
         break;

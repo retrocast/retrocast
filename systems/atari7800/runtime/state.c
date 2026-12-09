@@ -6,7 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-static const char MAGIC[8] = {'A', '7', '8', 'S', 'T', 'A', 'T', '2'};
+static const char MAGIC[8] = {'A', '7', '8', 'S', 'T', 'A', 'T', '3'}; /* 3: POKEY's init shift-out */
 
 static uint32_t game(const A78Machine *m) {
     return cpu6502_rom_hash(m->cart.rom, m->cart.size) ^ (m->bios_size ? cpu6502_rom_hash(m->bios, m->bios_size) : 0);
