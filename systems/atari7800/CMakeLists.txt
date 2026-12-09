@@ -18,9 +18,7 @@ target_link_libraries(atari7800_headless PRIVATE atari7800_compat)
 add_executable(atari7800recomp recomp/main.c)
 target_link_libraries(atari7800recomp PRIVATE atari7800_core cpu6502_recomp)
 
-if(FRONTEND)
-    frontend_system(atari7800 atari7800_core)  # in retrocast
-endif()
+frontend_system(atari7800 atari7800_core)  # in retrocast
 
 # atari7800_recompile(NAME ROM): generates ${GEN_DIR}/NAME.c with atari7800recomp and
 # builds NAME_headless and, with FRONTEND, NAME. AUTO_HINTS traces the ROM in the

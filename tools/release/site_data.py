@@ -2,7 +2,7 @@
 
 python tools/release/site_data.py SYSTEM FOLDER... [--frames N] [--images DIR] [--upload] [--match SWEEP.csv --reference NAME]
 
-Runs every game of FOLDER in SYSTEM's headless program, sorts it into boots /
+Runs every game of FOLDER in retrocast_headless, sorts it into boots /
 partial / not yet, writes DIR/data/SYSTEM.json and a 256-wide
 WebP title screen per game into DIR/SYSTEM/ (never committed). --upload puts
 DIR's systems into site-images.zip on the release "site-images" (the other
@@ -16,19 +16,19 @@ BUILD = os.environ.get("RETROCAST_BUILD", os.path.join(ROOT, "build"))
 EXE = ".exe" if os.name == "nt" else ""
 SYSTEMS_JSON = os.path.join(ROOT, "site", "systems.json")  # the display names
 SEVENZIP = shutil.which("7z") or r"C:\Program Files\7-Zip\7z.exe"
-# program, the game files it takes, frames to the title screen, whether it is played (play_args)
+# the game files it takes, frames to the title screen, whether it is played (input_variants)
 SYSTEMS = {
-    "nes": ("nes_headless", (".nes",), 300, True),
-    "gb": ("gb_headless", (".gb", ".gbc"), 900, True),
-    "genesis": ("genesis_headless", (".md", ".gen", ".bin", ".smd"), 1200, True),
-    "mastersystem": ("sms_headless", (".sms", ".gg"), 600, True),
-    "atari2600": ("atari2600_headless", (".a26", ".bin"), 300, True),
-    "cps1": ("cps1_headless", (".zip",), 1200, True),
-    "cps2": ("cps2_headless", (".zip",), 1950, False),
-    "neogeo": ("neogeo_headless", (".zip",), 1184, False),
-    "pce": ("pce_headless", (".pce",), 1200, False),
-    "atari7800": ("atari7800_headless", (".a78", ".bin"), 900, True),
-    "atari5200": ("atari5200_headless", (".a52", ".bin", ".car"), 900, True),
+    "nes": ((".nes",), 300, True),
+    "gb": ((".gb", ".gbc"), 900, True),
+    "genesis": ((".md", ".gen", ".bin", ".smd"), 1200, True),
+    "mastersystem": ((".sms", ".gg"), 600, True),
+    "atari2600": ((".a26", ".bin"), 300, True),
+    "cps1": ((".zip",), 1200, True),
+    "cps2": ((".zip",), 1950, False),
+    "neogeo": ((".zip",), 1184, False),
+    "pce": ((".pce",), 1200, False),
+    "atari7800": ((".a78", ".bin"), 900, True),
+    "atari5200": ((".a52", ".bin", ".car"), 900, True),
 }
 # SameBoy's automation (sameboy.github.io/automation): 40 seconds left alone, then
 # 120 seconds of Start and A taps; the first that shows a picture counts.
@@ -286,20 +286,20 @@ def find_a52_bios(folders, tmp):
 
 
 def command(system, rom, frames, ppm):
-    exe = os.path.join(BUILD, SYSTEMS[system][0] + EXE)
-    if system == "pce":
-        return [exe, rom, str(frames), ppm]
-    if system == "atari5200":
-        return [exe, A52_BIOS["path"], rom, str(frames), "--ppm", ppm]
-    return [exe, rom, "--frames", str(frames), "--ppm", ppm]
+    return [os.path.join(BUILD, "retrocast_headless" + EXE), rom, "--frames", str(frames), "--ppm", ppm]
 
 
 def unpack(system, path, work):
-    """The ROM to run: the file, or the one picked from its archive (None if none)."""
+    """The ROM to run: the file, or the one picked from its archive (None if none). An Atari 5200 game
+    goes into work with the BIOS beside it, where retrocast_headless looks (the ROM folder is not written)."""
+    if system == "atari5200":
+        shutil.copy(A52_BIOS["path"], os.path.join(work, "bios.bin"))
+        if not path.lower().endswith((".7z", ".zip")):
+            return shutil.copy(path, work)
     if system == "cps1" or not path.lower().endswith((".7z", ".zip")):
         return path
     subprocess.run([SEVENZIP, "e", "-y", "-o" + work, path], capture_output=True)
-    return pick_rom(work, SYSTEMS[system][1])
+    return pick_rom(work, SYSTEMS[system][0])
 
 
 def title_and_play(system, path, tmp, out_path):
@@ -317,7 +317,7 @@ def title_and_play(system, path, tmp, out_path):
 
 
 def run_one(system, path, frames, tmp):
-    prog, _, _, play = SYSTEMS[system]
+    play = SYSTEMS[system][2]
     work = tempfile.mkdtemp(dir=tmp)
     rom = unpack(system, path, work)
     if not rom:
@@ -345,7 +345,7 @@ def run_one(system, path, frames, tmp):
 
 def collect(system, folder):
     """{id: path} of the games in folder."""
-    exts = SYSTEMS[system][1]
+    exts = SYSTEMS[system][0]
     out = {}
     if system == "cps1":  # MAME sets: the folder itself
         return {f[:-4]: os.path.join(folder, f) for f in sorted(os.listdir(folder)) if f.lower().endswith(".zip")}
@@ -391,13 +391,9 @@ def cps2_site(folders, frames, images):
             gid = compatible[0]
             with tempfile.TemporaryDirectory() as work:
                 ppm = os.path.join(work, "frame.ppm")
-                env = {k: v for k, v in os.environ.items()
-                       if k not in {"CPS2_PLAY", "CPS2_PCM", "CPS2_BOOT_PROBE",
-                                    "CPS2_OPCODE_IMAGE", "CPS2_EXECUTED_PCS"}}
-                env["CPS2_FRAME"] = ppm
                 for n in (frames, frames + 120, frames + 240):
-                    result = subprocess.run([runner, booted[gid], gid, str(n * 262 * 1024)],
-                                            env=env, capture_output=True, timeout=120)
+                    result = subprocess.run(command("cps2", os.path.join(booted[gid], gid + ".zip"), n, ppm),
+                                            capture_output=True, timeout=120)
                     if result.returncode == 0 and os.path.isfile(ppm):
                         with open(ppm, "rb") as file:
                             usable = colours(file.read()) > 2
@@ -450,9 +446,8 @@ def neogeo_site(folders, frames, images, aes=False):
             gid = compatible[0]
             with tempfile.TemporaryDirectory() as work:
                 ppm = os.path.join(work, "frame.ppm")
-                env = {k: v for k, v in os.environ.items() if not k.startswith("NEOGEO_")}
-                env["NEOGEO_FRAME"] = ppm
-                result = subprocess.run([runner, where[gid], gid, str(frames)], env=env, capture_output=True, timeout=300)
+                result = subprocess.run(command("neogeo", os.path.join(where[gid], gid + ".zip"), frames, ppm)
+                                        + (["--set", "mode=aes"] if aes else []), capture_output=True, timeout=300)
                 if result.returncode == 0 and os.path.isfile(ppm):
                     with open(ppm, "rb") as file:
                         if colours(file.read()) > 2:
@@ -494,12 +489,12 @@ def write_compat(system, entries, match=None, reference="", aes=False):
     cell = lambda t: t.replace("|", "\\|")
     plan = PLANS.get(system)
     how = (f"{plan[0][0]} frames left alone, then {plan[1][0]} {PLAN_HOW[system]}" if plan
-           else f"up to {SYSTEMS[system][2]} frames and longer while the screen stays blank")
+           else f"up to {SYSTEMS[system][1]} frames and longer while the screen stays blank")
     name = next((x["name"] for x in json.loads(Path(SYSTEMS_JSON).read_text(encoding="utf-8"))
                  if x["id"] == system), system)
     lines = [f"# {'Neo Geo AES' if aes else name} compatibility", "",
              f"Made {datetime.date.today().isoformat()} by `tools/release/site_data.py`: each game runs {how}"
-             + (" on the AES console (`NEOGEO_MODE=aes`, no memory card)." if aes else "."),
+             + (" on the AES console (no memory card)." if aes else "."),
              "**Automatic**: boots (a picture, the CPU running), partial (runs, blank screen), not yet (fails to load or halts).",
              ("**Match**: the share of the last frame that agrees with " + reference + "." if match else "**Match**: no reference sweep yet."),
              "**Status** and **Notes**: from players' reports (the game report issue form); empty until someone reports.", "",
@@ -514,7 +509,7 @@ def write_compat(system, entries, match=None, reference="", aes=False):
 
 
 def make(system, folders, frames=None, images=None, match=None, reference="", aes=None):
-    frames = frames or SYSTEMS[system][2]
+    frames = frames or SYSTEMS[system][1]
     if system in ("cps2", "neogeo"):  # MAME sets: by set name, grouped by parent
         site = cps2_site if system == "cps2" else neogeo_site
         entries = site(folders, frames, images)

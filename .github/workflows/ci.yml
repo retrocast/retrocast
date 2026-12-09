@@ -196,6 +196,8 @@ jobs:
             esac || { failed="$failed $s"; echo "::error title=$s::$s tests failed"; }
             echo "::endgroup::"
           done
+          # retrocast_headless builds without the SDL3 frontend (skipped when SYSTEMS has no NES)
+          python -m unittest tests.test_headless -v || failed="$failed retrocast_headless"
           if [ -n "$failed" ]; then echo "Failed:$failed"; exit 1; fi
 
   # The window program (retrocast, SDL3 built from source) with the touched

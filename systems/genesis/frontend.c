@@ -4,7 +4,12 @@
  * resamples it). A recompiled game (genesis_recompile) plays its embedded
  * ROM when started without one, and notes the ROM code it had to interpret
  * in NAME.misses for the next build. */
-#include <SDL3/SDL.h>
+#include <errno.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "file.h"
 #include <string.h>
 
 #include "m68k_misses.h"
@@ -41,43 +46,43 @@ static char sav_path[1024], misses_path[1024];
 static void save_sav(void) {
     uint32_t size;
     uint8_t *battery = md_battery(&md, &size);
-    if (battery && !SDL_SaveFile(sav_path, battery, size)) SDL_Log("%s: %s", sav_path, SDL_GetError());
+    if (battery && !file_save(sav_path, battery, size)) fprintf(stderr, "%s: %s\n", sav_path, strerror(errno));
 }
 
 static int sys_open(const char *path, const Settings *settings, SysInfo *info, char *err, size_t errlen) {
     const int embedded = !path && md_recomp_program && md_recomp_program->rom;
-    if (!path && !embedded) return SDL_snprintf(err, errlen, "usage: %s ROM [--frames N] [--record FILE] [--replay FILE]", APP_NAME), 2;
+    if (!path && !embedded) return snprintf(err, errlen, "usage: %s ROM [--frames N] [--record FILE] [--replay FILE]", APP_NAME), 2;
     char msg[128], base[1024];
     int bad;
     if (embedded) {  /* saves and states: the ROM's file name next to the program */
         bad = md_load(&md, md_recomp_program->rom, md_recomp_program->rom_size, msg, sizeof msg);
-        SDL_snprintf(base, sizeof base, "%s%s", SDL_GetBasePath(), md_recomp_program->rom_name);
+        snprintf(base, sizeof base, "%s%s", file_program_dir(), md_recomp_program->rom_name);
         path = md_recomp_program->rom_name;
     } else {
         size_t size;
-        uint8_t *rom = SDL_LoadFile(path, &size);
-        if (!rom) return SDL_snprintf(err, errlen, "%s: %s", path, SDL_GetError()), 1;
+        uint8_t *rom = file_read(path, &size);
+        if (!rom) return snprintf(err, errlen, "%s: %s", path, strerror(errno)), 1;
         bad = md_load(&md, rom, size, msg, sizeof msg);
-        SDL_free(rom);
-        SDL_strlcpy(base, path, sizeof base);
+        free(rom);
+        snprintf(base, sizeof base, "%s", path);
     }
-    if (bad) return SDL_snprintf(err, errlen, "%s: %s", path, msg), 1;
+    if (bad) return snprintf(err, errlen, "%s: %s", path, msg), 1;
     md.pad6[0] = md.pad6[1] = (uint8_t)six;
-    SDL_snprintf(sav_path, sizeof sav_path, "%s.sav", base);
-    SDL_snprintf(info->state_path, sizeof info->state_path, "%s.state", base);
-    SDL_snprintf(misses_path, sizeof misses_path, "%s%s.misses", SDL_GetBasePath(), APP_NAME);
-    if (md.recomp_on && settings->record_misses) md.misses = SDL_calloc(md_code_end(&md) / 2 + 1, 1);
+    snprintf(sav_path, sizeof sav_path, "%s.sav", base);
+    snprintf(info->state_path, sizeof info->state_path, "%s.state", base);
+    snprintf(misses_path, sizeof misses_path, "%s%s.misses", file_program_dir(), APP_NAME);
+    if (md.recomp_on && settings->record_misses) md.misses = calloc(md_code_end(&md) / 2 + 1, 1);
     size_t n;
     uint32_t size;
     uint8_t *battery = md_battery(&md, &size);
-    uint8_t *sav = battery ? SDL_LoadFile(sav_path, &n) : NULL;
+    uint8_t *sav = battery ? file_read(sav_path, &n) : NULL;
     if (sav && n == size) memcpy(battery, sav, n);
-    SDL_free(sav);
+    free(sav);
     const char *name = path;
     for (const char *p = path; *p; p++)
         if (*p == '/' || *p == '\\') name = p + 1;
-    SDL_strlcpy(info->name, name, sizeof info->name);
-    SDL_strlcpy(info->tag, md.pal ? "Mega Drive, PAL" : "Genesis", sizeof info->tag);
+    snprintf(info->name, sizeof info->name, "%s", name);
+    snprintf(info->tag, sizeof info->tag, "%s", md.pal ? "Mega Drive, PAL" : "Genesis");
     info->width = info->cols = 320;
     info->height = 240;
     info->lines = md.pal ? 240 : 224;  /* PAL shows V30's 240 lines; V28 games get a border */
@@ -107,8 +112,8 @@ static int sys_frame(const InputFrame *in, uint32_t *rgb, float *samples, int ma
 }
 
 static const char *sys_halted(char *buf, size_t len) {
-    if (md.tmss_locked) SDL_snprintf(buf, len, "The game used the VDP before unlocking it (TMSS)\nF5 reset");
-    else if (md.cpu.halted) SDL_snprintf(buf, len, "68000 halted (double fault) at $%06X\nF5 reset, F4 load state", md.cpu.pc & 0xFFFFFF);
+    if (md.tmss_locked) snprintf(buf, len, "The game used the VDP before unlocking it (TMSS)\nF5 reset");
+    else if (md.cpu.halted) snprintf(buf, len, "68000 halted (double fault) at $%06X\nF5 reset, F4 load state", md.cpu.pc & 0xFFFFFF);
     else return NULL;
     return buf;
 }
@@ -120,8 +125,8 @@ static const char *sys_key(int key, char *buf, size_t len) { (void)key, (void)bu
 
 static void sys_close(void) {
     save_sav();
-    if (md.misses && m68k_misses_save(misses_path, md.misses, md_code_end(&md) / 2)) SDL_Log("%s: cannot write", misses_path);
-    SDL_free(md.misses);
+    if (md.misses && m68k_misses_save(misses_path, md.misses, md_code_end(&md) / 2)) fprintf(stderr, "%s: cannot write\n", misses_path);
+    free(md.misses);
     md.misses = NULL;
     md_free(&md);
 }
@@ -133,4 +138,4 @@ static const PadShape PAD[] = {{0, 0, 0, 100, 50, 22}, PAD_CROSS(23, 26, 10), PA
     PAD_ROUND(PAD_Y, 62, 34, 11), PAD_ROUND(PAD_B, 75, 31, 11), PAD_ROUND(PAD_A, 88, 28, 11),
     PAD_ROUND(PAD_L, 62, 20, 8), PAD_ROUND(PAD_X, 75, 17, 8), PAD_ROUND(PAD_R, 88, 14, 8), {0}};
 const System genesis_system = {&md_detector, APP_NAME, SETTINGS, sys_setting, sys_open, sys_reset, sys_frame,
-    sys_halted, sys_state_save, sys_state_load, sys_key, sys_close, NULL, BUTTONS, PAD};
+    sys_halted, sys_state_save, sys_state_load, sys_key, sys_close, NULL, BUTTONS, PAD, NULL};

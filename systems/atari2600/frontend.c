@@ -1,4 +1,9 @@
-#include <SDL3/SDL.h>
+#include <errno.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "file.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -79,7 +84,7 @@ static int sys_open(const char *path, const Settings *settings, SysInfo *info, c
     for (const char *p = path; *p; p++) if (*p == '/' || *p == '\\') name = p + 1;
     snprintf(info->name, sizeof info->name, "%s", name);
     snprintf(info->tag, sizeof info->tag, "%s", selected_pal ? "PAL" : "NTSC");
-    if (embedded) snprintf(info->state_path, sizeof info->state_path, "%s%s.state", SDL_GetBasePath(), name);
+    if (embedded) snprintf(info->state_path, sizeof info->state_path, "%s%s.state", file_program_dir(), name);
     else snprintf(info->state_path, sizeof info->state_path, "%s.state", path);
     info->width = info->cols = A26_WIDTH;
     info->height = info->lines = selected_pal ? 274 : 228; // Stella 7.0's window (FrameManager.hxx)
@@ -96,6 +101,17 @@ static void sys_reset(void) {
     unsigned paddle_ports = machine.paddle_ports;
     (void)a26_init(&machine, rom, rom_size, mapper, selected_pal);
     machine.paddle_ports = paddle_ports;
+}
+
+
+/* --play (retrocast_headless): scripted input, as the system's own headless program plays */
+static void sys_play(InputFrame *in, long frame, unsigned seed) {
+    (void)seed;
+    static const uint16_t directions[] = {PAD_RIGHT, PAD_UP, PAD_LEFT, PAD_DOWN};
+    *in = (InputFrame){0};
+    if (frame >= 30 && frame < 35) in->pad[0] |= PAD_START;
+    if (frame >= 60 && frame % 20 < 10) in->pad[0] |= PAD_A;
+    if (frame >= 75) in->pad[0] |= directions[(frame / 25) % 4];
 }
 
 static int sys_frame(const InputFrame *input, uint32_t *rgb, float *samples, int max) {
@@ -127,4 +143,4 @@ static const PadButton BUTTONS[] = {PAD_DIRECTIONS, {PAD_A, "Fire"}, {PAD_SELECT
 static const PadShape PAD[] = {{0, 0, 0, 100, 60, 6}, PAD_STICK(34, 32, 40, 16), PAD_ROUND(PAD_A, 80, 16, 14),
     PAD_PILL(PAD_SELECT, 72, 46, 10, 4), PAD_PILL(PAD_START, 88, 46, 10, 4), {0}};
 const System atari2600_system = {&a26_detector, APP_NAME, SETTINGS, sys_setting, sys_open, sys_reset, sys_frame,
-    sys_halted, sys_state_save, sys_state_load, sys_key, sys_close, NULL, BUTTONS, PAD};
+    sys_halted, sys_state_save, sys_state_load, sys_key, sys_close, NULL, BUTTONS, PAD, sys_play};

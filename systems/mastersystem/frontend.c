@@ -4,7 +4,12 @@
  * button, the Game Gear's Start). A game runs in Game Gear mode when
  * sms_gg_mode says so, or always as gamegear_system (--system gg); the
  * window then shows the Game Gear's 160x144 LCD. */
-#include <SDL3/SDL.h>
+#include <errno.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "file.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -40,8 +45,8 @@ static int sys_setting(const char *key, const char *value) {
 }
 
 static void save_sav(void) {
-    if (machine.cart.ram_used && !SDL_SaveFile(sav_path, machine.cart.ram, sizeof machine.cart.ram))
-        SDL_Log("%s: %s", sav_path, SDL_GetError());
+    if (machine.cart.ram_used && !file_save(sav_path, machine.cart.ram, sizeof machine.cart.ram))
+        fprintf(stderr, "%s: %s\n", sav_path, strerror(errno));
 }
 
 static int open_game(const char *path, const Settings *settings, SysInfo *info, char *err, size_t errlen, int gg) {
@@ -54,7 +59,7 @@ static int open_game(const char *path, const Settings *settings, SysInfo *info, 
         const char *name = sms_recomp_program->rom_name;
         for (const char *p = name; *p; p++)
             if (*p == '/' || *p == '\\') name = p + 1;
-        snprintf(sav_path, sizeof sav_path, "%s%s.sav", SDL_GetBasePath(), name);
+        snprintf(sav_path, sizeof sav_path, "%s%s.sav", file_program_dir(), name);
         path = sms_recomp_program->rom_name;
     } else {
         if (sms_load_rom(path, &rom, &rom_size, err, errlen)) return 1;
@@ -64,12 +69,12 @@ static int open_game(const char *path, const Settings *settings, SysInfo *info, 
     sms_init(&machine, rom, rom_size, pal, gg || sms_gg_mode(rom, rom_size, path));
     pal = machine.pal;  /* the Game Gear is 60 Hz only */
     /* a recompiled game notes the ROM code it interpreted in <program>.misses (read by the next build) */
-    snprintf(misses_path, sizeof misses_path, "%s%s.misses", SDL_GetBasePath(), APP_NAME);
+    snprintf(misses_path, sizeof misses_path, "%s%s.misses", file_program_dir(), APP_NAME);
     if (machine.recomp_on && settings->record_misses) machine.misses = calloc(sms_miss_slots(&machine), 1);
     size_t n = 0;
-    uint8_t *sav = SDL_LoadFile(sav_path, &n);
+    uint8_t *sav = file_read(sav_path, &n);
     if (sav && n == sizeof machine.cart.ram) memcpy(machine.cart.ram, sav, n), machine.cart.ram_used = 1;
-    SDL_free(sav);
+    free(sav);
     const char *name = path;
     for (const char *p = path; *p; p++)
         if (*p == '/' || *p == '\\') name = p + 1;
@@ -94,6 +99,19 @@ static int gg_open(const char *path, const Settings *settings, SysInfo *info, ch
 }
 
 static void sys_reset(void) { sms_reset(&machine); }
+
+
+/* --play (retrocast_headless): scripted input, as the system's own headless program plays */
+static void sys_play(InputFrame *in, long frame, unsigned seed) {
+    (void)seed;
+    long k = frame % 60;
+    uint16_t pad = frame >= 60 && k < 4 ? PAD_B : 0;
+    /* a Game Gear title screen waits for Start (on a Master System it is Pause) */
+    if (machine.vdp.gg && frame >= 60 && frame <= 600 && k >= 30 && k < 34) pad |= PAD_START;
+    if (frame > 600 && k >= 20) pad |= PAD_RIGHT;
+    if (frame > 600 && k >= 40 && k < 44) pad |= PAD_A;
+    in->pad[0] = pad;
+}
 
 static int sys_frame(const InputFrame *in, uint32_t *rgb, float *samples, int max) {
     sms_frame(&machine, in->pad[0], in->pad[1]);
@@ -125,7 +143,7 @@ static void sys_close(void) {
     if (machine.misses && sms_misses_merge(&machine, misses_path)) {
         FILE *f = fopen(misses_path, "w");
         if (f) sms_misses_write(&machine, f), fclose(f);
-        else SDL_Log("%s: cannot write", misses_path);
+        else fprintf(stderr, "%s: cannot write\n", misses_path);
     }
     free(machine.misses);
     machine.misses = NULL;
@@ -139,9 +157,9 @@ static const PadButton GG_BUTTONS[] = {PAD_DIRECTIONS, {PAD_B, "1"}, {PAD_A, "2"
 static const PadShape SMS_PAD[] = {{0, 0, 0, 100, 40, 3}, PAD_CROSS(20, 20, 9), PAD_PILL(PAD_START, 46, 30, 10, 4),
     PAD_ROUND(PAD_B, 72, 22, 12), PAD_ROUND(PAD_A, 87, 22, 12), {0}};
 const System mastersystem_system = {&sms_detector, APP_NAME, SETTINGS, sys_setting, sys_open, sys_reset, sys_frame,
-                                    sys_halted, sys_state_save, sys_state_load, sys_key, sys_close, NULL, SMS_BUTTONS, SMS_PAD};
+                                    sys_halted, sys_state_save, sys_state_load, sys_key, sys_close, NULL, SMS_BUTTONS, SMS_PAD, sys_play};
 static const PadShape GG_PAD[] = {{0, 0, 0, 100, 50, 16}, {0, 30, 8, 40, 34, 2}, PAD_CROSS(14, 25, 7),
     PAD_ROUND(PAD_START, 80, 8, 5), PAD_ROUND(PAD_B, 81, 32, 10), PAD_ROUND(PAD_A, 92, 23, 10), {0}};
 /* settings in gamegear.ini; only in retrocast (a recompiled game has one system) */
 const System gamegear_system = {&gg_detector, "gamegear", SETTINGS, sys_setting, gg_open, sys_reset, sys_frame,
-                                sys_halted, sys_state_save, sys_state_load, sys_key, sys_close, NULL, GG_BUTTONS, GG_PAD};
+                                sys_halted, sys_state_save, sys_state_load, sys_key, sys_close, NULL, GG_BUTTONS, GG_PAD, sys_play};

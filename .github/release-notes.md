@@ -11,7 +11,7 @@ No games are included: bring your own legally dumped ROMs and disk images (disk 
 Windows (x64, arm64), Linux (x64, arm64; glibc 2.35+), macOS (Apple Silicon: `macos-arm64`; Intel: `macos-x64`). Each archive has:
 
 - `retrocast` runs the systems with SDL support. It identifies the system from the file, with `--system` available for manual selection.
-- `retrocast_headless` is `retrocast` without a window, for every system: frames to run, a recording to replay, the last picture (`--ppm`), the sound (`--wav`), settings (`--set`) and states (`--load`, `--save`).
+- `retrocast_headless` is `retrocast` without a window (and without SDL), for every system: frames to run, a recording to replay or the system's scripted play (`--play`, `--press`), the last picture (`--ppm`), the sound (`--wav`), settings (`--set`) and states (`--load`, `--save`).
 - one headless program (`*_headless`: the game without a window, for scripts and checks) and one recompiler (`*recomp`: the game to C) per system; each prints its options when run without arguments:
 
 | System | Headless | Recompiler |

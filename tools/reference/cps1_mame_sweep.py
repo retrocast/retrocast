@@ -1,12 +1,12 @@
 """Every set of MAME's cps1.cpp in MAME and in ours, the pictures compared at
 given frames (no input; no RAM, which MAME's Lua could add).
 
-    python tools/reference/cps1_mame_sweep.py ROMS OUT --headless PATH [--mame EXE] [--mame-roms DIR] [--frames 600,1800] [--jobs N]
+    python tools/reference/cps1_mame_sweep.py ROMS OUT [--headless PATH] [--mame EXE] [--mame-roms DIR] [--frames 600,1800] [--jobs N]
 
 MAME (default .tools/mame/mame.exe, 0.289) snapshots frame F through
 tools/arcade/neogeo_mame_snap.lua (NEOGEO_SNAP_FRAME; it counts the screen's
 frames, so a reset doesn't restart it), one run a frame, with an empty NVRAM
-folder: ours starts with none. Ours runs cps1_headless --frames F --ppm. Frame
+folder: ours starts with none. Ours runs retrocast_headless ZIP --frames F --ppm. Frame
 F is the F-th frame from power-on in both (checked on ffight's warning screen).
 --mame-roms: MAME's own copy of the sets, for sets it refuses over files it
 doesn't emulate with (PLDs a folder lacks: a zero-filled file of the right size
@@ -124,7 +124,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("roms")
     ap.add_argument("out")
-    ap.add_argument("--headless", required=True)
+    ap.add_argument("--headless", default=os.path.join(HERE, "..", "..", "build", "retrocast_headless" + (".exe" if os.name == "nt" else "")))
     ap.add_argument("--mame", default=os.path.join(HERE, "..", "..", ".tools", "mame", "mame.exe"))
     ap.add_argument("--mame-roms", help="the sets for MAME (default ROMS)")
     ap.add_argument("--frames", default="600,1800")

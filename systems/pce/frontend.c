@@ -4,7 +4,12 @@
  * III-VI) and the picture as the TV shows it, whatever the game's dot clock.
  * A recompiled game plays its embedded ROM when started without one, and
  * notes the ROM code it had to interpret in NAME.misses for the next build. */
-#include <SDL3/SDL.h>
+#include <errno.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "file.h"
 #include <string.h>
 
 #include "pce.h"
@@ -41,37 +46,37 @@ static int sys_setting(const char *key, const char *value) {
 static int sys_open(const char *path, const Settings *settings, SysInfo *info, char *err, size_t errlen) {
     const PceRecompProgram *p = pce_recomp_program;
     const int embedded = !path && p && p->rom;
-    if (!path && !embedded) return SDL_snprintf(err, errlen, "usage: %s game.pce [--frames N] [--record FILE] [--replay FILE]", APP_NAME), 2;
+    if (!path && !embedded) return snprintf(err, errlen, "usage: %s game.pce [--frames N] [--record FILE] [--replay FILE]", APP_NAME), 2;
     size_t size;
     char base[1024];
     int bad;
     if (embedded) {  /* saves and states: the ROM's file name next to the program */
         bad = pce_load(&m, p->rom, p->rom_size);
-        SDL_snprintf(base, sizeof base, "%s%s", SDL_GetBasePath(), p->rom_name);
+        snprintf(base, sizeof base, "%s%s", file_program_dir(), p->rom_name);
         path = p->rom_name;
     } else {
-        uint8_t *rom = SDL_LoadFile(path, &size);
-        if (!rom) return SDL_snprintf(err, errlen, "%s: %s", path, SDL_GetError()), 1;
+        uint8_t *rom = file_read(path, &size);
+        if (!rom) return snprintf(err, errlen, "%s: %s", path, strerror(errno)), 1;
         bad = pce_load(&m, rom, size);
-        SDL_free(rom);
-        SDL_strlcpy(base, path, sizeof base);
+        free(rom);
+        snprintf(base, sizeof base, "%s", path);
     }
-    if (bad) return SDL_snprintf(err, errlen, "%s: not a HuCard image", path), 1;
+    if (bad) return snprintf(err, errlen, "%s: not a HuCard image", path), 1;
     m.japan = japan;
     m.six = m.sf2 != 0;
-    SDL_snprintf(sav_path, sizeof sav_path, "%s.sav", base);
-    SDL_snprintf(misses_path, sizeof misses_path, "%s%s.misses", SDL_GetBasePath(), APP_NAME);
-    if (m.recomp_on && settings->record_misses) m.misses = SDL_calloc(pce_code_index((unsigned)(m.rom_size / 0x2000), 0), 1);
-    uint8_t *sav = SDL_LoadFile(sav_path, &size);
+    snprintf(sav_path, sizeof sav_path, "%s.sav", base);
+    snprintf(misses_path, sizeof misses_path, "%s%s.misses", file_program_dir(), APP_NAME);
+    if (m.recomp_on && settings->record_misses) m.misses = calloc(pce_code_index((unsigned)(m.rom_size / 0x2000), 0), 1);
+    uint8_t *sav = file_read(sav_path, &size);
     if (sav && size == sizeof m.bram) memcpy(m.bram, sav, size);
-    SDL_free(sav);
+    free(sav);
     memcpy(bram, m.bram, sizeof bram);
     const char *name = path;
     for (const char *p = path; *p; p++)
         if (*p == '/' || *p == '\\') name = p + 1;
-    SDL_strlcpy(info->name, name, sizeof info->name);
-    SDL_strlcpy(info->tag, japan ? "PC Engine" : "TurboGrafx-16", sizeof info->tag);
-    SDL_snprintf(info->state_path, sizeof info->state_path, "%s.state", base);
+    snprintf(info->name, sizeof info->name, "%s", name);
+    snprintf(info->tag, sizeof info->tag, "%s", japan ? "PC Engine" : "TurboGrafx-16");
+    snprintf(info->state_path, sizeof info->state_path, "%s.state", base);
     info->width = info->cols = COLS;
     info->height = PCE_HEIGHT;
     info->lines = 240;
@@ -96,6 +101,18 @@ static uint16_t pad_bits(uint16_t in) {
     for (size_t i = 0; i < sizeof map / sizeof *map; i++)
         if (in & map[i].from) pad |= map[i].to;
     return pad;
+}
+
+
+/* --play (retrocast_headless): scripted input, as the system's own headless program plays */
+static void sys_play(InputFrame *in, long f, unsigned seed) {
+    (void)seed;
+    long k = f % 60;
+    uint16_t pad = 0;
+    if (f >= 60 && f <= 600 && k < 4) pad |= PAD_START;  /* Run */
+    if (f >= 60 && k >= 30 && k < 34) pad |= PAD_A;  /* I */
+    if (f > 600) pad |= PAD_RIGHT;
+    in->pad[0] = pad;
 }
 
 static int sys_frame(const InputFrame *in, uint32_t *rgb, float *samples, int max) {
@@ -123,10 +140,10 @@ static const char *sys_key(int key, char *buf, size_t len) { (void)key, (void)bu
 
 static void sys_close(void) {
     /* most games never write it: no file for those */
-    if (memcmp(bram, m.bram, sizeof bram) && !SDL_SaveFile(sav_path, m.bram, sizeof m.bram))
-        SDL_Log("%s: %s", sav_path, SDL_GetError());
-    if (m.misses && pce_misses_save(&m, misses_path)) SDL_Log("%s: cannot write", misses_path);
-    SDL_free(m.misses);
+    if (memcmp(bram, m.bram, sizeof bram) && !file_save(sav_path, m.bram, sizeof m.bram))
+        fprintf(stderr, "%s: %s\n", sav_path, strerror(errno));
+    if (m.misses && pce_misses_save(&m, misses_path)) fprintf(stderr, "%s: cannot write\n", misses_path);
+    free(m.misses);
     m.misses = NULL;
     pce_free(&m);
 }
@@ -138,4 +155,4 @@ static const PadShape PAD[] = {{0, 0, 0, 100, 44, 6}, PAD_CROSS(20, 22, 9), PAD_
     PAD_ROUND(PAD_Y, 62, 30, 10), PAD_ROUND(PAD_B, 75, 28, 10), PAD_ROUND(PAD_A, 88, 26, 10),
     PAD_ROUND(PAD_L, 62, 15, 10), PAD_ROUND(PAD_X, 75, 13, 10), PAD_ROUND(PAD_R, 88, 11, 10), {0}};
 const System pce_system = {&pce_detector, APP_NAME, SETTINGS, sys_setting, sys_open, sys_reset, sys_frame,
-                           sys_halted, sys_state_save, sys_state_load, sys_key, sys_close, NULL, BUTTONS, PAD};
+                           sys_halted, sys_state_save, sys_state_load, sys_key, sys_close, NULL, BUTTONS, PAD, sys_play};

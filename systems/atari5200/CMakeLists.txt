@@ -9,9 +9,7 @@ target_link_libraries(atari5200_headless PRIVATE atari5200_core)
 add_executable(atari5200recomp recomp/main.c)
 target_link_libraries(atari5200recomp PRIVATE atari5200_core cpu6502_recomp)
 
-if(FRONTEND)
-    frontend_system(atari5200 atari5200_core)  # in retrocast
-endif()
+frontend_system(atari5200 atari5200_core)  # in retrocast
 
 # atari5200_recompile(NAME ROM): generates ${GEN_DIR}/NAME.c with atari5200recomp and
 # builds NAME_headless and, with FRONTEND, NAME. AUTO_HINTS traces the ROM in the

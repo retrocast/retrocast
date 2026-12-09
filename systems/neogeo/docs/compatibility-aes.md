@@ -1,6 +1,6 @@
 # Neo Geo AES compatibility
 
-Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 1184 frames and longer while the screen stays blank on the AES console (`NEOGEO_MODE=aes`, no memory card).
+Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 1184 frames and longer while the screen stays blank on the AES console (no memory card).
 **Automatic**: boots (a picture, the CPU running), partial (runs, blank screen), not yet (fails to load or halts).
 **Match**: the share of the last frame that agrees with MAME 0.289.
 **Status** and **Notes**: from players' reports (the game report issue form); empty until someone reports.

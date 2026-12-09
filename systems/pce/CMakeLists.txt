@@ -77,6 +77,4 @@ if(TESTS)
     pce_recompile(pcetest_random ${random})
 endif()
 
-if(FRONTEND)
-    frontend_system(pce pcecore pce_recomp_none)
-endif()
+frontend_system(pce pcecore pce_recomp_none)

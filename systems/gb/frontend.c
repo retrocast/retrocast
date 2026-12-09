@@ -3,7 +3,12 @@
  * when it was saved, so it moves on while the program is closed), the
  * screen's palette, the sound. A recompiled game (gb_recompile) plays its
  * embedded ROM when started without one. */
-#include <SDL3/SDL.h>
+#include <errno.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "file.h"
 #include <string.h>
 #include <time.h>
 
@@ -48,7 +53,7 @@ enum { RTC_BYTES = 5 + 5 + 8 };  /* the clock, as latched, the time of saving (s
 
 static void load_sav(void) {
     size_t size;
-    uint8_t *d = SDL_LoadFile(sav_path, &size);
+    uint8_t *d = file_read(sav_path, &size);
     GbCart *c = &gb.cart;
     size_t huc3_bytes = c->mbc == MBC_HUC3 ? sizeof c->huc3.nvram : 0;
     if (d && (size == c->ram_size || (c->has_rtc && size == c->ram_size + RTC_BYTES + huc3_bytes))) {
@@ -64,7 +69,7 @@ static void load_sav(void) {
             if (now > then) gb_cart_rtc_advance(c, now - then);
         }
     }
-    SDL_free(d);
+    free(d);
 }
 
 static void save_sav(void) {
@@ -84,37 +89,37 @@ static void save_sav(void) {
             n += sizeof c->huc3.nvram;
         }
     }
-    if (!SDL_SaveFile(sav_path, d, n)) SDL_Log("%s: %s", sav_path, SDL_GetError());
+    if (!file_save(sav_path, d, n)) fprintf(stderr, "%s: %s\n", sav_path, strerror(errno));
 }
 
 static int sys_open(const char *path, const Settings *settings, SysInfo *info, char *err, size_t errlen) {
     const int embedded = !path && gb_recomp_program && gb_recomp_program->rom;
-    if (!path && !embedded) return SDL_snprintf(err, errlen, "usage: %s ROM [--frames N] [--record FILE] [--replay FILE]", APP_NAME), 2;
+    if (!path && !embedded) return snprintf(err, errlen, "usage: %s ROM [--frames N] [--record FILE] [--replay FILE]", APP_NAME), 2;
     if (embedded) {  /* saves and states: the ROM's file name next to the program */
         rom_size = gb_recomp_program->rom_size;
-        rom = SDL_malloc(rom_size);
-        if (!rom) return SDL_snprintf(err, errlen, "out of memory"), 1;
-        SDL_memcpy(rom, gb_recomp_program->rom, rom_size);
-        SDL_snprintf(sav_path, sizeof sav_path, "%s%s", SDL_GetBasePath(), gb_recomp_program->rom_name);
+        rom = malloc(rom_size);
+        if (!rom) return snprintf(err, errlen, "out of memory"), 1;
+        memcpy(rom, gb_recomp_program->rom, rom_size);
+        snprintf(sav_path, sizeof sav_path, "%s%s", file_program_dir(), gb_recomp_program->rom_name);
         path = gb_recomp_program->rom_name;
     } else {
-        rom = SDL_LoadFile(path, &rom_size);
-        if (!rom) return SDL_snprintf(err, errlen, "%s: %s", path, SDL_GetError()), 1;
-        SDL_strlcpy(sav_path, path, sizeof sav_path);
+        rom = file_read(path, &rom_size);
+        if (!rom) return snprintf(err, errlen, "%s: %s", path, strerror(errno)), 1;
+        snprintf(sav_path, sizeof sav_path, "%s", path);
     }
     char msg[128];
-    if (gb_load_model(&gb, rom, rom_size, model, msg, sizeof msg) != 0) return SDL_snprintf(err, errlen, "%s: %s", path, msg), 1;
-    SDL_snprintf(info->state_path, sizeof info->state_path, "%s.state", sav_path);
-    SDL_strlcat(sav_path, ".sav", sizeof sav_path);
+    if (gb_load_model(&gb, rom, rom_size, model, msg, sizeof msg) != 0) return snprintf(err, errlen, "%s: %s", path, msg), 1;
+    snprintf(info->state_path, sizeof info->state_path, "%s.state", sav_path);
+    snprintf(sav_path + strlen(sav_path), sizeof sav_path - strlen(sav_path), ".sav");
     if (gb.cart.battery) load_sav();
     /* recompiled game: note the ROM code interpreted, in <program>.misses (read by the next build) */
-    SDL_snprintf(misses_path, sizeof misses_path, "%s%s.misses", SDL_GetBasePath(), APP_NAME);
-    if (gb.recomp_on && settings->record_misses) gb.misses = SDL_calloc(gb_miss_slots(&gb), 1);
+    snprintf(misses_path, sizeof misses_path, "%s%s.misses", file_program_dir(), APP_NAME);
+    if (gb.recomp_on && settings->record_misses) gb.misses = calloc(gb_miss_slots(&gb), 1);
     const char *name = path;  /* the settings' palette is for DMG games on a DMG; CGB games bring their own colours */
     for (const char *p = path; *p; p++)
         if (*p == '/' || *p == '\\') name = p + 1;
-    SDL_strlcpy(info->name, name, sizeof info->name);
-    SDL_strlcpy(info->tag, gb.cgb ? "Game Boy Color" : "Game Boy", sizeof info->tag);
+    snprintf(info->name, sizeof info->name, "%s", name);
+    snprintf(info->tag, sizeof info->tag, "%s", gb.cgb ? "Game Boy Color" : "Game Boy");
     info->width = info->cols = 160;
     info->height = info->lines = 144;
     info->fps = 4194304.0 / 70224;  /* 59.73 Hz */
@@ -139,6 +144,14 @@ static void sys_reset(void) {
     if (gb.cart.mbc == MBC_HUC3) memcpy(gb.cart.huc3.nvram, keep.huc3.nvram, sizeof keep.huc3.nvram);
 }
 
+
+/* --play (retrocast_headless): scripted input, as the system's own headless program plays */
+static void sys_play(InputFrame *in, long i, unsigned seed) {
+    (void)seed;
+    long k = i % 90;  /* Start and A taps to get past menus, then some walking right */
+    in->pad[0] = k < 5 ? PAD_START : k >= 45 && k < 48 ? PAD_A : i > 900 && k >= 60 ? PAD_RIGHT : 0;
+}
+
 static int sys_frame(const InputFrame *in, uint32_t *rgb, float *samples, int max) {
     static const uint32_t GREEN[4] = {0xE0F8D0, 0x88C070, 0x346856, 0x081820};
     static const uint32_t GRAY[4] = {0xFFFFFF, 0xAAAAAA, 0x555555, 0x000000};
@@ -157,7 +170,7 @@ static int sys_frame(const InputFrame *in, uint32_t *rgb, float *samples, int ma
 
 static const char *sys_halted(char *buf, size_t len) {
     if (!gb.cpu.jammed) return NULL;
-    SDL_snprintf(buf, len, "CPU locked up at $%04X\nF5 reset, F4 load state", (uint16_t)(gb.cpu.pc - 1));
+    snprintf(buf, len, "CPU locked up at $%04X\nF5 reset, F4 load state", (uint16_t)(gb.cpu.pc - 1));
     return buf;
 }
 
@@ -172,11 +185,11 @@ static void sys_close(void) {
     if (gb.misses && gb_misses_merge(&gb, misses_path) != 0) {
         FILE *f = fopen(misses_path, "w");
         if (f) gb_misses_write(&gb, f), fclose(f);
-        else SDL_Log("%s: cannot write", misses_path);
+        else fprintf(stderr, "%s: cannot write\n", misses_path);
     }
-    SDL_free(gb.misses);
+    free(gb.misses);
     gb_free(&gb);
-    SDL_free(rom);
+    free(rom);
 }
 
 extern const SystemDetector gb_detector;
@@ -184,4 +197,4 @@ static const PadButton BUTTONS[] = {PAD_DIRECTIONS, {PAD_A, "A"}, {PAD_B, "B"}, 
 static const PadShape PAD[] = {{0, 0, 0, 100, 56, 8}, PAD_CROSS(22, 24, 9), PAD_ROUND(PAD_B, 70, 30, 13), PAD_ROUND(PAD_A, 86, 20, 13),
     PAD_PILL(PAD_SELECT, 40, 44, 10, 4), PAD_PILL(PAD_START, 56, 44, 10, 4), {0}};
 const System gb_system = {&gb_detector, APP_NAME, SETTINGS, sys_setting, sys_open, sys_reset, sys_frame,
-    sys_halted, sys_state_save, sys_state_load, sys_key, sys_close, NULL, BUTTONS, PAD};
+    sys_halted, sys_state_save, sys_state_load, sys_key, sys_close, NULL, BUTTONS, PAD, sys_play};

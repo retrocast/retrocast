@@ -9,7 +9,12 @@
 #include "m68k_misses.h"
 #endif
 
-#include <SDL3/SDL.h>
+#include <errno.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "file.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -46,19 +51,19 @@ static void close_game(void)
 {
     if (!loaded)
         return;
-    if (*nv_path && !SDL_SaveFile(nv_path, machine.sram, sizeof(machine.sram)))
-        SDL_Log("%s: %s", nv_path, SDL_GetError());
-    if (*card_path && !SDL_SaveFile(card_path, machine.card, sizeof(machine.card)))
-        SDL_Log("%s: %s", card_path, SDL_GetError());
+    if (*nv_path && !file_save(nv_path, machine.sram, sizeof(machine.sram)))
+        fprintf(stderr, "%s: %s\n", nv_path, strerror(errno));
+    if (*card_path && !file_save(card_path, machine.card, sizeof(machine.card)))
+        fprintf(stderr, "%s: %s\n", card_path, strerror(errno));
 #ifdef NEOGEO_HAS_RECOMP
     if (machine.executed) {  /* the code the interpreter ran, for the next build */
         char path[1024];
         uint32_t words = machine.code_size / 2;
         for (uint32_t i = 0; i < words; ++i)
             machine.executed[i] = machine.executed[2 * i];
-        SDL_snprintf(path, sizeof path, "%s%s.misses", SDL_GetBasePath(), APP_NAME);
+        snprintf(path, sizeof path, "%s%s.misses", file_program_dir(), APP_NAME);
         if (m68k_misses_save(path, machine.executed, words))
-            SDL_Log("%s: cannot write", path);
+            fprintf(stderr, "%s: cannot write\n", path);
         free(machine.executed);
         machine.executed = NULL;
     }
@@ -66,6 +71,11 @@ static void close_game(void)
     rom_unload(&rom);
     loaded = 0;
 }
+
+/* The calendar at power-on, "YYYY-MM-DD HH:MM:SS W" as neogeo_headless's NEOGEO_RTC (W: 0 for Sunday), in
+ * the RTC's BCD; rtc_given: set, else the machine's own start. */
+static uint8_t rtc_start[6];
+static int rtc_given;
 
 static int open_game(const char *path, const Settings *settings, SysInfo *info, char *error, size_t error_size)
 {
@@ -75,7 +85,7 @@ static int open_game(const char *path, const Settings *settings, SysInfo *info, 
 #ifdef NEOGEO_EMBEDDED
     if (!path) {  /* the set built in; its saves go beside the program */
         snprintf(id, sizeof id, "%s", neogeo_embedded.id);
-        snprintf(folder, sizeof folder, "%s", SDL_GetBasePath());
+        snprintf(folder, sizeof folder, "%s", file_program_dir());
         embedded = 1;
     }
 #endif
@@ -87,7 +97,7 @@ static int open_game(const char *path, const Settings *settings, SysInfo *info, 
             if (*p == '/' || *p == '\\')
                 base = p + 1;
         size_t length = strlen(base);
-        if (length <= 4 || length - 4 >= sizeof(id) || SDL_strcasecmp(base + length - 4, ".zip"))
+        if (length <= 4 || length - 4 >= sizeof(id) || text_casecmp(base + length - 4, ".zip"))
             return snprintf(error, error_size, "Expected a named Neo Geo MAME set ZIP"), 1;
         memcpy(id, base, length - 4);
         id[length - 4] = 0;
@@ -122,6 +132,8 @@ static int open_game(const char *path, const Settings *settings, SysInfo *info, 
             return snprintf(error, error_size, "%s was built for the AES only: set mode = aes in neogeo.ini", id), 1;
         return snprintf(error, error_size, "%s: could not start the machine. Check %s.zip.", id, aes ? "aes" : "neogeo"), 1;
     }
+    if (rtc_given)
+        memcpy(machine.rtc.time, rtc_start, sizeof rtc_start);
 #ifdef NEOGEO_HAS_RECOMP
     extern const NeoRecomp neogeo_recomp_program;
     if (!neogeo_machine_set_recomp(&machine, &neogeo_recomp_program)) {
@@ -129,7 +141,7 @@ static int open_game(const char *path, const Settings *settings, SysInfo *info, 
         return snprintf(error, error_size, "%s: this program was built for another set", id), 1;
     }
     if (settings->record_misses && !(machine.executed = calloc(machine.code_size + 1, 1)))
-        SDL_Log("No memory to record the code the interpreter runs");
+        fprintf(stderr, "No memory to record the code the interpreter runs\n");
 #endif
     /* the saves beside the set: a path that does not fit would save somewhere else */
     int card_n = snprintf(card_path, sizeof card_path, "%s/aes.card", folder);
@@ -153,16 +165,16 @@ static int open_game(const char *path, const Settings *settings, SysInfo *info, 
     if (aes) {  /* one memory card for every game, as a player's card holds them all */
         machine.card_inserted = 1;
         size_t length = 0;
-        void *card = SDL_LoadFile(card_path, &length);
+        void *card = file_read(card_path, &length);
         if (card && length == sizeof(machine.card))
             memcpy(machine.card, card, length);
-        SDL_free(card);
+        free(card);
     }
     size_t size = 0;
-    void *saved = SDL_LoadFile(nv_path, &size);
+    void *saved = file_read(nv_path, &size);
     if (saved && size == sizeof(machine.sram))
         memcpy(machine.sram, saved, size);
-    SDL_free(saved);
+    free(saved);
     info->width = info->cols = NEOGEO_WIDTH;
     info->height = info->lines = NEOGEO_HEIGHT;
     info->fps = 12000000.0 / NEOGEO_FRAME_CLOCKS;
@@ -222,6 +234,16 @@ static const char *halted(char *text, size_t size)
 
 static int setting(const char *key, const char *value)
 {
+    if (!strcmp(key, "rtc")) {  /* not in SETTINGS: retrocast_headless --set rtc=..., for the MAME sweep */
+        unsigned y, mo, d, h, mi, se, w;
+        if (sscanf(value, "%u-%u-%u %u:%u:%u %u", &y, &mo, &d, &h, &mi, &se, &w) != 7 || mo < 1 || mo > 12 || w > 6)
+            return 0;
+        unsigned v[6] = {se, mi, h, d, 0, y % 100};
+        for (int i = 0; i < 6; ++i)
+            rtc_start[i] = (uint8_t)(v[i] / 10 << 4 | v[i] % 10);
+        rtc_start[4] = (uint8_t)(mo << 4 | w);
+        return rtc_given = 1;
+    }
     if (!strcmp(key, "mode") && (!strcmp(value, "mvs") || !strcmp(value, "aes")))
         return aes_mode = !strcmp(value, "aes"), 1;
     if (!strcmp(key, "cpu_speed"))
@@ -260,9 +282,9 @@ static const char *choices_now(const char *key, char *buf, size_t size, char *wh
     if (!strcmp(key, "mode")) {
         char path[1100];
         snprintf(path, sizeof path, "%s/neogeo.zip", opened_folder);
-        int mvs = opened_embedded || SDL_GetPathInfo(path, NULL);
+        int mvs = opened_embedded || file_size(path) >= 0;
         snprintf(path, sizeof path, "%s/aes.zip", opened_folder);
-        int aes = opened_embedded ? neogeo_embedded_has_aes() : SDL_GetPathInfo(path, NULL);
+        int aes = opened_embedded ? neogeo_embedded_has_aes() : file_size(path) >= 0;
         if (!aes)
             snprintf(why, why_size, opened_embedded ? "Built without aes.zip" : "No aes.zip beside the set");
         else if (!mvs)
@@ -284,4 +306,4 @@ static const PadButton BUTTONS[] = {PAD_DIRECTIONS, {PAD_B, "A"}, {PAD_A, "B"}, 
 static const PadShape PAD[] = {{0, 0, 0, 100, 46, 3}, PAD_STICK(22, 23, 28, 12), PAD_PILL(PAD_SELECT, 50, 8, 9, 4), PAD_PILL(PAD_START, 64, 8, 9, 4),
     PAD_ROUND(PAD_B, 50, 32, 11), PAD_ROUND(PAD_A, 63, 26, 11), PAD_ROUND(PAD_X, 76, 22, 11), PAD_ROUND(PAD_Y, 89, 22, 11), {0}};
 const System neogeo_system = {&neogeo_detector, "neogeo", SETTINGS, setting, open_game, reset, frame,
-                              halted, save, load, key, close_game, choices_now, BUTTONS, PAD};
+                              halted, save, load, key, close_game, choices_now, BUTTONS, PAD, NULL};

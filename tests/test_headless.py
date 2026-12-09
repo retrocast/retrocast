@@ -15,7 +15,7 @@ UNIFIED = os.path.join(BUILD, "retrocast_headless" + EXE)
 NES = os.path.join(BUILD, "nes_headless" + EXE)
 
 
-@built(UNIFIED, "built with the window (FRONTEND=ON)")
+@built(UNIFIED, "retrocast_headless (any build with a system)")
 class Headless(unittest.TestCase):
     def setUp(self):
         d = tempfile.TemporaryDirectory()
@@ -39,6 +39,30 @@ class Headless(unittest.TestCase):
             subprocess.run([NES, self.rom, "--frames", "60", "--ppm", b], check=True, capture_output=True, timeout=120)
             with open(a, "rb") as fa, open(b, "rb") as fb:
                 self.assertEqual(fa.read(), fb.read())
+
+    @unittest.skipUnless(os.path.exists(NES), "nes_headless not built")
+    def test_play_and_press_as_nes_headless(self):  # the same scripted input: the same picture on every frame tried
+        pads = os.path.join(os.path.dirname(self.rom), "pads.nes")
+        with open(pads, "wb") as f:  # pad 1's buttons, read over and over, as the backdrop colour
+            f.write(make_rom([0xA9, 1, 0x8D, 0x16, 0x40, 0xA9, 0, 0x8D, 0x16, 0x40, 0x85, 0x00, 0xA2, 8,
+                              0xAD, 0x16, 0x40, 0x4A, 0x26, 0x00, 0xCA, 0xD0, 0xF7]  # ROL the 8 bits into $00
+                             + sta(0x2006, 0x3F) + sta(0x2006, 0x00)
+                             + [0xA5, 0x00, 0x29, 0x3F, 0x8D, 0x07, 0x20, 0x4C, 0x00, 0xC0]))
+        with tempfile.TemporaryDirectory() as d:
+            a, b = os.path.join(d, "a.ppm"), os.path.join(d, "b.ppm")
+            seen = set()
+            for frames, inputs in [(303, ["--play", "1"]), (1000, ["--play", "1"]), (2000, ["--play", "7"]),
+                                   (52, ["--press", "50:81"])]:
+                with self.subTest(frames=frames, inputs=inputs):
+                    r = self.run_it(pads, "--frames", str(frames), "--ppm", a, *inputs)
+                    self.assertEqual(r.returncode, 0, r.stderr)
+                    subprocess.run([NES, pads, "--frames", str(frames), "--ppm", b, *inputs],
+                                   check=True, capture_output=True, timeout=120)
+                    with open(a, "rb") as fa, open(b, "rb") as fb:
+                        picture = fa.read()
+                        self.assertEqual(picture, fb.read())
+                    seen.add(picture)
+            self.assertGreater(len(seen), 2)  # the input reached the picture
 
     def test_refuses(self):
         self.assertEqual(self.run_it(self.rom, "--set", "no_such_key=1").returncode, 2)

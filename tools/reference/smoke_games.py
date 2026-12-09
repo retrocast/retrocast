@@ -2,7 +2,7 @@
 
     python tools/reference/smoke_games.py ROMDIR [--per-mapper 6] [--frames 1500] [--sheet out.png]
 
-Picks good dumps ("[!]") per mapper, runs each in nes_headless with Start
+Picks good dumps ("[!]") per mapper, runs each in retrocast_headless with Start
 presses, and reports: load errors, CPU jams, and whether the last frame has
 content (more than 2 distinct colours). --sheet writes a contact sheet of the
 last frames for a visual check. This finds crashes and black screens, not
@@ -19,7 +19,7 @@ import tempfile
 import zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-EXE = os.path.join(ROOT, "build", "nes_headless.exe" if os.name == "nt" else "nes_headless")
+EXE = os.path.join(ROOT, "build", "retrocast_headless.exe" if os.name == "nt" else "retrocast_headless")
 PRESSES = ["--press", "240:08", "--press", "480:08", "--press", "720:08", "--press", "900:01",
            "--press", "1100:08"]
 
@@ -82,10 +82,10 @@ def main():
                 r = subprocess.run([EXE, path, "--frames", str(a.frames), "--ppm", ppm, *PRESSES],
                                    capture_output=True, text=True, timeout=600)
                 name = os.path.basename(path)
-                if r.returncode == 2:
+                if r.returncode and "halted:" in r.stderr:
+                    status = "JAM " + r.stderr.strip()
+                elif r.returncode:
                     status = "unsupported" if "not supported" in r.stderr else "load error"
-                elif r.returncode == 254:
-                    status = "JAM " + r.stdout.strip()
                 else:
                     px = read_ppm(ppm)
                     colours = len({px[i:i + 3] for i in range(0, len(px), 3 * 97)})

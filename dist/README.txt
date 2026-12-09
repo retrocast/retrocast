@@ -19,8 +19,10 @@ WHAT IS IN HERE
 
   retrocast_headless
                   retrocast without a window, for every system: the game
-                  from power-on for --frames N (no input, or --replay a
-                  recording), the last picture to --ppm, the sound to --wav,
+                  from power-on for --frames N (no input, --replay a
+                  recording, --play [SEED] the system's scripted play, or
+                  --press F:BITS buttons held 6 frames from frame F), the
+                  last picture to --ppm, the sound to --wav,
                   settings with --set KEY=VALUE, states with --load/--save.
                   Prints the system, the frames run and the picture's colours.
 

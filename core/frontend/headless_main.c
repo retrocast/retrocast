@@ -1,11 +1,13 @@
 /* retrocast_headless: retrocast without a window, for every system it links
  * (core/frontend/system.h). It picks the system as retrocast does, runs the
- * game from power-on for a number of frames with no input or a recording's,
+ * game from power-on for a number of frames with no input, a recording's,
+ * the system's scripted play (--play, as its own headless program's) or
+ * buttons held (--press F:BITS: pad 1's PAD_* bits, hex, for 6 frames from F),
  * and writes the last picture and the sound. Settings are the defaults and
  * --set's; no .ini is read or written.
  *
  *   retrocast_headless GAME [--system ID] [--frames N] [--replay FILE]
- *       [--ppm FILE] [--wav FILE] [--set KEY=VALUE]... [--load STATE] [--save STATE]
+ *       [--play [SEED]] [--press F:BITS]... [--ppm FILE] [--wav FILE] [--set KEY=VALUE]... [--load STATE] [--save STATE]
  *
  * It prints "system=ID frames=N colours=C" (C: the colours of the last
  * picture) and exits 1 when the game halted (the reason on
@@ -20,7 +22,8 @@
 #define MAX_SAMPLES 8192  /* sample frames a frame: far above any system's */
 
 static int usage(const char *msg) {
-    fprintf(stderr, "%s\nusage: retrocast_headless GAME [--system ID] [--frames N] [--replay FILE] [--ppm FILE] "
+    fprintf(stderr, "%s\nusage: retrocast_headless GAME [--system ID] [--frames N] [--replay FILE] [--play [SEED]] "
+                    "[--press F:BITS]... [--ppm FILE] "
                     "[--wav FILE] [--set KEY=VALUE]... [--load STATE] [--save STATE]\n", msg);
     return 2;
 }
@@ -54,11 +57,18 @@ static const System *pick(const char *path, const char *wanted, char *err, size_
 int main(int argc, char **argv) {
     const char *path = NULL, *wanted = NULL, *replay = NULL, *ppm = NULL, *wav = NULL, *load = NULL, *save = NULL;
     const char *sets[64];
-    int nsets = 0;
+    int nsets = 0, play = 0, npress = 0;
+    unsigned seed = 0, press_bits[64];
+    long press_at[64];
     long frames = 60;
     for (int i = 1; i < argc; i++) {
         const char *a = argv[i], *v = i + 1 < argc ? argv[i + 1] : NULL;
         if (a[0] != '-' && !path) { path = a; continue; }
+        if (!strcmp(a, "--play")) {  /* the seed is optional: the NES's script takes one */
+            play = 1;
+            if (v && *v && strspn(v, "0123456789") == strlen(v)) seed = (unsigned)strtoul(v, NULL, 10), i++;
+            continue;
+        }
         if (!v) return usage(a);
         if (!strcmp(a, "--system")) wanted = v;
         else if (!strcmp(a, "--frames")) frames = atol(v);
@@ -68,6 +78,7 @@ int main(int argc, char **argv) {
         else if (!strcmp(a, "--load")) load = v;
         else if (!strcmp(a, "--save")) save = v;
         else if (!strcmp(a, "--set") && nsets < 64) sets[nsets++] = v;
+        else if (!strcmp(a, "--press") && npress < 64 && sscanf(v, "%ld:%x", &press_at[npress], &press_bits[npress]) == 2) npress++;
         else return usage(a);
         i++;
     }
@@ -76,6 +87,7 @@ int main(int argc, char **argv) {
     char err[1024];
     const System *sys = pick(path, wanted, err, sizeof err);
     if (!sys) return fprintf(stderr, "%s\n", err), 2;
+    if (play && !sys->play) return fprintf(stderr, "--play: %s has no scripted play\n", sys->detector->id), 2;
 
     Settings cfg;
     settings_load(&cfg, NULL, sys->settings, sys->setting);  /* NULL: the defaults, no file */
@@ -109,6 +121,9 @@ int main(int argc, char **argv) {
     for (; done < frames; done++) {
         InputFrame in = {0};
         if (replay && done < log.count) in = log.frames[done];
+        else if (play) sys->play(&in, done, seed);
+        for (int k = 0; k < npress; k++)
+            if (done >= press_at[k] && done < press_at[k] + 6) in.pad[0] |= (uint16_t)press_bits[k];
         if (in.flags & INPUT_RESET) sys->reset();
         int n = sys->frame(&in, rgb, samples, MAX_SAMPLES);
         if (wf) {
