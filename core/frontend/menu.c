@@ -130,9 +130,12 @@ static const Action actions[] = {  /* a game's; Open game... only where games ca
     {"Reset", MENU_RESET},   {"Open game...", MENU_OPEN}, {"Quit", MENU_QUIT},
 };
 static const Action start_actions[] = {{"Open game...", MENU_OPEN}, {"Quit", MENU_QUIT}};  /* Menu.start: no game yet */
-static int actions_in(const Menu *m) { return m->start ? 2 : m->games ? 6 : 5; }
+static int actions_in(const Menu *m) { return m->choices ? m->nchoices + 1 : m->start ? 2 : m->games ? 6 : 5; }
 static const Action *action_at(const Menu *m, int row) {
     return m->start ? &start_actions[row] : &actions[!m->games && row == 4 ? 5 : row];
+}
+static const char *row_label(const Menu *m, int row) {  /* the Game tab's, or the choices' */
+    return !m->choices ? action_at(m, row)->label : row < m->nchoices ? m->choices[row] : "Cancel";
 }
 
 /* Tabs: the game's actions; the system's settings (list 0), when it has
@@ -143,12 +146,12 @@ static int list_of(const Menu *m, int tab) {
     const int k = kind_of(m, tab);
     return k == TAB_SYSTEM ? 0 : k == TAB_VIDEO ? 1 : -1;
 }
-static int tab_count(const Menu *m) { return m->start ? 1 : m->count[0] ? 4 : 3; }
+static int tab_count(const Menu *m) { return m->start || m->choices ? 1 : m->count[0] ? 4 : 3; }
 static const SettingOption *table_of(const Menu *m, int list) { return list == 0 ? m->system : settings_options; }
 static const char *tab_name(const Menu *m, int tab) {
     static const char *const names[] = {"Game", NULL, "Controls", "Video"};
     const int k = kind_of(m, tab);
-    return k == TAB_SYSTEM ? m->system_name : m->start ? "Welcome" : names[k];
+    return k == TAB_SYSTEM ? m->system_name : m->choices ? "Which system?" : m->start ? "Welcome" : names[k];
 }
 static int buttons_in(const Menu *m) {
     int n = 0;
@@ -422,7 +425,7 @@ void menu_refresh(Menu *m) {
 void menu_show(Menu *m) {
     m->open = 1, m->tab = 0, m->status[0] = 0, m->listen = 0;
     m->line[0] = 0;
-    if (m->start) return;  /* no game: no settings file */
+    if (m->start || m->choices) return;  /* no game: no settings file */
     for (int list = 0; list < 2; list++) {  /* the settings with a menu line, and their values in the file */
         const SettingOption *o = table_of(m, list);
         m->count[list] = 0;
@@ -476,6 +479,7 @@ MenuAction menu_key(Menu *m, SDL_Keycode key) {
         }
         return MENU_NONE;
     }
+    if (list < 0 && m->choices) return enter ? (m->picked = *line < m->nchoices ? *line : -1, MENU_PICK) : MENU_NONE;
     if (list < 0) return enter ? action_at(m, *line)->action : MENU_NONE;
     if (key != SDLK_LEFT && key != SDLK_RIGHT && key != SDLK_RETURN && key != SDLK_KP_ENTER) return MENU_NONE;
 
@@ -623,7 +627,7 @@ void menu_draw(Menu *m, SDL_Renderer *ren) {
             continue;
         }
         if (list < 0) {
-            draw(&text, ren, box.x + pad, ty, action_at(m, i)->label, c);
+            draw(&text, ren, box.x + pad, ty, row_label(m, i), c);
             continue;
         }
         const SettingOption *o = option_at(m, list, i);
@@ -699,6 +703,7 @@ void menu_draw(Menu *m, SDL_Renderer *ren) {
     const char *help = m->status[0] ? m->status
                        : controls  ? "Up/Down: pick   Left/Right: player   Enter: set   Q/E: tab   Esc: back"
                        : list >= 0 ? "Up/Down: pick   Left/Right: change   Q/E: tab   Esc: back"
+                       : m->choices ? "Up/Down: pick   Enter or click: open the game as this system"
                        : m->start  ? "Up/Down: pick   Enter or click: do   or drop a game on this window"
                                    : "Up/Down: pick   Enter: do   Q/E: tab   Esc: back";
     draw(&small, ren, box.x + pad, box.y + box.h - lh * 0.8f, help, m->status[0] ? gold : dim);

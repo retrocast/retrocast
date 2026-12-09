@@ -301,8 +301,10 @@ static int fail(const char *fmt, ...) {
 }
 
 /* The system to run: --system, the only one linked, or the one the file's
- * bytes name (core/detect.h). NULL with a message in err. */
-static const System *pick_system(const char *rom_path, const char *wanted, char *err, size_t errlen) {
+ * bytes name (core/detect.h). NULL with a message in err; when the bytes did not tell, the systems it could be
+ * in cands (the ones tied at the best score, else every one; system_list's indices) and how many in *ncands. */
+static const System *pick_system(const char *rom_path, const char *wanted, char *err, size_t errlen, int *cands, int *ncands) {
+    *ncands = 0;
     int n = 0;
     while (system_list[n]) n++;
     if (wanted) {
@@ -321,6 +323,15 @@ static const System *pick_system(const char *rom_path, const char *wanted, char 
     const SystemDetector *dets[16];
     for (int i = 0; i < n && i < 16; i++) dets[i] = system_list[i]->detector;
     int k = detect_system(dets, n < 16 ? n : 16, data, size, rom_path, err, errlen);
+    if (k < 0) {
+        int scores[16], top = 0;
+        detect_scores(dets, n < 16 ? n : 16, data, size, rom_path, scores);
+        for (int i = 0; i < n && i < 16; i++) top = SDL_max(top, scores[i]);
+        for (int i = 0; i < n && i < 16; i++)
+            if (top >= DETECT_MIN && scores[i] == top) cands[(*ncands)++] = i;
+        if (*ncands < 2)  /* nothing fits: any of them */
+            for (*ncands = 0; *ncands < n && *ncands < 16; (*ncands)++) cands[*ncands] = *ncands;
+    }
     SDL_free(data);
     if (k < 0) return NULL;
     SDL_Log("%s: %s (--system %s)", rom_path, system_list[k]->detector->name, system_list[k]->detector->id);
@@ -414,6 +425,38 @@ static void open_dialog(SDL_Window *win) {
     SDL_ShowOpenFileDialog(on_pick, NULL, win, filters, 2, NULL, false);
 }
 
+/* Which system a game is, when its bytes do not tell: the menu, in the window, with the systems it could be and Cancel.
+ * The one picked (system_list's index), or -1. */
+static int ask_system(SDL_Renderer *ren, const char *path, const int *cands, int n) {
+    const char *names[16];
+    for (int i = 0; i < n; i++) names[i] = system_list[cands[i]]->detector->name;
+    const char *base = SDL_strrchr(path, '/'), *bs = SDL_strrchr(path, '\\');
+    if (bs && (!base || bs > base)) base = bs;
+    char heading[300];
+    SDL_snprintf(heading, sizeof heading, "%s", base ? base + 1 : path);
+    Menu m = {.heading = heading, .choices = names, .nchoices = n};
+    menu_show(&m);
+    for (;;) {
+        SDL_Event e;
+        while (SDL_PollEvent(&e)) {
+            SDL_ConvertEventToRenderCoordinates(ren, &e);
+            if (e.type == SDL_EVENT_QUIT) return SDL_PushEvent(&e), -1;  /* the window closed: the caller quits too */
+            if (e.type == SDL_EVENT_MOUSE_MOTION) menu_click(&m, e.motion.x, e.motion.y, 0);
+            const SDL_Keycode code = e.type == SDL_EVENT_MOUSE_BUTTON_DOWN && e.button.button == SDL_BUTTON_LEFT
+                                         ? menu_click(&m, e.button.x, e.button.y, 1)
+                                   : e.type == SDL_EVENT_MOUSE_WHEEL ? wheel_key(&e.wheel)
+                                   : e.type == SDL_EVENT_KEY_DOWN ? e.key.key
+                                   : e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ? pad_menu_key(&e.gbutton, 1) : 0;
+            if (code == SDLK_ESCAPE) return -1;  /* as Cancel */
+            if (code && menu_key(&m, code) == MENU_PICK) return m.picked < 0 ? -1 : cands[m.picked];
+        }
+        SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
+        SDL_RenderClear(ren);
+        menu_draw(&m, ren);
+        SDL_RenderPresent(ren);
+    }
+}
+
 /* Started without a game (several systems linked: double-clicked), or a game that failed: the menu's Open game...
  * and Quit on an empty window, by keyboard, gamepad or mouse; a game dropped on the window opens too. The game, or
  * NULL to quit. */
@@ -496,7 +539,17 @@ next_game:
         /* a game that does not open: why, then the start screen again; from the command line, quit */
         int opened = 1;
         if (rom_path && rom_path != current) SDL_strlcpy(current, rom_path, sizeof current), rom_path = current;
-        if ((sys = pick_system(rom_path, wanted, err, sizeof err))) {
+        int cands[16], ncands;
+        sys = pick_system(rom_path, wanted, err, sizeof err, cands, &ncands);
+        if (!sys && start && ncands) {  /* the bytes do not tell: ask; Cancel, the start screen again */
+            const int k = ask_system(ren, rom_path, cands, ncands);
+            if (k < 0) {
+                rom_path = NULL;
+                continue;
+            }
+            sys = system_list[k];
+        }
+        if (sys) {
             SDL_memcpy(keymap, keys0, sizeof keys0), SDL_memcpy(keymap2, keys20, sizeof keys20), SDL_memcpy(padmap, pads0, sizeof pads0);
             SDL_memset(remembered, 0, sizeof remembered);
             SDL_snprintf(ini_path, sizeof ini_path, "%s%s.ini", SDL_GetBasePath(), sys->app);

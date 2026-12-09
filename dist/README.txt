@@ -14,7 +14,8 @@ WHAT IS IN HERE
                   or drop the game on its window), drop a game on the
                   program, or: retrocast path/to/game. While a game plays,
                   dropping another on the window, or Open game... in the
-                  menu (Esc), switches to it.
+                  menu (Esc), switches to it. When the file does not say
+                  which system it is for, retrocast asks.
                   The system is read from the file itself (its header);
                   --system nes|gb|md|a26|sms|gg|pce|a78|a52 picks one when the
                   file does not say (games without a header: name Atari

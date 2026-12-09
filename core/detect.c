@@ -17,12 +17,21 @@ static int ext_listed(const char *exts, const char *path) {
     return 0;
 }
 
+void detect_scores(const SystemDetector *const *dets, int n, const uint8_t *data, size_t size, const char *path,
+                   int *scores) {
+    for (int i = 0; i < n; i++) {
+        scores[i] = dets[i]->score(data, size);
+        if (scores[i] > 0 && path && ext_listed(dets[i]->exts, path)) scores[i] += DETECT_EXT_BONUS;
+    }
+}
+
 int detect_system(const SystemDetector *const *dets, int n, const uint8_t *data, size_t size,
                   const char *path, char *err, size_t errlen) {
-    int best = -1, best_score = 0, tie = -1;
+    int best = -1, best_score = 0, tie = -1, scores[64];
+    if (n > 64) n = 64;
+    detect_scores(dets, n, data, size, path, scores);
     for (int i = 0; i < n; i++) {
-        int s = dets[i]->score(data, size);
-        if (s > 0 && path && ext_listed(dets[i]->exts, path)) s += DETECT_EXT_BONUS;
+        const int s = scores[i];
         if (s > best_score) best = i, best_score = s, tie = -1;
         else if (s == best_score && s > 0) tie = i;
     }
