@@ -124,14 +124,16 @@ static void draw_wrapped(Font *f, SDL_Renderer *ren, float x, float y, float wid
     if (*line && n < max) draw(f, ren, x, y + n * step, line, c);
 }
 
-static const struct { const char *label; MenuAction action; } actions[] = {
+typedef struct { const char *label; MenuAction action; } Action;
+static const Action actions[] = {  /* a game's; Open game... only where games can be opened (Menu.games) */
     {"Resume", MENU_RESUME}, {"Save state", MENU_SAVE}, {"Load state", MENU_LOAD},
-    {"Reset", MENU_RESET},   {"Quit", MENU_QUIT},
+    {"Reset", MENU_RESET},   {"Open game...", MENU_OPEN}, {"Quit", MENU_QUIT},
 };
-enum { ACTIONS = sizeof actions / sizeof *actions };
-/* the start screen's (Menu.start: no game yet) */
-static const struct { const char *label; MenuAction action; } start_actions[] = {{"Open game...", MENU_OPEN}, {"Quit", MENU_QUIT}};
-static const char *action_label(const Menu *m, int row) { return m->start ? start_actions[row].label : actions[row].label; }
+static const Action start_actions[] = {{"Open game...", MENU_OPEN}, {"Quit", MENU_QUIT}};  /* Menu.start: no game yet */
+static int actions_in(const Menu *m) { return m->start ? 2 : m->games ? 6 : 5; }
+static const Action *action_at(const Menu *m, int row) {
+    return m->start ? &start_actions[row] : &actions[!m->games && row == 4 ? 5 : row];
+}
 
 /* Tabs: the game's actions; the system's settings (list 0), when it has
  * some; the pad's keys; the window's settings (list 1). */
@@ -155,7 +157,7 @@ static int buttons_in(const Menu *m) {
 }
 static int rows_in(const Menu *m, int tab) {
     const int k = kind_of(m, tab);
-    return k == TAB_GAME ? (m->start ? 2 : ACTIONS) : k == TAB_CONTROLS ? buttons_in(m) : m->count[k == TAB_VIDEO];
+    return k == TAB_GAME ? actions_in(m) : k == TAB_CONTROLS ? buttons_in(m) : m->count[k == TAB_VIDEO];
 }
 /* The shown player's key for a row: player 1's keys, player 2's, or none (NULL: pads only). */
 static SDL_Scancode *key_of(const Menu *m, int row) {
@@ -474,7 +476,7 @@ MenuAction menu_key(Menu *m, SDL_Keycode key) {
         }
         return MENU_NONE;
     }
-    if (list < 0) return !enter ? MENU_NONE : m->start ? start_actions[*line].action : actions[*line].action;
+    if (list < 0) return enter ? action_at(m, *line)->action : MENU_NONE;
     if (key != SDLK_LEFT && key != SDLK_RIGHT && key != SDLK_RETURN && key != SDLK_KP_ENTER) return MENU_NONE;
 
     /* the next or the last value, written to the file */
@@ -621,7 +623,7 @@ void menu_draw(Menu *m, SDL_Renderer *ren) {
             continue;
         }
         if (list < 0) {
-            draw(&text, ren, box.x + pad, ty, action_label(m, i), c);
+            draw(&text, ren, box.x + pad, ty, action_at(m, i)->label, c);
             continue;
         }
         const SettingOption *o = option_at(m, list, i);

@@ -12,7 +12,9 @@ WHAT IS IN HERE
   retrocast       Plays a game of the SDL-supported systems in the built-in
                   interpreter. Double-click it and pick a game (Open game...,
                   or drop the game on its window), drop a game on the
-                  program, or: retrocast path/to/game
+                  program, or: retrocast path/to/game. While a game plays,
+                  dropping another on the window, or Open game... in the
+                  menu (Esc), switches to it.
                   The system is read from the file itself (its header);
                   --system nes|gb|md|a26|sms|gg|pce|a78|a52 picks one when the
                   file does not say (games without a header: name Atari

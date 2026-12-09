@@ -19,7 +19,7 @@
 
 typedef enum { MENU_NONE, MENU_RESUME, MENU_SAVE, MENU_LOAD, MENU_RESET, MENU_QUIT,
                MENU_SET /* a setting changed (in the file now): changed, changed_value */,
-               MENU_OPEN /* the start screen: pick a game */ } MenuAction;
+               MENU_OPEN /* pick a game (Open game...) */ } MenuAction;
 
 enum { MENU_OPTIONS = 24, MENU_VALUE = 48, MENU_CHOICES = 512, MENU_WHY = 96 };
 
@@ -41,6 +41,7 @@ typedef struct {
     char (*remembered)[40];           /* by player: its pad's GUID (playerN in the file), or NULL */
     int players;                      /* the game's players: the Controls tab shows one (Left/Right) */
     int start;                        /* no game yet: only Open game... and Quit */
+    int games;                        /* games can be opened (retrocast, not a recompiled game): Open game... too */
     SDL_FRect hit;                    /* menu_draw's: the first row, in render pixels */
     int hit_rows;                     /* and how many are shown */
     SDL_FRect tab_at[4];              /* and the tabs */

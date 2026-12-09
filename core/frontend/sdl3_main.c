@@ -392,11 +392,11 @@ static void on_pick(void *user, const char *const *files, int filter) {
     SDL_SetAtomicInt(&pick_state, files && files[0] ? 1 : 2);
 }
 
-/* Started without a game (several systems linked: double-clicked): the menu's Open game... and Quit on an empty
- * window, by keyboard, gamepad or mouse; a game dropped on the window opens too. The game, or NULL to quit. */
-static const char *start_screen(SDL_Window *win, SDL_Renderer *ren) {
-    static char exts[256];  /* the systems' extensions for the dialog: "nes;fds;gb;..." */
-    for (int i = 0; system_list[i]; i++) {
+/* Open game...: the system's file dialog over win, its Games filter the systems' extensions; on_pick answers. */
+static void open_dialog(SDL_Window *win) {
+    static char exts[256];  /* "nes;fds;gb;...", made once */
+    static int made;
+    for (int i = 0; !made && system_list[i]; i++) {
         char list[64];
         SDL_snprintf(list, sizeof list, "%s%s", system_list[i]->detector->exts,
                      !strcmp(system_list[i]->detector->id, "sms") ? " .gg" : "");  /* the Game Gear: a mode of the Master System's */
@@ -408,8 +408,18 @@ static const char *start_screen(SDL_Window *win, SDL_Renderer *ren) {
             if (!SDL_strstr(have, token)) SDL_snprintf(exts + strlen(exts), sizeof exts - strlen(exts), "%s%s", exts[0] ? ";" : "", e);
         }
     }
-    const SDL_DialogFileFilter filters[] = {{"Games", exts}, {"All files", "*"}};
+    made = 1;
+    static const SDL_DialogFileFilter filters[] = {{"Games", exts}, {"All files", "*"}};
+    SDL_SetAtomicInt(&pick_state, 0);
+    SDL_ShowOpenFileDialog(on_pick, NULL, win, filters, 2, NULL, false);
+}
+
+/* Started without a game (several systems linked: double-clicked), or a game that failed: the menu's Open game...
+ * and Quit on an empty window, by keyboard, gamepad or mouse; a game dropped on the window opens too. The game, or
+ * NULL to quit. */
+static const char *start_screen(SDL_Window *win, SDL_Renderer *ren) {
     Menu m = {.heading = "retrocast", .start = 1};
+    SDL_SetWindowTitle(win, "retrocast");
     menu_show(&m);
     SDL_Event added[8];  /* the pads plugged in: given back to the game's loop, which assigns them */
     int nadded = 0, dialog = 0;
@@ -433,8 +443,7 @@ static const char *start_screen(SDL_Window *win, SDL_Renderer *ren) {
             if (act == MENU_QUIT) return NULL;
             if (act == MENU_OPEN) {
                 dialog = 1, m.status[0] = 0;
-                SDL_SetAtomicInt(&pick_state, 0);
-                SDL_ShowOpenFileDialog(on_pick, NULL, win, filters, 2, NULL, false);
+                open_dialog(win);
             }
         }
         if (dialog && SDL_GetAtomicInt(&pick_state) == 1) game = picked;
@@ -464,11 +473,18 @@ int main(int argc, char **argv) {
     }
     char err[1024], ini_path[1024];
     Settings cfg;
-    SDL_Window *win = NULL;  /* the start screen's, kept for the game */
+    SDL_Window *win = NULL;  /* the start screen's, kept for the game, and from game to game */
     SDL_Renderer *ren = NULL;
-    const int start = !rom_path && !wanted && system_list[0] && system_list[1];  /* no game, several systems: the start screen */
+    const int several = system_list[0] && system_list[1];  /* retrocast: games can be opened from the window */
+    int start = !rom_path && !wanted && several;  /* no game: the start screen; a game that fails goes back to it */
+    static char next[1024];  /* the game to open next: dropped on the window, or Open game... in the menu */
+    static char current[1024];  /* the open game's path, which the system may keep: no other buffer reuses it */
+    SDL_Scancode keys0[12], keys20[12];  /* the keys and pad buttons before any settings file: each game starts from them */
+    SDL_GamepadButton pads0[12];
+    SDL_memcpy(keys0, keymap, sizeof keys0), SDL_memcpy(keys20, keymap2, sizeof keys20), SDL_memcpy(pads0, padmap, sizeof pads0);
+next_game:
     for (;;) {
-        if (start) {
+        if (start && !rom_path) {
             if (!win) {
                 if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD) ||
                     !SDL_CreateWindowAndRenderer("retrocast", 960, 720, SDL_WINDOW_RESIZABLE, &win, &ren))
@@ -479,7 +495,10 @@ int main(int argc, char **argv) {
         }
         /* a game that does not open: why, then the start screen again; from the command line, quit */
         int opened = 1;
+        if (rom_path && rom_path != current) SDL_strlcpy(current, rom_path, sizeof current), rom_path = current;
         if ((sys = pick_system(rom_path, wanted, err, sizeof err))) {
+            SDL_memcpy(keymap, keys0, sizeof keys0), SDL_memcpy(keymap2, keys20, sizeof keys20), SDL_memcpy(padmap, pads0, sizeof pads0);
+            SDL_memset(remembered, 0, sizeof remembered);
             SDL_snprintf(ini_path, sizeof ini_path, "%s%s.ini", SDL_GetBasePath(), sys->app);
             settings_load(&cfg, ini_path, sys->settings, setting);
             opened = sys->open(rom_path, &cfg, &info, err, sizeof err);
@@ -490,6 +509,7 @@ int main(int argc, char **argv) {
         if (!opened) break;
         if (!start) return fail("%s", err);
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, APP_NAME, err, win);
+        rom_path = NULL;
     }
 
     InputLog replay_log = {0};
@@ -553,6 +573,7 @@ int main(int argc, char **argv) {
     else SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "no audio, playing without sound: %s", SDL_GetError());
 
     static Emu emu;
+    SDL_memset(&emu, 0, sizeof emu);  /* the last game's, after Open game... */
     emu.lock = SDL_CreateMutex();
     emu.audio = audio;
     emu.fps = fps;
@@ -567,12 +588,15 @@ int main(int argc, char **argv) {
     static uint32_t fb[MAX_W * MAX_H];
     Menu menu = {.heading = heading, .system_name = sys->detector->name, .system = sys->settings, .ini = ini_path,
                  .choices_now = sys->choices_now, .buttons = sys->buttons ? sys->buttons : ALL_BUTTONS, .pad = sys->pad, .keys = keymap, .pads = padmap,
-                 .keys2 = keymap2, .gamepads = gamepads, .remembered = remembered, .players = info.players};
-    int running = 1, menu_hold = 0;
+                 .keys2 = keymap2, .gamepads = gamepads, .remembered = remembered, .players = info.players, .games = several};
+    int running = 1, menu_hold = 0, dialog = 0;
+    next[0] = 0;
     while (running && !SDL_GetAtomicInt(&emu.done)) {
         SDL_Event e;
         while (SDL_PollEvent(&e)) {
             if (e.type == SDL_EVENT_QUIT) running = 0;
+            if (e.type == SDL_EVENT_DROP_FILE && several && e.drop.data)  /* a game dropped on the window: this one ends, it opens */
+                SDL_strlcpy(next, e.drop.data, sizeof next), running = 0;
             menu.gamepad = gamepads[menu.player];
             if (e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && menu.open &&
                 menu_pad(&menu, e.gbutton.which, (SDL_GamepadButton)e.gbutton.button))
@@ -620,6 +644,7 @@ int main(int argc, char **argv) {
                     }
                 }
                 if (act == MENU_QUIT) running = 0;
+                if (act == MENU_OPEN && !dialog) dialog = 1, open_dialog(win);  /* the menu stays, the game paused, until it answers */
                 if (act == MENU_RESUME || act == MENU_RESET || act == MENU_LOAD) {  /* back to the game */
                     menu.open = 0;
                     SDL_SetAtomicInt(&emu.paused, 0);
@@ -649,6 +674,10 @@ int main(int argc, char **argv) {
                 }
             }
             gamepad_event(&e);
+        }
+        if (dialog && SDL_GetAtomicInt(&pick_state)) {  /* Open game... answered: a game, this one ends; none, the menu again */
+            if (SDL_GetAtomicInt(&pick_state) == 1) SDL_strlcpy(next, picked, sizeof next), running = 0;
+            dialog = 0;
         }
         /* after the menu, the buttons still held (Enter on Resume, B to go back) stay from the game until let go */
         uint16_t pad[4] = {keyboard_buttons(keymap) | gamepad_buttons(gamepads[0]), keyboard_buttons(keymap2) | gamepad_buttons(gamepads[1]),
@@ -695,13 +724,17 @@ int main(int argc, char **argv) {
     SDL_DestroyMutex(emu.lock);
     if (record_file) fclose(record_file);
     input_log_free(&replay_log);
-    for (int i = 0; i < 4; i++)
-        if (gamepads[i]) SDL_CloseGamepad(gamepads[i]);
-    sys->close();
+    sys->close();  /* the game's saves written */
     if (audio) SDL_DestroyAudioStream(audio);
     menu_free();
     SDL_DestroyTexture(tex);
     if (frame_tex) SDL_DestroyTexture(frame_tex);
+    if (next[0]) {  /* another game: in this window, with these pads; only the first has the command line's options */
+        rom_path = next, wanted = record = replay = NULL, max_frames = 0, start = 1;
+        goto next_game;
+    }
+    for (int i = 0; i < 4; i++)
+        if (gamepads[i]) SDL_CloseGamepad(gamepads[i]);
     SDL_DestroyRenderer(ren);
     SDL_DestroyWindow(win);
     SDL_Quit();
