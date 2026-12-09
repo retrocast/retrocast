@@ -108,13 +108,13 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Saturday Night Slam Masters (USA 930713) (slammastu) | ✅ boots | 100.0% |  |  |
 | Saturday Night Slam Masters (World 930713) (slammast) | ✅ boots | 100.0% |  |  |
 | Senjou no Ookami II (Japan 900302) (mercsj) | ✅ boots | 99.7% |  |  |
-| Street Fighter Alpha: Warriors' Dreams (CPS Changer, Publicity USA 950727) (sfach) | ❌ not yet |  |  |  |
+| Street Fighter Alpha: Warriors' Dreams (CPS Changer, Publicity USA 950727) (sfach) | ✅ boots | 90.6% |  |  |
 | Street Fighter II' Turbo: Hyper Fighting (Japan 921209) (sf2hfj) | ✅ boots | 100.0% |  |  |
 | Street Fighter II': Champion Edition ('Taiwan' bootleg with PAL) (sf2cebltw) | ✅ boots | 100.0% |  |  |
 | Street Fighter II': Champion Edition (Accelerator Pt.II, bootleg) (sf2accp2) | ✅ boots | 100.0% |  |  |
 | Street Fighter II': Champion Edition (Accelerator!, bootleg, set 1) (sf2acc) | ✅ boots | 77.7% |  |  |
 | Street Fighter II': Champion Edition (Accelerator!, bootleg, set 2) (sf2acca) | ✅ boots | 79.5% |  |  |
-| Street Fighter II': Champion Edition (Alpha Magic-F, bootleg) (sf2amf) | ❌ not yet |  |  |  |
+| Street Fighter II': Champion Edition (Alpha Magic-F, bootleg) (sf2amf) | ✅ boots | 78.8% |  |  |
 | Street Fighter II': Champion Edition (bootleg with level selection) (sf2level) | ❌ not yet |  |  |  |
 | Street Fighter II': Champion Edition (Dongfang Bubai protection, bootleg) (sf2dongb) | ✅ boots | 100.0% |  |  |
 | Street Fighter II': Champion Edition (Double K.O. Turbo II, bootleg) (sf2dkot2) | ✅ boots | 100.0% |  |  |
@@ -170,7 +170,7 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Street Fighter II: The World Warrior (Quicken, bootleg) (sf2qp2) | ✅ boots | 100.0% |  |  |
 | Street Fighter II: The World Warrior (RK, bootleg) (sf2rk) | ✅ boots | 76.9% |  |  |
 | Street Fighter II: The World Warrior (TAB Austria, bootleg, set 1) (sf2ebbl) | ✅ boots | 99.5% |  |  |
-| Street Fighter II: The World Warrior (TAB Austria, bootleg, set 2) (sf2stt) | ❌ not yet |  |  |  |
+| Street Fighter II: The World Warrior (TAB Austria, bootleg, set 2) (sf2stt) | 🟡 partial | 100.0% |  |  |
 | Street Fighter II: The World Warrior (TAB Austria, bootleg, set 3) (sf2ebbl2) | ✅ boots | 99.5% |  |  |
 | Street Fighter II: The World Warrior (TAB Austria, bootleg, set 4) (sf2ebbl3) | ✅ boots | 99.5% |  |  |
 | Street Fighter II: The World Warrior (Thunder Edition, bootleg, set 1) (sf2thndr) | ✅ boots | 100.0% |  |  |
@@ -194,8 +194,8 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Street Fighter II: The World Warrior (World 910318) (sf2ed) | ✅ boots | 100.0% |  |  |
 | Street Fighter II: The World Warrior (World 910411) (sf2ef) | ✅ boots | 100.0% |  |  |
 | Street Fighter II: The World Warrior (World 910522) (sf2) | ✅ boots | 100.0% |  |  |
-| Street Fighter Zero (CPS Changer, Brazil 950727) (sfzbch) | ❌ not yet |  |  |  |
-| Street Fighter Zero (CPS Changer, Japan 951020) (sfzch) | ❌ not yet |  |  |  |
+| Street Fighter Zero (CPS Changer, Brazil 950727) (sfzbch) | ✅ boots | 97.1% |  |  |
+| Street Fighter Zero (CPS Changer, Japan 951020) (sfzch) | ✅ boots | 97.1% |  |  |
 | Street Smart / Final Fight (Japan, hack) (ffightjh) | ✅ boots | 100.0% |  |  |
 | Strider (USA, B-Board 89624B-2) (strider) | ✅ boots | 100.0% |  |  |
 | Strider (USA, B-Board 89624B-3) (striderua) | ✅ boots | 100.0% |  |  |
@@ -204,7 +204,7 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Strider Hiryu (Japan) (striderj) | ✅ boots | 100.0% |  |  |
 | Tenchi wo Kurau (Japan Resale Ver.) (dynwarjr) | ✅ boots | 100.0% |  |  |
 | Tenchi wo Kurau (Japan) (dynwarj) | ✅ boots | 100.0% |  |  |
-| Tenchi wo Kurau II: Sekiheki no Tatakai (CPS Changer, Japan 921031) (wofch) | ❌ not yet |  |  |  |
+| Tenchi wo Kurau II: Sekiheki no Tatakai (CPS Changer, Japan 921031) (wofch) | ✅ boots | 100.0% |  |  |
 | Tenchi wo Kurau II: Sekiheki no Tatakai (Japan 921031) (wofj) | ✅ boots | 100.0% |  |  |
 | The King of Dragons (Japan 910805, B-Board 89625B-1) (kodja) | ✅ boots | 83.9% |  |  |
 | The King of Dragons (Japan 910805, B-Board 90629B-3) (kodj) | ✅ boots | 83.9% |  |  |

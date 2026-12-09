@@ -82,6 +82,10 @@ for m in re.finditer(r"^GAME\(\s*(.*?)\)\s*(?://.*)?$", S, re.M):
     a = split_args(m.group(1))
     games.append(dict(year=a[0], id=a[1], parent=None if a[2] == "0" else a[2], machine=a[3], input=a[4],
                       init=a[6], rot=a[7], title=a[9]))
+for m in re.finditer(r"^CONS\(\s*(.*?)\)\s*(?://.*)?$", S, re.M):  # the CPS Changer: a compat field, no monitor
+    a = split_args(m.group(1))
+    games.append(dict(year=a[0], id=a[1], parent=None if a[2] == "0" else a[2], machine=a[4], input=a[5],
+                      init=a[7], rot="ROT0", title=a[9]))
 
 roms = {}
 for m in re.finditer(r"^ROM_START\(\s*(\w+)\s*\)(.*?)^ROM_END", S, re.M | re.S):
@@ -191,8 +195,8 @@ def layout(g):
     for region, op, name, off, size, crc, extras in files:
         if region in IGNORED_REGIONS:
             continue
-        if crc is None and op != "ROM_FILL":
-            return "a chip MAME lists as not dumped"
+        if crc is None and op != "ROM_FILL":  # never dumped: MAME leaves its place zero, as the region here
+            continue
         if region not in REGION or op == "ROM_FILL":
             return "a ROM layout the loader cannot express"
         if region == "audiocpu":  # the Z80's first 32 KB, then its banks from $10000 (MAME) = $8000 here

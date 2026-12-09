@@ -13,7 +13,9 @@ Checks of shared parts: [docs/verification-log.md](../../../docs/verification-lo
 - SF2 bootlegs and hacks (sf2m4 family, `CPS1_INIT_SF2HACK`) score about 78% at frame 1800: MAME shows the "Japan only" warning at frame 600 and ours skips it, so ours runs ahead; our frames 1730-1770 match MAME's 1800 at 100%. Left for the roadmap.
 - `cps1_tests` pass; `tests/cps1` with `CPS1_ROMS_DIR`: 14 run, OK, 4 skipped (they need `-DROMS`).
 - The sweep takes its sets from MAME (`-listsource`, names from `-listfull`): all 233 of `cps1.cpp` get a row, the 23 ours doesn't run (or the folder lacks) with the reason; [compatibility](compatibility.md) lists every set, those 23 as not yet. `unsupported.md` is gone.
-- Not checked: sound, the window, DIP switches.
+- 6 sets more in `games.c` (216): `cps1_gen_games.py` reads MAME's `CONS()` lines (the CPS Changer: wofch, sfzch, sfach, sfzbch) and leaves a never-dumped chip's place zero as MAME does (sf2stt, sf2amf). Against MAME: sf2stt and wofch 100% at 600 and 1800; sfzch, sfach and sfzbch 100% at 600 and 91-97% at 1800 (the same scene, colours a little apart: a fade, unchecked); sf2amf as the other SF2 bootlegs (79% at 1800). `cps1_tests` pass.
+- Totals with them: frame 600 168 at 99.9%+, 183 at 99%+, 197 at 95%+; frame 1800 127, 152, 178. 17 of MAME's 233 left: own memory maps (sf2m3, sf2m10, sf2cems6, varthb2/b3 machines), own inits (cps1mult, ganbare, pmonster, sf2m8), ROM layouts (3wondersbi, gulunpa).
+- Not checked: sound, the window, DIP switches, the CPS Changer's own inputs.
 
 Docs: [compatibility](compatibility.md), [tests](tests.md), [roadmap](roadmap.md)
 

@@ -2410,6 +2410,34 @@ const Cps1Game cps1_games[] = {
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* 27010.2 */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* 27010.1 */
     }, MAPPER_STF29, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_SF2HACK, 0, 0x41},
+    /* MAME sf2stt (cps1_10MHz), CPS_B_17 mapper_STF29 */
+    {"sf2stt", "Street Fighter II: The World Warrior (TAB Austria, bootleg, set 2)", CPS1_PLAIN, {1024 * K, 6144 * K, 64 * K, 256 * K}, CPSB_17, 25, {
+        {0x0862386e, 256 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x080000, 0, 0, 0},  /* ce91e-b */
+        {0x0c83844d, 256 * K, CPS1_R_MAIN, CPS1_LOAD_ODD, 0x080001, 0, 0, 0},  /* ce91e-a */
+        {0x10a7036d, 1024 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x000000, 0, 0x080000, 0},  /* stt-a */
+        {0x10a7036d, 1024 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x000002, 0x080000, 0x080000, 0},  /* stt-a */
+        {0x3580b124, 1024 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x000004, 0, 0x080000, 0},  /* stt-d */
+        {0x3580b124, 1024 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x000006, 0x080000, 0x080000, 0},  /* stt-d */
+        {0x7a09224e, 1024 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x200000, 0, 0x080000, 0},  /* stt-b */
+        {0x7a09224e, 1024 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x200002, 0x080000, 0x080000, 0},  /* stt-b */
+        {0x382a612c, 1024 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x200004, 0, 0x080000, 0},  /* stt-e */
+        {0x382a612c, 1024 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x200006, 0x080000, 0x080000, 0},  /* stt-e */
+        {0x11701b8f, 1024 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x400000, 0, 0x080000, 0},  /* stt-c */
+        {0x11701b8f, 1024 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x400002, 0x080000, 0x080000, 0},  /* stt-c */
+        {0x101a0b72, 1024 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x400004, 0, 0x080000, 0},  /* stt-f */
+        {0x101a0b72, 1024 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x400006, 0x080000, 0x080000, 0},  /* stt-f */
+        {0xa505621e, 128 * K, CPS1_R_GFX, CPS1_LOAD_GFX8, 0x400000, 0, 0x010000, 0},  /* 5.stt */
+        {0xa505621e, 128 * K, CPS1_R_GFX, CPS1_LOAD_GFX8, 0x400004, 0x010000, 0x010000, 0},  /* 5.stt */
+        {0xde6271fb, 128 * K, CPS1_R_GFX, CPS1_LOAD_GFX8, 0x400002, 0, 0x010000, 0},  /* 7.stt */
+        {0xde6271fb, 128 * K, CPS1_R_GFX, CPS1_LOAD_GFX8, 0x400006, 0x010000, 0x010000, 0},  /* 7.stt */
+        {0x23775344, 128 * K, CPS1_R_GFX, CPS1_LOAD_GFX8, 0x400001, 0, 0x010000, 0},  /* 6.stt */
+        {0x23775344, 128 * K, CPS1_R_GFX, CPS1_LOAD_GFX8, 0x400005, 0x010000, 0x010000, 0},  /* 6.stt */
+        {0x81c9550f, 128 * K, CPS1_R_GFX, CPS1_LOAD_GFX8, 0x400003, 0, 0x010000, 0},  /* 8.stt */
+        {0x81c9550f, 128 * K, CPS1_R_GFX, CPS1_LOAD_GFX8, 0x400007, 0x010000, 0x010000, 0},  /* 8.stt */
+        {0xa4823a1b, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* 3.stt */
+        {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* 2.stt */
+        {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* 1.stt */
+    }, MAPPER_STF29, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_SF2HACK, 0, 0x41},
     /* MAME sf2rk (cps1_10MHz), CPS_B_17 mapper_STF29 */
     {"sf2rk", "Street Fighter II: The World Warrior (RK, bootleg)", CPS1_PLAIN, {1024 * K, 6144 * K, 64 * K, 256 * K}, CPSB_17, 24, {
         {0x49422b6f, 512 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* w6.u222 */
@@ -3581,6 +3609,34 @@ const Cps1Game cps1_games[] = {
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* s92_18.bin */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* s92_19.bin */
     }, MAPPER_S9263B, 12, {0x7F, 0xE4, 0x9D}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0},
+    /* MAME sf2amf (cps1_12MHz), CPS_B_21_DEF mapper_S9263B */
+    {"sf2amf", "Street Fighter II': Champion Edition (Alpha Magic-F, bootleg)", CPS1_PLAIN, {1024 * K, 6144 * K, 64 * K, 256 * K}, CPSB_21_DEF, 25, {
+        {0x03991fba, 512 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* 5.amf */
+        {0x39f15a1e, 512 * K, CPS1_R_MAIN, CPS1_LOAD_ODD, 0x000001, 0, 0, 0},  /* 4.amf */
+        {0xa258de13, 1024 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x000000, 0, 0x080000, 0},  /* y.c.e.c m.k.r-001 */
+        {0xa258de13, 1024 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x000004, 0x080000, 0x080000, 0},  /* y.c.e.c m.k.r-001 */
+        {0xc781bf87, 1024 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x000002, 0, 0x080000, 0},  /* y.c.e.c m.k.r-003 */
+        {0xc781bf87, 1024 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x000006, 0x080000, 0x080000, 0},  /* y.c.e.c m.k.r-003 */
+        {0x5726cab8, 1024 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x200000, 0, 0x080000, 0},  /* y.c.e.c m.k.r-002 */
+        {0x5726cab8, 1024 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x200004, 0x080000, 0x080000, 0},  /* y.c.e.c m.k.r-002 */
+        {0xbc90c12f, 1024 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x200002, 0, 0x080000, 0},  /* y.c.e.c d.w.c-011 */
+        {0xbc90c12f, 1024 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x200006, 0x080000, 0x080000, 0},  /* y.c.e.c d.w.c-011 */
+        {0x187667cc, 1024 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x400000, 0, 0x080000, 0},  /* y.c.e.c d.w.c-012 */
+        {0x187667cc, 1024 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x400004, 0x080000, 0x080000, 0},  /* y.c.e.c d.w.c-012 */
+        {0x5b585071, 1024 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x400002, 0, 0x080000, 0},  /* y.c.e.c d.w.c-013 */
+        {0x5b585071, 1024 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x400006, 0x080000, 0x080000, 0},  /* y.c.e.c d.w.c-013 */
+        {0x3a85a275, 128 * K, CPS1_R_GFX, CPS1_LOAD_GFX8, 0x400000, 0, 0x010000, 0},  /* 6.amf */
+        {0x3a85a275, 128 * K, CPS1_R_GFX, CPS1_LOAD_GFX8, 0x400004, 0x010000, 0x010000, 0},  /* 6.amf */
+        {0x9156472f, 128 * K, CPS1_R_GFX, CPS1_LOAD_GFX8, 0x400002, 0, 0x010000, 0},  /* 9.amf */
+        {0x9156472f, 128 * K, CPS1_R_GFX, CPS1_LOAD_GFX8, 0x400006, 0x010000, 0x010000, 0},  /* 9.amf */
+        {0xecdb083b, 128 * K, CPS1_R_GFX, CPS1_LOAD_GFX8, 0x400001, 0, 0x010000, 0},  /* 8.amf */
+        {0xecdb083b, 128 * K, CPS1_R_GFX, CPS1_LOAD_GFX8, 0x400005, 0x010000, 0x010000, 0},  /* 8.amf */
+        {0x8fea8384, 128 * K, CPS1_R_GFX, CPS1_LOAD_GFX8, 0x400003, 0, 0x010000, 0},  /* 10.amf */
+        {0x8fea8384, 128 * K, CPS1_R_GFX, CPS1_LOAD_GFX8, 0x400007, 0x010000, 0x010000, 0},  /* 10.amf */
+        {0xa4823a1b, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* 3.amf */
+        {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* 2.amf */
+        {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* 1.amf */
+    }, MAPPER_S9263B, 12, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_SF2HACK, 0, 0x41},
     /* MAME sf2amf2 (cps1_12MHz), CPS_B_21_DEF mapper_S9263B */
     {"sf2amf2", "Street Fighter II': Champion Edition (L735 Test Rom, bootleg, set 1)", CPS1_PLAIN, {1536 * K, 6144 * K, 64 * K, 256 * K}, CPSB_21_DEF, 26, {
         {0x03991fba, 512 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* m5m27c401.u222 */
@@ -4904,5 +4960,101 @@ const Cps1Game cps1_games[] = {
         {0x73a10d5d, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* pa3_05.10d */
         {0xaffa4f82, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* pa3_06.11d */
     }, MAPPER_CP1B1F_BOOT, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, "pang3", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_PANG3, 0, 0},
+    /* MAME wofch (qsound), CPS_B_21_DEF mapper_TK263B */
+    {"wofch", "Tenchi wo Kurau II: Sekiheki no Tatakai (CPS Changer, Japan 921031)", CPS1_QSOUND, {1024 * K, 4096 * K, 128 * K, 2048 * K}, CPSB_21_DEF, 15, {
+        {0x4e0b8dee, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* tk2=ch=_23.8f */
+        {0xd0937a8d, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x080000, 0, 0, 0},  /* tk2=ch=_22.7f */
+        {0x0d9cb9bf, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x000000, 0, 0, 0},  /* tk2-1m.3a */
+        {0x45227027, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x000002, 0, 0, 0},  /* tk2-3m.5a */
+        {0xc5ca2460, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x000004, 0, 0, 0},  /* tk2-2m.4a */
+        {0xe349551c, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x000006, 0, 0, 0},  /* tk2-4m.6a */
+        {0xe4a44d53, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x200000, 0, 0, 0},  /* tk2=ch=_05.7a */
+        {0x58066ba8, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x200002, 0, 0, 0},  /* tk2=ch=_06.8a */
+        {0xcc9006c9, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x200004, 0, 0, 0},  /* tk2=ch=_07.9a */
+        {0xd4a19a02, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x200006, 0, 0, 0},  /* tk2=ch=_08.10a */
+        {0xc9183a0d, 128 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* tk2_qa.5k */
+        {0x611268cf, 512 * K, CPS1_R_QSOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* tk2-q1.1k */
+        {0x20f55ca9, 512 * K, CPS1_R_QSOUND, CPS1_LOAD_PLAIN, 0x080000, 0, 0, 0},  /* tk2-q2.2k */
+        {0xbfcf6f52, 512 * K, CPS1_R_QSOUND, CPS1_LOAD_PLAIN, 0x100000, 0, 0, 0},  /* tk2-q3.3k */
+        {0x36642e88, 512 * K, CPS1_R_QSOUND, CPS1_LOAD_PLAIN, 0x180000, 0, 0, 0},  /* tk2-q4.4k */
+    }, MAPPER_TK263B, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_WOF, 0, 0},
+    /* MAME sfzch (cps1_12MHz), CPS_B_21_DEF mapper_SFZ63B */
+    {"sfzch", "Street Fighter Zero (CPS Changer, Japan 951020)", CPS1_PLAIN, {2048 * K, 8192 * K, 64 * K, 256 * K}, CPSB_21_DEF, 23, {
+        {0x1140743f, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* sfzch23 */
+        {0x8d9b2480, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x080000, 0, 0, 0},  /* sfza22 */
+        {0x5435225d, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x100000, 0, 0, 0},  /* sfzch21 */
+        {0x806e8f38, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x180000, 0, 0, 0},  /* sfza20 */
+        {0x0dd53e62, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x000000, 0, 0, 0},  /* sfz_01.3a */
+        {0x94c31e3f, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x000002, 0, 0, 0},  /* sfz_02.4a */
+        {0x9584ac85, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x000004, 0, 0, 0},  /* sfz_03.5a */
+        {0xb983624c, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x000006, 0, 0, 0},  /* sfz_04.6a */
+        {0x2b47b645, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x200000, 0, 0, 0},  /* sfz_05.7a */
+        {0x74fd9fb1, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x200002, 0, 0, 0},  /* sfz_06.8a */
+        {0xbb2c734d, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x200004, 0, 0, 0},  /* sfz_07.9a */
+        {0x454f7868, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x200006, 0, 0, 0},  /* sfz_08.10a */
+        {0x2a7d675e, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x400000, 0, 0, 0},  /* sfz_10.3c */
+        {0xe35546c8, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x400002, 0, 0, 0},  /* sfz_11.4c */
+        {0xf122693a, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x400004, 0, 0, 0},  /* sfz_12.5c */
+        {0x7cf942c8, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x400006, 0, 0, 0},  /* sfz_13.6c */
+        {0x09038c81, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x600000, 0, 0, 0},  /* sfz_14.7c */
+        {0x1aa17391, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x600002, 0, 0, 0},  /* sfz_15.8c */
+        {0x19a5abd6, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x600004, 0, 0, 0},  /* sfz_16.9c */
+        {0x248b3b73, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x600006, 0, 0, 0},  /* sfz_17.10c */
+        {0xc772628b, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* sfz_09.12a */
+        {0x61022b2d, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* sfz_18.11c */
+        {0x3b5886d5, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 0},  /* sfz_19.12c */
+    }, MAPPER_SFZ63B, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, NULL, 0, 0x000000, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    /* MAME sfach (cps1_12MHz), CPS_B_21_DEF mapper_SFZ63B */
+    {"sfach", "Street Fighter Alpha: Warriors' Dreams (CPS Changer, Publicity USA 950727)", CPS1_PLAIN, {2048 * K, 8192 * K, 64 * K, 256 * K}, CPSB_21_DEF, 23, {
+        {0x02a1a853, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* sfach23 */
+        {0x8d9b2480, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x080000, 0, 0, 1},  /* sfza22 */
+        {0x5435225d, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x100000, 0, 0, 1},  /* sfzch21 */
+        {0x806e8f38, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x180000, 0, 0, 1},  /* sfza20 */
+        {0x0dd53e62, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x000000, 0, 0, 1},  /* sfz01 */
+        {0x94c31e3f, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x000002, 0, 0, 1},  /* sfz02 */
+        {0x9584ac85, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x000004, 0, 0, 1},  /* sfz03 */
+        {0xb983624c, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x000006, 0, 0, 1},  /* sfz04 */
+        {0x2b47b645, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x200000, 0, 0, 1},  /* sfz05 */
+        {0x74fd9fb1, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x200002, 0, 0, 1},  /* sfz06 */
+        {0xbb2c734d, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x200004, 0, 0, 1},  /* sfz07 */
+        {0x454f7868, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x200006, 0, 0, 1},  /* sfz08 */
+        {0x2a7d675e, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x400000, 0, 0, 1},  /* sfz10 */
+        {0xe35546c8, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x400002, 0, 0, 1},  /* sfz11 */
+        {0xf122693a, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x400004, 0, 0, 1},  /* sfz12 */
+        {0x7cf942c8, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x400006, 0, 0, 1},  /* sfz13 */
+        {0x09038c81, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x600000, 0, 0, 1},  /* sfz14 */
+        {0x1aa17391, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x600002, 0, 0, 1},  /* sfz15 */
+        {0x19a5abd6, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x600004, 0, 0, 1},  /* sfz16 */
+        {0x248b3b73, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x600006, 0, 0, 1},  /* sfz17 */
+        {0xc772628b, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sfz09 */
+        {0x61022b2d, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sfz18 */
+        {0x3b5886d5, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* sfz19 */
+    }, MAPPER_SFZ63B, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, "sfzch", 0, 0x000000, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    /* MAME sfzbch (cps1_12MHz), CPS_B_21_DEF mapper_SFZ63B */
+    {"sfzbch", "Street Fighter Zero (CPS Changer, Brazil 950727)", CPS1_PLAIN, {2048 * K, 8192 * K, 64 * K, 256 * K}, CPSB_21_DEF, 23, {
+        {0x53699f68, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* sfzbch23 */
+        {0x8d9b2480, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x080000, 0, 0, 1},  /* sfza22 */
+        {0x5435225d, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x100000, 0, 0, 1},  /* sfzch21 */
+        {0x806e8f38, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x180000, 0, 0, 1},  /* sfza20 */
+        {0x0dd53e62, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x000000, 0, 0, 1},  /* sfz_01.3a */
+        {0x94c31e3f, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x000002, 0, 0, 1},  /* sfz_02.4a */
+        {0x9584ac85, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x000004, 0, 0, 1},  /* sfz_03.5a */
+        {0xb983624c, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x000006, 0, 0, 1},  /* sfz_04.6a */
+        {0x2b47b645, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x200000, 0, 0, 1},  /* sfz_05.7a */
+        {0x74fd9fb1, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x200002, 0, 0, 1},  /* sfz_06.8a */
+        {0xbb2c734d, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x200004, 0, 0, 1},  /* sfz_07.9a */
+        {0x454f7868, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x200006, 0, 0, 1},  /* sfz_08.10a */
+        {0x2a7d675e, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x400000, 0, 0, 1},  /* sfz_10.3c */
+        {0xe35546c8, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x400002, 0, 0, 1},  /* sfz_11.4c */
+        {0xf122693a, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x400004, 0, 0, 1},  /* sfz_12.5c */
+        {0x7cf942c8, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x400006, 0, 0, 1},  /* sfz_13.6c */
+        {0x09038c81, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x600000, 0, 0, 1},  /* sfz_14.7c */
+        {0x1aa17391, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x600002, 0, 0, 1},  /* sfz_15.8c */
+        {0x19a5abd6, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x600004, 0, 0, 1},  /* sfz_16.9c */
+        {0x248b3b73, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x600006, 0, 0, 1},  /* sfz_17.10c */
+        {0xc772628b, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sfz_09.12a */
+        {0x61022b2d, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sfz_18.11c */
+        {0x3b5886d5, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* sfz_19.12c */
+    }, MAPPER_SFZ63B, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, "sfzch", 0, 0x000000, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
 };
 const int cps1_game_count = (int)(sizeof cps1_games / sizeof cps1_games[0]);
