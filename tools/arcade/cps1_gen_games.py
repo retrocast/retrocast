@@ -3,8 +3,7 @@ cps1_v.cpp (tag mame0289: src/mame/capcom/), which are not in this repository.
 
     python3 tools/arcade/cps1_gen_games.py MAME_DIR OUT_GAMES_C [--left OUT_MD]
 
---left writes the markdown rows of the sets left out, with the reason (the
-table of systems/cps1/docs/unsupported.md).
+--left writes the markdown rows of the sets left out, with the reason.
 """
 import re
 import sys
@@ -83,6 +82,10 @@ for m in re.finditer(r"^GAME\(\s*(.*?)\)\s*(?://.*)?$", S, re.M):
     a = split_args(m.group(1))
     games.append(dict(year=a[0], id=a[1], parent=None if a[2] == "0" else a[2], machine=a[3], input=a[4],
                       init=a[6], rot=a[7], title=a[9]))
+for m in re.finditer(r"^CONS\(\s*(.*?)\)\s*(?://.*)?$", S, re.M):  # the CPS Changer: a compat field, no monitor
+    a = split_args(m.group(1))
+    games.append(dict(year=a[0], id=a[1], parent=None if a[2] == "0" else a[2], machine=a[4], input=a[5],
+                      init=a[7], rot="ROT0", title=a[9]))
 
 roms = {}
 for m in re.finditer(r"^ROM_START\(\s*(\w+)\s*\)(.*?)^ROM_END", S, re.M | re.S):
@@ -192,7 +195,7 @@ def layout(g):
     for region, op, name, off, size, crc, extras in files:
         if region in IGNORED_REGIONS:
             continue
-        if crc is None and op != "ROM_FILL":
+        if crc is None and op != "ROM_FILL":  # sf2stt, sf2amf: part of the program; MAME marks them not working
             return "a chip MAME lists as not dumped"
         if region not in REGION or op == "ROM_FILL":
             return "a ROM layout the loader cannot express"

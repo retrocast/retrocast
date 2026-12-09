@@ -4904,5 +4904,101 @@ const Cps1Game cps1_games[] = {
         {0x73a10d5d, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* pa3_05.10d */
         {0xaffa4f82, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* pa3_06.11d */
     }, MAPPER_CP1B1F_BOOT, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, "pang3", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_PANG3, 0, 0},
+    /* MAME wofch (qsound), CPS_B_21_DEF mapper_TK263B */
+    {"wofch", "Tenchi wo Kurau II: Sekiheki no Tatakai (CPS Changer, Japan 921031)", CPS1_QSOUND, {1024 * K, 4096 * K, 128 * K, 2048 * K}, CPSB_21_DEF, 15, {
+        {0x4e0b8dee, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* tk2=ch=_23.8f */
+        {0xd0937a8d, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x080000, 0, 0, 0},  /* tk2=ch=_22.7f */
+        {0x0d9cb9bf, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x000000, 0, 0, 0},  /* tk2-1m.3a */
+        {0x45227027, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x000002, 0, 0, 0},  /* tk2-3m.5a */
+        {0xc5ca2460, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x000004, 0, 0, 0},  /* tk2-2m.4a */
+        {0xe349551c, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x000006, 0, 0, 0},  /* tk2-4m.6a */
+        {0xe4a44d53, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x200000, 0, 0, 0},  /* tk2=ch=_05.7a */
+        {0x58066ba8, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x200002, 0, 0, 0},  /* tk2=ch=_06.8a */
+        {0xcc9006c9, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x200004, 0, 0, 0},  /* tk2=ch=_07.9a */
+        {0xd4a19a02, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x200006, 0, 0, 0},  /* tk2=ch=_08.10a */
+        {0xc9183a0d, 128 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* tk2_qa.5k */
+        {0x611268cf, 512 * K, CPS1_R_QSOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* tk2-q1.1k */
+        {0x20f55ca9, 512 * K, CPS1_R_QSOUND, CPS1_LOAD_PLAIN, 0x080000, 0, 0, 0},  /* tk2-q2.2k */
+        {0xbfcf6f52, 512 * K, CPS1_R_QSOUND, CPS1_LOAD_PLAIN, 0x100000, 0, 0, 0},  /* tk2-q3.3k */
+        {0x36642e88, 512 * K, CPS1_R_QSOUND, CPS1_LOAD_PLAIN, 0x180000, 0, 0, 0},  /* tk2-q4.4k */
+    }, MAPPER_TK263B, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_WOF, 0, 0},
+    /* MAME sfzch (cps1_12MHz), CPS_B_21_DEF mapper_SFZ63B */
+    {"sfzch", "Street Fighter Zero (CPS Changer, Japan 951020)", CPS1_PLAIN, {2048 * K, 8192 * K, 64 * K, 256 * K}, CPSB_21_DEF, 23, {
+        {0x1140743f, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* sfzch23 */
+        {0x8d9b2480, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x080000, 0, 0, 0},  /* sfza22 */
+        {0x5435225d, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x100000, 0, 0, 0},  /* sfzch21 */
+        {0x806e8f38, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x180000, 0, 0, 0},  /* sfza20 */
+        {0x0dd53e62, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x000000, 0, 0, 0},  /* sfz_01.3a */
+        {0x94c31e3f, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x000002, 0, 0, 0},  /* sfz_02.4a */
+        {0x9584ac85, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x000004, 0, 0, 0},  /* sfz_03.5a */
+        {0xb983624c, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x000006, 0, 0, 0},  /* sfz_04.6a */
+        {0x2b47b645, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x200000, 0, 0, 0},  /* sfz_05.7a */
+        {0x74fd9fb1, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x200002, 0, 0, 0},  /* sfz_06.8a */
+        {0xbb2c734d, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x200004, 0, 0, 0},  /* sfz_07.9a */
+        {0x454f7868, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x200006, 0, 0, 0},  /* sfz_08.10a */
+        {0x2a7d675e, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x400000, 0, 0, 0},  /* sfz_10.3c */
+        {0xe35546c8, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x400002, 0, 0, 0},  /* sfz_11.4c */
+        {0xf122693a, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x400004, 0, 0, 0},  /* sfz_12.5c */
+        {0x7cf942c8, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x400006, 0, 0, 0},  /* sfz_13.6c */
+        {0x09038c81, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x600000, 0, 0, 0},  /* sfz_14.7c */
+        {0x1aa17391, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x600002, 0, 0, 0},  /* sfz_15.8c */
+        {0x19a5abd6, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x600004, 0, 0, 0},  /* sfz_16.9c */
+        {0x248b3b73, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x600006, 0, 0, 0},  /* sfz_17.10c */
+        {0xc772628b, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* sfz_09.12a */
+        {0x61022b2d, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* sfz_18.11c */
+        {0x3b5886d5, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 0},  /* sfz_19.12c */
+    }, MAPPER_SFZ63B, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, NULL, 0, 0x000000, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    /* MAME sfach (cps1_12MHz), CPS_B_21_DEF mapper_SFZ63B */
+    {"sfach", "Street Fighter Alpha: Warriors' Dreams (CPS Changer, Publicity USA 950727)", CPS1_PLAIN, {2048 * K, 8192 * K, 64 * K, 256 * K}, CPSB_21_DEF, 23, {
+        {0x02a1a853, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* sfach23 */
+        {0x8d9b2480, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x080000, 0, 0, 1},  /* sfza22 */
+        {0x5435225d, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x100000, 0, 0, 1},  /* sfzch21 */
+        {0x806e8f38, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x180000, 0, 0, 1},  /* sfza20 */
+        {0x0dd53e62, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x000000, 0, 0, 1},  /* sfz01 */
+        {0x94c31e3f, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x000002, 0, 0, 1},  /* sfz02 */
+        {0x9584ac85, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x000004, 0, 0, 1},  /* sfz03 */
+        {0xb983624c, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x000006, 0, 0, 1},  /* sfz04 */
+        {0x2b47b645, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x200000, 0, 0, 1},  /* sfz05 */
+        {0x74fd9fb1, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x200002, 0, 0, 1},  /* sfz06 */
+        {0xbb2c734d, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x200004, 0, 0, 1},  /* sfz07 */
+        {0x454f7868, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x200006, 0, 0, 1},  /* sfz08 */
+        {0x2a7d675e, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x400000, 0, 0, 1},  /* sfz10 */
+        {0xe35546c8, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x400002, 0, 0, 1},  /* sfz11 */
+        {0xf122693a, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x400004, 0, 0, 1},  /* sfz12 */
+        {0x7cf942c8, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x400006, 0, 0, 1},  /* sfz13 */
+        {0x09038c81, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x600000, 0, 0, 1},  /* sfz14 */
+        {0x1aa17391, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x600002, 0, 0, 1},  /* sfz15 */
+        {0x19a5abd6, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x600004, 0, 0, 1},  /* sfz16 */
+        {0x248b3b73, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x600006, 0, 0, 1},  /* sfz17 */
+        {0xc772628b, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sfz09 */
+        {0x61022b2d, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sfz18 */
+        {0x3b5886d5, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* sfz19 */
+    }, MAPPER_SFZ63B, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, "sfzch", 0, 0x000000, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    /* MAME sfzbch (cps1_12MHz), CPS_B_21_DEF mapper_SFZ63B */
+    {"sfzbch", "Street Fighter Zero (CPS Changer, Brazil 950727)", CPS1_PLAIN, {2048 * K, 8192 * K, 64 * K, 256 * K}, CPSB_21_DEF, 23, {
+        {0x53699f68, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* sfzbch23 */
+        {0x8d9b2480, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x080000, 0, 0, 1},  /* sfza22 */
+        {0x5435225d, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x100000, 0, 0, 1},  /* sfzch21 */
+        {0x806e8f38, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x180000, 0, 0, 1},  /* sfza20 */
+        {0x0dd53e62, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x000000, 0, 0, 1},  /* sfz_01.3a */
+        {0x94c31e3f, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x000002, 0, 0, 1},  /* sfz_02.4a */
+        {0x9584ac85, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x000004, 0, 0, 1},  /* sfz_03.5a */
+        {0xb983624c, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x000006, 0, 0, 1},  /* sfz_04.6a */
+        {0x2b47b645, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x200000, 0, 0, 1},  /* sfz_05.7a */
+        {0x74fd9fb1, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x200002, 0, 0, 1},  /* sfz_06.8a */
+        {0xbb2c734d, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x200004, 0, 0, 1},  /* sfz_07.9a */
+        {0x454f7868, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x200006, 0, 0, 1},  /* sfz_08.10a */
+        {0x2a7d675e, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x400000, 0, 0, 1},  /* sfz_10.3c */
+        {0xe35546c8, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x400002, 0, 0, 1},  /* sfz_11.4c */
+        {0xf122693a, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x400004, 0, 0, 1},  /* sfz_12.5c */
+        {0x7cf942c8, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x400006, 0, 0, 1},  /* sfz_13.6c */
+        {0x09038c81, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x600000, 0, 0, 1},  /* sfz_14.7c */
+        {0x1aa17391, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x600002, 0, 0, 1},  /* sfz_15.8c */
+        {0x19a5abd6, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x600004, 0, 0, 1},  /* sfz_16.9c */
+        {0x248b3b73, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x600006, 0, 0, 1},  /* sfz_17.10c */
+        {0xc772628b, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sfz_09.12a */
+        {0x61022b2d, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sfz_18.11c */
+        {0x3b5886d5, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* sfz_19.12c */
+    }, MAPPER_SFZ63B, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, "sfzch", 0, 0x000000, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
 };
 const int cps1_game_count = (int)(sizeof cps1_games / sizeof cps1_games[0]);

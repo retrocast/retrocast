@@ -26,7 +26,7 @@ bring your own.
 | Atari 2600 | most cartridge types, NTSC and PAL | paddles, Pitfall II, Supercharger | [README](systems/atari2600/README.md) |
 | Atari 7800 | SuperGame, Absolute, Activision cartridges, NTSC and PAL | light gun, paddles | [README](systems/atari7800/README.md) |
 | Atari 5200 | 4 to 512 KB cartridges, sticks and keypads | needs your 5200 BIOS | [README](systems/atari5200/README.md) |
-| CPS-1 (arcade) | 210 sets, up to 4 players | DIP switch settings | [README](systems/cps1/README.md) |
+| CPS-1 (arcade) | 214 sets, up to 4 players | DIP switch settings | [README](systems/cps1/README.md) |
 | CPS-2 (arcade) | 323 of 324 game sets boot | | [README](systems/cps2/README.md) |
 | Neo Geo MVS and AES | 278 of 282 game sets boot, memory card on the AES | | [README](systems/neogeo/README.md) |
 

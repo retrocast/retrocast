@@ -5,6 +5,21 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-09 · The MAME sweep
+- `tools/reference/cps1_mame_sweep.py` runs MAME 0.289 and `cps1_headless` on each set to frames 600 and 1800, 8 at a time, and scores the share of pixels that agree after mapping colours (frame N is the same frame in both, checked on ffight).
+- MAME wants PLD files the ROM folder's sets lack: it was run on a copy in `scratch/` with zero-filled PLDs of the right size (MAME only warns about their CRC). Ours ran on the folder untouched.
+- All 210 sets ours runs compared (the folder completed). Frame 600: 163 at 99.9%+, 178 at 99%+, 192 at 95%+. Frame 1800: 125 at 99.9%+, 150 at 99%+, 174 at 95%+. The official SF2 sets score 99.96-100%.
+- The other 23 of MAME's 233: 15 ours refuses, 8 whose ROMs ours matches to another set and runs as that one (wofch as wof, sf2re and the Mstreet-6 sets as sf2mkot, sf2stt as sf2ebbl); the sweep reports those as "runs it as", not a score. MAME's copy gets zero-filled PLDs also where MAME looks for them in the parent.
+- SF2 bootlegs and hacks (sf2m4 family, `CPS1_INIT_SF2HACK`) score about 78% at frame 1800: MAME shows the "Japan only" warning at frame 600 and ours skips it, so ours runs ahead; our frames 1730-1770 match MAME's 1800 at 100%. Left for the roadmap.
+- `cps1_tests` pass; `tests/cps1` with `CPS1_ROMS_DIR`: 14 run, OK, 4 skipped (they need `-DROMS`).
+- The sweep takes its sets from MAME (`-listsource`, names from `-listfull`): all 233 of `cps1.cpp` get a row, the 23 ours doesn't run (or the folder lacks) with the reason; [compatibility](compatibility.md) lists every set, those 23 as not yet. `unsupported.md` is gone.
+- 4 sets more in `games.c` (214): `cps1_gen_games.py` reads MAME's `CONS()` lines, the CPS Changer (wofch, sfzch, sfach, sfzbch). Against MAME: wofch 100% at 600 and 1800; sfzch, sfach and sfzbch 100% at 600 and 91-97% at 1800 (the same scene, colours a little apart: a fade, unchecked). `cps1_tests` pass; `tests/cps1` OK (4 skipped).
+- Tried and dropped: loading sf2stt and sf2amf with their never-dumped program chips left zero. MAME marks both not working; sf2stt stays black (the boot test caught it: 1 colour at frame 3,000; its 100% match was black against black), sf2amf runs its attract only.
+- Totals with them: frame 600 167 at 99.9%+, 182 at 99%+, 196 at 95%+; frame 1800 126, 151, 177. 19 of MAME's 233 left: own memory maps (sf2m3, sf2m10, sf2cems6, varthb2/b3 machines), own inits (cps1mult, ganbare, pmonster, sf2m8), ROM layouts (3wondersbi, gulunpa), never-dumped chips (sf2stt, sf2amf).
+- Not checked: sound, the window, DIP switches, the CPS Changer's own inputs.
+
+Docs: [compatibility](compatibility.md), [tests](tests.md), [roadmap](roadmap.md)
+
 ## 2026-12-04 · Docs on the template
 - README rewritten to the system template (status table, playing, controls, recompiling, known gaps); roadmap rewritten with *Remaining* in order of importance and *Done*.
 - Remaining holds only the open items the docs already stated; to be redone against MAME.
@@ -33,7 +48,7 @@ Docs: [README](../README.md), [roadmap](roadmap.md)
 - **Table**: 210 sets, regenerated from MAME 0.289 by the scratchpad
   generator (the existing rows unchanged but for two new columns: a
   chip's part, MAME's bootleg kludge); 19 left out, each with its reason
-  ([unsupported](unsupported.md)). `sf2m3` and `sf2ceupl` moved out:
+  (`cps1_gen_games.py --left`). `sf2m3` and `sf2ceupl` moved out:
   MAME runs them on their own memory maps; on ours they booted but read
   no inputs.
 - **Self-checks** (`cps1_tests`): Pang! 3's decryption (the first half
@@ -114,7 +129,7 @@ Docs: [README](../README.md), [roadmap](roadmap.md)
 - **The table**: every set of MAME 0.289's `cps1.cpp` on the plain boards
   (147), MAME's chips and CRCs, whatever the folder holds; 18 more are left
   out for a layout the loader cannot express (bootlegs' ROM_CONTINUE,
-  ROM_LOAD32), listed in [unsupported](unsupported.md) with the
+  ROM_LOAD32), listed in `cps1_gen_games.py --left` with the
   Q-Sound, P8 and own-init sets.
 - **Audit** (`tools/arcade/cps1_audit.py` on the folder, after taking 37 zips from
   CPS-new): 112 sets whole (some in a zip named otherwise), 8 with chips

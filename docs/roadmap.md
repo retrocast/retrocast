@@ -13,7 +13,7 @@ test; it is "done" only when that test passes in CI.
 | Atari 2600 | [A1-A6](../systems/atari2600/docs/roadmap.md) | done (cartridge schemes, TIA quirks and test ROMs open) |
 | Master System / Mark III | [S1-S3](../systems/mastersystem/docs/roadmap.md) | done (public test ROMs open) |
 | Game Gear | a mode of the Master System ([S4](../systems/mastersystem/docs/roadmap.md)) | done (stereo open) |
-| Capcom Play System I | [P1-P8](../systems/cps1/docs/roadmap.md) | P1-P6 done (zips; the machine, picture and sound; `retrocast`; 210 sets; recompiled) |
+| Capcom Play System I | [P1-P8](../systems/cps1/docs/roadmap.md) | P1-P6 done (zips; the machine, picture and sound; `retrocast`; 214 sets; recompiled) |
 | Capcom Play System II | [P1–P6](../systems/cps2/docs/roadmap.md) | P1–P6 done, with SDL gameplay, save states, 323 game sets showing boot progress, and 68000 recompilation. |
 | Neo Geo MVS | [P1–P10](../systems/neogeo/docs/roadmap.md) | P1–P10 done: the window, save states, 278 of 282 game sets booting, the protected cartridges and 68000 recompilation. |
 | Neo Geo AES | [P1–P5](../systems/neogeo/docs/roadmap.md) | P1–P5 done: the AES board and BIOS (`mode = aes`), the memory card, 254 of 270 comparable sets matching MAME's `aes` frame for frame, and recompiled and built-in programs on the AES. |
