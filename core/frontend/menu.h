@@ -43,6 +43,7 @@ typedef struct {
     int start;                        /* no game yet: only Open game... and Quit */
     SDL_FRect hit;                    /* menu_draw's: the first row, in render pixels */
     int hit_rows;                     /* and how many are shown */
+    SDL_FRect tab_at[4];              /* and the tabs */
     int player;                       /* which, from 0 */
     /* the menu's own */
     int open, tab, line[4], top[4];
@@ -83,9 +84,9 @@ bool menu_pad_held(SDL_Gamepad *g, SDL_GamepadButton b);
  * (SDL_GAMEPAD_BUTTON_INVALID: not one a button can take). */
 const char *menu_pad_name(SDL_GamepadButton b);
 SDL_GamepadButton menu_pad_from_name(const char *name);
-/* A click at x, y (render pixels: SDL_ConvertEventToRenderCoordinates) while open: 1 when it picked a row,
- * which the frontend then takes as Enter (menu_key). */
-int menu_click(Menu *m, float x, float y);
+/* The mouse at x, y (render pixels: SDL_ConvertEventToRenderCoordinates) while open: over a row, that row is
+ * picked; pressed (press), a tab is opened, and 1 when a row was, which the frontend then takes as Enter (menu_key). */
+int menu_click(Menu *m, float x, float y, int press);
 /* Over whatever the renderer holds, before SDL_RenderPresent. */
 void menu_draw(Menu *m, SDL_Renderer *ren);
 /* Quitting: the font's textures. */

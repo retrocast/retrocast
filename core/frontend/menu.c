@@ -501,12 +501,15 @@ MenuAction menu_key(Menu *m, SDL_Keycode key) {
     return MENU_SET;
 }
 
-int menu_click(Menu *m, float x, float y) {
+int menu_click(Menu *m, float x, float y, int press) {
     if (!m->hit_rows || m->listen) return 0;  /* not drawn yet, or waiting for a key */
+    const SDL_FPoint at = {x, y};
+    for (int t = 0; t < tab_count(m); t++)
+        if (press && SDL_PointInRectFloat(&at, &m->tab_at[t])) m->tab = t, m->status[0] = 0;
     const int row = (int)SDL_floorf((y - m->hit.y) / m->hit.h);
     if (x < m->hit.x || x > m->hit.x + m->hit.w || y < m->hit.y || row >= m->hit_rows) return 0;
     m->line[m->tab] = m->top[m->tab] + row;
-    return 1;
+    return press;
 }
 
 void menu_draw(Menu *m, SDL_Renderer *ren) {
@@ -549,9 +552,11 @@ void menu_draw(Menu *m, SDL_Renderer *ren) {
     if (tab_count(m) > 1) draw(&small, ren, x, y + lh * 0.08f, "Q", dim);
     x += gap;
     for (int t = 0; t < tab_count(m); t++) {
+        m->tab_at[t] = (SDL_FRect){0};  /* menu_click: where each tab is, none for a hidden one */
         if (only && t != m->tab) continue;
         const char *name = tab_name(m, t);
         float tw = width_of(tf, name);
+        m->tab_at[t] = (SDL_FRect){x - gap * 0.5f, y - lh * 0.1f, tw + gap, lh};
         draw(tf, ren, x, y + (tf == &small ? lh * 0.08f : 0), name, t == m->tab ? gold : dim);
         if (t == m->tab) {
             SDL_SetRenderDrawColor(ren, 255, 210, 80, 255);
