@@ -113,7 +113,7 @@ static int open_game(const char *path, const Settings *settings, SysInfo *info, 
         if (!strcmp(bios_name, board->bios[i]))
             bios = i + 1;
     if (*bios_name && !embedded && !bios) {
-        size_t at = (size_t)snprintf(error, error_size, "neogeo.ini: bios = %s is not an option of %s. Options:",
+        size_t at = (size_t)snprintf(error, error_size, "Neo Geo settings: bios = %s is not an option of %s. Options:",
                                      bios_name, aes ? "the AES" : id);
         for (unsigned i = 0; i < board->bios_count && at < error_size; ++i)
             at += (size_t)snprintf(error + at, error_size - at, " %s", board->bios[i]);
@@ -129,7 +129,7 @@ static int open_game(const char *path, const Settings *settings, SysInfo *info, 
     if (neogeo_machine_init(&machine, &rom)) {
         rom_unload(&rom);
         if (embedded && !aes)  /* built from a folder with aes.zip and no neogeo.zip */
-            return snprintf(error, error_size, "%s was built for the AES only: set mode = aes in neogeo.ini", id), 1;
+            return snprintf(error, error_size, "%s was built for the AES only: set mode = aes in the Neo Geo settings", id), 1;
         return snprintf(error, error_size, "%s: could not start the machine. Check %s.zip.", id, aes ? "aes" : "neogeo"), 1;
     }
     if (rtc_given)

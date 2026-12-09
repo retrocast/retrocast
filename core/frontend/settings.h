@@ -1,6 +1,7 @@
-/* Frontend settings: an INI-style file next to the program
- * (<program>.ini; in retrocast <system>.ini), created with defaults and
- * comments when missing. The settings are tables (SettingOption): the
+/* Frontend settings: an INI-style file, created with defaults and comments
+ * when missing: a recompiled game's <program>.ini next to it; retrocast's
+ * retrocast.ini, a [section] per system (sdl3_main.c: where it is). Each
+ * function takes the section, NULL for a file without them. The settings are tables (SettingOption): the
  * frontend's own (settings_options) and each system's (System.settings);
  * one entry gives the file its comment and default and the window's menu
  * its line. Keys the frontend does not know go to the system
@@ -42,21 +43,22 @@ typedef struct {
 /* The frontend's own, for the menu's Video tab. */
 extern const SettingOption settings_options[];
 
-/* Fills s with defaults, then the values found in path. Writes a commented
- * default file if path does not exist, with the system's own settings (sys)
- * in it. Bad lines are reported on stderr. Every other key is passed to
+/* Fills s with defaults, then the values found in path's section. Writes a
+ * commented default file if path does not exist (a section the file lacks:
+ * added at its end), with the system's own settings (sys) in it. Bad lines are reported on stderr. Every other key is passed to
  * sys_setting (1 = taken). */
-void settings_load(Settings *s, const char *path, const SettingOption *sys,
+void settings_load(Settings *s, const char *path, const char *section, const SettingOption *sys,
                    int (*sys_setting)(const char *key, const char *value));
 
 /* "1"/"on"/"yes"/"true" or "0"/"off"/"no"/"false" into *out; 0 if neither. */
 int settings_bool(const char *value, int *out);
 
 /* A key's value: from the file, else its default (sys: the system's). 1 if found. */
-int settings_value(const char *path, const SettingOption *sys, const char *key, char *out, size_t size);
+int settings_value(const char *path, const char *section, const SettingOption *sys, const char *key, char *out, size_t size);
 
-/* Set a key in the file, keeping every other line and comment (a key not in
- * it is added at the end; no file: written with the defaults first). 0 on success. */
-int settings_set(const char *path, const SettingOption *sys, const char *key, const char *value);
+/* Set a key in the file's section, keeping every other line and comment (a
+ * key not in it is added at the section's end; no file or section: written
+ * with the defaults first). 0 on success. */
+int settings_set(const char *path, const char *section, const SettingOption *sys, const char *key, const char *value);
 
 #endif

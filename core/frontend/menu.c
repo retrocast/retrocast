@@ -129,13 +129,13 @@ static const Action actions[] = {  /* a game's; Open game... only where games ca
     {"Resume", MENU_RESUME}, {"Save state", MENU_SAVE}, {"Load state", MENU_LOAD},
     {"Reset", MENU_RESET},   {"Open game...", MENU_OPEN}, {"Quit", MENU_QUIT},
 };
-static const Action start_actions[] = {{"Open game...", MENU_OPEN}, {"Quit", MENU_QUIT}};  /* Menu.start: no game yet */
-static int actions_in(const Menu *m) { return m->choices ? m->nchoices + 1 : m->start ? 2 : m->games ? 6 : 5; }
-static const Action *action_at(const Menu *m, int row) {
-    return m->start ? &start_actions[row] : &actions[!m->games && row == 4 ? 5 : row];
-}
-static const char *row_label(const Menu *m, int row) {  /* the Game tab's, or the choices' */
-    return !m->choices ? action_at(m, row)->label : row < m->nchoices ? m->choices[row] : "Cancel";
+/* The start screen (Menu.start): Open game..., the recent games, Quit */
+static int actions_in(const Menu *m) { return m->choices ? m->nchoices + 1 : m->start ? 2 + m->nrecent : m->games ? 6 : 5; }
+static const Action *action_at(const Menu *m, int row) { return &actions[!m->games && row == 4 ? 5 : row]; }
+static const char *row_label(const Menu *m, int row) {  /* the Game tab's, the start screen's, or the choices' */
+    if (m->choices) return row < m->nchoices ? m->choices[row] : "Cancel";
+    if (m->start) return row == 0 ? "Open game..." : row <= m->nrecent ? m->recent[row - 1] : "Quit";
+    return action_at(m, row)->label;
 }
 
 /* Tabs: the game's actions; the system's settings (list 0), when it has
@@ -311,12 +311,12 @@ static void bind(Menu *m, int row, SDL_Scancode key) {
         if (i == row || *other != key) continue;
         *other = *k;
         menu_setting_name(prefix, &m->buttons[i], setting, sizeof setting);
-        failed |= settings_set(m->ini, m->system, setting, SDL_GetScancodeName(*other));
+        failed |= settings_set(m->ini, m->section, m->system, setting, SDL_GetScancodeName(*other));
         SDL_snprintf(also, sizeof also, "; %s now on %s", m->buttons[i].label, SDL_GetScancodeName(*other));
     }
     *k = key;
     menu_setting_name(prefix, &m->buttons[row], setting, sizeof setting);
-    failed |= settings_set(m->ini, m->system, setting, SDL_GetScancodeName(key));
+    failed |= settings_set(m->ini, m->section, m->system, setting, SDL_GetScancodeName(key));
     if (failed) SDL_snprintf(m->status, sizeof m->status, "Could not write %s", m->ini);
     else SDL_snprintf(m->status, sizeof m->status, "%s: %s%s", m->buttons[row].label, SDL_GetScancodeName(key), also);
 }
@@ -335,12 +335,12 @@ static void bind_pad(Menu *m, int row, SDL_GamepadButton button) {
         if (i == row || *other != button) continue;
         *other = *p;
         menu_pad_setting(&m->buttons[i], setting, sizeof setting);
-        failed |= settings_set(m->ini, m->system, setting, menu_pad_name(*other));
+        failed |= settings_set(m->ini, m->section, m->system, setting, menu_pad_name(*other));
         SDL_snprintf(also, sizeof also, "; %s now on %s", m->buttons[i].label, pad_shown(m, *other));
     }
     *p = button;
     menu_pad_setting(&m->buttons[row], setting, sizeof setting);
-    failed |= settings_set(m->ini, m->system, setting, menu_pad_name(button));
+    failed |= settings_set(m->ini, m->section, m->system, setting, menu_pad_name(button));
     if (failed) SDL_snprintf(m->status, sizeof m->status, "Could not write %s", m->ini);
     else SDL_snprintf(m->status, sizeof m->status, "%s: %s%s", m->buttons[row].label, pad_shown(m, button), also);
 }
@@ -363,7 +363,7 @@ int menu_pad(Menu *m, SDL_JoystickID which, SDL_GamepadButton button) {
     SDL_GUIDToString(SDL_GetGamepadGUIDForID(which), guid, sizeof guid);
     SDL_snprintf(key, sizeof key, "player%d", m->player + 1);
     if (m->remembered) SDL_strlcpy(m->remembered[m->player], guid, sizeof m->remembered[m->player]);
-    if (settings_set(m->ini, m->system, key, guid)) SDL_snprintf(m->status, sizeof m->status, "Could not write %s", m->ini);
+    if (settings_set(m->ini, m->section, m->system, key, guid)) SDL_snprintf(m->status, sizeof m->status, "Could not write %s", m->ini);
     else SDL_snprintf(m->status, sizeof m->status, "Player %d: %s", m->player + 1, SDL_GetGamepadName(moved));
     return 1;
 }
@@ -435,7 +435,7 @@ void menu_show(Menu *m) {
             m->index[list][row] = i;
             if (!values_now(m, list, row, &o[i])) continue;  /* free text only: the file's */
             m->count[list]++;
-            if (!settings_value(m->ini, m->system, o[i].key, m->value[list][row], MENU_VALUE)) m->value[list][row][0] = 0;
+            if (!settings_value(m->ini, m->section, m->system, o[i].key, m->value[list][row], MENU_VALUE)) m->value[list][row][0] = 0;
         }
     }
 }
@@ -480,6 +480,8 @@ MenuAction menu_key(Menu *m, SDL_Keycode key) {
         return MENU_NONE;
     }
     if (list < 0 && m->choices) return enter ? (m->picked = *line < m->nchoices ? *line : -1, MENU_PICK) : MENU_NONE;
+    if (list < 0 && m->start)
+        return !enter ? MENU_NONE : *line == 0 ? MENU_OPEN : *line <= m->nrecent ? (m->picked = *line - 1, MENU_PICK) : MENU_QUIT;
     if (list < 0) return enter ? action_at(m, *line)->action : MENU_NONE;
     if (key != SDLK_LEFT && key != SDLK_RIGHT && key != SDLK_RETURN && key != SDLK_KP_ENTER) return MENU_NONE;
 
@@ -496,7 +498,7 @@ MenuAction menu_key(Menu *m, SDL_Keycode key) {
     int at = index_of(choices, current);
     at = at < 0 ? 0 : (at + (key == SDLK_LEFT ? count - 1 : 1)) % count;
     choice(choices, at, value, sizeof value, name, sizeof name);
-    if (settings_set(m->ini, m->system, o->key, value)) {
+    if (settings_set(m->ini, m->section, m->system, o->key, value)) {
         SDL_snprintf(m->status, sizeof m->status, "Could not write %s", m->ini);
         return MENU_NONE;
     }

@@ -20,7 +20,7 @@
 typedef enum { MENU_NONE, MENU_RESUME, MENU_SAVE, MENU_LOAD, MENU_RESET, MENU_QUIT,
                MENU_SET /* a setting changed (in the file now): changed, changed_value */,
                MENU_OPEN /* pick a game (Open game...) */,
-               MENU_PICK /* choices: picked (-1: Cancel) */ } MenuAction;
+               MENU_PICK /* choices, or a recent game: picked (-1: Cancel) */ } MenuAction;
 
 enum { MENU_OPTIONS = 24, MENU_VALUE = 48, MENU_CHOICES = 512, MENU_WHY = 96 };
 
@@ -30,6 +30,7 @@ typedef struct {
     const char *system_name;          /* the system's tab */
     const SettingOption *system;      /* its settings (System.settings); the ones with a label and values get a tab */
     const char *ini;                  /* the settings file */
+    const char *section;              /* and its section (retrocast: the system's), or NULL */
     /* System.choices_now: a setting's values for this game and its files, or NULL */
     const char *(*choices_now)(const char *key, char *buf, size_t size, char *why, size_t why_size);
     const PadButton *buttons;         /* the Controls tab's rows */
@@ -41,7 +42,9 @@ typedef struct {
     SDL_Gamepad **gamepads;           /* the frontend's pads by player (4), or NULL */
     char (*remembered)[40];           /* by player: its pad's GUID (playerN in the file), or NULL */
     int players;                      /* the game's players: the Controls tab shows one (Left/Right) */
-    int start;                        /* no game yet: only Open game... and Quit */
+    int start;                        /* no game yet: Open game..., the recent games (MENU_PICK: picked), Quit */
+    const char *const *recent;        /* and their names, nrecent of them */
+    int nrecent;
     int games;                        /* games can be opened (retrocast, not a recompiled game): Open game... too */
     const char *const *choices;       /* set: only these and Cancel, under the heading (which system a game is) */
     int nchoices, picked;             /* how many; MENU_PICK: which (-1: Cancel) */

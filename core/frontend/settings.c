@@ -51,10 +51,13 @@ static void write_options(FILE *f, const SettingOption *o) {
     }
 }
 
-static int write_defaults(const char *path, const SettingOption *sys) {
-    FILE *f = fopen(path, "w");
+/* The defaults with their comments: a new file (mode "w", the head first), or a section added at the end ("a");
+ * section NULL: the file has none. */
+static int write_defaults(const char *path, const char *section, const SettingOption *sys, const char *mode) {
+    FILE *f = fopen(path, mode);
     if (!f) return -1;
-    fputs(HEAD, f);
+    if (*mode == 'w') fputs(HEAD, f);
+    if (section) fprintf(f, "\n[%s]\n", section);
     write_options(f, settings_options);
     write_options(f, sys);
     write_options(f, TAIL);
@@ -72,18 +75,42 @@ static int parse_line(const char *text, char key[32], char val[512]) {
     return 1;
 }
 
+/* A "[name]" line: 1 with name filled. */
+static int section_line(const char *text, char name[32]) { return sscanf(text, " [%31[^]\r\n]]", name) == 1; }
+
+/* The lines of section are the ones after its "[section]" line, until the next; NULL: every line. */
+static int in_section(const char *section, const char *current) { return !section || !strcmp(section, current); }
+
+static int has_section(const char *path, const char *section) {
+    FILE *f = fopen(path, "r");
+    char line[1024], name[32];
+    int found = 0;
+    while (f && !found && fgets(line, sizeof line, f)) found = section_line(line, name) && !strcmp(name, section);
+    if (f) fclose(f);
+    return found;
+}
+
+/* No file: written with the defaults; a file without the section: the section added with them. */
+static int ensure(const char *path, const char *section, const SettingOption *sys) {
+    FILE *f = fopen(path, "r");
+    if (!f) return write_defaults(path, section, sys, "w");
+    fclose(f);
+    return section && !has_section(path, section) ? write_defaults(path, section, sys, "a") : 0;
+}
+
 static const char *default_of(const SettingOption *o, const char *key) {
     for (; o && o->key; o++)
         if (!strcmp(o->key, key)) return o->def;
     return NULL;
 }
 
-int settings_value(const char *path, const SettingOption *sys, const char *key, char *out, size_t size) {
+int settings_value(const char *path, const char *section, const SettingOption *sys, const char *key, char *out, size_t size) {
     FILE *f = fopen(path, "r");
-    char line[1024], k[32], v[512];
+    char line[1024], k[32], v[512], current[32] = "";
     int found = 0;
     while (f && !found && fgets(line, sizeof line, f))
-        if (parse_line(line, k, v) && !strcmp(k, key)) found = 1, snprintf(out, size, "%s", v);
+        if (section_line(line, current)) continue;
+        else if (in_section(section, current) && parse_line(line, k, v) && !strcmp(k, key)) found = 1, snprintf(out, size, "%s", v);
     if (f) fclose(f);
     if (found) return 1;
     const char *def = default_of(settings_options, key);
@@ -92,18 +119,24 @@ int settings_value(const char *path, const SettingOption *sys, const char *key, 
     return def ? (snprintf(out, size, "%s", def), 1) : 0;
 }
 
-int settings_set(const char *path, const SettingOption *sys, const char *key, const char *value) {
-    FILE *in = fopen(path, "r");
-    if (!in && (write_defaults(path, sys) || !(in = fopen(path, "r")))) return -1;
+int settings_set(const char *path, const char *section, const SettingOption *sys, const char *key, const char *value) {
+    FILE *in = NULL;
+    if (ensure(path, section, sys) || !(in = fopen(path, "r"))) return -1;
     char tmp[1100];
     snprintf(tmp, sizeof tmp, "%s.new", path);
     FILE *out = fopen(tmp, "w");
     if (!out) return fclose(in), -1;
-    char line[1024], k[32], v[512];
+    char line[1024], k[32], v[512], current[32] = "", name[32];
     int done = 0;
     while (fgets(line, sizeof line, in)) {
         const char *eq = strchr(line, '=');
-        if (done || !parse_line(line, k, v) || strcmp(k, key) || !eq) {
+        if (section_line(line, name)) {  /* the section ends here: a key it lacks goes at its end */
+            if (!done && section && !strcmp(current, section)) fprintf(out, "%s = %s\n", key, value), done = 1;
+            snprintf(current, sizeof current, "%s", name);
+            fputs(line, out);
+            continue;
+        }
+        if (done || !in_section(section, current) || !parse_line(line, k, v) || strcmp(k, key) || !eq) {
             fputs(line, out);
             continue;
         }
@@ -130,17 +163,17 @@ int settings_bool(const char *v, int *out) {
     return 0;
 }
 
-void settings_load(Settings *s, const char *path, const SettingOption *sys,
+void settings_load(Settings *s, const char *path, const char *section, const SettingOption *sys,
                    int (*sys_setting)(const char *key, const char *value)) {
     *s = (Settings){.scale = SCALE_FIT, .window_scale = 3, .record_misses = 1, .aspect_tv = 1};
-    FILE *f = path ? fopen(path, "r") : NULL;
-    if (!f) {
-        if (path) write_defaults(path, sys);  /* NULL: the defaults, no file (retrocast --headless) */
-        return;
-    }
-    char line[1024];
+    if (!path) return;  /* the defaults, no file (retrocast --headless) */
+    ensure(path, section, sys);
+    FILE *f = fopen(path, "r");
+    if (!f) return;
+    char line[1024], current[32] = "";
     for (int n = 1; fgets(line, sizeof line, f); n++) {
         char key[32], val[512];
+        if (section_line(line, current) || !in_section(section, current)) continue;
         if (!parse_line(line, key, val)) {
             char *hash = strchr(line, '#');
             if (hash) *hash = 0;
