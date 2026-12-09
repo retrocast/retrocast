@@ -32,6 +32,7 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Carrier Air Wing (World 901009) (cawingr1) | ✅ boots | 100.0% |  |  |
 | Carrier Air Wing (World 901012) (cawing) | ✅ boots | 100.0% |  |  |
 | Chiki Chiki Boys (Japan 900619) (chikij) | ✅ boots |  |  |  |
+| CPS1 Multi Game (cps1mult) | ❌ not yet |  |  |  |
 | Daimakaimura (Japan Resale Ver.) (daimakair) | ✅ boots | 99.0% |  |  |
 | Daimakaimura (Japan) (daimakai) | ✅ boots | 99.8% |  |  |
 | Dinosaur Hunter (Chinese bootleg of Cadillacs and Dinosaurs) (dinohunt) | ✅ boots | 100.0% |  |  |
@@ -58,8 +59,11 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Forgotten Worlds (USA, B-Board 88621B-2, Rev. C) (forgottnu) | ✅ boots | 94.8% |  |  |
 | Forgotten Worlds (World) (forgottna) | ✅ boots | 94.8% |  |  |
 | Forgotten Worlds (World, newer) (forgottn) | ✅ boots | 94.8% |  |  |
+| Gamushara Battle! Puchi Monster (Japan 990519) (pmonster) | ❌ not yet |  |  |  |
+| Ganbare! Marine Kun (Japan 2K0411) (ganbare) | ❌ not yet |  |  |  |
 | Ghouls'n Ghosts (USA) (ghoulsu) | ✅ boots | 99.8% |  |  |
 | Ghouls'n Ghosts (World) (ghouls) | ✅ boots | 99.3% |  |  |
+| Gulun.Pa! (Japan 931220 L) (prototype) (gulunpa) | ❌ not yet |  |  |  |
 | Huo Feng Huang (Chinese bootleg of Sangokushi II) (wofhfh) | ✅ boots | 97.3% |  |  |
 | Knights of the Round (bootleg, World 911127) (knightsb2) | ✅ boots | 100.0% |  |  |
 | Knights of the Round (Japan 911127, B-Board 89625B-1) (knightsja) | ✅ boots | 100.0% |  |  |
@@ -104,28 +108,40 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Saturday Night Slam Masters (USA 930713) (slammastu) | ✅ boots | 100.0% |  |  |
 | Saturday Night Slam Masters (World 930713) (slammast) | ✅ boots | 100.0% |  |  |
 | Senjou no Ookami II (Japan 900302) (mercsj) | ✅ boots | 99.7% |  |  |
+| Street Fighter Alpha: Warriors' Dreams (CPS Changer, Publicity USA 950727) (sfach) | ❌ not yet |  |  |  |
 | Street Fighter II' Turbo: Hyper Fighting (Japan 921209) (sf2hfj) | ✅ boots | 100.0% |  |  |
 | Street Fighter II': Champion Edition ('Taiwan' bootleg with PAL) (sf2cebltw) | ✅ boots | 100.0% |  |  |
 | Street Fighter II': Champion Edition (Accelerator Pt.II, bootleg) (sf2accp2) | ✅ boots | 100.0% |  |  |
 | Street Fighter II': Champion Edition (Accelerator!, bootleg, set 1) (sf2acc) | ✅ boots | 77.7% |  |  |
 | Street Fighter II': Champion Edition (Accelerator!, bootleg, set 2) (sf2acca) | ✅ boots | 79.5% |  |  |
+| Street Fighter II': Champion Edition (Alpha Magic-F, bootleg) (sf2amf) | ❌ not yet |  |  |  |
+| Street Fighter II': Champion Edition (bootleg with level selection) (sf2level) | ❌ not yet |  |  |  |
 | Street Fighter II': Champion Edition (Dongfang Bubai protection, bootleg) (sf2dongb) | ✅ boots | 100.0% |  |  |
 | Street Fighter II': Champion Edition (Double K.O. Turbo II, bootleg) (sf2dkot2) | ✅ boots | 100.0% |  |  |
+| Street Fighter II': Champion Edition (Dstreet-6, bootleg) (sf2ceds6) | ❌ not yet |  |  |  |
 | Street Fighter II': Champion Edition (Hung Hsi, bootleg) (sf2bhh) | ✅ boots | 100.0% |  |  |
 | Street Fighter II': Champion Edition (Japan 920322) (sf2ceja) | ✅ boots | 100.0% |  |  |
+| Street Fighter II': Champion Edition (Japan 920322, UPL bootleg?) (sf2ceupl) | ❌ not yet |  |  |  |
 | Street Fighter II': Champion Edition (Japan 920513) (sf2cejb) | ✅ boots | 100.0% |  |  |
 | Street Fighter II': Champion Edition (Japan 920803) (sf2cejc) | ✅ boots | 100.0% |  |  |
 | Street Fighter II': Champion Edition (L735 Test Rom, bootleg, set 1) (sf2amf2) | ✅ boots | 78.5% |  |  |
 | Street Fighter II': Champion Edition (L735 Test Rom, bootleg, set 2) (sf2amf3) | ✅ boots | 78.2% |  |  |
+| Street Fighter II': Champion Edition (M10, bootleg) (sf2m10) | ❌ not yet |  |  |  |
 | Street Fighter II': Champion Edition (M2, bootleg) (sf2m2) | ✅ boots | 77.8% |  |  |
+| Street Fighter II': Champion Edition (M3, bootleg) (sf2m3) | ❌ not yet |  |  |  |
 | Street Fighter II': Champion Edition (M4, bootleg) (sf2m4) | ✅ boots | 77.5% |  |  |
 | Street Fighter II': Champion Edition (M5, bootleg) (sf2m5) | ✅ boots | 78.5% |  |  |
 | Street Fighter II': Champion Edition (M6, bootleg) (sf2m6) | ✅ boots | 79.0% |  |  |
 | Street Fighter II': Champion Edition (M7, bootleg) (sf2m7) | ✅ boots | 78.5% |  |  |
+| Street Fighter II': Champion Edition (M8, bootleg) (sf2m8) | ❌ not yet |  |  |  |
+| Street Fighter II': Champion Edition (Mstreet-6, bootleg, set 1) (sf2cems6a) | ❌ not yet |  |  |  |
+| Street Fighter II': Champion Edition (Mstreet-6, bootleg, set 2) (sf2cems6b) | ❌ not yet |  |  |  |
+| Street Fighter II': Champion Edition (Mstreet-6, bootleg, set 3) (sf2cems6c) | ❌ not yet |  |  |  |
 | Street Fighter II': Champion Edition (protected bootleg on non-dash board) (sf2ceblp) | ✅ boots | 99.5% |  |  |
 | Street Fighter II': Champion Edition (Rainbow, bootleg, set 1) (sf2rb) | ✅ boots | 100.0% |  |  |
 | Street Fighter II': Champion Edition (Rainbow, bootleg, set 2) (sf2rb2) | ✅ boots | 100.0% |  |  |
 | Street Fighter II': Champion Edition (Rainbow, bootleg, set 3) (sf2rb3) | ✅ boots | 100.0% |  |  |
+| Street Fighter II': Champion Edition (RE, bootleg) (sf2re) | ❌ not yet |  |  |  |
 | Street Fighter II': Champion Edition (Red Wave PtII, bootleg) (sf2redp2) | ✅ boots | 99.5% |  |  |
 | Street Fighter II': Champion Edition (Red Wave, bootleg, set 1) (sf2red) | ✅ boots | 99.5% |  |  |
 | Street Fighter II': Champion Edition (Red Wave, bootleg, set 2) (sf2reda) | ✅ boots | 80.7% |  |  |
@@ -154,6 +170,7 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Street Fighter II: The World Warrior (Quicken, bootleg) (sf2qp2) | ✅ boots | 100.0% |  |  |
 | Street Fighter II: The World Warrior (RK, bootleg) (sf2rk) | ✅ boots | 76.9% |  |  |
 | Street Fighter II: The World Warrior (TAB Austria, bootleg, set 1) (sf2ebbl) | ✅ boots | 99.5% |  |  |
+| Street Fighter II: The World Warrior (TAB Austria, bootleg, set 2) (sf2stt) | ❌ not yet |  |  |  |
 | Street Fighter II: The World Warrior (TAB Austria, bootleg, set 3) (sf2ebbl2) | ✅ boots | 99.5% |  |  |
 | Street Fighter II: The World Warrior (TAB Austria, bootleg, set 4) (sf2ebbl3) | ✅ boots | 99.5% |  |  |
 | Street Fighter II: The World Warrior (Thunder Edition, bootleg, set 1) (sf2thndr) | ✅ boots | 100.0% |  |  |
@@ -177,6 +194,8 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Street Fighter II: The World Warrior (World 910318) (sf2ed) | ✅ boots | 100.0% |  |  |
 | Street Fighter II: The World Warrior (World 910411) (sf2ef) | ✅ boots | 100.0% |  |  |
 | Street Fighter II: The World Warrior (World 910522) (sf2) | ✅ boots | 100.0% |  |  |
+| Street Fighter Zero (CPS Changer, Brazil 950727) (sfzbch) | ❌ not yet |  |  |  |
+| Street Fighter Zero (CPS Changer, Japan 951020) (sfzch) | ❌ not yet |  |  |  |
 | Street Smart / Final Fight (Japan, hack) (ffightjh) | ✅ boots | 100.0% |  |  |
 | Strider (USA, B-Board 89624B-2) (strider) | ✅ boots | 100.0% |  |  |
 | Strider (USA, B-Board 89624B-3) (striderua) | ✅ boots | 100.0% |  |  |
@@ -185,6 +204,7 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Strider Hiryu (Japan) (striderj) | ✅ boots | 100.0% |  |  |
 | Tenchi wo Kurau (Japan Resale Ver.) (dynwarjr) | ✅ boots | 100.0% |  |  |
 | Tenchi wo Kurau (Japan) (dynwarj) | ✅ boots |  |  |  |
+| Tenchi wo Kurau II: Sekiheki no Tatakai (CPS Changer, Japan 921031) (wofch) | ❌ not yet |  |  |  |
 | Tenchi wo Kurau II: Sekiheki no Tatakai (Japan 921031) (wofj) | ✅ boots | 100.0% |  |  |
 | The King of Dragons (Japan 910805, B-Board 89625B-1) (kodja) | ✅ boots | 83.9% |  |  |
 | The King of Dragons (Japan 910805, B-Board 90629B-3) (kodj) | ✅ boots | 83.9% |  |  |
@@ -198,12 +218,15 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | The Punisher (World 930422) (punisher) | ✅ boots | 100.0% |  |  |
 | Three Wonders (bootleg) (3wondersb) | ✅ boots | 98.4% |  |  |
 | Three Wonders (hack) (3wondersh) | ✅ boots | 100.0% |  |  |
+| Three Wonders (Italian bootleg) (3wondersbi) | ❌ not yet |  |  |  |
 | Three Wonders (USA 910520) (3wondersu) | ✅ boots | 100.0% |  |  |
 | Three Wonders (World 910513) (3wondersr1) | ✅ boots | 98.4% |  |  |
 | Three Wonders (World 910520) (3wonders) | ✅ boots | 100.0% |  |  |
 | U.N. Squadron (USA) (unsquad) | ✅ boots | 100.0% |  |  |
 | U.S. Navy (Japan 901012) (cawingj) | ✅ boots | 100.0% |  |  |
 | U.S. Navy (Japan Resale Ver. 901130) (cawingjr) | ✅ boots | 100.0% |  |  |
+| Varth: Operation Thunderstorm (bootleg, set 2) (varthb2) | ❌ not yet |  |  |  |
+| Varth: Operation Thunderstorm (bootleg, set 3) (varthb3) | ❌ not yet |  |  |  |
 | Varth: Operation Thunderstorm (Japan 920714) (varthj) | ✅ boots | 99.8% |  |  |
 | Varth: Operation Thunderstorm (Japan Resale Ver. 920714) (varthjr) | ✅ boots |  |  |  |
 | Varth: Operation Thunderstorm (USA 920612) (varthu) | ✅ boots |  |  |  |

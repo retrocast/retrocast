@@ -12,6 +12,7 @@ Checks of shared parts: [docs/verification-log.md](../../../docs/verification-lo
 - 24 sets not compared: 7 still miss files in MAME, some bootlegs ours refuses (dinopic, punipic3...), the rest odd MAME output.
 - SF2 bootlegs and hacks (sf2m4 family, `CPS1_INIT_SF2HACK`) score about 78% at frame 1800: MAME shows the "Japan only" warning at frame 600 and ours skips it, so ours runs ahead; our frames 1730-1770 match MAME's 1800 at 100%. Left for the roadmap.
 - `cps1_tests` pass; `tests/cps1` with `CPS1_ROMS_DIR`: 14 run, OK, 4 skipped (they need `-DROMS`).
+- The sweep takes its sets from MAME (`-listsource`, names from `-listfull`): all 233 of `cps1.cpp` get a row, the 23 ours doesn't run (or the folder lacks) with the reason; [compatibility](compatibility.md) lists every set, those 23 as not yet. `unsupported.md` is gone.
 - Not checked: sound, the window, DIP switches.
 
 Docs: [compatibility](compatibility.md), [tests](tests.md), [roadmap](roadmap.md)

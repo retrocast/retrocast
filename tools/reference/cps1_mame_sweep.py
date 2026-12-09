@@ -1,4 +1,4 @@
-"""Every CPS-1 set of a folder in MAME and in ours, the pictures compared at
+"""Every set of MAME's cps1.cpp in MAME and in ours, the pictures compared at
 given frames (no input; no RAM, which MAME's Lua could add).
 
     python tools/reference/cps1_mame_sweep.py ROMS OUT --headless PATH [--mame EXE] [--mame-roms DIR] [--frames 600,1800] [--jobs N]
@@ -12,6 +12,8 @@ F is the F-th frame from power-on in both (checked on ffight's warning screen).
 doesn't emulate with (PLDs a folder lacks: a zero-filled file of the right size
 only makes it warn).
 
+The sets are MAME's own list (-listsource), so a set ours doesn't run, or the
+folder lacks, still gets its row, with the reason; name is MAME's (-listfull).
 OUT/SET/ holds both pictures; OUT/sweep.csv one row per set and frame:
 pixels_mapped is the share of pixels that agree once each of our colours is
 mapped to the MAME colour it most often sits on. A set either side can't run
@@ -48,7 +50,17 @@ def mapped(ours, theirs):
     return sum(n for n, _ in best.values()) / ka.size
 
 
+def mame_sets(mame):
+    """{set: MAME's full name} of every set in cps1.cpp."""
+    src = subprocess.run([mame, "-listsource"], capture_output=True, text=True).stdout.split()
+    sets = {n for n, f in zip(src[::2], src[1::2]) if f.endswith("/cps1.cpp")}
+    full = subprocess.run([mame, "-listfull", *sorted(sets)], capture_output=True, text=True).stdout
+    return {n: t.strip().strip('"') for n, t in (l.split(None, 1) for l in full.splitlines()[1:]) if n in sets}
+
+
 def one(name, a):
+    if not os.path.exists(os.path.join(a.roms, name + ".zip")):
+        return [[name, "", "", "not in the folder"]]
     d = os.path.join(a.out, name)
     os.makedirs(d, exist_ok=True)
     rows = []
@@ -93,12 +105,13 @@ def main():
     a.headless, a.mame = os.path.abspath(a.headless), os.path.abspath(a.mame)
     a.mame_roms = os.path.abspath(a.mame_roms or a.roms)
     a.frames = [int(x) for x in a.frames.split(",")]
-    names = sorted(n[:-4] for n in os.listdir(a.roms) if n.lower().endswith(".zip"))
+    full = mame_sets(a.mame)
+    assert full, "no cps1.cpp sets from " + a.mame
     with ThreadPoolExecutor(a.jobs) as ex:
-        rows = [r for got in ex.map(lambda n: one(n, a), names) for r in got]
+        rows = [[r[0], full[r[0]], *r[1:]] for got in ex.map(lambda n: one(n, a), sorted(full)) for r in got]
     with open(os.path.join(a.out, "sweep.csv"), "w", newline="") as fh:
         w = csv.writer(fh)
-        w.writerow(["game", "mame_frame", "pixels_mapped", "error"])
+        w.writerow(["game", "name", "mame_frame", "pixels_mapped", "error"])
         w.writerows(rows)
 
 
