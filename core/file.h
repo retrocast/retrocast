@@ -1,6 +1,6 @@
 /* Files: a whole file read or written, a file's presence, the program's
  * folder and a folder's files. The systems' window code uses these instead
- * of SDL's, so it builds without SDL (retrocast_headless). */
+ * of SDL's, so it needs no SDL (retrocast --headless never starts it). */
 #ifndef CORE_FILE_H
 #define CORE_FILE_H
 

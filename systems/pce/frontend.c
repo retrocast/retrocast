@@ -106,7 +106,7 @@ static uint16_t pad_bits(uint16_t in) {
 }
 
 
-/* --play (retrocast_headless): scripted input, as the system's own headless program plays */
+/* --play (retrocast --headless): scripted input, as the system's own headless program plays */
 static void sys_play(InputFrame *in, long f, unsigned seed) {
     (void)seed;
     long k = f % 60;

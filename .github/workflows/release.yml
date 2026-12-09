@@ -1,4 +1,4 @@
-# Release archives: retrocast and retrocast_headless, every system's
+# Release archives: retrocast (--headless for scripts), every system's
 # recompiler in recompilers/ and the recompile kit (prebuilt SDL3),
 # one per platform (tools/release/make_release.py).
 # A pushed tag v* builds them and creates a draft GitHub Release to review

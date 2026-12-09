@@ -183,7 +183,7 @@ static A52Pad pad_of(uint16_t in, const int8_t stick[2]) {
 }
 
 
-/* --play (retrocast_headless): scripted input, as the system's own headless program plays */
+/* --play (retrocast --headless): scripted input, as the system's own headless program plays */
 static long play_at = -1;  /* the frame sys_play was given, for sys_frame; -1: none */
 
 static void sys_play(InputFrame *in, long frame, unsigned seed) {

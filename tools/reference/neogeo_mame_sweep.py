@@ -1,9 +1,9 @@
 """cps1_mame_sweep.py for the Neo Geo (MVS, MAME's default BIOS): every game of
-MAME's neogeo.cpp in MAME and in ours (retrocast_headless SET.zip --frames F
+MAME's neogeo.cpp in MAME and in ours (retrocast --headless SET.zip --frames F
 --ppm), our calendar started where MAME's was (neogeo_mame_snap.lua's rtc.txt,
 as --set rtc=...).
 
-    python tools/reference/neogeo_mame_sweep.py ROMS OUT [--headless PATH] [--aes] [--frames 600,1800] [--jobs N]
+    python tools/reference/neogeo_mame_sweep.py ROMS OUT [--retrocast PATH] [--aes] [--frames 600,1800] [--jobs N]
 
 --aes: the AES console on both sides, MAME's aes driver with the set as its
 cartridge (-cart SET, from its neogeo software list), ours --set mode=aes.
@@ -23,7 +23,7 @@ def games(mame):
 
 
 def ours_run(a, name, f, ours):
-    args = [a.headless, os.path.join(a.roms, name + ".zip"), "--frames", str(f), "--ppm", ours,
+    args = [a.retrocast, "--headless", os.path.join(a.roms, name + ".zip"), "--frames", str(f), "--ppm", ours,
             "--set", "mode=" + ("aes" if AES else "mvs")]
     rtc = os.path.join(os.path.dirname(ours), "rtc_%05d.txt" % f)
     if os.path.exists(rtc):

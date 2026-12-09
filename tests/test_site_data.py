@@ -77,11 +77,11 @@ class Group(unittest.TestCase):
         self.assertTrue(all(a.endswith(":08") for a in pressed[1::2]))
         self.assertEqual(site_data.input_variants("nes"), [["--play", "1"]])
 
-    def test_command(self):  # every system through retrocast_headless, the same arguments
+    def test_command(self):  # every system through retrocast --headless, the same arguments
         for system in ("pce", "atari5200", "nes"):
             cmd = site_data.command(system, "g", 300, "f.ppm")
-            self.assertTrue(os.path.basename(cmd[0]).startswith("retrocast_headless"), system)
-            self.assertEqual(cmd[1:], ["g", "--frames", "300", "--ppm", "f.ppm"], system)
+            self.assertTrue(os.path.basename(cmd[0]).startswith("retrocast"), system)
+            self.assertEqual(cmd[1:], ["--headless", "g", "--frames", "300", "--ppm", "f.ppm"], system)
 
     def test_pick_rom(self):  # an archive with the game and a small extra (Sonic & Knuckles' lock-on patch)
         import tempfile

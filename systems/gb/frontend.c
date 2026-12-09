@@ -147,7 +147,7 @@ static void sys_reset(void) {
 }
 
 
-/* --play (retrocast_headless): scripted input, as the system's own headless program plays */
+/* --play (retrocast --headless): scripted input, as the system's own headless program plays */
 static void sys_play(InputFrame *in, long i, unsigned seed) {
     (void)seed;
     long k = i % 90;  /* Start and A taps to get past menus, then some walking right */

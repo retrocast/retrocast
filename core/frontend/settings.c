@@ -135,7 +135,7 @@ void settings_load(Settings *s, const char *path, const SettingOption *sys,
     *s = (Settings){.scale = SCALE_FIT, .window_scale = 3, .record_misses = 1, .aspect_tv = 1};
     FILE *f = path ? fopen(path, "r") : NULL;
     if (!f) {
-        if (path) write_defaults(path, sys);  /* NULL: the defaults, no file (retrocast_headless) */
+        if (path) write_defaults(path, sys);  /* NULL: the defaults, no file (retrocast --headless) */
         return;
     }
     char line[1024];

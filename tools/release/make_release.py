@@ -4,9 +4,9 @@
 
 1. SDL3 (release-3.4.20), static, with the frontend's options (cmake/sdl3_options.cmake),
    installed into the staged kit/sdl3.
-2. retrocast (the window program for every system), retrocast_headless and
+2. retrocast (the window program for every system, --headless for scripts) and
    the recompilers, Release, linked against that SDL3.
-3. Stage: the two programs, the recompilers in recompilers/, the recompile kit (this project's CMakeLists.txt, cmake/,
+3. Stage: retrocast, the recompilers in recompilers/, the recompile kit (this project's CMakeLists.txt, cmake/,
    core/, cpu/, the released systems/ and the prebuilt SDL3), README.txt, licenses.
 4. Kit check: recompile tiny generated ROMs with the staged kit, as a user
    would, and run the result headless.
@@ -39,7 +39,7 @@ NAMES = {"mastersystem": "sms"}  # a program's name, where it is not the system'
 # RECOMPILERS_DIR (the kit builds its own; these are for running by hand); the systems'
 # NAME_headless programs are for development only. dist/README.txt and
 # .github/release-notes.md name each (tests/test_release_docs.py).
-PROGRAMS = ("retrocast", "retrocast_headless")
+PROGRAMS = ("retrocast",)
 RECOMPILERS = tuple(NAMES.get(s, s) + "recomp" for s in SYSTEMS)
 RECOMPILERS_DIR = "recompilers"
 KIT_FILES = ["CMakeLists.txt", "cmake", "core", "cpu"] + ["systems/" + s for s in SYSTEMS]
@@ -261,22 +261,22 @@ def main():
     run(os.path.join(recompilers, "neogeorecomp" + EXE), neogeo_code, os.path.join(work, "kit_check_neogeo.c"))
     cmake_build(kit, kit_build, "-DROMS=" + ";".join((rom, gb_rom, md_rom, atari_rom, sms_rom, gg_rom, pce_rom, a78_rom, a52_rom)))
     run(os.path.join(kit_build, "kit_check_headless" + EXE), "--frames", "30")
-    headless = os.path.join(stage, "retrocast_headless" + EXE)  # the staged program plays each tiny ROM too
-    run(headless, rom, "--frames", "30")
+    retrocast = os.path.join(stage, "retrocast" + EXE)  # the staged program plays each tiny ROM too, headless
+    run(retrocast, "--headless", rom, "--frames", "30")
     run(os.path.join(kit_build, "kit_check_gb_headless" + EXE), gb_rom, "--frames", "30", "--diff")
-    run(headless, gb_rom, "--frames", "30")
+    run(retrocast, "--headless", gb_rom, "--frames", "30")
     run(os.path.join(kit_build, "kit_check_sms_headless" + EXE), sms_rom, "--frames", "30", "--diff")
-    run(headless, sms_rom, "--frames", "30")
+    run(retrocast, "--headless", sms_rom, "--frames", "30")
     run(os.path.join(kit_build, "kit_check_gg_headless" + EXE), gg_rom, "--frames", "30", "--diff")
-    run(headless, gg_rom, "--frames", "30")
+    run(retrocast, "--headless", gg_rom, "--frames", "30")
     run(os.path.join(kit_build, "kit_check_md_headless" + EXE), md_rom, "--frames", "30", "--diff")
-    run(headless, md_rom, "--frames", "30")
+    run(retrocast, "--headless", md_rom, "--frames", "30")
     run(os.path.join(kit_build, "kit_check_atari_headless" + EXE), "--frames", "2", "--diff")
-    run(headless, atari_rom, "--frames", "2")
+    run(retrocast, "--headless", atari_rom, "--frames", "2")
     run(os.path.join(kit_build, "kit_check_pce_headless" + EXE), "-", "30", "-", "--diff")
-    run(headless, pce_rom, "--frames", "30")
+    run(retrocast, "--headless", pce_rom, "--frames", "30")
     run(os.path.join(kit_build, "kit_check_a78_headless" + EXE), "--embedded", "--frames", "30", "--diff")
-    run(headless, a78_rom, "--frames", "30")
+    run(retrocast, "--headless", a78_rom, "--frames", "30")
     run(os.path.join(kit_build, "kit_check_a52_headless" + EXE), "--embedded", a52_bios, "30", "--diff")
 
     # 5. archive

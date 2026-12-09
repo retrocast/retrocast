@@ -2,7 +2,7 @@
 
     python tools/reference/smoke_games.py ROMDIR [--per-mapper 6] [--frames 1500] [--sheet out.png]
 
-Picks good dumps ("[!]") per mapper, runs each in retrocast_headless with Start
+Picks good dumps ("[!]") per mapper, runs each in retrocast --headless with Start
 presses, and reports: load errors, CPU jams, and whether the last frame has
 content (more than 2 distinct colours). --sheet writes a contact sheet of the
 last frames for a visual check. This finds crashes and black screens, not
@@ -19,7 +19,7 @@ import tempfile
 import zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-EXE = os.path.join(ROOT, "build", "retrocast_headless.exe" if os.name == "nt" else "retrocast_headless")
+EXE = os.path.join(ROOT, "build", "retrocast.exe" if os.name == "nt" else "retrocast")
 PRESSES = ["--press", "240:08", "--press", "480:08", "--press", "720:08", "--press", "900:01",
            "--press", "1100:08"]
 
@@ -79,7 +79,7 @@ def main():
             step = max(1, len(roms) // a.per_mapper)
             for path in roms[::step][:a.per_mapper]:
                 ppm = os.path.join(tmp, "f.ppm")
-                r = subprocess.run([EXE, path, "--frames", str(a.frames), "--ppm", ppm, *PRESSES],
+                r = subprocess.run([EXE, "--headless", path, "--frames", str(a.frames), "--ppm", ppm, *PRESSES],
                                    capture_output=True, text=True, timeout=600)
                 name = os.path.basename(path)
                 if r.returncode and "halted:" in r.stderr:

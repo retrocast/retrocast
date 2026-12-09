@@ -2,7 +2,7 @@
 
 python tools/release/site_data.py SYSTEM FOLDER... [--frames N] [--images DIR] [--upload] [--match SWEEP.csv --reference NAME]
 
-Runs every game of FOLDER in retrocast_headless, sorts it into boots /
+Runs every game of FOLDER in retrocast --headless, sorts it into boots /
 partial / not yet, writes DIR/data/SYSTEM.json and a 256-wide
 WebP title screen per game into DIR/SYSTEM/ (never committed). --upload puts
 DIR's systems into site-images.zip on the release "site-images" (the other
@@ -286,12 +286,12 @@ def find_a52_bios(folders, tmp):
 
 
 def command(system, rom, frames, ppm):
-    return [os.path.join(BUILD, "retrocast_headless" + EXE), rom, "--frames", str(frames), "--ppm", ppm]
+    return [os.path.join(BUILD, "retrocast" + EXE), "--headless", rom, "--frames", str(frames), "--ppm", ppm]
 
 
 def unpack(system, path, work):
     """The ROM to run: the file, or the one picked from its archive (None if none). An Atari 5200 game
-    goes into work with the BIOS beside it, where retrocast_headless looks (the ROM folder is not written)."""
+    goes into work with the BIOS beside it, where retrocast looks (the ROM folder is not written)."""
     if system == "atari5200":
         shutil.copy(A52_BIOS["path"], os.path.join(work, "bios.bin"))
         if not path.lower().endswith((".7z", ".zip")):

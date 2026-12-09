@@ -152,12 +152,13 @@ jobs:
         with:
           key: ${{ matrix.cc }}
           max-size: 500M
-      # headless: the SDL3 frontend is built by the frontend job
+      # retrocast with SDL3 (ccache keeps it): its --headless mode is tested here; on Linux SDL3 without
+      # a video backend (no X11/Wayland packages to install), which --headless never starts
       - name: Configure and build (Linux)
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update && sudo apt-get install -y ninja-build
-          cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=${{ matrix.cc }} -DCMAKE_C_COMPILER_LAUNCHER=ccache -DFRONTEND=OFF -DWERROR=ON -DTESTS=ON "-DSYSTEMS=$SYSTEMS"
+          cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=${{ matrix.cc }} -DCMAKE_C_COMPILER_LAUNCHER=ccache -DSDL_UNIX_CONSOLE_BUILD=ON -DWERROR=ON -DTESTS=ON "-DSYSTEMS=$SYSTEMS"
           cmake --build build
       - name: MinGW-w64 GCC (Windows)
         if: matrix.cc == 'mingw'
@@ -174,7 +175,7 @@ jobs:
           $bin = "${{ steps.msys2.outputs.msys2-location }}/ucrt64/bin"
           $bin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
           $env:PATH = "$bin;$env:PATH"
-          cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=gcc -DCMAKE_C_COMPILER_LAUNCHER=ccache -DFRONTEND=OFF -DWERROR=ON -DTESTS=ON "-DSYSTEMS=$env:SYSTEMS"
+          cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=gcc -DCMAKE_C_COMPILER_LAUNCHER=ccache -DWERROR=ON -DTESTS=ON "-DSYSTEMS=$env:SYSTEMS"
           if ($LASTEXITCODE) { exit 1 }
           cmake --build build
       - name: Configure and build (Windows, MSVC)
@@ -184,7 +185,7 @@ jobs:
         run: |
           for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do set VSDIR=%%i
           call "%VSDIR%\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
-          cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=cl -DCMAKE_C_COMPILER_LAUNCHER=ccache -DFRONTEND=OFF -DWERROR=ON -DTESTS=ON "-DSYSTEMS=%SYSTEMS%" || exit /b 1
+          cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=cl -DCMAKE_C_COMPILER_LAUNCHER=ccache -DWERROR=ON -DTESTS=ON "-DSYSTEMS=%SYSTEMS%" || exit /b 1
           cmake --build build
       - name: Test each system
         shell: bash
@@ -200,8 +201,8 @@ jobs:
             esac || { failed="$failed $s"; echo "::error title=$s::$s tests failed"; }
             echo "::endgroup::"
           done
-          # retrocast_headless builds without the SDL3 frontend (skipped when SYSTEMS has no NES)
-          python -m unittest tests.test_headless -v || failed="$failed retrocast_headless"
+          # retrocast --headless (skipped when SYSTEMS has no NES)
+          python -m unittest tests.test_headless -v || failed="$failed retrocast-headless"
           if [ -n "$failed" ]; then echo "Failed:$failed"; exit 1; fi
 
   # The window program (retrocast, SDL3 built from source) with the touched

@@ -1,12 +1,12 @@
-/* retrocast_headless: retrocast without a window, for every system it links
- * (core/frontend/system.h). It picks the system as retrocast does, runs the
+/* retrocast --headless: retrocast without a window, for every system it links
+ * (core/frontend/system.h); sdl3_main.c's main hands over before SDL starts. It picks the system as retrocast does, runs the
  * game from power-on for a number of frames with no input, a recording's,
  * the system's scripted play (--play, as its own headless program's) or
  * buttons held (--press F:BITS: pad 1's PAD_* bits, hex, for 6 frames from F),
  * and writes the last picture and the sound. Settings are the defaults and
  * --set's; no .ini is read or written.
  *
- *   retrocast_headless GAME [--system ID] [--frames N] [--replay FILE]
+ *   retrocast --headless GAME [--system ID] [--frames N] [--replay FILE]
  *       [--play [SEED]] [--press F:BITS]... [--ppm FILE] [--wav FILE] [--set KEY=VALUE]... [--load STATE] [--save STATE]
  *
  * It prints "system=ID frames=N colours=C" (C: the colours of the last
@@ -18,11 +18,14 @@
 
 #include "capture.h"
 #include "system.h"
+#ifdef _WIN32
+#include <windows.h>
+#endif
 
 #define MAX_SAMPLES 8192  /* sample frames a frame: far above any system's */
 
 static int usage(const char *msg) {
-    fprintf(stderr, "%s\nusage: retrocast_headless GAME [--system ID] [--frames N] [--replay FILE] [--play [SEED]] "
+    fprintf(stderr, "%s\nusage: retrocast --headless GAME [--system ID] [--frames N] [--replay FILE] [--play [SEED]] "
                     "[--press F:BITS]... [--ppm FILE] "
                     "[--wav FILE] [--set KEY=VALUE]... [--load STATE] [--save STATE]\n", msg);
     return 2;
@@ -54,7 +57,15 @@ static const System *pick(const char *path, const char *wanted, char *err, size_
     return k < 0 ? NULL : system_list[k];
 }
 
-int main(int argc, char **argv) {
+int headless_main(int argc, char **argv) {
+#ifdef _WIN32
+    /* a window program has no console: print to the one it was started from, unless the output is redirected */
+    int out = !GetStdHandle(STD_OUTPUT_HANDLE), errs = !GetStdHandle(STD_ERROR_HANDLE);
+    if ((out || errs) && AttachConsole(ATTACH_PARENT_PROCESS)) {
+        if (out) freopen("CONOUT$", "w", stdout);
+        if (errs) freopen("CONOUT$", "w", stderr);
+    }
+#endif
     const char *path = NULL, *wanted = NULL, *replay = NULL, *ppm = NULL, *wav = NULL, *load = NULL, *save = NULL;
     const char *sets[64];
     int nsets = 0, play = 0, npress = 0;
@@ -63,6 +74,7 @@ int main(int argc, char **argv) {
     long frames = 60;
     for (int i = 1; i < argc; i++) {
         const char *a = argv[i], *v = i + 1 < argc ? argv[i + 1] : NULL;
+        if (!strcmp(a, "--headless")) continue;
         if (a[0] != '-' && !path) { path = a; continue; }
         if (!strcmp(a, "--play")) {  /* the seed is optional: the NES's script takes one */
             play = 1;
