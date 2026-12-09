@@ -360,15 +360,18 @@ ACID5200_SHA = "99f0e374a80edd1301e514f153d95a350248409bb402d01ba2e83e2acdc2a731
 
 
 def fetch_acid5200():
-    """Return the path of Acid5200 (the 5200 part of Avery Lee's Acid800 1.2, the
-    Altirra test suite: 47 hardware tests on one cartridge), taken from the .7z
-    with the 7-Zip program (7z or 7za; Python reads no .7z)."""
+    """Return the folder of Acid5200 (the 5200 part of Avery Lee's Acid800 1.2,
+    the Altirra test suite): acid5200.rom, all tests on one cartridge, and
+    standalone/, one cartridge a test. Taken from the .7z with the 7-Zip program
+    (7z or 7za; Python reads no .7z)."""
+    import glob
     import shutil
     import subprocess
     import tempfile
-    path = os.path.join(ROMS, "atari5200", "acid5200.rom")
-    if os.path.exists(path):
-        with open(path, "rb") as f:
+    path = os.path.join(ROMS, "atari5200", "acid5200")
+    rom = os.path.join(path, "acid5200.rom")
+    if os.path.exists(rom) and len(glob.glob(os.path.join(path, "standalone", "*.rom"))) == 48:
+        with open(rom, "rb") as f:
             if hashlib.sha256(f.read()).hexdigest() == ACID5200_SHA:
                 return path
     seven = shutil.which("7z") or shutil.which("7za") or next(
@@ -383,16 +386,17 @@ def fetch_acid5200():
         archive = os.path.join(d, "acid.7z")
         with open(archive, "wb") as f:
             f.write(data)
-        subprocess.run([seven, "e", "-y", "-o" + d, archive, "out/Release/Acid5200/acid5200.rom"],
+        subprocess.run([seven, "x", "-y", "-o" + d, archive, "out/Release/Acid5200/*.rom", "-r"],
                        check=True, capture_output=True)
-        with open(os.path.join(d, "acid5200.rom"), "rb") as f:
-            rom = f.read()
-    if hashlib.sha256(rom).hexdigest() != ACID5200_SHA:
-        raise RuntimeError("acid5200.rom: hash mismatch")
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path + ".tmp", "wb") as f:
-        f.write(rom)
-    os.replace(path + ".tmp", path)
+        got = os.path.join(d, "out", "Release", "Acid5200")
+        with open(os.path.join(got, "acid5200.rom"), "rb") as f:
+            if hashlib.sha256(f.read()).hexdigest() != ACID5200_SHA:
+                raise RuntimeError("acid5200.rom: hash mismatch")
+        shutil.rmtree(path, ignore_errors=True)
+        os.makedirs(os.path.join(path, "standalone"))
+        shutil.copy(os.path.join(got, "acid5200.rom"), rom)
+        for f in glob.glob(os.path.join(got, "standalone", "*.rom")):
+            shutil.copy(f, os.path.join(path, "standalone"))
     return path
 
 

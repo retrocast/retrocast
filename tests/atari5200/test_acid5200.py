@@ -1,23 +1,31 @@
-"""Acid5200 (the 5200 part of Acid800 1.2, Altirra's test suite): 47 hardware
-tests on one cartridge, run through atari5200_headless; the totals line it
-prints at the end is read from screen RAM. Altirra 4.40 passes 46.
+"""Acid5200 (the 5200 part of Acid800 1.2, Altirra's test suite): each of its
+48 standalone test cartridges run through atari5200_headless, its verdict read
+from screen RAM ("...Pass", "...FAIL." and the reason, "Skipped"). PASSING
+lists the tests ours passes: one of them failing is a regression, and one
+passing that isn't listed should be added. Altirra 4.40 passes all but one.
 
 The real BIOS isn't ours to fetch, so a stand-in (bios()) boots the cartridge
 and passes NMIs and IRQs through the BIOS's RAM vectors; with the real BIOS
-the totals are the same.
+the results are the same.
 """
+import glob
 import os
-import re
 import subprocess
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 
 from tests.fetch_test_roms import fetch_acid5200
 from tests.games import ROOT, built
 
 BUILD = os.environ.get("RETROCAST_BUILD", os.path.join(ROOT, "build"))
 RUNNER = os.path.join(BUILD, "atari5200_headless.exe" if os.name == "nt" else "atari5200_headless")
-PASSED = 18  # of 47: raise it when a fix passes more (systems/atari5200/docs/tests.md)
+PASSING = {  # 18 of 47 (cpu_clisei skips: it needs a 65C02)
+    "antic_addresswrap", "antic_addrmirror", "antic_default", "antic_linebuffering",
+    "cpu_bugs", "cpu_decimal", "cpu_flags", "cpu_illegal", "cpu_insn", "cpu_timing",
+    "gtia_addrmirror", "gtia_consol", "gtia_default",
+    "pokey_addrmirror", "pokey_default", "pokey_noise", "pokey_timergranularity", "pokey_timerirq",
+}
 
 
 def bios():
@@ -64,24 +72,40 @@ def screen(ram):
     return rows
 
 
+def verdict(rom, folder):
+    """("pass" | "fail" | "skip" | "none", the screen's text) of one standalone test."""
+    with open(os.path.join(folder, "snaps.txt"), "w") as f:
+        f.write("snap 1200\n")
+    subprocess.run([RUNNER, os.path.join(folder, "..", "bios.bin"), rom, "1200", "--script",
+                    os.path.join(folder, "snaps.txt"), "--snaps", folder], check=True, capture_output=True, timeout=120)
+    with open(os.path.join(folder, "01200.ram"), "rb") as f:
+        text = "".join(screen(f.read()))  # a verdict can wrap onto the next row
+    for word, kind in (("...Pass", "pass"), ("...FAIL", "fail"), ("Skipped", "skip")):
+        if word in text:
+            return kind, text
+    return "none", text
+
+
 @built(RUNNER)
 class TestAcid5200(unittest.TestCase):
-    def test_suite(self):
-        rom = fetch_acid5200()
+    def test_standalone(self):
+        folder = fetch_acid5200()
+        roms = sorted(glob.glob(os.path.join(folder, "standalone", "*.rom")))
+        self.assertEqual(len(roms), 48)
         with tempfile.TemporaryDirectory() as d:
             with open(os.path.join(d, "bios.bin"), "wb") as f:
                 f.write(bios())
-            with open(os.path.join(d, "snaps.txt"), "w") as f:
-                f.write("snap 3600\n")
-            subprocess.run([RUNNER, os.path.join(d, "bios.bin"), rom, "3600", "--script", os.path.join(d, "snaps.txt"),
-                            "--snaps", d], check=True, capture_output=True, timeout=300)
-            with open(os.path.join(d, "03600.ram"), "rb") as f:
-                rows = screen(f.read())
-        totals = next((re.findall(r"\d+", r) for r in rows if r.startswith("Passed:")), None)
-        self.assertIsNotNone(totals, "the suite did not finish:\n" + "\n".join(rows))
-        passed, failed, skipped = map(int, totals)
-        self.assertEqual(passed + failed + skipped, 47)
-        self.assertGreaterEqual(passed, PASSED, "\n".join(rows))
+            names = [os.path.basename(r)[:-4] for r in roms]
+            for n in names:
+                os.makedirs(os.path.join(d, n))
+            with ThreadPoolExecutor(os.cpu_count() or 4) as ex:
+                got = dict(zip(names, ex.map(lambda n, r: verdict(r, os.path.join(d, n)), names, roms)))
+        regressed = sorted("%s: %s" % (n, got[n][1][-90:]) for n in PASSING if got[n][0] != "pass")
+        new = sorted(n for n, (kind, _) in got.items() if kind == "pass" and n not in PASSING)
+        silent = sorted(n for n, (kind, _) in got.items() if kind == "none")
+        self.assertEqual(regressed, [], "listed in PASSING but not passing")
+        self.assertEqual(new, [], "passing now: add them to PASSING")
+        self.assertEqual(silent, [], "no verdict on the screen")
 
 
 if __name__ == "__main__":
