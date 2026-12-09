@@ -151,6 +151,11 @@ that are its own. The frontend does the rest.
   one `System` table (static functions behind it, no global names), and
   CMake writes the list of the systems a program links (`system_list`):
   `retrocast` gets every system in `SYSTEMS`, a recompiled game its own one.
+- **Without a window**: `retrocast_headless` (`core/frontend/headless_main.c`)
+  links the same `System` tables and runs a game the same way: frames from
+  power-on, a recording, the last picture and the sound to files, settings
+  with `--set` (no `.ini`), states. The systems' own `<sys>_headless`
+  programs stay for what is theirs (`--diff`, `--misses`, traces).
 - **Which system** (`core/detect.h`): each system has a detector over the
   file's bytes, scoring it 0-100: 100 for a header the console itself
   checks (NES and FDS headers or a raw FDS disk side, the Game Boy's logo

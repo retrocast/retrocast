@@ -133,9 +133,9 @@ int settings_bool(const char *v, int *out) {
 void settings_load(Settings *s, const char *path, const SettingOption *sys,
                    int (*sys_setting)(const char *key, const char *value)) {
     *s = (Settings){.scale = SCALE_FIT, .window_scale = 3, .record_misses = 1, .aspect_tv = 1};
-    FILE *f = fopen(path, "r");
+    FILE *f = path ? fopen(path, "r") : NULL;
     if (!f) {
-        write_defaults(path, sys);
+        if (path) write_defaults(path, sys);  /* NULL: the defaults, no file (retrocast_headless) */
         return;
     }
     char line[1024];

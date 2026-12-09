@@ -17,6 +17,13 @@ WHAT IS IN HERE
                   ones .a26, .a78 or .a52 and HuCards .pce;
                   Sega 8-bit games without one: .sms or .gg).
 
+  retrocast_headless
+                  retrocast without a window, for every system: the game
+                  from power-on for --frames N (no input, or --replay a
+                  recording), the last picture to --ppm, the sound to --wav,
+                  settings with --set KEY=VALUE, states with --load/--save.
+                  Prints the system, the frames run and the picture's colours.
+
   One headless program and one recompiler per system:
 
     System                     Headless            Recompiler

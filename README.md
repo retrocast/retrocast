@@ -38,7 +38,8 @@ Every system can also be recompiled.
 for Windows (x64, arm64), Linux (x64, arm64; glibc 2.35+) and macOS
 (Apple Silicon, Intel). Each holds:
 
-- **`retrocast`**, which plays a game of any system;
+- **`retrocast`**, which plays a game of any system, and
+  **`retrocast_headless`**, the same without a window, for scripts;
 - a **headless** program and a **recompiler** for each system;
 - a **kit** that recompiles your games with only CMake and a C compiler
   installed.

@@ -38,7 +38,7 @@ NAMES = {"mastersystem": "sms"}  # a program's name, where it is not the system'
 # Each system's programs are NAME_headless and NAMErecomp. The archive holds
 # them; dist/README.txt and .github/release-notes.md name each
 # (tests/test_release_docs.py).
-PROGRAMS = ("retrocast",) + tuple(NAMES.get(s, s) + suffix for s in SYSTEMS for suffix in ("_headless", "recomp"))
+PROGRAMS = ("retrocast", "retrocast_headless") + tuple(NAMES.get(s, s) + suffix for s in SYSTEMS for suffix in ("_headless", "recomp"))
 KIT_FILES = ["CMakeLists.txt", "cmake", "core", "cpu"] + ["systems/" + s for s in SYSTEMS]
 
 
