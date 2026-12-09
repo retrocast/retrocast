@@ -114,7 +114,7 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Street Fighter II': Champion Edition (Accelerator Pt.II, bootleg) (sf2accp2) | ✅ boots | 100.0% |  |  |
 | Street Fighter II': Champion Edition (Accelerator!, bootleg, set 1) (sf2acc) | ✅ boots | 77.7% |  |  |
 | Street Fighter II': Champion Edition (Accelerator!, bootleg, set 2) (sf2acca) | ✅ boots | 79.5% |  |  |
-| Street Fighter II': Champion Edition (Alpha Magic-F, bootleg) (sf2amf) | ✅ boots | 78.8% |  |  |
+| Street Fighter II': Champion Edition (Alpha Magic-F, bootleg) (sf2amf) | ❌ not yet |  |  |  |
 | Street Fighter II': Champion Edition (bootleg with level selection) (sf2level) | ❌ not yet |  |  |  |
 | Street Fighter II': Champion Edition (Dongfang Bubai protection, bootleg) (sf2dongb) | ✅ boots | 100.0% |  |  |
 | Street Fighter II': Champion Edition (Double K.O. Turbo II, bootleg) (sf2dkot2) | ✅ boots | 100.0% |  |  |
@@ -170,7 +170,7 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Street Fighter II: The World Warrior (Quicken, bootleg) (sf2qp2) | ✅ boots | 100.0% |  |  |
 | Street Fighter II: The World Warrior (RK, bootleg) (sf2rk) | ✅ boots | 76.9% |  |  |
 | Street Fighter II: The World Warrior (TAB Austria, bootleg, set 1) (sf2ebbl) | ✅ boots | 99.5% |  |  |
-| Street Fighter II: The World Warrior (TAB Austria, bootleg, set 2) (sf2stt) | 🟡 partial | 100.0% |  |  |
+| Street Fighter II: The World Warrior (TAB Austria, bootleg, set 2) (sf2stt) | ❌ not yet |  |  |  |
 | Street Fighter II: The World Warrior (TAB Austria, bootleg, set 3) (sf2ebbl2) | ✅ boots | 99.5% |  |  |
 | Street Fighter II: The World Warrior (TAB Austria, bootleg, set 4) (sf2ebbl3) | ✅ boots | 99.5% |  |  |
 | Street Fighter II: The World Warrior (Thunder Edition, bootleg, set 1) (sf2thndr) | ✅ boots | 100.0% |  |  |

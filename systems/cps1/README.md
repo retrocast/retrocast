@@ -9,7 +9,7 @@ window, for tests. `cps1recomp` turns one into a native program
 
 | Part | State | Notes |
 |---|---|---|
-| Games | ✅ works | 216 sets: the sets of MAME 0.289's `cps1.cpp` in `runtime/games.c`; [compatibility](docs/compatibility.md) lists each |
+| Games | ✅ works | 214 sets: the sets of MAME 0.289's `cps1.cpp` in `runtime/games.c`; [compatibility](docs/compatibility.md) lists each |
 | CPUs | ✅ works | the shared 68000 and Z80; the Z80 runs line by line after the 68000 |
 | Sound | ✅ works | YM2151 (same level and spectrum as ymfm) and OKI MSM6295 (bit-exact with MAME's), mono at 55,930 Hz |
 | Q-Sound board | ✅ works | Kabuki decoding as MAME's, the Q-Sound chip sample for sample with MAME's high-level version, stereo at 24,038 Hz |

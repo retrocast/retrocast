@@ -2410,34 +2410,6 @@ const Cps1Game cps1_games[] = {
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* 27010.2 */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* 27010.1 */
     }, MAPPER_STF29, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_SF2HACK, 0, 0x41},
-    /* MAME sf2stt (cps1_10MHz), CPS_B_17 mapper_STF29 */
-    {"sf2stt", "Street Fighter II: The World Warrior (TAB Austria, bootleg, set 2)", CPS1_PLAIN, {1024 * K, 6144 * K, 64 * K, 256 * K}, CPSB_17, 25, {
-        {0x0862386e, 256 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x080000, 0, 0, 0},  /* ce91e-b */
-        {0x0c83844d, 256 * K, CPS1_R_MAIN, CPS1_LOAD_ODD, 0x080001, 0, 0, 0},  /* ce91e-a */
-        {0x10a7036d, 1024 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x000000, 0, 0x080000, 0},  /* stt-a */
-        {0x10a7036d, 1024 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x000002, 0x080000, 0x080000, 0},  /* stt-a */
-        {0x3580b124, 1024 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x000004, 0, 0x080000, 0},  /* stt-d */
-        {0x3580b124, 1024 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x000006, 0x080000, 0x080000, 0},  /* stt-d */
-        {0x7a09224e, 1024 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x200000, 0, 0x080000, 0},  /* stt-b */
-        {0x7a09224e, 1024 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x200002, 0x080000, 0x080000, 0},  /* stt-b */
-        {0x382a612c, 1024 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x200004, 0, 0x080000, 0},  /* stt-e */
-        {0x382a612c, 1024 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x200006, 0x080000, 0x080000, 0},  /* stt-e */
-        {0x11701b8f, 1024 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x400000, 0, 0x080000, 0},  /* stt-c */
-        {0x11701b8f, 1024 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x400002, 0x080000, 0x080000, 0},  /* stt-c */
-        {0x101a0b72, 1024 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x400004, 0, 0x080000, 0},  /* stt-f */
-        {0x101a0b72, 1024 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x400006, 0x080000, 0x080000, 0},  /* stt-f */
-        {0xa505621e, 128 * K, CPS1_R_GFX, CPS1_LOAD_GFX8, 0x400000, 0, 0x010000, 0},  /* 5.stt */
-        {0xa505621e, 128 * K, CPS1_R_GFX, CPS1_LOAD_GFX8, 0x400004, 0x010000, 0x010000, 0},  /* 5.stt */
-        {0xde6271fb, 128 * K, CPS1_R_GFX, CPS1_LOAD_GFX8, 0x400002, 0, 0x010000, 0},  /* 7.stt */
-        {0xde6271fb, 128 * K, CPS1_R_GFX, CPS1_LOAD_GFX8, 0x400006, 0x010000, 0x010000, 0},  /* 7.stt */
-        {0x23775344, 128 * K, CPS1_R_GFX, CPS1_LOAD_GFX8, 0x400001, 0, 0x010000, 0},  /* 6.stt */
-        {0x23775344, 128 * K, CPS1_R_GFX, CPS1_LOAD_GFX8, 0x400005, 0x010000, 0x010000, 0},  /* 6.stt */
-        {0x81c9550f, 128 * K, CPS1_R_GFX, CPS1_LOAD_GFX8, 0x400003, 0, 0x010000, 0},  /* 8.stt */
-        {0x81c9550f, 128 * K, CPS1_R_GFX, CPS1_LOAD_GFX8, 0x400007, 0x010000, 0x010000, 0},  /* 8.stt */
-        {0xa4823a1b, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* 3.stt */
-        {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* 2.stt */
-        {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* 1.stt */
-    }, MAPPER_STF29, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_SF2HACK, 0, 0x41},
     /* MAME sf2rk (cps1_10MHz), CPS_B_17 mapper_STF29 */
     {"sf2rk", "Street Fighter II: The World Warrior (RK, bootleg)", CPS1_PLAIN, {1024 * K, 6144 * K, 64 * K, 256 * K}, CPSB_17, 24, {
         {0x49422b6f, 512 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* w6.u222 */
@@ -3609,34 +3581,6 @@ const Cps1Game cps1_games[] = {
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* s92_18.bin */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* s92_19.bin */
     }, MAPPER_S9263B, 12, {0x7F, 0xE4, 0x9D}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0},
-    /* MAME sf2amf (cps1_12MHz), CPS_B_21_DEF mapper_S9263B */
-    {"sf2amf", "Street Fighter II': Champion Edition (Alpha Magic-F, bootleg)", CPS1_PLAIN, {1024 * K, 6144 * K, 64 * K, 256 * K}, CPSB_21_DEF, 25, {
-        {0x03991fba, 512 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* 5.amf */
-        {0x39f15a1e, 512 * K, CPS1_R_MAIN, CPS1_LOAD_ODD, 0x000001, 0, 0, 0},  /* 4.amf */
-        {0xa258de13, 1024 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x000000, 0, 0x080000, 0},  /* y.c.e.c m.k.r-001 */
-        {0xa258de13, 1024 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x000004, 0x080000, 0x080000, 0},  /* y.c.e.c m.k.r-001 */
-        {0xc781bf87, 1024 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x000002, 0, 0x080000, 0},  /* y.c.e.c m.k.r-003 */
-        {0xc781bf87, 1024 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x000006, 0x080000, 0x080000, 0},  /* y.c.e.c m.k.r-003 */
-        {0x5726cab8, 1024 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x200000, 0, 0x080000, 0},  /* y.c.e.c m.k.r-002 */
-        {0x5726cab8, 1024 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x200004, 0x080000, 0x080000, 0},  /* y.c.e.c m.k.r-002 */
-        {0xbc90c12f, 1024 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x200002, 0, 0x080000, 0},  /* y.c.e.c d.w.c-011 */
-        {0xbc90c12f, 1024 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x200006, 0x080000, 0x080000, 0},  /* y.c.e.c d.w.c-011 */
-        {0x187667cc, 1024 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x400000, 0, 0x080000, 0},  /* y.c.e.c d.w.c-012 */
-        {0x187667cc, 1024 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x400004, 0x080000, 0x080000, 0},  /* y.c.e.c d.w.c-012 */
-        {0x5b585071, 1024 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x400002, 0, 0x080000, 0},  /* y.c.e.c d.w.c-013 */
-        {0x5b585071, 1024 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x400006, 0x080000, 0x080000, 0},  /* y.c.e.c d.w.c-013 */
-        {0x3a85a275, 128 * K, CPS1_R_GFX, CPS1_LOAD_GFX8, 0x400000, 0, 0x010000, 0},  /* 6.amf */
-        {0x3a85a275, 128 * K, CPS1_R_GFX, CPS1_LOAD_GFX8, 0x400004, 0x010000, 0x010000, 0},  /* 6.amf */
-        {0x9156472f, 128 * K, CPS1_R_GFX, CPS1_LOAD_GFX8, 0x400002, 0, 0x010000, 0},  /* 9.amf */
-        {0x9156472f, 128 * K, CPS1_R_GFX, CPS1_LOAD_GFX8, 0x400006, 0x010000, 0x010000, 0},  /* 9.amf */
-        {0xecdb083b, 128 * K, CPS1_R_GFX, CPS1_LOAD_GFX8, 0x400001, 0, 0x010000, 0},  /* 8.amf */
-        {0xecdb083b, 128 * K, CPS1_R_GFX, CPS1_LOAD_GFX8, 0x400005, 0x010000, 0x010000, 0},  /* 8.amf */
-        {0x8fea8384, 128 * K, CPS1_R_GFX, CPS1_LOAD_GFX8, 0x400003, 0, 0x010000, 0},  /* 10.amf */
-        {0x8fea8384, 128 * K, CPS1_R_GFX, CPS1_LOAD_GFX8, 0x400007, 0x010000, 0x010000, 0},  /* 10.amf */
-        {0xa4823a1b, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* 3.amf */
-        {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* 2.amf */
-        {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* 1.amf */
-    }, MAPPER_S9263B, 12, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_SF2HACK, 0, 0x41},
     /* MAME sf2amf2 (cps1_12MHz), CPS_B_21_DEF mapper_S9263B */
     {"sf2amf2", "Street Fighter II': Champion Edition (L735 Test Rom, bootleg, set 1)", CPS1_PLAIN, {1536 * K, 6144 * K, 64 * K, 256 * K}, CPSB_21_DEF, 26, {
         {0x03991fba, 512 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* m5m27c401.u222 */

@@ -195,8 +195,8 @@ def layout(g):
     for region, op, name, off, size, crc, extras in files:
         if region in IGNORED_REGIONS:
             continue
-        if crc is None and op != "ROM_FILL":  # never dumped: MAME leaves its place zero, as the region here
-            continue
+        if crc is None and op != "ROM_FILL":  # sf2stt, sf2amf: part of the program; MAME marks them not working
+            return "a chip MAME lists as not dumped"
         if region not in REGION or op == "ROM_FILL":
             return "a ROM layout the loader cannot express"
         if region == "audiocpu":  # the Z80's first 32 KB, then its banks from $10000 (MAME) = $8000 here
