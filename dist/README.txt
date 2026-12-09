@@ -53,15 +53,15 @@ WHAT IS IN HERE
     Atari 7800                 atari7800recomp
     Atari 5200                 atari5200recomp
 
-    The Neo Geo also runs as the AES home console: mode = aes in neogeo.ini
+    The Neo Geo also runs as the AES home console: mode = aes in [neogeo]
     (beside retrocast), or --set mode=aes with retrocast --headless. It needs aes.zip
     (the AES BIOS) beside the set, and no neogeo.zip; games save to the memory
     card, aes.card in the same folder. A recompiled game built from a folder with
     aes.zip carries the AES BIOS too; with only aes.zip it is built for the AES.
 
     Busy scenes slow down as on the hardware. On the 68000 systems (Genesis,
-    CPS-1, CPS-2, Neo Geo), cpu_speed = 150 in the system's ini (genesis.ini,
-    cps1.ini, cps2.ini, neogeo.ini; 100 to 400 percent; --set cpu_speed=150
+    CPS-1, CPS-2, Neo Geo), cpu_speed = 150 in the system's section ([genesis],
+    [cps1], [cps2], [neogeo]; 100 to 400 percent; --set cpu_speed=150
     with retrocast --headless) runs the 68000 faster, recompiled games too; a game timed to the
     CPU may then run wrong.
 
@@ -79,7 +79,7 @@ that have them), Enter = Start, Right Shift = Select,
 F5 = reset, F2 / F4 = save / load state, F6 = next disk side (FDS),
 F10 = TV frame, F11 or Alt+Enter = fullscreen, Esc = the menu (the game
 pauses: resume, save and load state, reset, quit; the settings, saved to
-the .ini at once).
+retrocast.ini at once).
 Gamepads work too: players 1-4 in the order connected (3 and 4 in the
 CPS-1 and PC Engine games that have them). Select+Start opens the menu: the D-pad
 moves, A changes or does, B or Start goes back, L and R switch tabs.
@@ -87,7 +87,7 @@ Other keys and pad buttons: the menu's Controls tab. Pick a button, Enter,
 then press a key or a pad button (Esc keeps the old one); the console's pad
 and yours are drawn, joined at the picked button. Left/Right picks the
 player: player 2 can have a second set of keys, and a button pressed there
-on a spare pad gives it to that player. Saved in the system's .ini
+on a spare pad gives it to that player. Saved in the system's section
 (key_<button>, key2_<button>, pad_<button>, playerN).
 Genesis pad: A, B, C = keyboard A, Z, X (gamepad West, South, East);
 X, Y, Z = Q, S, W (left shoulder, North, right shoulder); Mode = Right Shift.
@@ -98,16 +98,28 @@ Atari 7800: button 1 = Z, button 2 = X, Reset = Enter, Select = Right Shift,
 Pause = A or S.
 Atari 5200 (a gamepad's left stick is analog, as the console's; games such as
 Missile Command, Kaboom!, Super Breakout and Decathlon need it, the D-pad only pushes it all the way;
-stick_response in atari5200.ini sets how fine it is near the centre): upper fire = X, lower fire = Z, Start = Enter, Pause = Right Shift,
+stick_response in [atari5200] sets how fine it is near the centre): upper fire = X, lower fire = Z, Start = Enter, Pause = Right Shift,
 * and # = Q and W, Reset = A or S, the keypad's digits = 0-9.
 CPS-1: buttons 1, 2, 3 = Z, X, S (gamepad South, East, North); a coin =
 Right Shift (Back); Start = Enter; Street Fighter II's kicks = A, Q, W;
 Forgotten Worlds' dial = Q, W.
-Settings are in nes.ini / gb.ini / genesis.ini / atari2600.ini /
-mastersystem.ini / cps1.ini / cps2.ini / neogeo.ini / pce.ini / atari7800.ini /
-atari5200.ini next to retrocast, one per system, created on first run with each setting's help. The menu (Esc)
-changes them and writes the file at once; a recompiled game keeps its own
-GAME.ini beside it.
+Settings are in retrocast.ini. Its [retrocast] section holds the window and
+picture settings shared by every system (scale, tv_frame, fullscreen, aspect,
+window_scale); a section per system ([nes], [gb], [genesis], [atari2600],
+[mastersystem], [gamegear], [cps1], [cps2], [neogeo], [pce], [atari7800],
+[atari5200]) holds its own, each written on first use with every setting's
+help. A shared setting written in a system's section applies to that system
+alone. The menu changes them and writes the file at once: the start screen's
+Settings tab the shared ones, a game's Video tab (Esc) that system's, where
+"Global (...)" means [retrocast]'s value is used. The games
+played last are in recent.txt (the last 8), shown on the start screen.
+Where: next to retrocast while portable.txt is there (it comes with this
+archive); delete portable.txt, or put retrocast in a folder it cannot write
+to, and they go to your user folder instead (Windows: %APPDATA%\retrocast;
+macOS: ~/Library/Application Support/retrocast; Linux: ~/.local/share/
+retrocast). Settings from older versions (nes.ini, gb.ini, ... next to
+retrocast) are copied into retrocast.ini the first time; a recompiled game
+keeps its own GAME.ini beside it.
 
 
 RECOMPILING A GAME (the kit)
@@ -159,7 +171,7 @@ Which sets run: https://retrocast.github.io/cps1/
 NES AND FAMICOM DISK SYSTEM
 
 Famicom Disk System: .fds images need the FDS BIOS (8 KB, not included):
-put it next to retrocast as disksys.rom, or set fds_bios in nes.ini. Disk sides
+put it next to retrocast as disksys.rom, or set fds_bios in [nes]. Disk sides
 are swapped by themselves when a game asks (F6 by hand). The kit
 recompiles disk games like the others, given the BIOS:
   cmake -S kit -B build -DROMS="/path/to/Disk Game.fds" -DFDS_BIOS="/path/to/disksys.rom"
@@ -172,7 +184,7 @@ Supported mappers and more: systems/nes/README.md on the project page.
 GAME BOY AND GAME BOY COLOR
 
 Color games run as on a Game Boy Color, the others as on the original
-Game Boy (palette = green or gray in gb.ini; model = cgb runs those in the
+Game Boy (palette = green or gray in [gb]; model = cgb runs those in the
 Color's compatibility mode, with its colours). Battery saves are kept in
 game.gb.sav next to the game, with the cartridge clock where there is one.
 More: systems/gb/README.md on the project page.
@@ -182,7 +194,7 @@ GENESIS / MEGA DRIVE
 
 The region comes from the game's header (the Americas when the game
 allows it, else Japan, else Europe at 50 Hz). pad = 6 (six buttons) or 3 in
-genesis.ini: a few early games misread a six-button pad. Battery saves are
+[genesis]: a few early games misread a six-button pad. Battery saves are
 kept in game.md.sav next to the game. Code the Z80 runs is always
 interpreted (the 68000 copies it into the Z80's RAM). More:
 systems/genesis/README.md on the project page.
@@ -191,7 +203,7 @@ systems/genesis/README.md on the project page.
 MASTER SYSTEM / MARK III
 
 Sega's and Codemasters' cartridges. NTSC unless the file name says
-(Europe), or region = pal in mastersystem.ini. Games with cartridge RAM
+(Europe), or region = pal in [mastersystem]. Games with cartridge RAM
 keep it in game.sms.sav next to the game. More: systems/mastersystem/README.md
 on the project page.
 
@@ -209,7 +221,7 @@ PC ENGINE / TURBOGRAFX-16
 
 HuCards (.pce, with or without a copier's header). Unpack .7z and .zip files
 first. The console is a TurboGrafx-16, which plays the Japanese games too;
-region = japan in pce.ini makes it a PC Engine. Saves (the backup RAM) are kept
+region = japan in [pce] makes it a PC Engine. Saves (the backup RAM) are kept
 in game.pce.sav next to the game; a save state holds them too. Large games
 take a minute or two and up to 1 GB of memory to recompile. No CD-ROM games
 or SuperGrafx yet. More: systems/pce/README.md on the project page.
@@ -219,7 +231,7 @@ ATARI 7800
 
 Cartridges with a header (.a78) or without one (name them .a78). No BIOS is
 needed. PAL when the header or "(Europe)" in the file name says so, or region =
-pal in atari7800.ini, which has the difficulty switches too. No light guns,
+pal in [atari7800], which has the difficulty switches too. No light guns,
 paddles or keypads yet. More: systems/atari7800/README.md on the project page.
 
 

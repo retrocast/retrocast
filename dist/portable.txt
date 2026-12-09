@@ -1,0 +1,8 @@
+While this file is here, retrocast keeps its settings (retrocast.ini) and the
+list of recent games (recent.txt) next to it, in this folder.
+
+Delete this file and retrocast keeps them in your user folder instead:
+  Windows: %APPDATA%\retrocast
+  macOS:   ~/Library/Application Support/retrocast
+  Linux:   ~/.local/share/retrocast
+(It does that too when it cannot write to this folder.)

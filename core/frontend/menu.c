@@ -129,29 +129,29 @@ static const Action actions[] = {  /* a game's; Open game... only where games ca
     {"Resume", MENU_RESUME}, {"Save state", MENU_SAVE}, {"Load state", MENU_LOAD},
     {"Reset", MENU_RESET},   {"Open game...", MENU_OPEN}, {"Quit", MENU_QUIT},
 };
-static const Action start_actions[] = {{"Open game...", MENU_OPEN}, {"Quit", MENU_QUIT}};  /* Menu.start: no game yet */
-static int actions_in(const Menu *m) { return m->choices ? m->nchoices + 1 : m->start ? 2 : m->games ? 6 : 5; }
-static const Action *action_at(const Menu *m, int row) {
-    return m->start ? &start_actions[row] : &actions[!m->games && row == 4 ? 5 : row];
-}
-static const char *row_label(const Menu *m, int row) {  /* the Game tab's, or the choices' */
-    return !m->choices ? action_at(m, row)->label : row < m->nchoices ? m->choices[row] : "Cancel";
+/* The start screen (Menu.start): Open game..., the recent games, Quit */
+static int actions_in(const Menu *m) { return m->choices ? m->nchoices + 1 : m->start ? 2 + m->nrecent : m->games ? 6 : 5; }
+static const Action *action_at(const Menu *m, int row) { return &actions[!m->games && row == 4 ? 5 : row]; }
+static const char *row_label(const Menu *m, int row) {  /* the Game tab's, the start screen's, or the choices' */
+    if (m->choices) return row < m->nchoices ? m->choices[row] : "Cancel";
+    if (m->start) return row == 0 ? "Open game..." : row <= m->nrecent ? m->recent[row - 1] : "Quit";
+    return action_at(m, row)->label;
 }
 
 /* Tabs: the game's actions; the system's settings (list 0), when it has
  * some; the pad's keys; the window's settings (list 1). */
 enum { TAB_GAME, TAB_SYSTEM, TAB_CONTROLS, TAB_VIDEO };
-static int kind_of(const Menu *m, int tab) { return tab > 0 && !m->count[0] ? tab + 1 : tab; }
+static int kind_of(const Menu *m, int tab) { return m->start ? (tab ? TAB_VIDEO : TAB_GAME) : tab > 0 && !m->count[0] ? tab + 1 : tab; }
 static int list_of(const Menu *m, int tab) {
     const int k = kind_of(m, tab);
     return k == TAB_SYSTEM ? 0 : k == TAB_VIDEO ? 1 : -1;
 }
-static int tab_count(const Menu *m) { return m->start || m->choices ? 1 : m->count[0] ? 4 : 3; }
+static int tab_count(const Menu *m) { return m->choices ? 1 : m->start ? (m->ini ? 2 : 1) : m->count[0] ? 4 : 3; }
 static const SettingOption *table_of(const Menu *m, int list) { return list == 0 ? m->system : settings_options; }
 static const char *tab_name(const Menu *m, int tab) {
     static const char *const names[] = {"Game", NULL, "Controls", "Video"};
     const int k = kind_of(m, tab);
-    return k == TAB_SYSTEM ? m->system_name : m->choices ? "Which system?" : m->start ? "Welcome" : names[k];
+    return k == TAB_SYSTEM ? m->system_name : m->choices ? "Which system?" : m->start ? (k ? "Settings" : "Welcome") : names[k];
 }
 static int buttons_in(const Menu *m) {
     int n = 0;
@@ -311,12 +311,12 @@ static void bind(Menu *m, int row, SDL_Scancode key) {
         if (i == row || *other != key) continue;
         *other = *k;
         menu_setting_name(prefix, &m->buttons[i], setting, sizeof setting);
-        failed |= settings_set(m->ini, m->system, setting, SDL_GetScancodeName(*other));
+        failed |= settings_set(m->ini, m->section, m->system, setting, SDL_GetScancodeName(*other));
         SDL_snprintf(also, sizeof also, "; %s now on %s", m->buttons[i].label, SDL_GetScancodeName(*other));
     }
     *k = key;
     menu_setting_name(prefix, &m->buttons[row], setting, sizeof setting);
-    failed |= settings_set(m->ini, m->system, setting, SDL_GetScancodeName(key));
+    failed |= settings_set(m->ini, m->section, m->system, setting, SDL_GetScancodeName(key));
     if (failed) SDL_snprintf(m->status, sizeof m->status, "Could not write %s", m->ini);
     else SDL_snprintf(m->status, sizeof m->status, "%s: %s%s", m->buttons[row].label, SDL_GetScancodeName(key), also);
 }
@@ -335,12 +335,12 @@ static void bind_pad(Menu *m, int row, SDL_GamepadButton button) {
         if (i == row || *other != button) continue;
         *other = *p;
         menu_pad_setting(&m->buttons[i], setting, sizeof setting);
-        failed |= settings_set(m->ini, m->system, setting, menu_pad_name(*other));
+        failed |= settings_set(m->ini, m->section, m->system, setting, menu_pad_name(*other));
         SDL_snprintf(also, sizeof also, "; %s now on %s", m->buttons[i].label, pad_shown(m, *other));
     }
     *p = button;
     menu_pad_setting(&m->buttons[row], setting, sizeof setting);
-    failed |= settings_set(m->ini, m->system, setting, menu_pad_name(button));
+    failed |= settings_set(m->ini, m->section, m->system, setting, menu_pad_name(button));
     if (failed) SDL_snprintf(m->status, sizeof m->status, "Could not write %s", m->ini);
     else SDL_snprintf(m->status, sizeof m->status, "%s: %s%s", m->buttons[row].label, pad_shown(m, button), also);
 }
@@ -363,7 +363,7 @@ int menu_pad(Menu *m, SDL_JoystickID which, SDL_GamepadButton button) {
     SDL_GUIDToString(SDL_GetGamepadGUIDForID(which), guid, sizeof guid);
     SDL_snprintf(key, sizeof key, "player%d", m->player + 1);
     if (m->remembered) SDL_strlcpy(m->remembered[m->player], guid, sizeof m->remembered[m->player]);
-    if (settings_set(m->ini, m->system, key, guid)) SDL_snprintf(m->status, sizeof m->status, "Could not write %s", m->ini);
+    if (settings_set(m->ini, m->section, m->system, key, guid)) SDL_snprintf(m->status, sizeof m->status, "Could not write %s", m->ini);
     else SDL_snprintf(m->status, sizeof m->status, "Player %d: %s", m->player + 1, SDL_GetGamepadName(moved));
     return 1;
 }
@@ -408,12 +408,22 @@ static int index_of(const char *choices, const char *current) {
 
 /* A row's values now: the system's for this game and its files (choices_now),
  * else the table's. "": none now (why says why). NULL: the setting has none. */
+/* A frontend setting in a system's section: its first value "" is Global, [retrocast]'s, and no override. */
+static int overrides(const Menu *m, int list) { return list == 1 && m->section && SDL_strcmp(m->section, SETTINGS_GLOBAL); }
+
 static const char *values_now(Menu *m, int list, int row, const SettingOption *o) {
     char *buf = m->now[list][row], *why = m->why[list][row];
     why[0] = 0;
     const char *now = list == 0 && m->choices_now ? m->choices_now(o->key, buf, MENU_CHOICES, why, MENU_WHY) : NULL;
     if (now && now != buf) SDL_strlcpy(buf, now, MENU_CHOICES);
     if (!now && o->choices) SDL_strlcpy(buf, o->choices, MENU_CHOICES);
+    if (!now && o->choices && overrides(m, list)) {
+        char global[MENU_VALUE], value[MENU_VALUE], name[64] = "";
+        settings_value(m->ini, SETTINGS_GLOBAL, NULL, o->key, global, sizeof global);
+        const int at = index_of(o->choices, global);
+        if (at < 0 || !choice(o->choices, at, value, sizeof value, name, sizeof name)) SDL_strlcpy(name, global, sizeof name);
+        SDL_snprintf(buf, MENU_CHOICES, "=Global (%s)|%s", name, o->choices);
+    }
     return now || o->choices ? buf : NULL;
 }
 
@@ -425,7 +435,7 @@ void menu_refresh(Menu *m) {
 void menu_show(Menu *m) {
     m->open = 1, m->tab = 0, m->status[0] = 0, m->listen = 0;
     m->line[0] = 0;
-    if (m->start || m->choices) return;  /* no game: no settings file */
+    if (m->choices || (m->start && !m->ini)) return;  /* the start screen: [retrocast] alone (Settings) */
     for (int list = 0; list < 2; list++) {  /* the settings with a menu line, and their values in the file */
         const SettingOption *o = table_of(m, list);
         m->count[list] = 0;
@@ -435,7 +445,10 @@ void menu_show(Menu *m) {
             m->index[list][row] = i;
             if (!values_now(m, list, row, &o[i])) continue;  /* free text only: the file's */
             m->count[list]++;
-            if (!settings_value(m->ini, m->system, o[i].key, m->value[list][row], MENU_VALUE)) m->value[list][row][0] = 0;
+            char *value = m->value[list][row];
+            if (overrides(m, list) ? !settings_in(m->ini, m->section, o[i].key, value, MENU_VALUE)
+                                   : !settings_value(m->ini, m->section, m->system, o[i].key, value, MENU_VALUE))
+                value[0] = 0;  /* Global: no override */
         }
     }
 }
@@ -480,6 +493,8 @@ MenuAction menu_key(Menu *m, SDL_Keycode key) {
         return MENU_NONE;
     }
     if (list < 0 && m->choices) return enter ? (m->picked = *line < m->nchoices ? *line : -1, MENU_PICK) : MENU_NONE;
+    if (list < 0 && m->start)
+        return !enter ? MENU_NONE : *line == 0 ? MENU_OPEN : *line <= m->nrecent ? (m->picked = *line - 1, MENU_PICK) : MENU_QUIT;
     if (list < 0) return enter ? action_at(m, *line)->action : MENU_NONE;
     if (key != SDLK_LEFT && key != SDLK_RIGHT && key != SDLK_RETURN && key != SDLK_KP_ENTER) return MENU_NONE;
 
@@ -496,13 +511,14 @@ MenuAction menu_key(Menu *m, SDL_Keycode key) {
     int at = index_of(choices, current);
     at = at < 0 ? 0 : (at + (key == SDLK_LEFT ? count - 1 : 1)) % count;
     choice(choices, at, value, sizeof value, name, sizeof name);
-    if (settings_set(m->ini, m->system, o->key, value)) {
+    if (settings_set(m->ini, m->section, m->system, o->key, value[0] || !overrides(m, list) ? value : NULL)) {
         SDL_snprintf(m->status, sizeof m->status, "Could not write %s", m->ini);
         return MENU_NONE;
     }
     SDL_strlcpy(current, value, MENU_VALUE);
     m->changed = o;
     SDL_strlcpy(m->changed_value, value, sizeof m->changed_value);
+    if (!value[0]) settings_value(m->ini, m->section, m->system, o->key, m->changed_value, sizeof m->changed_value);  /* Global's */
     SDL_snprintf(m->status, sizeof m->status, o->live ? "%s: %s" : "%s: %s, when the game is opened again", o->label, name);
     return MENU_SET;
 }
@@ -702,7 +718,8 @@ void menu_draw(Menu *m, SDL_Renderer *ren) {
     }
     const char *help = m->status[0] ? m->status
                        : controls  ? "Up/Down: pick   Left/Right: player   Enter: set   Q/E: tab   Esc: back"
-                       : list >= 0 ? "Up/Down: pick   Left/Right: change   Q/E: tab   Esc: back"
+                       : list >= 0 ? (m->start ? "Up/Down: pick   Left/Right: change   Q/E: tab   For every system"
+                                               : "Up/Down: pick   Left/Right: change   Q/E: tab   Esc: back")
                        : m->choices ? "Up/Down: pick   Enter or click: open the game as this system"
                        : m->start  ? "Up/Down: pick   Enter or click: do   or drop a game on this window"
                                    : "Up/Down: pick   Enter: do   Q/E: tab   Esc: back";

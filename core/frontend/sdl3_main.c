@@ -17,8 +17,8 @@
  * A, B or Start = back, L/R = tabs). F2 = save state, F4 = load state,
  * F10 = TV frame on/off, F11 or Alt+Enter = fullscreen on/off; other keys
  * go to the system (NES: F6 = next disk side).
- * Settings: <program>.ini next to the program (settings.c); in retrocast
- * one per system (nes.ini, gb.ini, genesis.ini, atari2600.ini).
+ * Settings (settings.c): a recompiled game's <program>.ini next to it; retrocast's retrocast.ini, a section per
+ * system ([nes], [gb], ...), next to it while portable.txt is there, else in the user's folder (settings_dir).
  * Gamepads: in the order connected, players 1-4 (3 and 4 where the game
  * has them: SysInfo.players); hot-plug works.
  * D-pad or left stick; East = A, South = B (NES layout: B left of A),
@@ -457,11 +457,108 @@ static int ask_system(SDL_Renderer *ren, const char *path, const int *cands, int
     }
 }
 
-/* Started without a game (several systems linked: double-clicked), or a game that failed: the menu's Open game...
- * and Quit on an empty window, by keyboard, gamepad or mouse; a game dropped on the window opens too. The game, or
- * NULL to quit. */
+/* Where retrocast keeps retrocast.ini and recent.txt, with its separator at the end: beside the program when
+ * portable.txt is there (the release ships it) and the folder can be written, else the user's folder for programs'
+ * files (%APPDATA%/retrocast, ~/Library/Application Support/retrocast, ~/.local/share/retrocast). */
+static const char *settings_dir(void) {
+    static char dir[1024];
+    if (dir[0]) return dir;
+    const char *base = SDL_GetBasePath();
+    char probe[1100];
+    SDL_snprintf(probe, sizeof probe, "%sportable.txt", base ? base : "");
+    if (base && SDL_GetPathInfo(probe, NULL)) {
+        SDL_snprintf(probe, sizeof probe, "%sretrocast.probe", base);  /* can it be written (not Program Files)? */
+        SDL_IOStream *io = SDL_IOFromFile(probe, "w");
+        if (io) {
+            SDL_CloseIO(io), SDL_RemovePath(probe);
+            return SDL_strlcpy(dir, base, sizeof dir), dir;
+        }
+    }
+    char *pref = SDL_GetPrefPath("", "retrocast");
+    SDL_strlcpy(dir, pref ? pref : base ? base : "", sizeof dir);
+    SDL_free(pref);
+    return dir;
+}
+
+/* retrocast.ini (path) when there is none yet, from the per-system files earlier versions kept beside the program
+ * (nes.ini, gb.ini, ...), so no setting is lost: each frontend setting the value most of them had, into
+ * [retrocast]; each file's own settings and keys, and the frontend values it had otherwise, into its section.
+ * Those files are left as they are. */
+static void settings_move(const char *path) {
+    if (SDL_GetPathInfo(path, NULL)) return;
+    char old[16][1100];
+    const System *from[16];
+    int n = 0;
+    for (int i = 0; system_list[i] && n < 16; i++) {
+        SDL_snprintf(old[n], sizeof old[n], "%s%s.ini", SDL_GetBasePath(), system_list[i]->app);
+        if (SDL_GetPathInfo(old[n], NULL)) from[n++] = system_list[i];
+    }
+    for (const SettingOption *o = settings_options; n && o->key; o++) {
+        char values[16][MENU_VALUE];
+        int best = 0, most = 0;
+        for (int i = 0; i < n; i++) settings_value(old[i], NULL, from[i]->settings, o->key, values[i], sizeof values[i]);
+        for (int i = 0; i < n; i++) {  /* the most common; a tie: the first of them */
+            int count = 0;
+            for (int j = 0; j < n; j++) count += !strcmp(values[i], values[j]);
+            if (count > most) best = i, most = count;
+        }
+        settings_set(path, SETTINGS_GLOBAL, NULL, o->key, values[best]);
+    }
+    for (int i = 0; i < n; i++) settings_import(path, from[i]->app, from[i]->settings, old[i]);
+}
+
+/* The recent games (recent.txt beside retrocast.ini: a path a line, the last played first), up to RECENT. */
+enum { RECENT = 8 };
+static char recent[RECENT][1024];
+static int recent_load(void) {
+    char path[1100];
+    SDL_snprintf(path, sizeof path, "%srecent.txt", settings_dir());
+    char *text = SDL_LoadFile(path, NULL), *save = NULL;
+    int n = 0;
+    for (char *line = text ? SDL_strtok_r(text, "\r\n", &save) : NULL; line && n < RECENT; line = SDL_strtok_r(NULL, "\r\n", &save))
+        SDL_strlcpy(recent[n++], line, sizeof recent[0]);
+    SDL_free(text);
+    return n;
+}
+/* game first, once; as a full path (the command line's may be relative to a folder it will not be run from again) */
+static void recent_add(const char *game) {
+    char list[RECENT][1024];
+    int n = recent_load(), k = 0;
+#ifdef _WIN32
+    if (!_fullpath(list[k], game, sizeof list[0])) return;
+#else
+    if (!realpath(game, list[k])) return;  /* list[k]: 1024 >= PATH_MAX on the systems built for */
+#endif
+    game = list[k++];
+    for (int i = 0; i < n && k < RECENT; i++)
+#ifdef _WIN32
+        if (SDL_strcasecmp(recent[i], game))  /* Windows' paths: any case ("c:\" and "C:\" one folder) */
+#else
+        if (SDL_strcmp(recent[i], game))
+#endif
+            SDL_strlcpy(list[k++], recent[i], sizeof list[0]);
+    char path[1100];
+    SDL_snprintf(path, sizeof path, "%srecent.txt", settings_dir());
+    SDL_IOStream *out = SDL_IOFromFile(path, "w");
+    for (int i = 0; out && i < k; i++) SDL_IOprintf(out, "%s\n", list[i]);
+    if (out) SDL_CloseIO(out);
+}
+
+/* Started without a game (several systems linked: double-clicked), or a game that failed: the menu's Open game...,
+ * the recent games and Quit on an empty window, by keyboard, gamepad or mouse; a game dropped on the window opens
+ * too. The game, or NULL to quit. */
 static const char *start_screen(SDL_Window *win, SDL_Renderer *ren) {
-    Menu m = {.heading = "retrocast", .start = 1};
+    const char *names[RECENT];  /* the recent games by their file's name */
+    const int nrecent = recent_load();
+    for (int i = 0; i < nrecent; i++) {
+        const char *slash = SDL_strrchr(recent[i], '/'), *bs = SDL_strrchr(recent[i], '\\');
+        if (bs && (!slash || bs > slash)) slash = bs;
+        names[i] = slash ? slash + 1 : recent[i];
+    }
+    static char ini[1100];  /* Settings: [retrocast], after the old files moved in (else a first change would skip them) */
+    SDL_snprintf(ini, sizeof ini, "%sretrocast.ini", settings_dir());
+    settings_move(ini);
+    Menu m = {.heading = "retrocast", .start = 1, .recent = names, .nrecent = nrecent, .ini = ini, .section = SETTINGS_GLOBAL};
     SDL_SetWindowTitle(win, "retrocast");
     menu_show(&m);
     SDL_Event added[8];  /* the pads plugged in: given back to the game's loop, which assigns them */
@@ -484,6 +581,10 @@ static const char *start_screen(SDL_Window *win, SDL_Renderer *ren) {
                                    : e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ? pad_menu_key(&e.gbutton, 1) : 0;
             const MenuAction act = code && code != SDLK_ESCAPE ? menu_key(&m, code) : MENU_NONE;  /* Esc: nothing to go back to */
             if (act == MENU_QUIT) return NULL;
+            if (act == MENU_PICK) SDL_strlcpy(picked, recent[m.picked], sizeof picked), game = picked;
+            int on;  /* the others take effect with the game */
+            if (act == MENU_SET && !SDL_strcmp(m.changed->key, "fullscreen") && settings_bool(m.changed_value, &on))
+                SDL_SetWindowFullscreen(win, on);
             if (act == MENU_OPEN) {
                 dialog = 1, m.status[0] = 0;
                 open_dialog(win);
@@ -552,14 +653,22 @@ next_game:
         if (sys) {
             SDL_memcpy(keymap, keys0, sizeof keys0), SDL_memcpy(keymap2, keys20, sizeof keys20), SDL_memcpy(padmap, pads0, sizeof pads0);
             SDL_memset(remembered, 0, sizeof remembered);
-            SDL_snprintf(ini_path, sizeof ini_path, "%s%s.ini", SDL_GetBasePath(), sys->app);
-            settings_load(&cfg, ini_path, sys->settings, setting);
+            if (several) {  /* retrocast: retrocast.ini, a section per system */
+                SDL_snprintf(ini_path, sizeof ini_path, "%sretrocast.ini", settings_dir());
+                settings_move(ini_path);
+            } else {  /* a recompiled game: its own file beside it */
+                SDL_snprintf(ini_path, sizeof ini_path, "%s%s.ini", SDL_GetBasePath(), sys->app);
+            }
+            settings_load(&cfg, ini_path, several ? sys->app : NULL, sys->settings, setting);
             opened = sys->open(rom_path, &cfg, &info, err, sizeof err);
             if (opened == 2 && !start) return SDL_Log("%s", err), 2;  /* usage */
             if (!opened && (info.width > MAX_W || info.height > MAX_H))
                 opened = 1, SDL_snprintf(err, sizeof err, "picture too large: %dx%d", info.width, info.height);
         } else if (!rom_path) return SDL_Log("%s", err), 2;  /* usage */
-        if (!opened) break;
+        if (!opened) {
+            if (several) recent_add(rom_path);
+            break;
+        }
         if (!start) return fail("%s", err);
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, APP_NAME, err, win);
         rom_path = NULL;
@@ -640,6 +749,7 @@ next_game:
     }
     static uint32_t fb[MAX_W * MAX_H];
     Menu menu = {.heading = heading, .system_name = sys->detector->name, .system = sys->settings, .ini = ini_path,
+                 .section = several ? sys->app : NULL,
                  .choices_now = sys->choices_now, .buttons = sys->buttons ? sys->buttons : ALL_BUTTONS, .pad = sys->pad, .keys = keymap, .pads = padmap,
                  .keys2 = keymap2, .gamepads = gamepads, .remembered = remembered, .players = info.players, .games = several};
     int running = 1, menu_hold = 0, dialog = 0;

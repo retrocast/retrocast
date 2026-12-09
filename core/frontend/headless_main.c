@@ -102,7 +102,7 @@ int headless_main(int argc, char **argv) {
     if (play && !sys->play) return fprintf(stderr, "--play: %s has no scripted play\n", sys->detector->id), 2;
 
     Settings cfg;
-    settings_load(&cfg, NULL, sys->settings, sys->setting);  /* NULL: the defaults, no file */
+    settings_load(&cfg, NULL, NULL, sys->settings, sys->setting);  /* NULL: the defaults, no file */
     for (int i = 0; i < nsets; i++) {
         char key[64];
         const char *eq = strchr(sets[i], '=');

@@ -39,11 +39,11 @@ int main(int argc, char **argv) {
     CHECK(m.listen == 1);
     menu_key(&m, SDLK_C);
     CHECK(keys[0] == SDL_SCANCODE_C && !m.listen);
-    CHECK(settings_value(path, NONE, "key_a", value, sizeof value) && !strcmp(value, "C"));
+    CHECK(settings_value(path, NULL, NONE, "key_a", value, sizeof value) && !strcmp(value, "C"));
 
     menu_key(&m, SDLK_RETURN), menu_key(&m, SDLK_Z);  /* A takes B's key: B gets A's old one */
     CHECK(keys[0] == SDL_SCANCODE_Z && keys[1] == SDL_SCANCODE_C);
-    CHECK(settings_value(path, NONE, "key_b", value, sizeof value) && !strcmp(value, "C"));
+    CHECK(settings_value(path, NULL, NONE, "key_b", value, sizeof value) && !strcmp(value, "C"));
 
     menu_key(&m, SDLK_RETURN), menu_key(&m, SDLK_ESCAPE);  /* Esc: the old key stays, still open */
     CHECK(keys[0] == SDL_SCANCODE_Z && !m.listen && m.open);
@@ -56,7 +56,7 @@ int main(int argc, char **argv) {
     menu_key(&m, SDLK_DOWN), menu_key(&m, SDLK_DOWN);  /* Button 1 */
     menu_key(&m, SDLK_RETURN), menu_key(&m, SDLK_Q);  /* Q switches tabs, but here it is a key to give */
     CHECK(keys[SDL_MostSignificantBitIndex32(PAD_X)] == SDL_SCANCODE_Q && m.tab == 1);
-    CHECK(settings_value(path, NONE, "key_button_1", value, sizeof value) && !strcmp(value, "Q"));
+    CHECK(settings_value(path, NULL, NONE, "key_button_1", value, sizeof value) && !strcmp(value, "Q"));
 
     /* a button's key picks its row; the menu's own keys keep their meaning */
     menu_key(&m, SDLK_C);  /* B's */
@@ -72,10 +72,10 @@ int main(int argc, char **argv) {
     CHECK(!menu_pad(&m, 0, SDL_GAMEPAD_BUTTON_WEST));  /* not waiting: the frontend's */
     menu_key(&m, SDLK_RETURN);
     CHECK(menu_pad(&m, 0, SDL_GAMEPAD_BUTTON_WEST) && pads[0] == SDL_GAMEPAD_BUTTON_WEST && !m.listen);
-    CHECK(settings_value(path, NONE, "pad_a", value, sizeof value) && !strcmp(value, "west"));
+    CHECK(settings_value(path, NULL, NONE, "pad_a", value, sizeof value) && !strcmp(value, "west"));
     menu_key(&m, SDLK_RETURN), menu_pad(&m, 0, SDL_GAMEPAD_BUTTON_SOUTH);  /* B's: B gets West */
     CHECK(pads[0] == SDL_GAMEPAD_BUTTON_SOUTH && pads[1] == SDL_GAMEPAD_BUTTON_WEST);
-    CHECK(settings_value(path, NONE, "pad_b", value, sizeof value) && !strcmp(value, "west"));
+    CHECK(settings_value(path, NULL, NONE, "pad_b", value, sizeof value) && !strcmp(value, "west"));
     menu_key(&m, SDLK_RETURN), menu_pad(&m, 0, SDL_GAMEPAD_BUTTON_GUIDE);
     CHECK(pads[0] == SDL_GAMEPAD_BUTTON_SOUTH && strstr(m.status, "system's"));
     menu_pad_setting(&BUTTONS[2], name, sizeof name);
@@ -84,7 +84,7 @@ int main(int argc, char **argv) {
         if (menu_pad_name((SDL_GamepadButton)b)) CHECK(menu_pad_from_name(menu_pad_name((SDL_GamepadButton)b)) == b);
     CHECK(menu_pad_from_name("lefttrigger") == MENU_LEFT_TRIGGER && menu_pad_from_name("righttrigger") == MENU_RIGHT_TRIGGER);
     menu_key(&m, SDLK_RETURN), menu_pad(&m, 0, MENU_RIGHT_TRIGGER);  /* A on the right trigger */
-    CHECK(pads[0] == MENU_RIGHT_TRIGGER && settings_value(path, NONE, "pad_a", value, sizeof value) && !strcmp(value, "righttrigger"));
+    CHECK(pads[0] == MENU_RIGHT_TRIGGER && settings_value(path, NULL, NONE, "pad_a", value, sizeof value) && !strcmp(value, "righttrigger"));
     CHECK(menu_pad_from_name("guide") == SDL_GAMEPAD_BUTTON_INVALID && menu_pad_from_name("x") == SDL_GAMEPAD_BUTTON_INVALID);
     m.line[1] = 0;
 
@@ -95,7 +95,7 @@ int main(int argc, char **argv) {
     CHECK(m.player == 1);
     menu_key(&m, SDLK_RETURN), menu_key(&m, SDLK_K);
     CHECK(keys2[0] == SDL_SCANCODE_K && keys[0] != SDL_SCANCODE_K);
-    CHECK(settings_value(path, NONE, "key2_a", value, sizeof value) && !strcmp(value, "K"));
+    CHECK(settings_value(path, NULL, NONE, "key2_a", value, sizeof value) && !strcmp(value, "K"));
     menu_key(&m, SDLK_RIGHT), menu_key(&m, SDLK_RETURN), menu_key(&m, SDLK_J);  /* player 3 */
     CHECK(m.player == 2 && strstr(m.status, "gamepad only"));
     menu_key(&m, SDLK_RETURN);  /* a pad button it takes */

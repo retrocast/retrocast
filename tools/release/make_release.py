@@ -7,7 +7,7 @@
 2. retrocast (the window program for every system, --headless for scripts) and
    the recompilers, Release, linked against that SDL3.
 3. Stage: retrocast, the recompilers in recompilers/, the recompile kit (this project's CMakeLists.txt, cmake/,
-   core/, cpu/, the released systems/ and the prebuilt SDL3), README.txt, licenses.
+   core/, cpu/, the released systems/ and the prebuilt SDL3), README.txt, portable.txt, licenses.
 4. Kit check: recompile tiny generated ROMs with the staged kit, as a user
    would, and run the result headless.
 5. Archive: NAME.zip on Windows, NAME.tar.gz elsewhere, in --out.
@@ -225,6 +225,7 @@ def main():
         else:
             shutil.copy2(src, kit)
     shutil.copy2(os.path.join(ROOT, "dist", "README.txt"), stage)
+    shutil.copy2(os.path.join(ROOT, "dist", "portable.txt"), stage)  # settings beside retrocast until it is deleted
     shutil.copy2(os.path.join(ROOT, "LICENSE"), stage)
     shutil.copy2(os.path.join(sdl_src, "LICENSE.txt"), os.path.join(stage, "LICENSE-SDL3.txt"))
     shutil.copy2(os.path.join(ROOT, "core", "frontend", "font", "OFL.txt"), os.path.join(stage, "LICENSE-Roboto.txt"))

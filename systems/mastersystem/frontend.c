@@ -160,6 +160,6 @@ const System mastersystem_system = {&sms_detector, APP_NAME, SETTINGS, sys_setti
                                     sys_halted, sys_state_save, sys_state_load, sys_key, sys_close, NULL, SMS_BUTTONS, SMS_PAD, sys_play};
 static const PadShape GG_PAD[] = {{0, 0, 0, 100, 50, 16}, {0, 30, 8, 40, 34, 2}, PAD_CROSS(14, 25, 7),
     PAD_ROUND(PAD_START, 80, 8, 5), PAD_ROUND(PAD_B, 81, 32, 10), PAD_ROUND(PAD_A, 92, 23, 10), {0}};
-/* settings in gamegear.ini; only in retrocast (a recompiled game has one system) */
+/* settings in retrocast.ini's [gamegear]; only in retrocast (a recompiled game has one system) */
 const System gamegear_system = {&gg_detector, "gamegear", SETTINGS, sys_setting, gg_open, sys_reset, sys_frame,
                                 sys_halted, sys_state_save, sys_state_load, sys_key, sys_close, NULL, GG_BUTTONS, GG_PAD, sys_play};
