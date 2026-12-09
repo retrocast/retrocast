@@ -53,6 +53,7 @@ jobs:
         with:
           key: data
           max-size: 200M
+          save: ${{ github.ref == 'refs/heads/main' }}  # PRs restore main's cache
       - name: Build the CPS-2 opcode checker
         run: |
           gcc -std=c11 -Wall -Wextra -Werror systems/cps2/runtime/decrypt_main.c systems/cps2/runtime/cps2crypt.c -o "$RUNNER_TEMP/cps2-decrypt"
@@ -152,6 +153,7 @@ jobs:
         with:
           key: ${{ matrix.cc }}
           max-size: 500M
+          save: ${{ github.ref == 'refs/heads/main' }}  # PRs restore main's cache
       # retrocast with SDL3 (ccache keeps it): its --headless mode is tested here; on Linux SDL3 without
       # a video backend (no X11/Wayland packages to install), which --headless never starts
       - name: Configure and build (Linux)
@@ -219,6 +221,7 @@ jobs:
         with:
           key: frontend
           max-size: 500M
+          save: ${{ github.ref == 'refs/heads/main' }}  # PRs restore main's cache
       - name: Configure and build
         shell: cmd
         run: |
