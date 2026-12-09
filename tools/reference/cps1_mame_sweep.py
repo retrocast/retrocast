@@ -97,6 +97,9 @@ def one(name, a):
                     msg = ((r.stdout + r.stderr).strip().splitlines() or ["no snapshot"])[-1]
                     return [[name, f, "", "mame: " + msg[:120]]]
                 shutil.copy(snap, theirs)
+                rtc = os.path.join(t, name, "rtc.txt")  # MAME's calendar start (neogeo_mame_snap.lua), for ours
+                if os.path.exists(rtc):
+                    shutil.copy(rtc, os.path.join(d, "rtc_%05d.txt" % f))
         if not os.path.exists(ours):
             r = ours_run(a, name, f, ours)
             if r.returncode or not os.path.exists(ours):

@@ -2,6 +2,16 @@
 
 What was checked, how, and the result. Newest first.
 
+## 2026-12-09 · The MAME sweep
+- `tools/reference/neogeo_mame_sweep.py` (the CPS-1 sweep with the Neo Geo runner) runs MAME 0.289 and `neogeo_headless` (MVS, default BIOS) on every game of `neogeo.cpp` to frames 600 and 1800, 8 at a time, our calendar started where MAME's was (`rtc.txt`, now kept by the shared sweep).
+- The folder tidied: `mslug.state`, and `mosyougi.zip` and `tws96.zip` (old MAME names of `moshougi` and `twsoc96`, both present) moved out; `kizuna4p` added, verified by MAME.
+- 283 games; 280 compared. Frame 600: 273 at 99.9%+ of MAME's picture; frame 1800: 269 at 99.9%+, 271 at 99%+ and 95%+.
+- Below: `irrmaze` (MAME's snapshot is its whole layout, 460x504), the `vliner` sets 89% (MAME opens GAME CONFIG), `kof2k4se` 26% at 1800 (known), `rotdh` 94% at 600 and 12% at 1800 (its logo out of step; `rotd` matches), `janshin` 93% at 1800 (another attract scene).
+- Not compared: `dragonsh`, `lbowling`, `trally` (chips MAME lists as undumped). `mvstemp` (a development board) scores 100% but black against black: not yet on the page.
+- The page is now per set, as MAME names it, from `tools/release/site_data.py neogeo FOLDER --match`; the AES page is unchanged.
+
+Docs: [compatibility](compatibility.md), [tests](tests.md), [roadmap](roadmap.md)
+
 ## 2026-12-04 · Docs on the template
 - README rewritten to the system template (status table, playing, controls, recompiling, known gaps); roadmap added with *Remaining* in order of importance and *Done*.
 - Remaining holds only the open items the docs already stated; to be redone against MAME.

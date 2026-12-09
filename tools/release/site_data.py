@@ -144,6 +144,18 @@ SHOWCASE = {
              "19XX: The War Against Destiny",
              "Battle Circuit",
              "Super Puzzle Fighter II Turbo"],
+    "neogeo": ["Metal Slug - Super Vehicle-001",
+               "Metal Slug X - Super Vehicle-001",
+               "Metal Slug 3",
+               "The King of Fighters '98 - The Slugfest / King of Fighters '98 - Dream Match Never Ends",
+               "The King of Fighters 2002",
+               "Garou - Mark of the Wolves",
+               "Samurai Shodown II / Shin Samurai Spirits - Haohmaru Jigokuhen",
+               "Real Bout Fatal Fury 2 - The Newcomers / Real Bout Garou Densetsu 2 - The Newcomers",
+               "The Last Blade / Bakumatsu Roman - Gekka no Kenshi",
+               "Blazing Star",
+               "Shock Troopers",
+               "Twinkle Star Sprites"],
 }
 STOPPED = re.compile(r"\bhalted\b|jammed=1|result: (halted|locked)")
 RANK = {"ok": 0, "partial": 1, "no": 2}
@@ -404,6 +416,7 @@ def cps2_site(folders, frames, images):
 def neogeo_site(folders, frames, images):
     """Neo Geo sets by parent, each probed as tools/arcade/neogeo_boot.py does (MAME's
     default BIOS, from power-on); a booting version's last frame is the picture."""
+    sys.path.insert(0, os.path.join(ROOT, "tools", "arcade"))
     from cps2_rom_audit import read_table, stack
     from neogeo_boot import BIOS_SETS, probe
     from neogeo_rom_audit import TABLE
@@ -505,11 +518,15 @@ def make(system, folders, frames=None, images=None, match=None, reference=""):
         site = cps2_site if system == "cps2" else neogeo_site
         entries = site(folders, frames, images)
         write_data(system, entries, images)
+        sys.path.insert(0, os.path.join(ROOT, "tools", "arcade"))
+        from cps2_rom_audit import read_table
         if system == "cps2":
-            sys.path.insert(0, os.path.join(ROOT, "tools", "arcade"))
-            from cps2_rom_audit import TABLE, read_table
+            from cps2_rom_audit import TABLE
             names = {gid: g["title"] for gid, g in read_table(TABLE).items()}
-            write_compat(system, per_set(entries, names, match), match_of(match) if match else None, reference)
+        else:
+            from neogeo_rom_audit import TABLE
+            names = {gid: g["title"] for gid, g in read_table(TABLE, "neogeo").items()}
+        write_compat(system, per_set(entries, names, match), match_of(match) if match else None, reference)
         return
     games = {}
     for folder in folders:

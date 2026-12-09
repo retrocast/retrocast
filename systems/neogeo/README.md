@@ -9,7 +9,7 @@ program ([recompiling](#recompiling)).
 
 | Part | State | Notes |
 |---|---|---|
-| Games | ✅ works | 289 sets from MAME 0.289's `neogeo.cpp`; 278 of 282 game sets boot, 269 of those match MAME's last frame pixel for pixel ([compatibility](docs/compatibility.md)) |
+| Games | ✅ works | 289 sets from MAME 0.289's `neogeo.cpp`; 278 of 282 games boot, 269 match MAME's picture at frame 1800 at 99.9%+ ([compatibility](docs/compatibility.md)) |
 | Protected cartridges | ✅ works | all 93 protected and encrypted sets (CMC42/50, NEO-PCM2, SMA, PVC, the bootlegs) reach their title |
 | Special inputs | ❌ missing | `vliner`, `irrmaze`, `kizuna4p` and the mahjong sets |
 | CPUs | ✅ works | the 12 MHz 68000 and 4 MHz Z80 |
@@ -128,5 +128,6 @@ The [roadmap](docs/roadmap.md) lists everything left, in order.
 |---|---|
 | [roadmap.md](docs/roadmap.md) | What remains, most important first; what is done |
 | [verification-log.md](docs/verification-log.md) | What was checked, how, and the result |
-| [compatibility.md](docs/compatibility.md) | Every MVS set against MAME |
+| [compatibility.md](docs/compatibility.md) | Each MVS set, whether it boots, and its match with MAME |
+| [tests.md](docs/tests.md) | The latest total of each test suite |
 | [compatibility-aes.md](docs/compatibility-aes.md) | Every set on the AES against MAME's `aes` |
