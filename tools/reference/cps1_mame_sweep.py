@@ -38,8 +38,15 @@ def mapped(ours, theirs):
     from PIL import Image
     a = np.asarray(Image.open(ours).convert("RGB")).astype(np.uint32)
     b = np.asarray(Image.open(theirs).convert("RGB")).astype(np.uint32)
-    if a.shape != b.shape:
-        return 0.0
+    if a.shape != b.shape:  # a vertical game ours keeps unturned: MAME's snapshot is turned, either way
+        if a.shape[1::-1] != b.shape[:2]:
+            return 0.0
+        return max(mapped_arrays(np.rot90(a, k), b) for k in (1, -1))
+    return mapped_arrays(a, b)
+
+
+def mapped_arrays(a, b):
+    import numpy as np
     ka = (a[..., 0] << 16 | a[..., 1] << 8 | a[..., 2]).ravel()
     kb = (b[..., 0] << 16 | b[..., 1] << 8 | b[..., 2]).ravel()
     pairs, counts = np.unique(ka.astype(np.uint64) << 24 | kb, return_counts=True)
@@ -51,10 +58,19 @@ def mapped(ours, theirs):
     return sum(n for n, _ in best.values()) / ka.size
 
 
+SOURCE = "/cps1.cpp"  # MAME's driver; cps2_mame_sweep.py sets its own, and ours_run()
+
+
+def ours_run(a, name, f, ours):
+    """Ours to frame f, its picture into ours."""
+    return subprocess.run([a.headless, os.path.join(a.roms, name + ".zip"), "--frames", str(f), "--ppm", ours],
+                          capture_output=True, text=True, timeout=600)
+
+
 def mame_sets(mame):
-    """{set: MAME's full name} of every set in cps1.cpp."""
+    """{set: MAME's full name} of every set in SOURCE."""
     src = subprocess.run([mame, "-listsource"], capture_output=True, text=True).stdout.split()
-    sets = {n for n, f in zip(src[::2], src[1::2]) if f.endswith("/cps1.cpp")}
+    sets = {n for n, f in zip(src[::2], src[1::2]) if f.endswith(SOURCE)}
     full = subprocess.run([mame, "-listfull", *sorted(sets)], capture_output=True, text=True).stdout
     return {n: t.strip().strip('"') for n, t in (l.split(None, 1) for l in full.splitlines()[1:]) if n in sets}
 
@@ -82,8 +98,7 @@ def one(name, a):
                     return [[name, f, "", "mame: " + msg[:120]]]
                 shutil.copy(snap, theirs)
         if not os.path.exists(ours):
-            r = subprocess.run([a.headless, os.path.join(a.roms, name + ".zip"), "--frames", str(f), "--ppm", ours],
-                               capture_output=True, text=True, timeout=600)
+            r = ours_run(a, name, f, ours)
             if r.returncode or not os.path.exists(ours):
                 msg = ((r.stdout + r.stderr).strip().splitlines() or ["exit %d" % r.returncode])[-1]
                 return [[name, f, "", "ours: " + msg[:120]]]
@@ -111,7 +126,7 @@ def main():
     a.mame_roms = os.path.abspath(a.mame_roms or a.roms)
     a.frames = [int(x) for x in a.frames.split(",")]
     full = mame_sets(a.mame)
-    assert full, "no cps1.cpp sets from " + a.mame
+    assert full, "no %s sets from %s" % (SOURCE, a.mame)
     with ThreadPoolExecutor(a.jobs) as ex:
         rows = [[r[0], full[r[0]], *r[1:]] for got in ex.map(lambda n: one(n, a), sorted(full)) for r in got]
     with open(os.path.join(a.out, "sweep.csv"), "w", newline="") as fh:

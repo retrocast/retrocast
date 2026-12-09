@@ -257,7 +257,12 @@ void cps2_machine_run(Cps2Machine *s, uint64_t until)
         } else {
             m68k_step(cpu);
         }
-        m68k_speed(cpu, before, cps2_cpu_speed, &cps2_cpu_speed_rest);
+        /* MAME's 0.7375 clock scale: the 68000 at 11.8 MHz of 16 (RAM wait states, measured on the
+           hardware), times the cpu_speed setting; cycles stay 16 MHz time for the video and sound */
+        uint64_t scaled = (cpu->cycles - before) * 1000000 + cps2_cpu_speed_rest;
+        unsigned per = cps2_cpu_speed * 7375;
+        cpu->cycles = before + scaled / per;
+        cps2_cpu_speed_rest = (unsigned)(scaled % per);
         if (s->audio_program)
             cps2_sound_run(s);
     }

@@ -132,6 +132,18 @@ SHOWCASE = {
              "Warriors of Fate",
              "Mercs",
              "U.N. Squadron"],
+    "cps2": ["Super Street Fighter II Turbo",
+             "Street Fighter Alpha 3",
+             "Marvel Vs. Capcom: Clash of Super Heroes",
+             "X-Men Vs. Street Fighter",
+             "Dungeons & Dragons: Shadow over Mystara",
+             "Vampire Savior: The Lord of Vampire",
+             "Alien vs. Predator",
+             "Armored Warriors",
+             "Progear",
+             "19XX: The War Against Destiny",
+             "Battle Circuit",
+             "Super Puzzle Fighter II Turbo"],
 }
 STOPPED = re.compile(r"\bhalted\b|jammed=1|result: (halted|locked)")
 RANK = {"ok": 0, "partial": 1, "no": 2}
@@ -334,6 +346,7 @@ def collect(system, folder):
 
 
 def cps2_site(folders, frames, images):
+    sys.path.insert(0, os.path.join(ROOT, "tools", "arcade"))
     from cps2_boot import probe
     from cps2_rom_audit import TABLE, read_table, stack
 
@@ -490,7 +503,13 @@ def make(system, folders, frames=None, images=None, match=None, reference=""):
     frames = frames or SYSTEMS[system][2]
     if system in ("cps2", "neogeo"):  # MAME sets: by set name, grouped by parent
         site = cps2_site if system == "cps2" else neogeo_site
-        write_data(system, site(folders, frames, images), images)
+        entries = site(folders, frames, images)
+        write_data(system, entries, images)
+        if system == "cps2":
+            sys.path.insert(0, os.path.join(ROOT, "tools", "arcade"))
+            from cps2_rom_audit import TABLE, read_table
+            names = {gid: g["title"] for gid, g in read_table(TABLE).items()}
+            write_compat(system, per_set(entries, names, match), match_of(match) if match else None, reference)
         return
     games = {}
     for folder in folders:
@@ -535,10 +554,25 @@ def make(system, folders, frames=None, images=None, match=None, reference=""):
         entries.append({"title": t, "id": vs[0], "status": st, "versions": vs, "image": img,
                         "failing": [v for v in vs if result[v][0] != "ok"]})
     write_data(system, entries, images)
-    if system == "cps1":  # an arcade page lists every set, as MAME names it: "Final Fight (World, set 1) (ffight)"
-        entries = [{"title": f"{names[v]} ({v})", "versions": [v], "status": result[v][0]}
-                   for e in entries for v in e["versions"]]
+    if system == "cps1":
+        entries = per_set(entries, names, status={v: st for v, (st, _) in result.items()})
     write_compat(system, entries, match_of(match) if match else None, reference)
+
+
+def per_set(entries, names, match=None, status=None):
+    """An arcade page lists every set, as MAME names it: "Final Fight (World, set 1) (ffight)";
+    with a MAME sweep's csv, its sets missing here too, as not yet."""
+    out = [{"title": f"{names[v]} ({v})", "versions": [v], "status": status[v] if status else "no" if v in e.get("failing", ()) else e["status"]}
+           for e in entries for v in e["versions"]]
+    if match:
+        import csv
+        seen = {v for e in entries for v in e["versions"]}
+        with open(match, encoding="utf-8") as f:
+            for row in csv.DictReader(f):
+                if row["game"] not in seen:
+                    seen.add(row["game"])
+                    out.append({"title": f"{row['name']} ({row['game']})", "versions": [row["game"]], "status": "no"})
+    return out
 
 
 def write_data(system, entries, images):

@@ -42,8 +42,9 @@ apart, and put `qsound.zip` (`dl-1425.bin`) in the same folder.
 A [monthly MAME check](../../.github/workflows/mame-cps2.yml) reports set and
 region changes against MAME's latest release.
 
-`cps2_headless FOLDER SET_ID CYCLES`: the last argument is the 68000 clock
-budget; without it the runner prints the loaded regions' sizes and CRCs. It
+`cps2_headless FOLDER SET_ID CYCLES`: the last argument is the time budget
+in 16 MHz clocks (262 × 1024 a frame; the 68000 runs at 0.7375 of that clock,
+as in MAME); without it the runner prints the loaded regions' sizes and CRCs. It
 starts with a fresh EEPROM.
 
 | Variable | Does |
@@ -98,4 +99,5 @@ The [roadmap](docs/roadmap.md) lists everything left, in order.
 |---|---|
 | [roadmap.md](docs/roadmap.md) | What remains, most important first; what is done |
 | [verification-log.md](docs/verification-log.md) | What was checked, how, and the result |
-| [compatibility.md](docs/compatibility.md) | Every set's boot progress |
+| [compatibility.md](docs/compatibility.md) | Each set, whether it boots, and its match with MAME |
+| [tests.md](docs/tests.md) | The latest total of each test suite |
