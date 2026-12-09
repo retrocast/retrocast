@@ -7,6 +7,7 @@ skipped, not failed. After an intended change in output (a PPU or APU fix):
     RETROCAST_UPDATE_HASHES=1 python -m unittest tests.nes.test_regression
 and say in systems/nes/docs/verification-log.md why the hashes changed.
 """
+from pathlib import Path
 import json
 import os
 import re
@@ -24,7 +25,7 @@ def built_games():
     """{name: PRG hash} of the games this build recompiles (-DROMS)."""
     games = {}
     listing = os.path.join(BUILD, "nes_games.txt")
-    names = open(listing).read().split() if os.path.exists(listing) else []
+    names = Path(listing).read_text().split() if os.path.exists(listing) else []
     for name in names:
         path = os.path.join(BUILD, "gen", name + ".c")
         if not os.path.exists(path) or not os.path.exists(os.path.join(BUILD, name + "_headless" + EXE)):

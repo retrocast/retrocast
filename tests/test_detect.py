@@ -2,6 +2,7 @@
 detectors (system_detect, as retrocast picks the system) and the CMake rules
 for the ROMS list (cmake/detect_system.cmake) on the same made-up files; both
 must give the same answer."""
+from pathlib import Path
 import io
 import os
 import shutil
@@ -266,14 +267,14 @@ class TestCps1(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("cmake"), "no cmake")
     def test_cps1_table_parse(self):  # a games.c the rule cannot read fails loudly
-        src = open(os.path.join(ROOT, "systems", "cps1", "runtime", "games.c"), encoding="utf-8").read()
+        src = Path(os.path.join(ROOT, "systems", "cps1", "runtime", "games.c")).read_text(encoding="utf-8")
         broken = src.replace("{0xf9a5ce83,", "{ 0xf9a5ce83,", 1)
         self.assertNotEqual(src, broken)
         with tempfile.TemporaryDirectory() as d:
             games = os.path.join(d, "games.c")
             open(games, "w", encoding="utf-8").write(broken)
             other = os.path.join(d, "game.nes")
-            open(other, "wb").write(nes())
+            Path(other).write_bytes(nes())
             r = self.cmake(other, "-DGAMES_C=" + games)
             self.assertNotEqual(r.returncode, 0, r.stderr)
             self.assertIn("games.c", r.stderr)
@@ -286,7 +287,7 @@ class TestCps1(unittest.TestCase):
 
     @unittest.skipUnless(os.path.exists(os.path.join(CPS1, "ffight.zip")), "no ffight.zip in " + CPS1)
     def test_cps1_short_crc(self):  # 0x0b605e44 written 0xb605e44 is the same number in C, and in the rule
-        src = open(os.path.join(ROOT, "systems", "cps1", "runtime", "games.c"), encoding="utf-8").read()
+        src = Path(os.path.join(ROOT, "systems", "cps1", "runtime", "games.c")).read_text(encoding="utf-8")
         with tempfile.TemporaryDirectory() as d:
             games = os.path.join(d, "games.c")
             open(games, "w", encoding="utf-8").write(src.replace("{0x0b605e44,", "{0xb605e44,", 1))

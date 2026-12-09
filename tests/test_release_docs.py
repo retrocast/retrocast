@@ -2,6 +2,7 @@
 (in the archive) and .github/release-notes.md (the release page). The list is
 tools/release/make_release.py's PROGRAMS, so a new headless program or recompiler
 there fails this test until both texts mention it."""
+from pathlib import Path
 import os
 import re
 import sys
@@ -15,14 +16,14 @@ from make_release import NAMES, PROGRAMS, SYSTEMS  # noqa: E402
 
 class TestReleaseDocs(unittest.TestCase):
     def check(self, rel):
-        text = open(os.path.join(ROOT, rel), encoding="utf-8").read()
+        text = Path(os.path.join(ROOT, rel)).read_text(encoding="utf-8")
         for prog in PROGRAMS:
             with self.subTest(doc=rel, program=prog):
                 self.assertRegex(text, r"(?<![\w-])" + re.escape(prog) + r"(?![\w-])")
 
     def test_program_names(self):  # every released system: NAME_headless and NAMErecomp, built by its CMakeLists.txt
         for system in SYSTEMS:
-            text = open(os.path.join(ROOT, "systems", system, "CMakeLists.txt"), encoding="utf-8").read()
+            text = Path(os.path.join(ROOT, "systems", system, "CMakeLists.txt")).read_text(encoding="utf-8")
             for prog in (NAMES.get(system, system) + "_headless", NAMES.get(system, system) + "recomp"):
                 with self.subTest(system=system, program=prog):
                     self.assertRegex(text, r"add_executable\(" + re.escape(prog) + r"[ )]")

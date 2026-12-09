@@ -1,12 +1,12 @@
 cmake_minimum_required(VERSION 3.20)
-project(retrocast C)
-
-# Release unless asked otherwise: tests, timings and playable speed assume it.
-# (Multi-config generators such as Visual Studio: cmake --build build --config Release;
+# Release unless asked otherwise: tests, timings and playable speed assume it. Set before
+# project(), which makes MSVC with a single-config generator (Ninja) default to Debug.
+# (Multi-config generators such as Visual Studio ignore it: cmake --build build --config Release;
 # without it, cmake --build always asks MSBuild for Debug.)
-if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
-    set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
+if(NOT DEFINED CMAKE_BUILD_TYPE)
+    set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type")
 endif()
+project(retrocast C)
 
 # Programs in build/ with every generator (the $<> stops Visual Studio adding
 # Release/ or Debug/): NAME.misses is written next to the program and read

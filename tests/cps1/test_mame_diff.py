@@ -2,6 +2,7 @@
 as tools/arcade/cps1_gen_games.py writes it), as the scheduled MAME check reports
 it. The table against itself: no change; one set removed, one chip's CRC
 changed, one set retitled: each named."""
+from pathlib import Path
 import os
 import sys
 import tempfile
@@ -20,7 +21,7 @@ class TestMameDiff(unittest.TestCase):
         self.assertEqual(diff(GAMES_C, GAMES_C), [])
 
     def test_changes_named(self):
-        src = open(GAMES_C, encoding="utf-8").read()
+        src = Path(GAMES_C).read_text(encoding="utf-8")
         a = src.index('    {"ffightu",')  # the next set's entry starts where this one ends
         b = src.index('\n    {"', a + 1) + 1
         changed = src[:a] + src[b:]                                  # ffightu removed

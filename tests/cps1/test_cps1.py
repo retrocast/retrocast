@@ -6,6 +6,7 @@ it. Final Fight plays 1,200 frames, a coin tapped, and must end on its
 title, a picture of many colours; with Start pressed on the title, the
 last 10 seconds of 2,400 frames of play must not be silent.
 """
+from pathlib import Path
 import os
 import re
 import subprocess
@@ -84,7 +85,7 @@ class TestHeadless(unittest.TestCase):
             r = subprocess.run([RUNNER, game, "--frames", "100", "--play", "--load-state", st, "--ppm", b],
                                capture_output=True, text=True, timeout=300)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-            self.assertEqual(open(a, "rb").read(), open(b, "rb").read())
+            self.assertEqual(Path(a).read_bytes(), Path(b).read_bytes())
 
     @unittest.skipUnless(all(os.path.exists(os.path.join(SET, z)) for z in ("wofr1.zip", "qsound.zip")), "no wofr1.zip and qsound.zip in " + SET)
     def test_wof_sound(self):  # Q-Sound: 600 frames of --play are stereo, not silent, and the same samples as when checked
