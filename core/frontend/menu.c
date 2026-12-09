@@ -529,7 +529,8 @@ void menu_draw(Menu *m, SDL_Renderer *ren) {
     /* a wide window: the picked setting's help in a panel on the right; else under the list */
     const int drawn = controls && m->pad && buttons_in(m);  /* the pad beside the list, or under it */
     const int side = (list >= 0 || drawn) && w > h * 1.25f;
-    const float margin = side ? 0.08f : w < h ? 0.04f : 0.15f;  /* a narrow window: nearly all of it */
+    /* by the window, not the tab, so every tab has the same box: wide enough for a side panel where one fits */
+    const float margin = w > h * 1.25f ? 0.08f : w < h ? 0.04f : 0.15f;  /* a narrow window: nearly all of it */
     SDL_FRect box = {w * margin, h * 0.1f, w * (1 - 2 * margin), h * 0.8f};
     SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
     SDL_SetRenderDrawColor(ren, 0, 0, 0, 110);  /* the game dimmed behind */
