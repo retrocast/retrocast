@@ -104,7 +104,7 @@ static void sys_reset(void) {
 }
 
 
-/* --play (retrocast_headless): scripted input, as the system's own headless program plays */
+/* --play (retrocast --headless): scripted input, as the system's own headless program plays */
 static void sys_play(InputFrame *in, long frame, unsigned seed) {
     (void)seed;
     static const uint16_t directions[] = {PAD_RIGHT, PAD_UP, PAD_LEFT, PAD_DOWN};

@@ -101,7 +101,7 @@ static int gg_open(const char *path, const Settings *settings, SysInfo *info, ch
 static void sys_reset(void) { sms_reset(&machine); }
 
 
-/* --play (retrocast_headless): scripted input, as the system's own headless program plays */
+/* --play (retrocast --headless): scripted input, as the system's own headless program plays */
 static void sys_play(InputFrame *in, long frame, unsigned seed) {
     (void)seed;
     long k = frame % 60;

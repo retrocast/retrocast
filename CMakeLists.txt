@@ -31,12 +31,12 @@ add_library(recomp_template STATIC core/recomp/template.c)
 target_include_directories(recomp_template PUBLIC core/recomp)
 
 
-# SDL3 frontend (zlib license), linked statically; turn off with
-# -DFRONTEND=OFF for headless builds (CI, tests). A prebuilt SDL3 in
+# SDL3 frontend (zlib license), linked statically: retrocast, its --headless
+# mode included; -DFRONTEND=OFF builds the systems' libraries and programs only. A prebuilt SDL3 in
 # SDL3_PREFIX (the release kit ships one in sdl3/) is used when present;
 # otherwise SDL3 is fetched and built (cmake/sdl3_options.cmake).
-# A system in retrocast and retrocast_headless: its frontend.c (settings in
-# <sys>.ini) with its libraries; no SDL, so it builds without FRONTEND.
+# A system in retrocast: its frontend.c (settings in <sys>.ini) with its
+# libraries; no SDL in it (retrocast --headless runs it without SDL starting).
 function(frontend_system sys)
     add_library(${sys}_window OBJECT ${CMAKE_SOURCE_DIR}/systems/${sys}/frontend.c)
     target_include_directories(${sys}_window PRIVATE ${CMAKE_SOURCE_DIR}/core/frontend)
@@ -90,7 +90,7 @@ if(FRONTEND)
         string(APPEND text "const System *const system_list[] = {${items}NULL};
 ")
         file(CONFIGURE OUTPUT ${list} CONTENT "${text}")
-        add_executable(${target} WIN32 ${CMAKE_SOURCE_DIR}/core/frontend/sdl3_main.c
+        add_executable(${target} WIN32 ${CMAKE_SOURCE_DIR}/core/frontend/sdl3_main.c ${CMAKE_SOURCE_DIR}/core/frontend/headless_main.c
             ${CMAKE_SOURCE_DIR}/core/frontend/settings.c ${CMAKE_SOURCE_DIR}/core/frontend/tv_frame.c
             ${CMAKE_SOURCE_DIR}/core/frontend/menu.c ${GEN_DIR}/menu_font.c ${GEN_DIR}/window_icon.c ${program_icon} ${list})
         target_include_directories(${target} PRIVATE ${CMAKE_SOURCE_DIR}/core/frontend)
@@ -272,36 +272,14 @@ if(TESTS)
 endif()
 
 # retrocast: plays a game of any system above, picked from the file's bytes
-# (core/detect.h) or --system; retrocast_headless: the same without a window
-# (core/frontend/headless_main.c), built with or without FRONTEND
+# (core/detect.h) or --system; with --headless, without a window
 get_property(window_systems GLOBAL PROPERTY RETROCAST_SYSTEMS)
-if(window_systems)
-    set(list ${GEN_DIR}/system_list_retrocast_headless.c)
-    set(text "#include \"system.h\"
-")
-    set(items "")
+if(window_systems AND FRONTEND)
+    frontend_window(retrocast ${window_systems})
+    set_target_properties(retrocast PROPERTIES SEVERAL_SYSTEMS ON)
     foreach(sys IN LISTS window_systems)
-        string(APPEND text "extern const System ${sys}_system;
-")
-        string(APPEND items "&${sys}_system, ")
+        target_link_libraries(retrocast PRIVATE ${sys}_window)
     endforeach()
-    string(APPEND text "const System *const system_list[] = {${items}NULL};
-")
-    file(CONFIGURE OUTPUT ${list} CONTENT "${text}")
-    add_executable(retrocast_headless core/frontend/headless_main.c core/frontend/settings.c ${list})
-    target_include_directories(retrocast_headless PRIVATE core/frontend)
-    target_link_libraries(retrocast_headless PRIVATE core)
-    set_target_properties(retrocast_headless PROPERTIES SEVERAL_SYSTEMS ON)
-    foreach(sys IN LISTS window_systems)
-        target_link_libraries(retrocast_headless PRIVATE ${sys}_window)
-    endforeach()
-    if(FRONTEND)
-        frontend_window(retrocast ${window_systems})
-        set_target_properties(retrocast PROPERTIES SEVERAL_SYSTEMS ON)
-        foreach(sys IN LISTS window_systems)
-            target_link_libraries(retrocast PRIVATE ${sys}_window)
-        endforeach()
-    endif()
 endif()
 
 foreach(rom IN LISTS ROMS)

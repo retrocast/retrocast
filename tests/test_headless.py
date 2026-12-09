@@ -1,4 +1,4 @@
-"""retrocast_headless (core/frontend/headless_main.c): the systems' window code
+"""retrocast --headless (core/frontend/headless_main.c): the systems' window code
 without a window. It must run a game as the system's own headless program
 does (the same picture), and refuse what it can't do."""
 import os
@@ -11,11 +11,11 @@ from tests.nes.test_apu import make_rom, sta
 from tests.nes.test_cpu import BUILD
 
 EXE = ".exe" if os.name == "nt" else ""
-UNIFIED = os.path.join(BUILD, "retrocast_headless" + EXE)
+UNIFIED = os.path.join(BUILD, "retrocast" + EXE)
 NES = os.path.join(BUILD, "nes_headless" + EXE)
 
 
-@built(UNIFIED, "retrocast_headless (any build with a system)")
+@built(UNIFIED, "retrocast (a FRONTEND build with a system)")
 class Headless(unittest.TestCase):
     def setUp(self):
         d = tempfile.TemporaryDirectory()
@@ -27,7 +27,7 @@ class Headless(unittest.TestCase):
             self.skipTest("this build has no NES")
 
     def run_it(self, *args):
-        return subprocess.run([UNIFIED, *args], capture_output=True, text=True, timeout=120)
+        return subprocess.run([UNIFIED, "--headless", *args], capture_output=True, text=True, timeout=120)
 
     @unittest.skipUnless(os.path.exists(NES), "nes_headless not built")
     def test_same_picture_as_nes_headless(self):

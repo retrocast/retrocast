@@ -37,7 +37,7 @@ if(FRONTEND)
         target_link_libraries(${target} PRIVATE nescore ${code})
     endfunction()
 endif()
-frontend_system(nes nescore recomp_none)  # in retrocast and retrocast_headless
+frontend_system(nes nescore recomp_none)  # in retrocast
 
 # ---- Recompiled programs (M5) ----
 # nes_recompile(NAME ROM [HINTS]) generates ${GEN_DIR}/NAME.c with nesrecomp

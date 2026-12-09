@@ -3,7 +3,7 @@
     python tools/reference/genesis_sheet.py [SETDIR] [--every 40] [--frames 1200] [--sheet build/genesis_sheet.png]
 
 Runs every Nth game of the licensed No-Intro set (.7z files, as
-tests/genesis/test_boot.py picks them) in retrocast_headless with Start
+tests/genesis/test_boot.py picks them) in retrocast --headless with Start
 pressed now and then, and writes the last frames as one PNG, 320 x 240 per
 game (as the window shows them: H32 stretched, 224 lines centred), for a look at whether
 they reach title or play screens (systems/genesis/docs/roadmap.md D2).
@@ -18,7 +18,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 from tests.genesis.test_boot import SET, sample  # noqa: E402
 from tools.reference.smoke_games import write_sheet  # noqa: E402
 
-RUNNER = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "build", "retrocast_headless" + (".exe" if os.name == "nt" else ""))
+RUNNER = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "build", "retrocast" + (".exe" if os.name == "nt" else ""))
 PRESSES = [a for f in (300, 500, 700, 900, 1000) for a in ("--press", "%d:08" % f)]  # Start
 
 
@@ -47,7 +47,7 @@ def main():
             subprocess.run(["7z", "x", "-y", "-o" + d, game], capture_output=True, check=True)
             rom = max((os.path.join(d, n) for n in os.listdir(d)), key=os.path.getsize)
             ppm = os.path.join(d, "f.ppm")
-            r = subprocess.run([RUNNER, rom, "--frames", str(a.frames), "--ppm", ppm, *PRESSES],
+            r = subprocess.run([RUNNER, "--headless", rom, "--frames", str(a.frames), "--ppm", ppm, *PRESSES],
                                capture_output=True, text=True, timeout=600)
             print("%-8s %s" % (r.stdout.split("result: ")[-1].strip(), os.path.basename(game)), flush=True)
             if os.path.exists(ppm):

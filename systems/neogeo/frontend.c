@@ -234,7 +234,7 @@ static const char *halted(char *text, size_t size)
 
 static int setting(const char *key, const char *value)
 {
-    if (!strcmp(key, "rtc")) {  /* not in SETTINGS: retrocast_headless --set rtc=..., for the MAME sweep */
+    if (!strcmp(key, "rtc")) {  /* not in SETTINGS: retrocast --headless --set rtc=..., for the MAME sweep */
         unsigned y, mo, d, h, mi, se, w;
         if (sscanf(value, "%u-%u-%u %u:%u:%u %u", &y, &mo, &d, &h, &mi, &se, &w) != 7 || mo < 1 || mo > 12 || w > 6)
             return 0;

@@ -2,6 +2,7 @@
  * (system.h: retrocast every system built, a recompiled game its own one),
  * recompiled code where linked, else interpreted.
  * Usage: PROGRAM ROM [--system ID] [--frames N] [--record FILE] [--replay FILE]
+ *   --headless   no window, sound or SDL: headless_main.c, with its options
  *   ROM may be left out in recompiled builds: the ROM they embed is used.
  *   --system ID  the system (nes, gb, md, a26) when the file's bytes do not
  *                tell it (core/detect.h)
@@ -366,6 +367,8 @@ static const char *state(Emu *u, int load, char *text, size_t size) {
 }
 
 int main(int argc, char **argv) {
+    for (int i = 1; i < argc; i++)
+        if (!strcmp(argv[i], "--headless")) return headless_main(argc, argv);
     const char *rom_path = NULL; /* the first argument that isn't an option or its value, before or after them */
     long max_frames = 0;
     const char *record = NULL, *replay = NULL, *wanted = NULL;

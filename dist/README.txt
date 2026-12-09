@@ -17,8 +17,8 @@ WHAT IS IN HERE
                   ones .a26, .a78 or .a52 and HuCards .pce;
                   Sega 8-bit games without one: .sms or .gg).
 
-  retrocast_headless
-                  retrocast without a window, for every system: the game
+  retrocast --headless
+                  retrocast without a window, for scripts: the game
                   from power-on for --frames N (no input, --replay a
                   recording, --play [SEED] the system's scripted play, or
                   --press F:BITS buttons held 6 frames from frame F), the
@@ -49,7 +49,7 @@ WHAT IS IN HERE
     Atari 5200                 atari5200recomp
 
     The Neo Geo also runs as the AES home console: mode = aes in neogeo.ini
-    (beside retrocast), or --set mode=aes for retrocast_headless. It needs aes.zip
+    (beside retrocast), or --set mode=aes with retrocast --headless. It needs aes.zip
     (the AES BIOS) beside the set, and no neogeo.zip; games save to the memory
     card, aes.card in the same folder. A recompiled game built from a folder with
     aes.zip carries the AES BIOS too; with only aes.zip it is built for the AES.
@@ -57,7 +57,7 @@ WHAT IS IN HERE
     Busy scenes slow down as on the hardware. On the 68000 systems (Genesis,
     CPS-1, CPS-2, Neo Geo), cpu_speed = 150 in the system's ini (genesis.ini,
     cps1.ini, cps2.ini, neogeo.ini; 100 to 400 percent; --set cpu_speed=150
-    for retrocast_headless) runs the 68000 faster, recompiled games too; a game timed to the
+    with retrocast --headless) runs the 68000 faster, recompiled games too; a game timed to the
     CPU may then run wrong.
 
   kit/            Everything needed to build a recompiled game into a

@@ -181,7 +181,7 @@ static int sys_open(const char *rom_path, const Settings *settings, SysInfo *inf
 static void sys_reset(void) { nes_reset(&nes); }
 
 
-/* --play (retrocast_headless): scripted input, as the system's own headless program plays */
+/* --play (retrocast --headless): scripted input, as the system's own headless program plays */
 static uint32_t rng;
 
 static uint32_t rnd(uint32_t n) {  /* xorshift32 */
