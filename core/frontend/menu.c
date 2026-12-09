@@ -501,15 +501,20 @@ MenuAction menu_key(Menu *m, SDL_Keycode key) {
     return MENU_SET;
 }
 
-int menu_click(Menu *m, float x, float y, int press) {
+static int inside(const SDL_FRect *r, const SDL_FPoint *p) { return r->w > 0 && SDL_PointInRectFloat(p, r); }  /* none: not shown */
+
+SDL_Keycode menu_click(Menu *m, float x, float y, int press) {
     if (!m->hit_rows || m->listen) return 0;  /* not drawn yet, or waiting for a key */
     const SDL_FPoint at = {x, y};
+    static const SDL_Keycode arrow_keys[6] = {SDLK_Q, SDLK_E, SDLK_LEFT, SDLK_RIGHT, SDLK_LEFT, SDLK_RIGHT};
+    for (int a = 0; a < 6; a++)
+        if (inside(&m->arrow_at[a], &at)) return press ? arrow_keys[a] : 0;
     for (int t = 0; t < tab_count(m); t++)
-        if (press && SDL_PointInRectFloat(&at, &m->tab_at[t])) m->tab = t, m->status[0] = 0;
+        if (press && inside(&m->tab_at[t], &at)) m->tab = t, m->status[0] = 0;
     const int row = (int)SDL_floorf((y - m->hit.y) / m->hit.h);
     if (x < m->hit.x || x > m->hit.x + m->hit.w || y < m->hit.y || row >= m->hit_rows) return 0;
     m->line[m->tab] = m->top[m->tab] + row;
-    return press;
+    return press ? SDLK_RETURN : 0;
 }
 
 void menu_draw(Menu *m, SDL_Renderer *ren) {
@@ -550,6 +555,7 @@ void menu_draw(Menu *m, SDL_Renderer *ren) {
     const int only = wide - gap > room;
     float x = box.x + pad;
     if (tab_count(m) > 1) draw(&small, ren, x, y + lh * 0.08f, "Q", dim);
+    m->arrow_at[0] = tab_count(m) > 1 ? (SDL_FRect){x - gap * 0.4f, y - lh * 0.1f, gap, lh} : (SDL_FRect){0};  /* menu_click */
     x += gap;
     for (int t = 0; t < tab_count(m); t++) {
         m->tab_at[t] = (SDL_FRect){0};  /* menu_click: where each tab is, none for a hidden one */
@@ -565,6 +571,8 @@ void menu_draw(Menu *m, SDL_Renderer *ren) {
         x += tw + gap;
     }
     if (tab_count(m) > 1) draw(&small, ren, x, y + lh * 0.08f, "E", dim);
+    m->arrow_at[1] = tab_count(m) > 1 ? (SDL_FRect){x - gap * 0.4f, y - lh * 0.1f, gap, lh} : (SDL_FRect){0};
+    for (int a = 2; a < 6; a++) m->arrow_at[a] = (SDL_FRect){0};  /* the player's and the value's, set below when drawn */
     SDL_SetRenderDrawColor(ren, 255, 255, 255, 40);
     SDL_RenderFillRect(ren, &(SDL_FRect){box.x, y + lh * 0.95f, box.w, 1});
 
@@ -581,6 +589,9 @@ void menu_draw(Menu *m, SDL_Renderer *ren) {
         SDL_snprintf(who, sizeof who, "<  Player %d   %s%s%s  >", p + 1, keyboard ? keyboard : "", keyboard && g ? " + " : "",
                      g ? SDL_GetGamepadName(g) : keyboard ? "" : "no pad: press a button on a free one");
         draw(&text, ren, box.x + pad, y + lh * 1.3f + lh * 0.14f, who, white);
+        const float aw = width_of(&text, "<  "), ay = y + lh * 1.3f;  /* "<" and ">" clickable (menu_click) */
+        m->arrow_at[2] = (SDL_FRect){box.x + pad - aw * 0.5f, ay, aw * 1.5f, lh};
+        m->arrow_at[3] = (SDL_FRect){box.x + pad + width_of(&text, who) - aw, ay, aw * 1.5f, lh};
     }
     /* under the list: two lines of help */
     const float help_h = side ? 0 : list >= 0 ? lh * 1.7f : drawn ? (bottom - first) * 0.45f : 0;
@@ -625,7 +636,13 @@ void menu_draw(Menu *m, SDL_Renderer *ren) {
         SDL_snprintf(shown, sizeof shown, i == *line && !fixed ? "<  %s  >" : "%s", name);
         const float room = list_w - width_of(&text, o->label) - lh * 0.5f;  /* no room beside the label: smaller */
         Font *vf = width_of(&text, shown) <= room ? &text : &small;
-        draw(vf, ren, box.x + pad + list_w - width_of(vf, shown), ty + (vf == &small ? lh * 0.08f : 0), shown, c2);
+        const float vx = box.x + pad + list_w - width_of(vf, shown);
+        draw(vf, ren, vx, ty + (vf == &small ? lh * 0.08f : 0), shown, c2);
+        if (i == *line && !fixed) {  /* its "<" and ">" clickable (menu_click) */
+            const float aw = width_of(vf, "<  ");
+            m->arrow_at[4] = (SDL_FRect){vx - aw * 0.5f, ry, aw * 1.5f, lh};
+            m->arrow_at[5] = (SDL_FRect){vx + width_of(vf, shown) - aw, ry, aw * 1.5f, lh};
+        }
     }
     if (count > rows) {  /* the scroll bar */
         const float bx = box.x + pad + list_w + lh * 0.25f, track = rows * lh;

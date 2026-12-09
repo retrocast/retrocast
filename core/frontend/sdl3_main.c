@@ -421,7 +421,7 @@ static const char *start_screen(SDL_Window *win, SDL_Renderer *ren) {
             if (dialog) continue;  /* one at a time */
             if (e.type == SDL_EVENT_MOUSE_MOTION) menu_click(&m, e.motion.x, e.motion.y, 0);  /* the row under it lit */
             const SDL_Keycode code = e.type == SDL_EVENT_MOUSE_BUTTON_DOWN && e.button.button == SDL_BUTTON_LEFT
-                                         ? (menu_click(&m, e.button.x, e.button.y, 1) ? SDLK_RETURN : 0)
+                                         ? menu_click(&m, e.button.x, e.button.y, 1)
                                    : e.type == SDL_EVENT_KEY_DOWN ? e.key.key
                                    : e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ? pad_menu_key(&e.gbutton, 1) : 0;
             const MenuAction act = code && code != SDLK_ESCAPE ? menu_key(&m, code) : MENU_NONE;  /* Esc: nothing to go back to */
@@ -583,7 +583,8 @@ int main(int argc, char **argv) {
                 SDL_Event at = e;  /* over a row: lit; clicked: Enter on it, or a tab opened */
                 SDL_ConvertEventToRenderCoordinates(ren, &at);
                 const int press = e.type == SDL_EVENT_MOUSE_BUTTON_DOWN;
-                if (menu_click(&menu, press ? at.button.x : at.motion.x, press ? at.button.y : at.motion.y, press)) code = SDLK_RETURN;
+                const SDL_Keycode clicked = menu_click(&menu, press ? at.button.x : at.motion.x, press ? at.button.y : at.motion.y, press);
+                if (clicked) code = clicked;
             }
             if (menu.listen && e.type != SDL_EVENT_KEY_DOWN && code != SDLK_ESCAPE) code = 0;  /* a key to bind: the keyboard's */
             if (code && (code == SDLK_ESCAPE || menu.open)) {

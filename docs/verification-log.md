@@ -16,7 +16,7 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
 [Atari 5200](../systems/atari5200/docs/verification-log.md).
 
 ## 2026-12-10 · The start screen: retrocast double-clicked
-- Started without a game, `retrocast` opens the menu on an empty window: Open game... (SDL's file dialog, the systems' extensions as its Games filter) and Quit; a game dropped on the window opens too. The game then runs in the same window, sized and titled for it. A file that is not a game shows why in a message box and returns to the start screen; from the command line a bad game still quits as before. The menu's rows light up under the mouse and can be clicked, and its tabs too, in game as well.
+- Started without a game, `retrocast` opens the menu on an empty window: Open game... (SDL's file dialog, the systems' extensions as its Games filter) and Quit; a game dropped on the window opens too. The game then runs in the same window, sized and titled for it. A file that is not a game shows why in a message box and returns to the start screen; from the command line a bad game still quits as before. The menu's rows light up under the mouse and can be clicked, and its tabs and arrows too (Q and E, the player's, the picked value's), in game as well.
 - Checked on Windows (MSVC), by keys and clicks sent to the window: the start screen, the dialog with its filter, AccuracyCoin.nes opened through it, a text file refused and the start screen back, Quit clicked (exit 0). ctest 14/14, `test_headless` and `test_release_docs` pass; `sdl3_main.c` and `menu.c` compile with GCC `-Wall -Wextra -Werror` at `-O2` and `-O3`.
 - Not checked: the dialog on Linux (desktop portal or zenity) and macOS, dropping a file, a gamepad on the start screen.
 
