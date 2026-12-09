@@ -72,3 +72,5 @@ The [roadmap](docs/roadmap.md) lists everything left, in order.
 |---|---|
 | [roadmap.md](docs/roadmap.md) | What remains, most important first; what is done |
 | [verification-log.md](docs/verification-log.md) | What was checked, how, and the result |
+| [tests.md](docs/tests.md) | The test suites and their latest totals |
+| [compatibility.md](docs/compatibility.md) | Which games run, with their match to Mednafen |

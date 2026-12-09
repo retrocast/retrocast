@@ -2,6 +2,27 @@
 
 What was checked, how, and the result. Newest first.
 
+## 2026-12-09 · The CD-ROM signal; the Mednafen comparison's columns
+- **What changed**: bit 7 of the I/O port reads 1 (no CD-ROM unit), as in
+  Mednafen; it read 0, and the 240p Test Suite reported a Duo (TG-16+CD).
+  Kore ga Pro Yakyuu '89 and '90, the reason it read 0, match Mednafen with 1.
+- **Harness**: `pce_mednafen.py` moved ours up to 12 lines either way, but
+  compared columns from the left. Mednafen's core shows 343 columns of a
+  wider line, so a 320- or 352-dot game was compared a few columns off
+  (Legend of Hero Tonma 69%, 6 columns: 99.6%). It now tries 12 columns
+  either way too. Genpei Toumaden (44%, 240 dots placed in a 256-dot line)
+  is 100%.
+- **How**: the Mednafen sweep over the 485 HuCard dumps of the user's
+  library, before and after; `site_data.py` for the compatibility list.
+- **Result**: frame 600 pictures at 99.9% or better: 448 of 485 (410 with
+  the old comparison), below 90%: 7 (44). Frame 120: 457 (420), below 90%: 4.
+  The CD-ROM bit alone moved only the 240p Test Suite. Of the 7 below 90%,
+  Galaga '88/'90 (stars), Maria and Andre Panza Kick Boxing differ in
+  animation; Davis Cup Tennis reaches its menu some 100 frames after Mednafen;
+  Fantasy Zone (PC Engine Mini) is 82%. 378 of 379 titles boot.
+- **Not checked**: Davis Cup Tennis's delay; Fantasy Zone; the picture's
+  horizontal placement in the window program (HSR is not modelled).
+
 ## 2026-12-04 · Every HuCard against Mednafen
 - **How**: `tools/reference/pce_mednafen_sweep.py` runs each `.pce` from
   power-on with no input in Mednafen's libretro core (mednafen_pce, nightly
