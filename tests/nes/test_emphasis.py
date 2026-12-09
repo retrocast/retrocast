@@ -2,6 +2,7 @@
 ($30) with rendering off, read back from nes_headless --ppm. On the NTSC PPU
 bit 5 tints red, 6 green, 7 blue; all three dim every colour evenly. PAL and
 Dendy swap red and green (nesdev "Cycle reference chart")."""
+from pathlib import Path
 import os
 import subprocess
 import tempfile
@@ -28,7 +29,7 @@ def backdrop_rgb(mask, region=0):
             data[12] = region
             f.write(data)
         subprocess.run([RUNNER, rom, "--frames", "10", "--ppm", ppm], check=True, capture_output=True, timeout=60)
-        px = open(ppm, "rb").read()[-256 * 240 * 3:]
+        px = Path(ppm).read_bytes()[-256 * 240 * 3:]
     i = (120 * 256 + 128) * 3
     return tuple(px[i:i + 3])
 

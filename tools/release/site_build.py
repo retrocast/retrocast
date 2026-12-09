@@ -6,6 +6,7 @@ Templates + the game lists and thumbnails (DIR/data/<system>.json and DIR/<syste
 site-images.zip, unpacked to DIR) + the latest release's file names.
 Standard library only: CI installs nothing.
 """
+from pathlib import Path
 import argparse, html, json, os, re, shutil, subprocess, sys
 from string import Template
 
@@ -93,7 +94,7 @@ def build(out_dir, data_dir=None, images_dir=None, release=None, fetch=True):
     if release is None and fetch:
         release = latest_release()
     systems = load(os.path.join(SITE, "systems.json"))
-    tpl = {n: Template(open(os.path.join(SITE, n), encoding="utf-8").read()) for n in ("index.html", "system.html")}
+    tpl = {n: Template(Path(SITE, n).read_text(encoding="utf-8")) for n in ("index.html", "system.html")}
     if os.path.isdir(out_dir):
         shutil.rmtree(out_dir)
     os.makedirs(out_dir)

@@ -3,6 +3,7 @@ on one line. As on the console only the first 8 (OAM order) are drawn;
 with every sprite on, all 10. What the game sees ($2002 overflow, the
 mapper's fetches, timing) is the same both ways: the CPU cycle count
 matches."""
+from pathlib import Path
 import os
 import subprocess
 import tempfile
@@ -35,7 +36,7 @@ def run(*args):
             f.write(ines(0, prg, bytes(chr_)))
         out = subprocess.run([RUNNER, rom, "--frames", "10", "--hash", "--ppm", ppm, *args], check=True,
                              capture_output=True, text=True, timeout=60).stdout
-        px = open(ppm, "rb").read()[-256 * 240 * 3:]
+        px = Path(ppm).read_bytes()[-256 * 240 * 3:]
     row = Y + 4  # sprites show one line below their Y
     drawn = sum(1 for k in range(COUNT) if px[(row * 256 + 16 * k + 12) * 3] > 128)
     return drawn, out.split("cycles=")[1].split()[0]

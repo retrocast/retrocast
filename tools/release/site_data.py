@@ -8,6 +8,7 @@ WebP title screen per game into DIR/SYSTEM/ (never committed). --upload puts
 DIR's systems into site-images.zip on the release "site-images" (the other
 systems are kept from it), which the Pages workflow downloads. Needs Pillow; 7-Zip for .7z archives.
 """
+from pathlib import Path
 import argparse, concurrent.futures, datetime, hashlib, json, os, re, shutil, subprocess, sys, tempfile, zipfile, zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -435,7 +436,7 @@ def write_compat(system, entries, match=None, reference=""):
     plan = PLANS.get(system)
     how = (f"{plan[0][0]} frames left alone, then {plan[1][0]} {PLAN_HOW[system]}" if plan
            else f"up to {SYSTEMS[system][2]} frames and longer while the screen stays blank")
-    name = next((x["name"] for x in json.load(open(SYSTEMS_JSON, encoding="utf-8"))
+    name = next((x["name"] for x in json.loads(Path(SYSTEMS_JSON).read_text(encoding="utf-8"))
                  if x["id"] == system), system)
     lines = [f"# {name} compatibility", "",
              f"Made {datetime.date.today().isoformat()} by `tools/release/site_data.py`: each game runs {how}.",

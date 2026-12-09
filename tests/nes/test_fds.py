@@ -3,6 +3,7 @@ without the real BIOS: a stand-in "BIOS" assembled here runs at $E000 with
 a minimal disk image (disk info block and a file count of 0).
 Expected values: nesdev "FDS disk format", "FDS audio" (wave pitch = CPU *
 F / 65536 / 64; full volume about 2.4x an APU square at full volume)."""
+from pathlib import Path
 import math
 import os
 import struct
@@ -55,8 +56,8 @@ def fnv1a(data):
 def run(code, *args):
     with tempfile.TemporaryDirectory() as tmp:
         b, d, w = (os.path.join(tmp, n) for n in ("bios.bin", "t.fds", "t.wav"))
-        open(b, "wb").write(bios(code))
-        open(d, "wb").write(disk())
+        Path(b).write_bytes(bios(code))
+        Path(d).write_bytes(disk())
         out = subprocess.run([RUNNER, d, "--bios", b, "--wav", w, *args], check=True, capture_output=True,
                              text=True, timeout=60).stdout
         with wave.open(w) as f:
@@ -96,19 +97,19 @@ class TestFdsRecompile(unittest.TestCase):
         b = bytes([0xA2, 0x02, 0x8E, 0x05, 0x60, 0x4C, 0x00, 0x60])  # LDX #2 / STX $6005 (itself) / JMP $6000
         with tempfile.TemporaryDirectory() as tmp:
             bi, d, m, h, out = (os.path.join(tmp, n) for n in ("bios.bin", "t.fds", "m.txt", "h.toml", "o.c"))
-            open(bi, "wb").write(bios([]))
-            open(d, "wb").write(disk([(0x6000, a), (0x6000, b), (0x0100, a)]))  # the stack page: never
-            open(m, "w").write("MISS $6000 1 (RAM A2028E)\n")  # file 1's bytes only
+            Path(bi).write_bytes(bios([]))
+            Path(d).write_bytes(disk([(0x6000, a), (0x6000, b), (0x0100, a)]))  # the stack page: never
+            Path(m).write_text("MISS $6000 1 (RAM A2028E)\n")  # file 1's bytes only
             subprocess.run([NESRECOMP, d, "--bios", bi, "--misses", m, "--save-hints", h], check=True,
                            capture_output=True)
-            hints = open(h).read()
+            hints = Path(h).read_text()
             self.assertIn("[0x%08X, 0x6000],  # runtime" % fnv1a(b), hints)
             self.assertNotIn("0x%08X" % fnv1a(a), hints)
             with open(h) as f:  # file 0's code by hand
                 text = f.read().replace("ram = [", "ram = [\n    [0x%08X, 0x6000]," % fnv1a(a))
-            open(h, "w").write(text)
+            Path(h).write_text(text)
             subprocess.run([NESRECOMP, d, "--bios", bi, "--hints", h, "-o", out], check=True, capture_output=True)
-            c = open(out).read()
+            c = Path(out).read_text()
         self.assertIn("if (!recomp_ram_is(c, 0x6000, k_f0_6000, 8)) return;", c)
         self.assertIn("if (!recomp_ram_is(c, 0x6000, k_f1_6000, 8)) return;", c)
         self.assertIn("{0x6000, 0},\n    {0x6000, 1},", c)

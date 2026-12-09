@@ -3,6 +3,7 @@
 damaged zips fail cleanly, and, with the CPS-1 set ($CPS1_ROMS_DIR or
 roms/CAPCOM - Play System I), every zip in it reads as Python reads it.
 """
+from pathlib import Path
 import glob
 import os
 import subprocess
@@ -55,13 +56,13 @@ class TestZip(unittest.TestCase):
             path = os.path.join(d, "t.zip")
             with zipfile.ZipFile(path, "w") as z:
                 z.writestr("a", os.urandom(1000) * 50, zipfile.ZIP_DEFLATED)
-            data = open(path, "rb").read()
+            data = Path(path).read_bytes()
             cut = os.path.join(d, "cut.zip")
-            open(cut, "wb").write(data[: len(data) // 2])
+            Path(cut).write_bytes(data[: len(data) // 2])
             flip = bytearray(data)
             flip[30 + 1 + 200] ^= 0x55  # inside the deflated data (local header 30 bytes, name "a")
             flipped = os.path.join(d, "flip.zip")
-            open(flipped, "wb").write(bytes(flip))
+            Path(flipped).write_bytes(bytes(flip))
             for p in (cut, flipped):
                 r = subprocess.run([CHECK, p], capture_output=True, timeout=60)
                 self.assertEqual(r.returncode, 1, p)  # an error, not a crash
