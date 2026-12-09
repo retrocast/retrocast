@@ -7,7 +7,8 @@
  * frontend's: settings_options). A change is written to the settings file at
  * once (settings_set; a key as key_<button> = <SDL scancode name>); the file
  * stays what the settings are. The frontend opens it (Esc), feeds it keys and does
- * what it returns. */
+ * what it returns. With start set (no game yet) it is the start screen: Open game... and Quit.
+ * Rows can be clicked (menu_click). */
 #ifndef CORE_MENU_H
 #define CORE_MENU_H
 
@@ -17,7 +18,8 @@
 #include "system.h"
 
 typedef enum { MENU_NONE, MENU_RESUME, MENU_SAVE, MENU_LOAD, MENU_RESET, MENU_QUIT,
-               MENU_SET /* a setting changed (in the file now): changed, changed_value */ } MenuAction;
+               MENU_SET /* a setting changed (in the file now): changed, changed_value */,
+               MENU_OPEN /* the start screen: pick a game */ } MenuAction;
 
 enum { MENU_OPTIONS = 24, MENU_VALUE = 48, MENU_CHOICES = 512, MENU_WHY = 96 };
 
@@ -38,6 +40,9 @@ typedef struct {
     SDL_Gamepad **gamepads;           /* the frontend's pads by player (4), or NULL */
     char (*remembered)[40];           /* by player: its pad's GUID (playerN in the file), or NULL */
     int players;                      /* the game's players: the Controls tab shows one (Left/Right) */
+    int start;                        /* no game yet: only Open game... and Quit */
+    SDL_FRect hit;                    /* menu_draw's: the first row, in render pixels */
+    int hit_rows;                     /* and how many are shown */
     int player;                       /* which, from 0 */
     /* the menu's own */
     int open, tab, line[4], top[4];
@@ -78,6 +83,9 @@ bool menu_pad_held(SDL_Gamepad *g, SDL_GamepadButton b);
  * (SDL_GAMEPAD_BUTTON_INVALID: not one a button can take). */
 const char *menu_pad_name(SDL_GamepadButton b);
 SDL_GamepadButton menu_pad_from_name(const char *name);
+/* A click at x, y (render pixels: SDL_ConvertEventToRenderCoordinates) while open: 1 when it picked a row,
+ * which the frontend then takes as Enter (menu_key). */
+int menu_click(Menu *m, float x, float y);
 /* Over whatever the renderer holds, before SDL_RenderPresent. */
 void menu_draw(Menu *m, SDL_Renderer *ren);
 /* Quitting: the font's textures. */

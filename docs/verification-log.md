@@ -15,6 +15,11 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
 [Atari 7800](../systems/atari7800/docs/verification-log.md),
 [Atari 5200](../systems/atari5200/docs/verification-log.md).
 
+## 2026-12-10 · The start screen: retrocast double-clicked
+- Started without a game, `retrocast` opens the menu on an empty window: Open game... (SDL's file dialog, the systems' extensions as its Games filter) and Quit; a game dropped on the window opens too. The game then runs in the same window, sized and titled for it. A file that is not a game shows why in a message box and returns to the start screen; from the command line a bad game still quits as before. The menu's rows can be clicked, in game too.
+- Checked on Windows (MSVC), by keys and clicks sent to the window: the start screen, the dialog with its filter, AccuracyCoin.nes opened through it, a text file refused and the start screen back, Quit clicked (exit 0). ctest 14/14, `test_headless` and `test_release_docs` pass; `sdl3_main.c` and `menu.c` compile with GCC `-Wall -Wextra -Werror` at `-O2` and `-O3`.
+- Not checked: the dialog on Linux (desktop portal or zenity) and macOS, dropping a file, a gamepad on the start screen.
+
 ## 2026-12-10 · retrocast --headless replaces retrocast_headless
 - `retrocast --headless` hands over to `headless_main.c` before SDL starts, with the options `retrocast_headless` had; the separate program is gone, and the release ships `retrocast` alone. On Windows, where `retrocast` is a window program, its output goes to the console it was started from (`AttachConsole`) unless it is redirected; redirected (as every script runs it) it was checked: the summary line and the exit codes (0, and 2 for a usage error).
 - Moved to it: the tests, `site_data.py`, the MAME sweeps (their option to name the program is now `--retrocast PATH`), `smoke_games.py`, `genesis_sheet.py` and the release's tiny-ROM runs.

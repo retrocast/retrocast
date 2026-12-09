@@ -10,7 +10,9 @@ No games are included. Use your own legally dumped games (.nes, .fds, .gb, .gbc,
 WHAT IS IN HERE
 
   retrocast       Plays a game of the SDL-supported systems in the built-in
-                  interpreter. Usage: retrocast path/to/game
+                  interpreter. Double-click it and pick a game (Open game...,
+                  or drop the game on its window), drop a game on the
+                  program, or: retrocast path/to/game
                   The system is read from the file itself (its header);
                   --system nes|gb|md|a26|sms|gg|pce|a78|a52 picks one when the
                   file does not say (games without a header: name Atari

@@ -3,7 +3,8 @@
  * recompiled code where linked, else interpreted.
  * Usage: PROGRAM ROM [--system ID] [--frames N] [--record FILE] [--replay FILE]
  *   --headless   no window, sound or SDL: headless_main.c, with its options
- *   ROM may be left out in recompiled builds: the ROM they embed is used.
+ *   ROM may be left out in recompiled builds: the ROM they embed is used. Left out in retrocast
+ *   (double-clicked): the start screen, Open game... (the system's file dialog) or a game dropped on it.
  *   --system ID  the system (nes, gb, md, a26) when the file's bytes do not
  *                tell it (core/detect.h)
  *   --frames N   quit after N frames (smoke tests)
@@ -366,6 +367,81 @@ static const char *state(Emu *u, int load, char *text, size_t size) {
     return msg;
 }
 
+/* The title bar's and taskbar's icon (core/frontend/icon, embedded by CMakeLists.txt). */
+static void set_icon(SDL_Window *win) {
+    extern const unsigned char window_icon[];
+    extern const unsigned window_icon_size;
+    SDL_Surface *icon = SDL_LoadPNG_IO(SDL_IOFromConstMem(window_icon, window_icon_size), true);
+    if (icon) {
+        SDL_SetWindowIcon(win, icon);
+        SDL_DestroySurface(icon);
+    }
+}
+
+/* The file dialog's answer: 1 a game in picked, 2 none (cancelled or no dialog). Its thread or ours sets it. */
+static SDL_AtomicInt pick_state;
+static char picked[1024];
+static void on_pick(void *user, const char *const *files, int filter) {
+    (void)user, (void)filter;
+    if (files && files[0]) SDL_strlcpy(picked, files[0], sizeof picked);
+    else if (!files) SDL_Log("file dialog: %s", SDL_GetError());
+    SDL_SetAtomicInt(&pick_state, files && files[0] ? 1 : 2);
+}
+
+/* Started without a game (several systems linked: double-clicked): the menu's Open game... and Quit on an empty
+ * window, by keyboard, gamepad or mouse; a game dropped on the window opens too. The game, or NULL to quit. */
+static const char *start_screen(SDL_Window *win, SDL_Renderer *ren) {
+    static char exts[256];  /* the systems' extensions for the dialog: "nes;fds;gb;..." */
+    for (int i = 0; system_list[i]; i++) {
+        char list[64];
+        SDL_snprintf(list, sizeof list, "%s%s", system_list[i]->detector->exts,
+                     !strcmp(system_list[i]->detector->id, "sms") ? " .gg" : "");  /* the Game Gear: a mode of the Master System's */
+        char *save;
+        for (char *e = SDL_strtok_r(list, " .", &save); e; e = SDL_strtok_r(NULL, " .", &save)) {
+            char token[16], have[260];  /* each once: CPS-1, CPS-2 and Neo Geo are all .zip */
+            SDL_snprintf(token, sizeof token, ";%s;", e);
+            SDL_snprintf(have, sizeof have, ";%s;", exts);
+            if (!SDL_strstr(have, token)) SDL_snprintf(exts + strlen(exts), sizeof exts - strlen(exts), "%s%s", exts[0] ? ";" : "", e);
+        }
+    }
+    const SDL_DialogFileFilter filters[] = {{"Games", exts}, {"All files", "*"}};
+    Menu m = {.heading = "retrocast", .start = 1};
+    menu_show(&m);
+    SDL_Event added[8];  /* the pads plugged in: given back to the game's loop, which assigns them */
+    int nadded = 0, dialog = 0;
+    const char *game = NULL;
+    SDL_SetRenderVSync(ren, 1);
+    while (!game) {
+        SDL_Event e;
+        while (SDL_PollEvent(&e)) {
+            SDL_ConvertEventToRenderCoordinates(ren, &e);
+            if (e.type == SDL_EVENT_QUIT) return NULL;
+            if (e.type == SDL_EVENT_GAMEPAD_ADDED && nadded < 8) SDL_OpenGamepad(e.gdevice.which), added[nadded++] = e;
+            if (e.type == SDL_EVENT_DROP_FILE && e.drop.data) SDL_strlcpy(picked, e.drop.data, sizeof picked), game = picked;
+            if (dialog) continue;  /* one at a time */
+            const SDL_Keycode code = e.type == SDL_EVENT_MOUSE_BUTTON_DOWN && e.button.button == SDL_BUTTON_LEFT
+                                         ? (menu_click(&m, e.button.x, e.button.y) ? SDLK_RETURN : 0)
+                                   : e.type == SDL_EVENT_KEY_DOWN ? e.key.key
+                                   : e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ? pad_menu_key(&e.gbutton, 1) : 0;
+            const MenuAction act = code && code != SDLK_ESCAPE ? menu_key(&m, code) : MENU_NONE;  /* Esc: nothing to go back to */
+            if (act == MENU_QUIT) return NULL;
+            if (act == MENU_OPEN) {
+                dialog = 1, m.status[0] = 0;
+                SDL_SetAtomicInt(&pick_state, 0);
+                SDL_ShowOpenFileDialog(on_pick, NULL, win, filters, 2, NULL, false);
+            }
+        }
+        if (dialog && SDL_GetAtomicInt(&pick_state) == 1) game = picked;
+        if (dialog && SDL_GetAtomicInt(&pick_state) == 2) dialog = 0;
+        SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
+        SDL_RenderClear(ren);
+        menu_draw(&m, ren);
+        SDL_RenderPresent(ren);
+    }
+    for (int i = 0; i < nadded; i++) SDL_PushEvent(&added[i]);
+    return game;
+}
+
 int main(int argc, char **argv) {
     for (int i = 1; i < argc; i++)
         if (!strcmp(argv[i], "--headless")) return headless_main(argc, argv);
@@ -380,16 +456,35 @@ int main(int argc, char **argv) {
         else if (value && !strcmp(argv[i], "--system")) wanted = argv[++i];
         else if (!rom_path && argv[i][0] != '-') rom_path = argv[i];
     }
-    char err[1024];
-    if (!(sys = pick_system(rom_path, wanted, err, sizeof err))) return rom_path ? fail("%s", err) : (SDL_Log("%s", err), 2);
-    char ini_path[1024];
-    SDL_snprintf(ini_path, sizeof ini_path, "%s%s.ini", SDL_GetBasePath(), sys->app);
+    char err[1024], ini_path[1024];
     Settings cfg;
-    settings_load(&cfg, ini_path, sys->settings, setting);
-    int opened = sys->open(rom_path, &cfg, &info, err, sizeof err);
-    if (opened == 2) return SDL_Log("%s", err), 2;  /* usage */
-    if (opened) return fail("%s", err);
-    if (info.width > MAX_W || info.height > MAX_H) return fail("picture too large: %dx%d", info.width, info.height);
+    SDL_Window *win = NULL;  /* the start screen's, kept for the game */
+    SDL_Renderer *ren = NULL;
+    const int start = !rom_path && !wanted && system_list[0] && system_list[1];  /* no game, several systems: the start screen */
+    for (;;) {
+        if (start) {
+            if (!win) {
+                if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD) ||
+                    !SDL_CreateWindowAndRenderer("retrocast", 960, 720, SDL_WINDOW_RESIZABLE, &win, &ren))
+                    return fail("window: %s", SDL_GetError());
+                set_icon(win);
+            }
+            if (!(rom_path = start_screen(win, ren))) return 0;
+        }
+        /* a game that does not open: why, then the start screen again; from the command line, quit */
+        int opened = 1;
+        if ((sys = pick_system(rom_path, wanted, err, sizeof err))) {
+            SDL_snprintf(ini_path, sizeof ini_path, "%s%s.ini", SDL_GetBasePath(), sys->app);
+            settings_load(&cfg, ini_path, sys->settings, setting);
+            opened = sys->open(rom_path, &cfg, &info, err, sizeof err);
+            if (opened == 2 && !start) return SDL_Log("%s", err), 2;  /* usage */
+            if (!opened && (info.width > MAX_W || info.height > MAX_H))
+                opened = 1, SDL_snprintf(err, sizeof err, "picture too large: %dx%d", info.width, info.height);
+        } else if (!rom_path) return SDL_Log("%s", err), 2;  /* usage */
+        if (!opened) break;
+        if (!start) return fail("%s", err);
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, APP_NAME, err, win);
+    }
 
     InputLog replay_log = {0};
     if (replay && input_log_load(replay, &replay_log) != 0) {
@@ -410,8 +505,6 @@ int main(int argc, char **argv) {
         SDL_Log("SDL_Init: %s", SDL_GetError());
         return 1;
     }
-    SDL_Window *win;
-    SDL_Renderer *ren;
     /* starting size: window_scale x the content, smaller if the screen is */
     const int lines = info.lines, cols = info.cols;
     const int width = !cfg.aspect_tv ? cols / SDL_max(info.dot, 1) : (int)(cols * info.aspect + 0.5);  /* NES 8:7: 256 -> 292.6, rounded */
@@ -423,26 +516,18 @@ int main(int argc, char **argv) {
     char heading[300], title[512];
     SDL_snprintf(heading, sizeof heading, "%s (%s)", info.name, info.tag);
     SDL_snprintf(title, sizeof title, "%s", heading);
-    if (!SDL_CreateWindowAndRenderer(title, cw * k, ch * k, SDL_WINDOW_RESIZABLE, &win, &ren)) {
+    if (win) SDL_SetWindowTitle(win, title), SDL_SetWindowSize(win, cw * k, ch * k);  /* the start screen's */
+    else if (!SDL_CreateWindowAndRenderer(title, cw * k, ch * k, SDL_WINDOW_RESIZABLE, &win, &ren)) {
         SDL_Log("window: %s", SDL_GetError());
         return 1;
-    }
-    {   /* the title bar's and taskbar's icon (core/frontend/icon, embedded by CMakeLists.txt) */
-        extern const unsigned char window_icon[];
-        extern const unsigned window_icon_size;
-        SDL_Surface *icon = SDL_LoadPNG_IO(SDL_IOFromConstMem(window_icon, window_icon_size), true);
-        if (icon) {
-            SDL_SetWindowIcon(win, icon);
-            SDL_DestroySurface(icon);
-        }
-    }
+    } else set_icon(win);
     /* vsync, so scrolling does not tear; the pacing below (60.1 Hz, PAL 50 Hz)
      * still sets the speed. Not on displays slower than the game: waiting for
      * them would slow it down.
      * shortcut: checked once at start, not when the window moves to another display */
     const SDL_DisplayMode *mode = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(win));
     const double fps = info.fps;
-    if (!mode || mode->refresh_rate == 0 || mode->refresh_rate >= fps - 1) SDL_SetRenderVSync(ren, 1);
+    SDL_SetRenderVSync(ren, !mode || mode->refresh_rate == 0 || mode->refresh_rate >= fps - 1);
     if (cfg.fullscreen) SDL_SetWindowFullscreen(win, true);
     SDL_Texture *frame_tex = cfg.tv_frame ? make_tv_frame(ren, width, lines) : NULL;
     uint64_t message_until = 0;  /* a short message in the title bar */
@@ -493,6 +578,11 @@ int main(int argc, char **argv) {
             /* the menu's keys: the keyboard's, or a gamepad's buttons as keys */
             SDL_Keycode code = e.type == SDL_EVENT_KEY_DOWN ? e.key.key
                              : e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ? pad_menu_key(&e.gbutton, menu.open) : 0;
+            if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN && e.button.button == SDL_BUTTON_LEFT && menu.open) {  /* a row clicked: Enter on it */
+                SDL_Event at = e;
+                SDL_ConvertEventToRenderCoordinates(ren, &at);
+                if (menu_click(&menu, at.button.x, at.button.y)) code = SDLK_RETURN;
+            }
             if (menu.listen && e.type != SDL_EVENT_KEY_DOWN && code != SDLK_ESCAPE) code = 0;  /* a key to bind: the keyboard's */
             if (code && (code == SDLK_ESCAPE || menu.open)) {
                 MenuAction act = code == SDLK_ESCAPE && !menu.listen ? (menu.open ? MENU_RESUME : MENU_NONE) : menu_key(&menu, code);
