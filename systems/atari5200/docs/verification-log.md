@@ -14,6 +14,13 @@ What was checked, how, and the result. Newest first.
   PAM Diagnostics v2.0 and Gorf, which that commit fixed, still run; the 181
   cartridges against Altirra, frames 120 and 600, give the same RAM and
   pictures as before the fix, every one.
+- POKEY's RANDOM and 9/17-bit polynomials as Altirra's: XNOR, from zero when
+  init mode ends, shifting ones in for 10 cycles after it starts. pokey_noise
+  passes: 18 of 47. Against Altirra at frame 600: 141 pictures at 99.9%+
+  (135), RAM identical in 43 (39), within 10 bytes in 112 (106); 18 games
+  better, 4 a little worse (Galaxian, Frogger, two prototypes; 0.3% or less).
+  The 7800 against A7800: no picture changed; RAM within 10 bytes in 148 of
+  238 (152), the Pac-Man 320 homebrew.
 - The rest is roadmap row 2. Not checked: the standalone POKEY serial tests
   (asyncrecv, seroc, timergranularity) show no result line in screen RAM.
 
