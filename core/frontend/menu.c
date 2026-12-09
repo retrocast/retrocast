@@ -124,11 +124,19 @@ static void draw_wrapped(Font *f, SDL_Renderer *ren, float x, float y, float wid
     if (*line && n < max) draw(f, ren, x, y + n * step, line, c);
 }
 
-static const struct { const char *label; MenuAction action; } actions[] = {
+typedef struct { const char *label; MenuAction action; } Action;
+static const Action actions[] = {  /* a game's; Open game... only where games can be opened (Menu.games) */
     {"Resume", MENU_RESUME}, {"Save state", MENU_SAVE}, {"Load state", MENU_LOAD},
-    {"Reset", MENU_RESET},   {"Quit", MENU_QUIT},
+    {"Reset", MENU_RESET},   {"Open game...", MENU_OPEN}, {"Quit", MENU_QUIT},
 };
-enum { ACTIONS = sizeof actions / sizeof *actions };
+static const Action start_actions[] = {{"Open game...", MENU_OPEN}, {"Quit", MENU_QUIT}};  /* Menu.start: no game yet */
+static int actions_in(const Menu *m) { return m->choices ? m->nchoices + 1 : m->start ? 2 : m->games ? 6 : 5; }
+static const Action *action_at(const Menu *m, int row) {
+    return m->start ? &start_actions[row] : &actions[!m->games && row == 4 ? 5 : row];
+}
+static const char *row_label(const Menu *m, int row) {  /* the Game tab's, or the choices' */
+    return !m->choices ? action_at(m, row)->label : row < m->nchoices ? m->choices[row] : "Cancel";
+}
 
 /* Tabs: the game's actions; the system's settings (list 0), when it has
  * some; the pad's keys; the window's settings (list 1). */
@@ -138,12 +146,12 @@ static int list_of(const Menu *m, int tab) {
     const int k = kind_of(m, tab);
     return k == TAB_SYSTEM ? 0 : k == TAB_VIDEO ? 1 : -1;
 }
-static int tab_count(const Menu *m) { return m->count[0] ? 4 : 3; }
+static int tab_count(const Menu *m) { return m->start || m->choices ? 1 : m->count[0] ? 4 : 3; }
 static const SettingOption *table_of(const Menu *m, int list) { return list == 0 ? m->system : settings_options; }
 static const char *tab_name(const Menu *m, int tab) {
     static const char *const names[] = {"Game", NULL, "Controls", "Video"};
     const int k = kind_of(m, tab);
-    return k == TAB_SYSTEM ? m->system_name : names[k];
+    return k == TAB_SYSTEM ? m->system_name : m->choices ? "Which system?" : m->start ? "Welcome" : names[k];
 }
 static int buttons_in(const Menu *m) {
     int n = 0;
@@ -152,7 +160,7 @@ static int buttons_in(const Menu *m) {
 }
 static int rows_in(const Menu *m, int tab) {
     const int k = kind_of(m, tab);
-    return k == TAB_GAME ? ACTIONS : k == TAB_CONTROLS ? buttons_in(m) : m->count[k == TAB_VIDEO];
+    return k == TAB_GAME ? actions_in(m) : k == TAB_CONTROLS ? buttons_in(m) : m->count[k == TAB_VIDEO];
 }
 /* The shown player's key for a row: player 1's keys, player 2's, or none (NULL: pads only). */
 static SDL_Scancode *key_of(const Menu *m, int row) {
@@ -417,6 +425,7 @@ void menu_refresh(Menu *m) {
 void menu_show(Menu *m) {
     m->open = 1, m->tab = 0, m->status[0] = 0, m->listen = 0;
     m->line[0] = 0;
+    if (m->start || m->choices) return;  /* no game: no settings file */
     for (int list = 0; list < 2; list++) {  /* the settings with a menu line, and their values in the file */
         const SettingOption *o = table_of(m, list);
         m->count[list] = 0;
@@ -470,7 +479,8 @@ MenuAction menu_key(Menu *m, SDL_Keycode key) {
         }
         return MENU_NONE;
     }
-    if (list < 0) return enter ? actions[*line].action : MENU_NONE;
+    if (list < 0 && m->choices) return enter ? (m->picked = *line < m->nchoices ? *line : -1, MENU_PICK) : MENU_NONE;
+    if (list < 0) return enter ? action_at(m, *line)->action : MENU_NONE;
     if (key != SDLK_LEFT && key != SDLK_RIGHT && key != SDLK_RETURN && key != SDLK_KP_ENTER) return MENU_NONE;
 
     /* the next or the last value, written to the file */
@@ -497,6 +507,22 @@ MenuAction menu_key(Menu *m, SDL_Keycode key) {
     return MENU_SET;
 }
 
+static int inside(const SDL_FRect *r, const SDL_FPoint *p) { return r->w > 0 && SDL_PointInRectFloat(p, r); }  /* none: not shown */
+
+SDL_Keycode menu_click(Menu *m, float x, float y, int press) {
+    if (!m->hit_rows || m->listen) return 0;  /* not drawn yet, or waiting for a key */
+    const SDL_FPoint at = {x, y};
+    static const SDL_Keycode arrow_keys[6] = {SDLK_Q, SDLK_E, SDLK_LEFT, SDLK_RIGHT, SDLK_LEFT, SDLK_RIGHT};
+    for (int a = 0; a < 6; a++)
+        if (inside(&m->arrow_at[a], &at)) return press ? arrow_keys[a] : 0;
+    for (int t = 0; t < tab_count(m); t++)
+        if (press && inside(&m->tab_at[t], &at)) m->tab = t, m->status[0] = 0;
+    const int row = (int)SDL_floorf((y - m->hit.y) / m->hit.h);
+    if (x < m->hit.x || x > m->hit.x + m->hit.w || y < m->hit.y || row >= m->hit_rows) return 0;
+    m->line[m->tab] = m->top[m->tab] + row;
+    return press ? SDLK_RETURN : 0;
+}
+
 void menu_draw(Menu *m, SDL_Renderer *ren) {
     int w, h;
     if (!SDL_GetCurrentRenderOutputSize(ren, &w, &h)) return;
@@ -509,7 +535,8 @@ void menu_draw(Menu *m, SDL_Renderer *ren) {
     /* a wide window: the picked setting's help in a panel on the right; else under the list */
     const int drawn = controls && m->pad && buttons_in(m);  /* the pad beside the list, or under it */
     const int side = (list >= 0 || drawn) && w > h * 1.25f;
-    const float margin = side ? 0.08f : w < h ? 0.04f : 0.15f;  /* a narrow window: nearly all of it */
+    /* by the window, not the tab, so every tab has the same box: wide enough for a side panel where one fits */
+    const float margin = w > h * 1.25f ? 0.08f : w < h ? 0.04f : 0.15f;  /* a narrow window: nearly all of it */
     SDL_FRect box = {w * margin, h * 0.1f, w * (1 - 2 * margin), h * 0.8f};
     SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
     SDL_SetRenderDrawColor(ren, 0, 0, 0, 110);  /* the game dimmed behind */
@@ -534,12 +561,15 @@ void menu_draw(Menu *m, SDL_Renderer *ren) {
     }
     const int only = wide - gap > room;
     float x = box.x + pad;
-    draw(&small, ren, x, y + lh * 0.08f, "Q", dim);
+    if (tab_count(m) > 1) draw(&small, ren, x, y + lh * 0.08f, "Q", dim);
+    m->arrow_at[0] = tab_count(m) > 1 ? (SDL_FRect){x - gap * 0.4f, y - lh * 0.1f, gap, lh} : (SDL_FRect){0};  /* menu_click */
     x += gap;
     for (int t = 0; t < tab_count(m); t++) {
+        m->tab_at[t] = (SDL_FRect){0};  /* menu_click: where each tab is, none for a hidden one */
         if (only && t != m->tab) continue;
         const char *name = tab_name(m, t);
         float tw = width_of(tf, name);
+        m->tab_at[t] = (SDL_FRect){x - gap * 0.5f, y - lh * 0.1f, tw + gap, lh};
         draw(tf, ren, x, y + (tf == &small ? lh * 0.08f : 0), name, t == m->tab ? gold : dim);
         if (t == m->tab) {
             SDL_SetRenderDrawColor(ren, 255, 210, 80, 255);
@@ -547,7 +577,9 @@ void menu_draw(Menu *m, SDL_Renderer *ren) {
         }
         x += tw + gap;
     }
-    draw(&small, ren, x, y + lh * 0.08f, "E", dim);
+    if (tab_count(m) > 1) draw(&small, ren, x, y + lh * 0.08f, "E", dim);
+    m->arrow_at[1] = tab_count(m) > 1 ? (SDL_FRect){x - gap * 0.4f, y - lh * 0.1f, gap, lh} : (SDL_FRect){0};
+    for (int a = 2; a < 6; a++) m->arrow_at[a] = (SDL_FRect){0};  /* the player's and the value's, set below when drawn */
     SDL_SetRenderDrawColor(ren, 255, 255, 255, 40);
     SDL_RenderFillRect(ren, &(SDL_FRect){box.x, y + lh * 0.95f, box.w, 1});
 
@@ -564,6 +596,9 @@ void menu_draw(Menu *m, SDL_Renderer *ren) {
         SDL_snprintf(who, sizeof who, "<  Player %d   %s%s%s  >", p + 1, keyboard ? keyboard : "", keyboard && g ? " + " : "",
                      g ? SDL_GetGamepadName(g) : keyboard ? "" : "no pad: press a button on a free one");
         draw(&text, ren, box.x + pad, y + lh * 1.3f + lh * 0.14f, who, white);
+        const float aw = width_of(&text, "<  "), ay = y + lh * 1.3f;  /* "<" and ">" clickable (menu_click) */
+        m->arrow_at[2] = (SDL_FRect){box.x + pad - aw * 0.5f, ay, aw * 1.5f, lh};
+        m->arrow_at[3] = (SDL_FRect){box.x + pad + width_of(&text, who) - aw, ay, aw * 1.5f, lh};
     }
     /* under the list: two lines of help */
     const float help_h = side ? 0 : list >= 0 ? lh * 1.7f : drawn ? (bottom - first) * 0.45f : 0;
@@ -572,6 +607,7 @@ void menu_draw(Menu *m, SDL_Renderer *ren) {
     if (*line >= *top + rows) *top = *line - rows + 1;
     if (*top > count - rows) *top = SDL_max(0, count - rows);
     const float list_w = (side ? box.w * (drawn ? 0.5f : 0.58f) : box.w) - pad * 2 - lh * 0.3f;
+    m->hit = (SDL_FRect){box.x + pad * 0.5f, first, list_w + pad * 0.5f, lh}, m->hit_rows = SDL_min(rows, count - *top);  /* menu_click */
     for (int i = *top; i < count && i < *top + rows; i++) {
         const float ry = first + (i - *top) * lh, ty = ry + lh * 0.14f;
         if (i == *line) {
@@ -591,7 +627,7 @@ void menu_draw(Menu *m, SDL_Renderer *ren) {
             continue;
         }
         if (list < 0) {
-            draw(&text, ren, box.x + pad, ty, actions[i].label, c);
+            draw(&text, ren, box.x + pad, ty, row_label(m, i), c);
             continue;
         }
         const SettingOption *o = option_at(m, list, i);
@@ -607,7 +643,13 @@ void menu_draw(Menu *m, SDL_Renderer *ren) {
         SDL_snprintf(shown, sizeof shown, i == *line && !fixed ? "<  %s  >" : "%s", name);
         const float room = list_w - width_of(&text, o->label) - lh * 0.5f;  /* no room beside the label: smaller */
         Font *vf = width_of(&text, shown) <= room ? &text : &small;
-        draw(vf, ren, box.x + pad + list_w - width_of(vf, shown), ty + (vf == &small ? lh * 0.08f : 0), shown, c2);
+        const float vx = box.x + pad + list_w - width_of(vf, shown);
+        draw(vf, ren, vx, ty + (vf == &small ? lh * 0.08f : 0), shown, c2);
+        if (i == *line && !fixed) {  /* its "<" and ">" clickable (menu_click) */
+            const float aw = width_of(vf, "<  ");
+            m->arrow_at[4] = (SDL_FRect){vx - aw * 0.5f, ry, aw * 1.5f, lh};
+            m->arrow_at[5] = (SDL_FRect){vx + width_of(vf, shown) - aw, ry, aw * 1.5f, lh};
+        }
     }
     if (count > rows) {  /* the scroll bar */
         const float bx = box.x + pad + list_w + lh * 0.25f, track = rows * lh;
@@ -661,6 +703,8 @@ void menu_draw(Menu *m, SDL_Renderer *ren) {
     const char *help = m->status[0] ? m->status
                        : controls  ? "Up/Down: pick   Left/Right: player   Enter: set   Q/E: tab   Esc: back"
                        : list >= 0 ? "Up/Down: pick   Left/Right: change   Q/E: tab   Esc: back"
+                       : m->choices ? "Up/Down: pick   Enter or click: open the game as this system"
+                       : m->start  ? "Up/Down: pick   Enter or click: do   or drop a game on this window"
                                    : "Up/Down: pick   Enter: do   Q/E: tab   Esc: back";
     draw(&small, ren, box.x + pad, box.y + box.h - lh * 0.8f, help, m->status[0] ? gold : dim);
 }

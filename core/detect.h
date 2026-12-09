@@ -26,5 +26,9 @@ enum { DETECT_SURE = 90, DETECT_MIN = 30, DETECT_EXT_BONUS = 20 };
  * equally well (then: --system). */
 int detect_system(const SystemDetector *const *dets, int n, const uint8_t *data, size_t size,
                   const char *path, char *err, size_t errlen);
+/* Each detector's score for data, the extension's bonus included (what detect_system weighs), into scores[n]:
+ * for a frontend that asks which system when detect_system cannot tell. */
+void detect_scores(const SystemDetector *const *dets, int n, const uint8_t *data, size_t size, const char *path,
+                   int *scores);
 
 #endif
