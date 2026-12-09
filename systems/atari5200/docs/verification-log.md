@@ -21,6 +21,11 @@ What was checked, how, and the result. Newest first.
   better, 4 a little worse (Galaxian, Frogger, two prototypes; 0.3% or less).
   The 7800 against A7800: no picture changed; RAM within 10 bytes in 148 of
   238 (152), the Pac-Man 320 homebrew.
+- `tests/atari5200/test_acid5200.py` runs the full suite in CI (fetched by
+  `tests/fetch_test_roms.py`) on a stand-in BIOS built in the test, and fails
+  under 18 passed. With the real BIOS the totals are the same; the stand-in
+  first gave 17, as it pushed registers before the VBI vector (cpu_bugs reads
+  the stack). Checked that a floor of 19 fails.
 - The rest is roadmap row 2. Not checked: the standalone POKEY serial tests
   (asyncrecv, seroc, timergranularity) show no result line in screen RAM.
 
