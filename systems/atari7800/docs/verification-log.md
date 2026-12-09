@@ -184,3 +184,14 @@ real BIOS.
 - For Food Fight and Ninja Golf, 240 frames per title were byte-identical to the P1 Retrocast captures. Against the stored MAME captures, 164 of 240 Food Fight frames and 154 of 240 Ninja Golf frames matched.
 
 SKCTL two-tone mode, paddle inputs, the keyboard and serial I/O remain pending. Real POKEY cartridges and physical hardware remain unverified.
+
+## 2026-12-09 · The A7800 sweep again
+- `a7800_sweep.py` on the 124 No-Intro cartridges against A7800 v5.2: the same
+  as on 2026-12-04. 123 compared (the Development Card jams); frame 600: 93 at
+  99.9%+ of A7800's picture, 110 at 99%+, 122 at 95%+; RAM identical in 12,
+  1-10 bytes in 71, more in 40; our matching frame up to 7 from A7800's.
+- Lowest: the High Score Cartridge prototype (36%, roadmap row 6), then Tomcat,
+  Pit Fighter and Sentinel at 95-97%, as before. No fix in this round.
+- The five ctest suites pass. compatibility.md written by
+  `tools/release/site_data.py`: 70 titles, 68 boot, 1 partial (the Diagnostic
+  Test Cartridge, a blank-looking test screen), 1 not yet (the Development Card).

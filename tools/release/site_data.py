@@ -99,6 +99,16 @@ SHOWCASE = {
                   "Demon Attack",
                   "Missile Command",
                   "Asteroids"],
+    "atari7800": ["Ms. Pac-Man",
+                  "Food Fight",
+                  "Ninja Golf",
+                  "Alien Brigade",
+                  "Commando",
+                  "Galaga",
+                  "Pole Position II",
+                  "Joust",
+                  "Midnight Mutants",
+                  "Xevious"],
 }
 STOPPED = re.compile(r"\bhalted\b|jammed=1|result: (halted|locked)")
 RANK = {"ok": 0, "partial": 1, "no": 2}
