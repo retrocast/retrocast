@@ -22,6 +22,7 @@ gets one row with the message.
 import argparse
 import csv
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -86,6 +87,10 @@ def one(name, a):
             if r.returncode or not os.path.exists(ours):
                 msg = ((r.stdout + r.stderr).strip().splitlines() or ["exit %d" % r.returncode])[-1]
                 return [[name, f, "", "ours: " + msg[:120]]]
+            ran = re.search(r"game=(\w+)", r.stdout)
+            if ran and ran[1] != name:  # the zip's ROMs matched another set of ours
+                os.remove(ours)
+                return [[name, f, "", "ours: runs it as " + ran[1]]]
         rows.append([name, f, "%.4f" % mapped(ours, theirs), ""])
     print(name, [r[2] for r in rows], flush=True)
     return rows

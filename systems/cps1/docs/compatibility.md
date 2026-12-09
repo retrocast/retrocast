@@ -13,7 +13,7 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | 1941: Counter Attack (World) (1941r1) | ✅ boots | 98.5% |  |  |
 | Adventure Quiz Capcom World 2 (Japan 920611) (cworld2j) | ✅ boots | 100.0% |  |  |
 | Adventure Quiz Capcom World 2 (Japan 920611, B-Board 90629B-3, no battery) (cworld2ja) | ✅ boots | 100.0% |  |  |
-| Adventure Quiz Capcom World 2 (Japan 920611, B-Board 91634B-2) (cworld2jb) | ✅ boots |  |  |  |
+| Adventure Quiz Capcom World 2 (Japan 920611, B-Board 91634B-2) (cworld2jb) | ✅ boots | 100.0% |  |  |
 | Area 88 (Japan Resale Ver.) (area88r) | ✅ boots | 100.0% |  |  |
 | Area 88 (Japan) (area88) | ✅ boots | 100.0% |  |  |
 | Biaofeng Zhanjing (Chinese bootleg of The Punisher) (punisherbz) | ✅ boots | 41.3% |  |  |
@@ -31,12 +31,12 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Carrier Air Wing (USA 901130) (cawingu) | ✅ boots | 100.0% |  |  |
 | Carrier Air Wing (World 901009) (cawingr1) | ✅ boots | 100.0% |  |  |
 | Carrier Air Wing (World 901012) (cawing) | ✅ boots | 100.0% |  |  |
-| Chiki Chiki Boys (Japan 900619) (chikij) | ✅ boots |  |  |  |
+| Chiki Chiki Boys (Japan 900619) (chikij) | ✅ boots | 100.0% |  |  |
 | CPS1 Multi Game (cps1mult) | ❌ not yet |  |  |  |
 | Daimakaimura (Japan Resale Ver.) (daimakair) | ✅ boots | 99.0% |  |  |
 | Daimakaimura (Japan) (daimakai) | ✅ boots | 99.8% |  |  |
 | Dinosaur Hunter (Chinese bootleg of Cadillacs and Dinosaurs) (dinohunt) | ✅ boots | 100.0% |  |  |
-| Dynasty Wars (USA, B-Board 88622B-3) (dynwara) | ✅ boots |  |  |  |
+| Dynasty Wars (USA, B-Board 88622B-3) (dynwara) | ✅ boots | 100.0% |  |  |
 | Dynasty Wars (USA, B-Board 89624B-?) (dynwar) | ✅ boots | 100.0% |  |  |
 | Final Fight (Japan 900112) (ffightj1) | ✅ boots | 100.0% |  |  |
 | Final Fight (Japan 900305) (ffightj2) | ✅ boots | 100.0% |  |  |
@@ -100,7 +100,7 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Pang! 3: Kaitou Tachi no Karei na Gogo (Japan 950511) (pang3j) | ✅ boots | 99.7% |  |  |
 | Pnickies (Japan 940608) (pnickj) | ✅ boots | 100.0% |  |  |
 | Pokonyan! Balloon (Japan 940322) (pokonyan) | ✅ boots | 97.8% |  |  |
-| Quiz & Dragons: Capcom Quiz Game (Japan Resale Ver. 940921) (qadjr) | ✅ boots |  |  |  |
+| Quiz & Dragons: Capcom Quiz Game (Japan Resale Ver. 940921) (qadjr) | ✅ boots | 100.0% |  |  |
 | Quiz & Dragons: Capcom Quiz Game (USA 920701) (qad) | ✅ boots | 100.0% |  |  |
 | Quiz Tonosama no Yabou 2: Zenkoku-ban (Japan 950123) (qtono2j) | ✅ boots | 95.5% |  |  |
 | Rockman: The Power Battle (CPS1, Japan 950922) (rockmanj) | ✅ boots | 100.0% |  |  |
@@ -203,7 +203,7 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Strider Hiryu (Japan Resale Ver.) (striderjr) | ✅ boots | 100.0% |  |  |
 | Strider Hiryu (Japan) (striderj) | ✅ boots | 100.0% |  |  |
 | Tenchi wo Kurau (Japan Resale Ver.) (dynwarjr) | ✅ boots | 100.0% |  |  |
-| Tenchi wo Kurau (Japan) (dynwarj) | ✅ boots |  |  |  |
+| Tenchi wo Kurau (Japan) (dynwarj) | ✅ boots | 100.0% |  |  |
 | Tenchi wo Kurau II: Sekiheki no Tatakai (CPS Changer, Japan 921031) (wofch) | ❌ not yet |  |  |  |
 | Tenchi wo Kurau II: Sekiheki no Tatakai (Japan 921031) (wofj) | ✅ boots | 100.0% |  |  |
 | The King of Dragons (Japan 910805, B-Board 89625B-1) (kodja) | ✅ boots | 83.9% |  |  |
@@ -228,8 +228,8 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Varth: Operation Thunderstorm (bootleg, set 2) (varthb2) | ❌ not yet |  |  |  |
 | Varth: Operation Thunderstorm (bootleg, set 3) (varthb3) | ❌ not yet |  |  |  |
 | Varth: Operation Thunderstorm (Japan 920714) (varthj) | ✅ boots | 99.8% |  |  |
-| Varth: Operation Thunderstorm (Japan Resale Ver. 920714) (varthjr) | ✅ boots |  |  |  |
-| Varth: Operation Thunderstorm (USA 920612) (varthu) | ✅ boots |  |  |  |
+| Varth: Operation Thunderstorm (Japan Resale Ver. 920714) (varthjr) | ✅ boots | 99.8% |  |  |
+| Varth: Operation Thunderstorm (USA 920612) (varthu) | ✅ boots | 99.8% |  |  |
 | Varth: Operation Thunderstorm (World 920612) (varthr1) | ✅ boots | 99.8% |  |  |
 | Varth: Operation Thunderstorm (World 920714) (varth) | ✅ boots | 99.8% |  |  |
 | Warriors of Fate (USA 921031) (wofu) | ✅ boots | 100.0% |  |  |

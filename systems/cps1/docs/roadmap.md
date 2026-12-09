@@ -9,7 +9,7 @@ In order of importance: the first item is the next one to do.
 | 1 | The SF2 bootlegs and hacks (sf2m4, sf2koryu, sf2yyc, sf2m2, sf2rk and kin): MAME shows a warning screen ours skips, so ours runs 30-70 frames ahead (about 78% at frame 1800); also sf2v004, punisherbz, pang3b5 | the lowest scores of the [MAME sweep](tests.md) |
 | 2 | DIP switch settings | each game keeps its defaults: no difficulty, lives or free play |
 | 3 | Black background tiles in some bootlegs (sf2yyc, sf2accp2, sf2rb3) | unchecked |
-| 4 | The sets left out of `games.c` (`cps1_gen_games.py --left`): bootlegs on their own memory maps, ganbare and pmonster (a clock chip, raster interrupts), sf2m8, cps1mult, 3wondersbi, gulunpa | they don't load |
+| 4 | The sets left out of `games.c` (`cps1_gen_games.py --left`): bootlegs on their own memory maps, ganbare and pmonster (a clock chip, raster interrupts), sf2m8, cps1mult, 3wondersbi, gulunpa; the CPS Changer sets; 8 sets whose ROMs ours matches to another set (wofch, sf2re, sf2stt, the Mstreet-6 sets...) | not yet on the [compatibility](compatibility.md) page |
 | 5 | The Q-Sound DSP instruction by instruction (MAME's low-level `qsound.cpp`) | MAME's CPS-1 driver uses the low-level one |
 | 6 | Pang! 3's decrypted sets checked whole | the decryption is checked by its test only |
 | 7 | A recompiled game played by hand in the window | lockstep only so far |

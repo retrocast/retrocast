@@ -8,8 +8,8 @@ Checks of shared parts: [docs/verification-log.md](../../../docs/verification-lo
 ## 2026-12-09 · The MAME sweep
 - `tools/reference/cps1_mame_sweep.py` runs MAME 0.289 and `cps1_headless` on each set to frames 600 and 1800, 8 at a time, and scores the share of pixels that agree after mapping colours (frame N is the same frame in both, checked on ffight).
 - MAME wants PLD files the ROM folder's sets lack: it was run on a copy in `scratch/` with zero-filled PLDs of the right size (MAME only warns about their CRC). Ours ran on the folder untouched.
-- 203 sets compared. Frame 600: 157 at 99.9%+, 171 at 99%+, 185 at 95%+. Frame 1800: 120 at 99.9%+, 143 at 99%+, 167 at 95%+. The official SF2 sets score 99.96-100%.
-- 24 sets not compared: 7 still miss files in MAME, some bootlegs ours refuses (dinopic, punipic3...), the rest odd MAME output.
+- All 210 sets ours runs compared (the folder completed). Frame 600: 163 at 99.9%+, 178 at 99%+, 192 at 95%+. Frame 1800: 125 at 99.9%+, 150 at 99%+, 174 at 95%+. The official SF2 sets score 99.96-100%.
+- The other 23 of MAME's 233: 15 ours refuses, 8 whose ROMs ours matches to another set and runs as that one (wofch as wof, sf2re and the Mstreet-6 sets as sf2mkot, sf2stt as sf2ebbl); the sweep reports those as "runs it as", not a score. MAME's copy gets zero-filled PLDs also where MAME looks for them in the parent.
 - SF2 bootlegs and hacks (sf2m4 family, `CPS1_INIT_SF2HACK`) score about 78% at frame 1800: MAME shows the "Japan only" warning at frame 600 and ours skips it, so ours runs ahead; our frames 1730-1770 match MAME's 1800 at 100%. Left for the roadmap.
 - `cps1_tests` pass; `tests/cps1` with `CPS1_ROMS_DIR`: 14 run, OK, 4 skipped (they need `-DROMS`).
 - The sweep takes its sets from MAME (`-listsource`, names from `-listfull`): all 233 of `cps1.cpp` get a row, the 23 ours doesn't run (or the folder lacks) with the reason; [compatibility](compatibility.md) lists every set, those 23 as not yet. `unsupported.md` is gone.
