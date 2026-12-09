@@ -6,7 +6,7 @@ In order of importance: the first item is the next one to do.
 
 | # | What | Why it matters |
 |---|---|---|
-| 1 | A few frames of drift by frame 1800 against MAME: the ddtod sets (93-95%), the decrypted ssf2tbd, ssf2ud, ssf2xjr1d (81-86%) | the lowest scores of the [MAME sweep](tests.md) |
+| 1 | A few frames of drift by frame 1800 against MAME: the ddtod sets (93-95%), the decrypted ssf2tad, ssf2tbd, ssf2ud, ssf2xjr1d (81-86%) | the lowest scores of the [MAME sweep](tests.md) |
 | 2 | `gigaman2` | its MCU was never dumped; nothing to do until it is |
 
 ## Done

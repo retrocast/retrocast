@@ -27,7 +27,7 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 1950 frame
 | Alien vs. Predator (Hispanic 940520) (avsph) | ✅ boots | 100.0% |  |  |
 | Alien vs. Predator (Japan 940520) (avspj) | ✅ boots | 100.0% |  |  |
 | Alien vs. Predator (USA 940520) (avspu) | ✅ boots | 100.0% |  |  |
-| Armored Warriors (Asia 940920) (armwarar1) | ✅ boots |  |  |  |
+| Armored Warriors (Asia 940920) (armwarar1) | ✅ boots | 100.0% |  |  |
 | Armored Warriors (Asia 941024) (armwara) | ✅ boots | 100.0% |  |  |
 | Armored Warriors (Brazil 941024) (armwarb) | ✅ boots | 100.0% |  |  |
 | Armored Warriors (Europe 941011 Phoenix Edition) (bootleg) (armwar1d) | ✅ boots | 100.0% |  |  |
@@ -40,7 +40,7 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 1950 frame
 | Battle Circuit (Europe 970319) (batcir) | ✅ boots | 100.0% |  |  |
 | Battle Circuit (Japan 970319) (batcirj) | ✅ boots | 100.0% |  |  |
 | Capcom Sports Club (Asia 970722) (cscluba) | ✅ boots | 100.0% |  |  |
-| Capcom Sports Club (Europe 970722 Phoenix Edition) (bootleg) (csclub1d) | ✅ boots |  |  |  |
+| Capcom Sports Club (Europe 970722 Phoenix Edition) (bootleg) (csclub1d) | ✅ boots | 100.0% |  |  |
 | Capcom Sports Club (Europe 970722) (csclub1) | ✅ boots | 100.0% |  |  |
 | Capcom Sports Club (Europe 971017) (csclub) | ✅ boots | 100.0% |  |  |
 | Capcom Sports Club (Hispanic 970722) (csclubh) | ✅ boots | 100.0% |  |  |
@@ -48,40 +48,40 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 1950 frame
 | Capcom Sports Club (Japan 970722, yellow case) (csclubjy) | ✅ boots | 100.0% |  |  |
 | Cyberbots: Fullmetal Madness (Europe 950424) (cybots) | ✅ boots | 100.0% |  |  |
 | Cyberbots: Fullmetal Madness (Japan 950420) (cybotsj) | ✅ boots | 100.0% |  |  |
-| Cyberbots: Fullmetal Madness (Japan 950424) (decrypted bootleg) (cybotsjd) | ✅ boots |  |  |  |
-| Cyberbots: Fullmetal Madness (USA 950424 Phoenix Edition) (bootleg) (cybotsud) | ✅ boots |  |  |  |
+| Cyberbots: Fullmetal Madness (Japan 950424) (decrypted bootleg) (cybotsjd) | ✅ boots | 100.0% |  |  |
+| Cyberbots: Fullmetal Madness (USA 950424 Phoenix Edition) (bootleg) (cybotsud) | ✅ boots | 100.0% |  |  |
 | Cyberbots: Fullmetal Madness (USA 950424) (cybotsu) | ✅ boots | 100.0% |  |  |
 | Darkstalkers: The Night Warriors (Asia 940705) (dstlka) | ✅ boots | 100.0% |  |  |
 | Darkstalkers: The Night Warriors (Brazil 940818) (dstlkb) | ✅ boots | 100.0% |  |  |
 | Darkstalkers: The Night Warriors (Europe 940705) (dstlk) | ✅ boots | 100.0% |  |  |
-| Darkstalkers: The Night Warriors (Hispanic 940818) (dstlkh) | ✅ boots |  |  |  |
+| Darkstalkers: The Night Warriors (Hispanic 940818) (dstlkh) | ✅ boots | 100.0% |  |  |
 | Darkstalkers: The Night Warriors (USA 940705 Phoenix Edition) (bootleg) (dstlku1d) | ✅ boots | 100.0% |  |  |
 | Darkstalkers: The Night Warriors (USA 940705) (dstlkur1) | ✅ boots | 100.0% |  |  |
 | Darkstalkers: The Night Warriors (USA 940818) (dstlku) | ✅ boots | 100.0% |  |  |
 | Dimahoo (Europe 000121) (dimahoo) | ✅ boots | 100.0% |  |  |
 | Dimahoo (USA 000121 Phoenix Edition) (bootleg) (dimahoud) | ✅ boots | 100.0% |  |  |
 | Dimahoo (USA 000121) (dimahoou) | ✅ boots | 100.0% |  |  |
-| Dungeons & Dragons: Shadow over Mystara (Asia 960208) (ddsomar1) | ✅ boots |  |  |  |
+| Dungeons & Dragons: Shadow over Mystara (Asia 960208) (ddsomar1) | ✅ boots | 100.0% |  |  |
 | Dungeons & Dragons: Shadow over Mystara (Asia 960619) (ddsoma) | ✅ boots | 100.0% |  |  |
 | Dungeons & Dragons: Shadow over Mystara (Brazil 960223) (ddsomb) | ✅ boots | 100.0% |  |  |
 | Dungeons & Dragons: Shadow over Mystara (Europe 960208) (ddsomr3) | ✅ boots | 100.0% |  |  |
 | Dungeons & Dragons: Shadow over Mystara (Europe 960209) (ddsomr2) | ✅ boots | 100.0% |  |  |
 | Dungeons & Dragons: Shadow over Mystara (Europe 960223) (ddsomr1) | ✅ boots | 100.0% |  |  |
 | Dungeons & Dragons: Shadow over Mystara (Europe 960619) (ddsom) | ✅ boots | 100.0% |  |  |
-| Dungeons & Dragons: Shadow over Mystara (Hispanic 960223) (ddsomh) | ✅ boots |  |  |  |
-| Dungeons & Dragons: Shadow over Mystara (Japan 960206) (ddsomjr2) | ✅ boots |  |  |  |
+| Dungeons & Dragons: Shadow over Mystara (Hispanic 960223) (ddsomh) | ✅ boots | 100.0% |  |  |
+| Dungeons & Dragons: Shadow over Mystara (Japan 960206) (ddsomjr2) | ✅ boots | 100.0% |  |  |
 | Dungeons & Dragons: Shadow over Mystara (Japan 960223) (ddsomjr1) | ✅ boots | 100.0% |  |  |
 | Dungeons & Dragons: Shadow over Mystara (Japan 960619) (ddsomj) | ✅ boots | 100.0% |  |  |
 | Dungeons & Dragons: Shadow over Mystara (USA 960209) (ddsomur1) | ✅ boots | 100.0% |  |  |
 | Dungeons & Dragons: Shadow over Mystara (USA 960619 Phoenix Edition) (bootleg) (ddsomud) | ✅ boots | 100.0% |  |  |
 | Dungeons & Dragons: Shadow over Mystara (USA 960619) (ddsomu) | ✅ boots | 100.0% |  |  |
-| Dungeons & Dragons: Tower of Doom (Asia 940113) (ddtodar1) | ✅ boots |  |  |  |
+| Dungeons & Dragons: Tower of Doom (Asia 940113) (ddtodar1) | ✅ boots | 94.9% |  |  |
 | Dungeons & Dragons: Tower of Doom (Asia 940412) (ddtoda) | ✅ boots | 94.9% |  |  |
 | Dungeons & Dragons: Tower of Doom (Europe 940113) (ddtodr1) | ✅ boots | 94.9% |  |  |
 | Dungeons & Dragons: Tower of Doom (Europe 940412 Phoenix Edition) (bootleg) (ddtodd) | ✅ boots | 100.0% |  |  |
 | Dungeons & Dragons: Tower of Doom (Europe 940412) (ddtod) | ✅ boots | 94.9% |  |  |
-| Dungeons & Dragons: Tower of Doom (Hispanic 940113) (ddtodhr2) | ✅ boots |  |  |  |
-| Dungeons & Dragons: Tower of Doom (Hispanic 940125) (ddtodhr1) | ✅ boots |  |  |  |
+| Dungeons & Dragons: Tower of Doom (Hispanic 940113) (ddtodhr2) | ✅ boots | 94.9% |  |  |
+| Dungeons & Dragons: Tower of Doom (Hispanic 940125) (ddtodhr1) | ✅ boots | 94.9% |  |  |
 | Dungeons & Dragons: Tower of Doom (Hispanic 940412) (ddtodh) | ✅ boots | 94.9% |  |  |
 | Dungeons & Dragons: Tower of Doom (Japan 940113) (ddtodjr2) | ✅ boots | 93.3% |  |  |
 | Dungeons & Dragons: Tower of Doom (Japan 940125) (ddtodjr1) | ✅ boots | 93.3% |  |  |
@@ -89,18 +89,18 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 1950 frame
 | Dungeons & Dragons: Tower of Doom (USA 940113) (ddtodur1) | ✅ boots | 94.9% |  |  |
 | Dungeons & Dragons: Tower of Doom (USA 940125) (ddtodu) | ✅ boots | 94.9% |  |  |
 | Eco Fighters (Asia 931203) (ecofghtra) | ✅ boots | 100.0% |  |  |
-| Eco Fighters (Hispanic 931203) (ecofghtrh) | ✅ boots |  |  |  |
+| Eco Fighters (Hispanic 931203) (ecofghtrh) | ✅ boots | 100.0% |  |  |
 | Eco Fighters (USA 931203) (ecofghtru1) | ✅ boots | 100.0% |  |  |
 | Eco Fighters (USA 940215) (ecofghtru) | ✅ boots | 100.0% |  |  |
-| Eco Fighters (World 931203 Phoenix Edition) (bootleg) (ecofghtrd) | ✅ boots |  |  |  |
+| Eco Fighters (World 931203 Phoenix Edition) (bootleg) (ecofghtrd) | ✅ boots | 100.0% |  |  |
 | Eco Fighters (World 931203) (ecofghtr) | ✅ boots | 100.0% |  |  |
 | Giga Man 2: The Power Fighters (bootleg of Mega Man 2: The Power Fighters) (gigaman2) | ❌ not yet |  |  |  |
 | Giga Wing (Asia 990222) (gigawinga) | ✅ boots | 99.2% |  |  |
 | Giga Wing (Brazil 990222) (gigawingb) | ✅ boots | 99.2% |  |  |
-| Giga Wing (Hispanic 990222) (gigawingh) | ✅ boots |  |  |  |
+| Giga Wing (Hispanic 990222) (gigawingh) | ✅ boots | 99.2% |  |  |
 | Giga Wing (Japan 990223 Phoenix Edition) (bootleg) (gigawingjd) | ✅ boots | 100.0% |  |  |
 | Giga Wing (Japan 990223) (gigawingj) | ✅ boots | 99.2% |  |  |
-| Giga Wing (USA 990222 Phoenix Edition) (bootleg) (gigawingd) | ✅ boots |  |  |  |
+| Giga Wing (USA 990222 Phoenix Edition) (bootleg) (gigawingd) | ✅ boots | 100.0% |  |  |
 | Giga Wing (USA 990222) (gigawing) | ✅ boots | 99.2% |  |  |
 | Great Mahou Daisakusen (Japan 000121) (gmahou) | ✅ boots | 100.0% |  |  |
 | Hyper Street Fighter II: The Anniversary Edition (Asia 040202 Phoenix Edition) (bootleg) (hsf2d) | ✅ boots | 100.0% |  |  |
@@ -145,8 +145,8 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 1950 frame
 | Marvel Vs. Capcom: Clash of Super Heroes (Hispanic 980123) (mvsch) | ✅ boots | 100.0% |  |  |
 | Marvel Vs. Capcom: Clash of Super Heroes (Japan 980112) (mvscjr1) | ✅ boots | 100.0% |  |  |
 | Marvel Vs. Capcom: Clash of Super Heroes (Japan 980123) (mvscj) | ✅ boots | 100.0% |  |  |
-| Marvel Vs. Capcom: Clash of Super Heroes (Japan 980123) (Single PCB) (mvscjsing) | ✅ boots |  |  |  |
-| Marvel Vs. Capcom: Clash of Super Heroes (USA 971222) (mvscur1) | ✅ boots |  |  |  |
+| Marvel Vs. Capcom: Clash of Super Heroes (Japan 980123) (Single PCB) (mvscjsing) | ✅ boots | 100.0% |  |  |
+| Marvel Vs. Capcom: Clash of Super Heroes (USA 971222) (mvscur1) | ✅ boots | 100.0% |  |  |
 | Marvel Vs. Capcom: Clash of Super Heroes (USA 980123 Phoenix Edition) (bootleg) (mvscud) | ✅ boots | 100.0% |  |  |
 | Marvel Vs. Capcom: Clash of Super Heroes (USA 980123) (mvscu) | ✅ boots | 100.0% |  |  |
 | Mega Man 2: The Power Fighters (Asia 960708) (megaman2a) | ✅ boots | 100.0% |  |  |
@@ -157,7 +157,7 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 1950 frame
 | Mega Man: The Power Battle (CPS2, USA 950926, SAMPLE Version) (mmancp2ur1) | ✅ boots | 100.0% |  |  |
 | Mega Man: The Power Battle (CPS2, USA 951006, SAMPLE Version) (mmancp2u) | ✅ boots | 100.0% |  |  |
 | Mighty! Pang (Asia 001010) (mpanga) | ✅ boots | 100.0% |  |  |
-| Mighty! Pang (Europe 000925) (mpangr1) | ✅ boots |  |  |  |
+| Mighty! Pang (Europe 000925) (mpangr1) | ✅ boots | 100.0% |  |  |
 | Mighty! Pang (Europe 001010) (mpang) | ✅ boots | 100.0% |  |  |
 | Mighty! Pang (Japan 001011) (mpangj) | ✅ boots | 100.0% |  |  |
 | Mighty! Pang (USA 001010) (mpangu) | ✅ boots | 100.0% |  |  |
@@ -179,7 +179,7 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 1950 frame
 | Progear no Arashi (Japan 010117) (progearj) | ✅ boots | 100.0% |  |  |
 | Puzz Loop 2 (Europe 010302) (pzloop2) | ✅ boots | 100.0% |  |  |
 | Puzz Loop 2 (Japan 010201 Publicity) (pzloop2jp) | ✅ boots | 100.0% |  |  |
-| Puzz Loop 2 (Japan 010205) (pzloop2jr1) | ✅ boots |  |  |  |
+| Puzz Loop 2 (Japan 010205) (pzloop2jr1) | ✅ boots | 100.0% |  |  |
 | Puzz Loop 2 (Japan 010226 Phoenix Edition) (bootleg) (pzloop2jd) | ✅ boots | 100.0% |  |  |
 | Puzz Loop 2 (Japan 010226) (pzloop2j) | ✅ boots | 100.0% |  |  |
 | Quiz Nanairo Dreams: Nijiirochou no Kiseki (Japan 960826) (qndream) | ✅ boots | 100.0% |  |  |
@@ -207,11 +207,11 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 1950 frame
 | Street Fighter Alpha: Warriors' Dreams (Europe 950727 Phoenix Edition) (bootleg) (sfad) | ✅ boots | 100.0% |  |  |
 | Street Fighter Alpha: Warriors' Dreams (Europe 950727) (sfa) | ✅ boots | 100.0% |  |  |
 | Street Fighter Alpha: Warriors' Dreams (USA 950627) (sfau) | ✅ boots | 100.0% |  |  |
-| Street Fighter Zero (Asia 950605) (sfzar1) | ✅ boots |  |  |  |
+| Street Fighter Zero (Asia 950605) (sfzar1) | ✅ boots | 100.0% |  |  |
 | Street Fighter Zero (Asia 950627) (sfza) | ✅ boots | 100.0% |  |  |
 | Street Fighter Zero (Brazil 950727) (sfzbr1) | ✅ boots | 100.0% |  |  |
 | Street Fighter Zero (Brazil 951109) (sfzb) | ✅ boots | 100.0% |  |  |
-| Street Fighter Zero (Hispanic 950627) (sfzhr1) | ✅ boots |  |  |  |
+| Street Fighter Zero (Hispanic 950627) (sfzhr1) | ✅ boots | 100.0% |  |  |
 | Street Fighter Zero (Hispanic 950718) (sfzh) | ✅ boots | 100.0% |  |  |
 | Street Fighter Zero (Japan 950605) (sfzjr2) | ✅ boots | 100.0% |  |  |
 | Street Fighter Zero (Japan 950627) (sfzjr1) | ✅ boots | 100.0% |  |  |
@@ -245,49 +245,49 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 1950 frame
 | Super Muscle Bomber: The International Blowout (Japan 940831) (smbomb) | ✅ boots | 100.0% |  |  |
 | Super Puzzle Fighter II Turbo (Asia 960529) (spf2ta) | ✅ boots | 100.0% |  |  |
 | Super Puzzle Fighter II Turbo (Europe 960529) (spf2t) | ✅ boots | 100.0% |  |  |
-| Super Puzzle Fighter II Turbo (Hispanic 960531) (spf2th) | ✅ boots |  |  |  |
-| Super Puzzle Fighter II Turbo (USA 960620 Phoenix Edition) (bootleg) (spf2td) | ✅ boots |  |  |  |
-| Super Puzzle Fighter II Turbo (USA 960620) (spf2tu) | ✅ boots |  |  |  |
+| Super Puzzle Fighter II Turbo (Hispanic 960531) (spf2th) | ✅ boots | 100.0% |  |  |
+| Super Puzzle Fighter II Turbo (USA 960620 Phoenix Edition) (bootleg) (spf2td) | ✅ boots | 100.0% |  |  |
+| Super Puzzle Fighter II Turbo (USA 960620) (spf2tu) | ✅ boots | 100.0% |  |  |
 | Super Puzzle Fighter II X (Japan 960531 Phoenix Edition) (bootleg) (spf2xjd) | ✅ boots | 100.0% |  |  |
 | Super Puzzle Fighter II X (Japan 960531) (spf2xj) | ✅ boots | 100.0% |  |  |
-| Super Street Fighter II Turbo (Asia 940223 Phoenix Edition) (bootleg) (ssf2tad) | ✅ boots |  |  |  |
+| Super Street Fighter II Turbo (Asia 940223 Phoenix Edition) (bootleg) (ssf2tad) | ✅ boots | 81.3% |  |  |
 | Super Street Fighter II Turbo (Asia 940223) (ssf2ta) | ✅ boots | 100.0% |  |  |
-| Super Street Fighter II Turbo (Hispanic 940223) (ssf2th) | ✅ boots |  |  |  |
+| Super Street Fighter II Turbo (Hispanic 940223) (ssf2th) | ✅ boots | 100.0% |  |  |
 | Super Street Fighter II Turbo (USA 940223) (ssf2tur1) | ✅ boots | 100.0% |  |  |
 | Super Street Fighter II Turbo (USA 940323) (ssf2tu) | ✅ boots | 100.0% |  |  |
 | Super Street Fighter II Turbo (World 940223) (ssf2t) | ✅ boots | 100.0% |  |  |
 | Super Street Fighter II X: Grand Master Challenge (Japan 940223 Phoenix Edition) (bootleg) (ssf2xjr1d) | ✅ boots | 86.1% |  |  |
-| Super Street Fighter II X: Grand Master Challenge (Japan 940223 rent version) (ssf2xjr1r) | ✅ boots |  |  |  |
-| Super Street Fighter II X: Grand Master Challenge (Japan 940223) (ssf2xjr1) | ✅ boots |  |  |  |
+| Super Street Fighter II X: Grand Master Challenge (Japan 940223 rent version) (ssf2xjr1r) | ✅ boots | 100.0% |  |  |
+| Super Street Fighter II X: Grand Master Challenge (Japan 940223) (ssf2xjr1) | ✅ boots | 100.0% |  |  |
 | Super Street Fighter II X: Grand Master Challenge (Japan 940311) (ssf2xj) | ✅ boots | 100.0% |  |  |
 | Super Street Fighter II: The New Challengers (Asia 930914) (ssf2ar1) | ✅ boots | 100.0% |  |  |
 | Super Street Fighter II: The New Challengers (Asia 931005) (ssf2a) | ✅ boots | 100.0% |  |  |
-| Super Street Fighter II: The New Challengers (Hispanic 930911) (ssf2h) | ✅ boots |  |  |  |
+| Super Street Fighter II: The New Challengers (Hispanic 930911) (ssf2h) | ✅ boots | 100.0% |  |  |
 | Super Street Fighter II: The New Challengers (Japan 930910) (ssf2jr2) | ✅ boots | 100.0% |  |  |
 | Super Street Fighter II: The New Challengers (Japan 930911) (ssf2jr1) | ✅ boots | 100.0% |  |  |
 | Super Street Fighter II: The New Challengers (Japan 931005) (ssf2j) | ✅ boots | 100.0% |  |  |
 | Super Street Fighter II: The New Challengers (USA 930911 Phoenix Edition) (bootleg) (ssf2ud) | ✅ boots | 84.2% |  |  |
 | Super Street Fighter II: The New Challengers (USA 930911) (ssf2u) | ✅ boots | 100.0% |  |  |
-| Super Street Fighter II: The New Challengers (World 930911) (ssf2r1) | ✅ boots |  |  |  |
+| Super Street Fighter II: The New Challengers (World 930911) (ssf2r1) | ✅ boots | 100.0% |  |  |
 | Super Street Fighter II: The New Challengers (World 931005) (ssf2) | ✅ boots | 100.0% |  |  |
 | Super Street Fighter II: The New Challengers Super 2 (USA 930911) (ssf2us2) | ✅ boots | 100.0% |  |  |
 | Super Street Fighter II: The Tournament Battle (Asia 931005) (ssf2tba) | ✅ boots | 100.0% |  |  |
-| Super Street Fighter II: The Tournament Battle (Hispanic 931005) (ssf2tbh) | ✅ boots |  |  |  |
-| Super Street Fighter II: The Tournament Battle (Japan 930911) (ssf2tbj1) | ✅ boots |  |  |  |
+| Super Street Fighter II: The Tournament Battle (Hispanic 931005) (ssf2tbh) | ✅ boots | 100.0% |  |  |
+| Super Street Fighter II: The Tournament Battle (Japan 930911) (ssf2tbj1) | ✅ boots | 100.0% |  |  |
 | Super Street Fighter II: The Tournament Battle (Japan 931005) (ssf2tbj) | ✅ boots | 100.0% |  |  |
 | Super Street Fighter II: The Tournament Battle (USA 930911) (ssf2tbu) | ✅ boots | 100.0% |  |  |
 | Super Street Fighter II: The Tournament Battle (World 930911) (ssf2tbr1) | ✅ boots | 100.0% |  |  |
 | Super Street Fighter II: The Tournament Battle (World 931119 Phoenix Edition) (bootleg) (ssf2tbd) | ✅ boots | 81.3% |  |  |
 | Super Street Fighter II: The Tournament Battle (World 931119) (ssf2tb) | ✅ boots | 100.0% |  |  |
 | Ultimate Ecology (Japan 931203) (uecology) | ✅ boots | 100.0% |  |  |
-| Vampire Hunter 2: Darkstalkers Revenge (Japan 970913 Phoenix Edition) (bootleg) (vhunt2d) | ✅ boots |  |  |  |
+| Vampire Hunter 2: Darkstalkers Revenge (Japan 970913 Phoenix Edition) (bootleg) (vhunt2d) | ✅ boots | 100.0% |  |  |
 | Vampire Hunter 2: Darkstalkers Revenge (Japan 970913) (vhunt2r1) | ✅ boots | 100.0% |  |  |
 | Vampire Hunter 2: Darkstalkers Revenge (Japan 970929) (vhunt2) | ✅ boots | 100.0% |  |  |
 | Vampire Hunter: Darkstalkers' Revenge (Japan 950302) (vhuntjr2) | ✅ boots | 100.0% |  |  |
 | Vampire Hunter: Darkstalkers' Revenge (Japan 950307 stop version) (vhuntjr1s) | ✅ boots | 100.0% |  |  |
 | Vampire Hunter: Darkstalkers' Revenge (Japan 950307) (vhuntjr1) | ✅ boots | 100.0% |  |  |
 | Vampire Hunter: Darkstalkers' Revenge (Japan 950316) (vhuntj) | ✅ boots | 100.0% |  |  |
-| Vampire Savior 2: The Lord of Vampire (Japan 970913 Phoenix Edition) (bootleg) (vsav2d) | ✅ boots |  |  |  |
+| Vampire Savior 2: The Lord of Vampire (Japan 970913 Phoenix Edition) (bootleg) (vsav2d) | ✅ boots | 100.0% |  |  |
 | Vampire Savior 2: The Lord of Vampire (Japan 970913) (vsav2) | ✅ boots | 100.0% |  |  |
 | Vampire Savior: The Lord of Vampire (Asia 970519) (vsava) | ✅ boots | 100.0% |  |  |
 | Vampire Savior: The Lord of Vampire (Brazil 970519) (vsavb) | ✅ boots | 100.0% |  |  |
@@ -299,34 +299,34 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 1950 frame
 | Vampire: The Night Warriors (Japan 940630) (vampjr1) | ✅ boots | 100.0% |  |  |
 | Vampire: The Night Warriors (Japan 940705 alt) (vampja) | ✅ boots | 100.0% |  |  |
 | Vampire: The Night Warriors (Japan 940705) (vampj) | ✅ boots | 100.0% |  |  |
-| X-Men Vs. Street Fighter (Asia 960910) (xmvsfar3) | ✅ boots |  |  |  |
-| X-Men Vs. Street Fighter (Asia 960919) (xmvsfar2) | ✅ boots |  |  |  |
+| X-Men Vs. Street Fighter (Asia 960910) (xmvsfar3) | ✅ boots | 100.0% |  |  |
+| X-Men Vs. Street Fighter (Asia 960919) (xmvsfar2) | ✅ boots | 100.0% |  |  |
 | X-Men Vs. Street Fighter (Asia 961004) (xmvsfar1) | ✅ boots | 100.0% |  |  |
 | X-Men Vs. Street Fighter (Asia 961023) (xmvsfa) | ✅ boots | 100.0% |  |  |
 | X-Men Vs. Street Fighter (Brazil 961023) (xmvsfb) | ✅ boots | 100.0% |  |  |
 | X-Men Vs. Street Fighter (Europe 960910) (xmvsfr1) | ✅ boots | 100.0% |  |  |
 | X-Men Vs. Street Fighter (Europe 961004) (xmvsf) | ✅ boots | 100.0% |  |  |
 | X-Men Vs. Street Fighter (Hispanic 961004) (xmvsfh) | ✅ boots | 100.0% |  |  |
-| X-Men Vs. Street Fighter (Japan 960909) (xmvsfjr4) | ✅ boots |  |  |  |
-| X-Men Vs. Street Fighter (Japan 960910) (xmvsfjr3) | ✅ boots |  |  |  |
+| X-Men Vs. Street Fighter (Japan 960909) (xmvsfjr4) | ✅ boots | 100.0% |  |  |
+| X-Men Vs. Street Fighter (Japan 960910) (xmvsfjr3) | ✅ boots | 100.0% |  |  |
 | X-Men Vs. Street Fighter (Japan 961004) (xmvsfjr2) | ✅ boots | 100.0% |  |  |
 | X-Men Vs. Street Fighter (Japan 961023) (xmvsfjr1) | ✅ boots | 100.0% |  |  |
 | X-Men Vs. Street Fighter (Japan 970113) (xmvsfj) | ✅ boots | 100.0% |  |  |
-| X-Men Vs. Street Fighter (USA 960910) (xmvsfur2) | ✅ boots |  |  |  |
+| X-Men Vs. Street Fighter (USA 960910) (xmvsfur2) | ✅ boots | 100.0% |  |  |
 | X-Men Vs. Street Fighter (USA 961004 Phoenix Edition) (bootleg) (xmvsfu1d) | ✅ boots | 100.0% |  |  |
 | X-Men Vs. Street Fighter (USA 961004) (xmvsfur1) | ✅ boots | 100.0% |  |  |
 | X-Men Vs. Street Fighter (USA 961023) (xmvsfu) | ✅ boots | 100.0% |  |  |
-| X-Men: Children of the Atom (Asia 941217) (xmcotaar2) | ✅ boots |  |  |  |
+| X-Men: Children of the Atom (Asia 941217) (xmcotaar2) | ✅ boots | 100.0% |  |  |
 | X-Men: Children of the Atom (Asia 941219) (xmcotaar1) | ✅ boots | 100.0% |  |  |
 | X-Men: Children of the Atom (Asia 950105) (xmcotaa) | ✅ boots | 100.0% |  |  |
 | X-Men: Children of the Atom (Brazil 950331) (xmcotab) | ✅ boots | 100.0% |  |  |
 | X-Men: Children of the Atom (Europe 950105 Phoenix Edition) (bootleg) (xmcotar1d) | ✅ boots | 100.0% |  |  |
-| X-Men: Children of the Atom (Europe 950105) (xmcotar1) | ✅ boots |  |  |  |
+| X-Men: Children of the Atom (Europe 950105) (xmcotar1) | ✅ boots | 100.0% |  |  |
 | X-Men: Children of the Atom (Europe 950331) (xmcota) | ✅ boots | 100.0% |  |  |
-| X-Men: Children of the Atom (Hispanic 950105) (xmcotahr1) | ✅ boots |  |  |  |
+| X-Men: Children of the Atom (Hispanic 950105) (xmcotahr1) | ✅ boots | 100.0% |  |  |
 | X-Men: Children of the Atom (Hispanic 950331) (xmcotah) | ✅ boots | 100.0% |  |  |
 | X-Men: Children of the Atom (Japan 941208 rent version) (xmcotajr) | ✅ boots | 100.0% |  |  |
-| X-Men: Children of the Atom (Japan 941217) (xmcotaj3) | ✅ boots |  |  |  |
+| X-Men: Children of the Atom (Japan 941217) (xmcotaj3) | ✅ boots | 100.0% |  |  |
 | X-Men: Children of the Atom (Japan 941219) (xmcotaj2) | ✅ boots | 100.0% |  |  |
 | X-Men: Children of the Atom (Japan 941222) (xmcotaj1) | ✅ boots | 100.0% |  |  |
 | X-Men: Children of the Atom (Japan 950105) (xmcotaj) | ✅ boots | 100.0% |  |  |
