@@ -378,6 +378,10 @@ static void set_icon(SDL_Window *win) {
     }
 }
 
+/* The mouse wheel in the menu: a row up or down (Up, Down), or 0 (sideways, or less than a notch); the way the
+ * system scrolls (natural scrolling stays natural). */
+static SDL_Keycode wheel_key(const SDL_MouseWheelEvent *w) { return w->integer_y > 0 ? SDLK_UP : w->integer_y < 0 ? SDLK_DOWN : 0; }
+
 /* The file dialog's answer: 1 a game in picked, 2 none (cancelled or no dialog). Its thread or ours sets it. */
 static SDL_AtomicInt pick_state;
 static char picked[1024];
@@ -422,6 +426,7 @@ static const char *start_screen(SDL_Window *win, SDL_Renderer *ren) {
             if (e.type == SDL_EVENT_MOUSE_MOTION) menu_click(&m, e.motion.x, e.motion.y, 0);  /* the row under it lit */
             const SDL_Keycode code = e.type == SDL_EVENT_MOUSE_BUTTON_DOWN && e.button.button == SDL_BUTTON_LEFT
                                          ? menu_click(&m, e.button.x, e.button.y, 1)
+                                   : e.type == SDL_EVENT_MOUSE_WHEEL ? wheel_key(&e.wheel)
                                    : e.type == SDL_EVENT_KEY_DOWN ? e.key.key
                                    : e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ? pad_menu_key(&e.gbutton, 1) : 0;
             const MenuAction act = code && code != SDLK_ESCAPE ? menu_key(&m, code) : MENU_NONE;  /* Esc: nothing to go back to */
@@ -578,7 +583,8 @@ int main(int argc, char **argv) {
                 continue;  /* a trigger, the same way */
             /* the menu's keys: the keyboard's, or a gamepad's buttons as keys */
             SDL_Keycode code = e.type == SDL_EVENT_KEY_DOWN ? e.key.key
-                             : e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ? pad_menu_key(&e.gbutton, menu.open) : 0;
+                             : e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ? pad_menu_key(&e.gbutton, menu.open)
+                             : e.type == SDL_EVENT_MOUSE_WHEEL && menu.open && !menu.listen ? wheel_key(&e.wheel) : 0;
             if ((e.type == SDL_EVENT_MOUSE_MOTION || (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN && e.button.button == SDL_BUTTON_LEFT)) && menu.open) {
                 SDL_Event at = e;  /* over a row: lit; clicked: Enter on it, or a tab opened */
                 SDL_ConvertEventToRenderCoordinates(ren, &at);
