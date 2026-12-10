@@ -1,12 +1,16 @@
-"""The site's game data, from boot runs (local only: it needs the games).
+"""The site's game lists and pictures, from boot runs (local only: it needs the games).
 
-python tools/release/site_data.py SYSTEM FOLDER... [--frames N] [--images DIR] [--upload] [--match SWEEP.csv --reference NAME]
+python tools/release/site_data.py SYSTEM FOLDER... [--frames N] [--match SWEEP.csv --reference NAME]
+python tools/release/site_data.py SYSTEM FOLDER... --pictures [--images DIR] [--upload]
 
-Runs every game of FOLDER in retrocast --headless, sorts it into boots /
-partial / not yet, writes DIR/data/SYSTEM.json and a 256-wide
-WebP title screen per game into DIR/SYSTEM/ (never committed). --upload puts
-DIR's systems into site-images.zip on the release "site-images" (the other
-systems are kept from it), which the Pages workflow downloads. Needs Pillow; 7-Zip for .7z archives.
+The first runs every game of FOLDER in retrocast --headless, sorts it into
+boots / partial / not yet and writes systems/SYSTEM/docs/compatibility.md:
+the site's list, committed (the one record of it; Match, Status and Notes
+kept unless a new sweep is given). --pictures runs only SHOWCASE's games and
+writes a 256-wide WebP of each into DIR/SYSTEM/ (never committed); --upload
+puts DIR's systems into site-images.zip on the release "site-images" (the
+other systems kept from it), which the Pages workflow downloads. Needs
+Pillow; 7-Zip for .7z archives.
 """
 from pathlib import Path
 import argparse, concurrent.futures, datetime, hashlib, json, os, re, shutil, subprocess, sys, tempfile, zipfile, zlib
@@ -21,7 +25,8 @@ SYSTEMS = {
     "nes": ((".nes",), 300, True),
     "gb": ((".gb", ".gbc"), 900, True),
     "genesis": ((".md", ".gen", ".bin", ".smd"), 1200, True),
-    "mastersystem": ((".sms", ".gg"), 600, True),
+    "mastersystem": ((".sms",), 600, True),
+    "gamegear": ((".gg",), 600, True),  # the Master System's, its own list on the site
     "atari2600": ((".a26", ".bin"), 300, True),
     "cps1": ((".zip",), 1200, True),
     "cps2": ((".zip",), 1950, False),
@@ -65,10 +70,17 @@ SHOWCASE = {
                      "Wonder Boy III - The Dragon's Trap",
                      "Castle of Illusion Starring Mickey Mouse",
                      "Shinobi",
-                     "Streets of Rage 2",
                      "Power Strike II",
-                     "Shining Force - The Sword of Hajya",
                      "Columns"],
+    "gamegear": ["Sonic The Hedgehog",
+                 "Sonic Chaos",
+                 "Streets of Rage 2",
+                 "Shining Force - The Sword of Hajya",
+                 "Shinobi",
+                 "GG Aleste",
+                 "Defenders of Oasis",
+                 "Mortal Kombat",
+                 "Columns"],
     "pce": ["Bonk's Adventure",
             "Blazing Lazers",
             "R-Type",
@@ -286,7 +298,9 @@ def find_a52_bios(folders, tmp):
 
 
 def command(system, rom, frames, ppm):
-    return [os.path.join(BUILD, "retrocast" + EXE), "--headless", rom, "--frames", str(frames), "--ppm", ppm]
+    # the system named: its detector gives up on some unlicensed carts (Sachen, ...) the folder says are its
+    return [os.path.join(BUILD, "retrocast" + EXE), "--headless", rom, "--system", "gg" if system == "gamegear" else system,
+            "--frames", str(frames), "--ppm", ppm]
 
 
 def unpack(system, path, work):
@@ -296,7 +310,7 @@ def unpack(system, path, work):
         shutil.copy(A52_BIOS["path"], os.path.join(work, "bios.bin"))
         if not path.lower().endswith((".7z", ".zip")):
             return shutil.copy(path, work)
-    if system == "cps1" or not path.lower().endswith((".7z", ".zip")):
+    if system in ARCADE or not path.lower().endswith((".7z", ".zip")):  # MAME sets: the zip itself
         return path
     subprocess.run([SEVENZIP, "e", "-y", "-o" + work, path], capture_output=True)
     return pick_rom(work, SYSTEMS[system][0])
@@ -387,7 +401,7 @@ def cps2_site(folders, frames, images):
         versions = [parent] + sorted(gid for gid in members if gid != parent)
         compatible = [gid for gid in versions if booted[gid]]
         image = None
-        if compatible:
+        if compatible and images and title_of(catalog[parent]["title"]) in SHOWCASE.get("cps2", ()):  # the strip's only
             gid = compatible[0]
             with tempfile.TemporaryDirectory() as work:
                 ppm = os.path.join(work, "frame.ppm")
@@ -442,7 +456,7 @@ def neogeo_site(folders, frames, images, aes=False):
         versions = [parent] + sorted(gid for gid in members if gid != parent)
         compatible = [gid for gid in versions if where[gid]]
         image = None
-        if compatible and images:
+        if compatible and images and title_of(catalog[parent]["title"]) in SHOWCASE.get("neogeo", ()):  # the strip's only
             gid = compatible[0]
             with tempfile.TemporaryDirectory() as work:
                 ppm = os.path.join(work, "frame.ppm")
@@ -461,6 +475,9 @@ def neogeo_site(folders, frames, images, aes=False):
         return list(pool.map(entry, groups.items()))
 
 
+# a site list that is a mode of another system: its compatibility file there
+COMPAT = {"gamegear": ("mastersystem", "compatibility-gg.md")}
+ARCADE = ("cps1", "cps2", "neogeo")
 AUTO = {"ok": "✅ boots", "partial": "🟡 partial", "no": "❌ not yet"}
 
 
@@ -478,14 +495,17 @@ def match_of(csv_path):
 def write_compat(system, entries, match=None, reference="", aes=False):
     """systems/SYSTEM/docs/compatibility.md (aes: the Neo Geo's compatibility-aes.md): the automatic
     columns from this run, Status and Notes kept from the file as people reported them."""
-    path = os.path.join(ROOT, "systems", system, "docs", "compatibility-aes.md" if aes else "compatibility.md")
-    kept = {}
+    folder, name = COMPAT.get(system, (system, "compatibility-aes.md" if aes else "compatibility.md"))
+    path = os.path.join(ROOT, "systems", folder, "docs", name)
+    kept, kept_match = {}, None  # Match too, without a new sweep
     if os.path.exists(path):
         with open(path, encoding="utf-8") as f:
             for line in f:
+                if line.startswith("**Match**"):
+                    kept_match = line.rstrip("\n")
                 cells = [c.strip() for c in line.strip().strip("|").split(" | ")]
                 if len(cells) == 5 and cells[0] not in ("Game", "---"):
-                    kept[cells[0]] = cells[3:]
+                    kept[cells[0]] = cells[2:]
     cell = lambda t: t.replace("|", "\\|")
     plan = PLANS.get(system)
     how = (f"{plan[0][0]} frames left alone, then {plan[1][0]} {PLAN_HOW[system]}" if plan
@@ -496,32 +516,40 @@ def write_compat(system, entries, match=None, reference="", aes=False):
              f"Made {datetime.date.today().isoformat()} by `tools/release/site_data.py`: each game runs {how}"
              + (" on the AES console (no memory card)." if aes else "."),
              "**Automatic**: boots (a picture, the CPU running), partial (runs, blank screen), not yet (fails to load or halts).",
-             ("**Match**: the share of the last frame that agrees with " + reference + "." if match else "**Match**: no reference sweep yet."),
+             ("**Match**: the share of the last frame that agrees with " + reference + "." if match
+              else kept_match or "**Match**: no reference sweep yet."),
              "**Status** and **Notes**: from players' reports (the game report issue form); empty until someone reports.", "",
              "| Game | Automatic | Match | Status | Notes |", "|---|---|---|---|---|"]
     for e in sorted(entries, key=lambda e: e["title"].lower()):
         m = next((match[v] for v in e["versions"] if match and v in match), None)
-        st, notes = kept.get(cell(e["title"]), ["", ""])
-        lines.append(f"| {cell(e['title'])} | {AUTO[e['status']]} | {'' if m is None else f'{100 * m:.1f}%'} | {st} | {notes} |")
+        old, st, notes = kept.get(cell(e["title"]), ["", "", ""])
+        shown = old if not match else "" if m is None else f"{100 * m:.1f}%"
+        lines.append(f"| {cell(e['title'])} | {AUTO[e['status']]} | {shown} | {st} | {notes} |")
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(lines) + "\n")
-    print("wrote", path)
+    n = {k: sum(e["status"] == k for e in entries) for k in RANK}
+    print(f"wrote {path}: {len(entries)} rows, {n}")
 
 
-def make(system, folders, frames=None, images=None, match=None, reference="", aes=None):
+def arcade_names(system):
+    """{set: MAME's full name}."""
+    if system == "cps1":
+        return cps1_names()
+    sys.path.insert(0, os.path.join(ROOT, "tools", "arcade"))
+    from cps2_rom_audit import read_table
+    if system == "cps2":
+        from cps2_rom_audit import TABLE
+        return {gid: g["title"] for gid, g in read_table(TABLE).items()}
+    from neogeo_rom_audit import TABLE
+    return {gid: g["title"] for gid, g in read_table(TABLE, "neogeo").items()}
+
+
+def make(system, folders, frames=None, match=None, reference="", aes=None):
     frames = frames or SYSTEMS[system][1]
     if system in ("cps2", "neogeo"):  # MAME sets: by set name, grouped by parent
         site = cps2_site if system == "cps2" else neogeo_site
-        entries = site(folders, frames, images)
-        write_data(system, entries, images)
-        sys.path.insert(0, os.path.join(ROOT, "tools", "arcade"))
-        from cps2_rom_audit import read_table
-        if system == "cps2":
-            from cps2_rom_audit import TABLE
-            names = {gid: g["title"] for gid, g in read_table(TABLE).items()}
-        else:
-            from neogeo_rom_audit import TABLE
-            names = {gid: g["title"] for gid, g in read_table(TABLE, "neogeo").items()}
+        entries = site(folders, frames, None)
+        names = arcade_names(system)
         write_compat(system, per_set(entries, names, match), match_of(match) if match else None, reference)
         if aes:  # the Neo Geo's AES page, against neogeo_mame_sweep.py --aes
             entries = neogeo_site(folders, frames, None, aes=True)
@@ -540,17 +568,8 @@ def make(system, folders, frames=None, images=None, match=None, reference="", ae
         if system == "atari5200":
             A52_BIOS["path"] = find_a52_bios(folders, tmp)
 
-        chosen = {v for t, vs in groups.items() if t in SHOWCASE.get(system, ()) for v in vs}
-
         def job(gid):
-            st, ppm, _ = run_one(system, games[gid], frames, tmp)
-            img = None
-            if ppm and images and st == "ok":
-                img = image_name(gid)
-                thumbnail(ppm, os.path.join(images, system, img + ".webp"))
-                if gid in chosen and system in PLANS:  # the site's strip: title screen | in play
-                    title_and_play(system, games[gid], tmp, os.path.join(images, system, img + ".webp"))
-            return gid, st, img
+            return gid, run_one(system, games[gid], frames, tmp)[0], None
         for gid, st, img in ex.map(job, [g for vs in groups.values() for g in vs]):
             result[gid] = (st, img)
             print(f"{st:8} {gid}", flush=True)
@@ -569,7 +588,6 @@ def make(system, folders, frames=None, images=None, match=None, reference="", ae
         img = next((result[v][1] for v in vs if result[v][1]), None)
         entries.append({"title": t, "id": vs[0], "status": st, "versions": vs, "image": img,
                         "failing": [v for v in vs if result[v][0] != "ok"]})
-    write_data(system, entries, images)
     if system == "cps1":
         entries = per_set(entries, names, status={v: st for v, (st, _) in result.items()})
     write_compat(system, entries, match_of(match) if match else None, reference)
@@ -591,48 +609,57 @@ def per_set(entries, names, match=None, status=None):
     return out
 
 
-def write_data(system, entries, images):
-    for e in entries:
-        if e["title"] not in SHOWCASE.get(system, ()):
-            e["image"] = None
-    entries.sort(key=lambda e: e["title"].lower())
-    data = {"system": system, "made": datetime.date.today().isoformat(), "games": entries}
-    path = os.path.join(images, "data", system + ".json")
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w", encoding="utf-8", newline="\n") as f:
-        json.dump(data, f, ensure_ascii=False, indent=0)
-        f.write("\n")
-    n = {k: sum(e["status"] == k for e in entries) for k in RANK}
-    print(f"{system}: {len(entries)} games, {n} -> {path}")
+def wanted(system):
+    """The picture files the site can show for system: one per SHOWCASE title."""
+    return {image_name(t) + ".webp" for t in SHOWCASE.get(system, ())}
 
 
-def shown(data):
-    """The pictures a system's list shows: the only ones worth keeping."""
-    return {g["image"] + ".webp" for g in json.loads(data)["games"] if g.get("image")}
+def pictures(system, folders, images, frames=None):
+    """images/SYSTEM/<image_name(title)>.webp for each SHOWCASE title: its first version that boots."""
+    games = {}
+    for folder in folders:
+        games.update(collect(system, folder))
+    if system in ARCADE:  # by MAME's name; the parent (shortest set name) first
+        names = arcade_names(system)
+        cands = lambda t: sorted((g for g in games if title_of(names.get(g, "")) == t), key=lambda g: (len(g), g))
+    else:
+        groups = group(list(games))
+        cands = lambda t: groups.get(t, [])
+    os.makedirs(os.path.join(images, system), exist_ok=True)
+    with tempfile.TemporaryDirectory() as tmp:
+        if system == "atari5200":
+            A52_BIOS["path"] = find_a52_bios(folders, tmp)
+
+        def one(t):
+            out = os.path.join(images, system, image_name(t) + ".webp")
+            for gid in cands(t):
+                st, ppm, _ = run_one(system, games[gid], frames or SYSTEMS[system][1], tmp)
+                if st == "ok" and ppm:
+                    thumbnail(ppm, out)
+                    if system in PLANS:  # title screen | in play
+                        title_and_play(system, games[gid], tmp, out)
+                    return f"{t}: {gid}"
+            return f"{t}: none boots" if cands(t) else f"{t}: not in the folders"
+        with concurrent.futures.ThreadPoolExecutor(os.cpu_count()) as ex:
+            for line in ex.map(one, SHOWCASE.get(system, ())):
+                print(line, flush=True)
 
 
 def merged_zip(images, current, out):
-    """Writes out: the systems with data in images (data/SYSTEM.json, SYSTEM/),
-    and every other system as it is in current (the release's zip, or None).
-    Only the lists and the pictures they show: a run makes one per version."""
-    local = {f[:-5] for f in os.listdir(os.path.join(images, "data")) if f.endswith(".json")}
+    """Writes out: the pictures of the systems in images (SYSTEM/), every other system's as in
+    current (the release's zip, or None); only the ones the site shows (wanted)."""
+    local = sorted(s for s in SYSTEMS if os.path.isdir(os.path.join(images, s)))
     with zipfile.ZipFile(out, "w", zipfile.ZIP_STORED) as zf:  # WebP is already compressed
-        for system in sorted(local):
-            path = os.path.join(images, "data", system + ".json")
-            zf.write(path, "data/%s.json" % system)
-            with open(path, "rb") as f:
-                for pic in sorted(shown(f.read())):
-                    zf.write(os.path.join(images, system, pic), "%s/%s" % (system, pic))
+        for system in local:
+            for pic in sorted(wanted(system) & set(os.listdir(os.path.join(images, system)))):
+                zf.write(os.path.join(images, system, pic), "%s/%s" % (system, pic))
         if current:
             with zipfile.ZipFile(current) as old:
                 for name in old.namelist():
-                    system = name[5:-5]
-                    if not name.startswith("data/") or not name.endswith(".json") or system in local:
-                        continue
-                    keep = {name} | {"%s/%s" % (system, pic) for pic in shown(old.read(name))}
-                    for n in sorted(keep & set(old.namelist())):
-                        zf.writestr(old.getinfo(n), old.read(n))
-    return sorted(local)
+                    system, _, pic = name.partition("/")
+                    if system in SYSTEMS and system not in local and pic in wanted(system):
+                        zf.writestr(old.getinfo(name), old.read(name))
+    return local
 
 
 def upload(images):
@@ -659,12 +686,16 @@ def main(argv):
     ap.add_argument("folders", nargs="+")
     ap.add_argument("--frames", type=int)
     ap.add_argument("--images", default=os.path.join(ROOT, "site-images"))
-    ap.add_argument("--upload", action="store_true")
+    ap.add_argument("--pictures", action="store_true", help="only SHOWCASE's pictures, into --images")
+    ap.add_argument("--upload", action="store_true", help="with --pictures: into site-images.zip on the release")
     ap.add_argument("--match", help="a reference sweep's sweep.csv, for the Match column")
     ap.add_argument("--reference", default="", help="what --match was checked against, e.g. 'SameBoy ea667ad'")
     ap.add_argument("--aes", help="neogeo: neogeo_mame_sweep.py --aes's sweep.csv, for compatibility-aes.md")
     a = ap.parse_args(argv)
-    make(a.system, a.folders, a.frames, a.images, a.match, a.reference, a.aes)
+    if not a.pictures:
+        make(a.system, a.folders, a.frames, a.match, a.reference, a.aes)
+        return 0
+    pictures(a.system, a.folders, a.images, a.frames)
     if a.upload:
         upload(a.images)
     return 0

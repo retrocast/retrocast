@@ -47,7 +47,7 @@ jobs:
             echo
             cat changes.md
             echo
-            echo "Regenerate with \`python tools/arcade/cps2_table.py mame/cps2.cpp $TAG\`; then \`tests/cps2\`, \`tools/reference/cps2_mame_sweep.py\` on a full folder and \`tools/release/site_data.py cps2 FOLDER --match SWEEP.csv --upload\`."
+            echo "Regenerate with \`python tools/arcade/cps2_table.py mame/cps2.cpp $TAG\`; then \`tests/cps2\`, \`tools/reference/cps2_mame_sweep.py\` on a full folder and \`tools/release/site_data.py cps2 FOLDER --match SWEEP.csv\` (commit its compatibility.md)."
             echo
             echo "_Written by the scheduled MAME check (.github/workflows/mame-cps2.yml)._"
           } > body.md

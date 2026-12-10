@@ -24,26 +24,23 @@ class Classify(unittest.TestCase):
 
 
 class MergedZip(unittest.TestCase):
-    def test_keeps_the_other_systems(self):  # a folder with one system must not drop the rest; unused pictures go
+    def test_keeps_the_other_systems(self):  # a folder with one system must not drop the rest; only the showcase's pictures
+        new, old = (site_data.image_name(site_data.SHOWCASE[s][0]) + ".webp" for s in ("neogeo", "cps2"))
         with tempfile.TemporaryDirectory() as d:
             images = os.path.join(d, "images")
-            os.makedirs(os.path.join(images, "data"))
             os.makedirs(os.path.join(images, "neogeo"))
-            new, old = (json.dumps({"games": [{"image": i}, {"image": None}]}) for i in ("mslug", "1944"))
-            for name, text in (("data/neogeo.json", new), ("neogeo/mslug.webp", "new"), ("neogeo/mslugj.webp", "unused")):
+            for name, text in (("neogeo/" + new, "new"), ("neogeo/mslugj.webp", "unused")):
                 with open(os.path.join(images, name), "w") as f:
                     f.write(text)
             current = os.path.join(d, "current.zip")
-            with zipfile.ZipFile(current, "w") as z:
-                for name in ("cps2/1944.webp", "cps2/1944j.webp", "data/neogeo.json", "neogeo/old.webp"):
+            with zipfile.ZipFile(current, "w") as z:  # an older zip: a picture for every game, and the lists
+                for name in ("cps2/" + old, "cps2/1944j.webp", "neogeo/old.webp", "data/cps2.json"):
                     z.writestr(name, "old")
-                z.writestr("data/cps2.json", old)
             out = os.path.join(d, "out.zip")
             self.assertEqual(site_data.merged_zip(images, current, out), ["neogeo"])
             with zipfile.ZipFile(out) as z:
                 got = {n: z.read(n).decode() for n in z.namelist()}
-        self.assertEqual(got, {"data/neogeo.json": new, "neogeo/mslug.webp": "new",
-                               "data/cps2.json": old, "cps2/1944.webp": "old"})
+        self.assertEqual(got, {"neogeo/" + new: "new", "cps2/" + old: "old"})
 
 
 class Group(unittest.TestCase):
@@ -111,23 +108,14 @@ class Showcase(unittest.TestCase):
             with Image.open(os.path.join(d, "out.webp")) as im:
                 self.assertEqual(im.size, (512, 230))
 
-    def test_only_chosen_games_keep_a_picture(self):
-        with tempfile.TemporaryDirectory() as d:
-            games = [{"title": "Tetris", "status": "ok", "versions": ["t"], "image": "t"},
-                     {"title": "Other", "status": "ok", "versions": ["o"], "image": "o"}]
-            site_data.write_data("gb", games, d)
-            with open(os.path.join(d, "data", "gb.json"), encoding="utf-8") as f:
-                self.assertEqual(site_data.shown(f.read()), {"t.webp"})
-
 
 class Compatibility(unittest.TestCase):
     def test_rerun_keeps_reports_and_the_site_reads_them(self):
         import site_build
         with tempfile.TemporaryDirectory() as d:
             os.makedirs(os.path.join(d, "systems", "gb", "docs"))
-            os.makedirs(os.path.join(d, "site"))  # SITE/../systems: Linux needs the folder to exist
-            root, site = site_data.ROOT, site_build.SITE
-            site_data.ROOT, site_build.SITE = d, os.path.join(d, "site")
+            root, systems = site_data.ROOT, site_build.SYSTEMS_DIR
+            site_data.ROOT, site_build.SYSTEMS_DIR = d, os.path.join(d, "systems")
             try:
                 games = [{"title": "Tetris", "status": "ok", "versions": ["Tetris (World)"]},
                          {"title": "A | B", "status": "partial", "versions": ["A | B (Japan)"]}]
@@ -138,12 +126,15 @@ class Compatibility(unittest.TestCase):
                 with open(path, "w", encoding="utf-8") as f:
                     f.write(text)
                 games[0]["status"] = "partial"
-                site_data.write_compat("gb", games, None)  # a rerun: the automatic columns change, the report stays
-                got = site_build.compat("gb")
+                site_data.write_compat("gb", games, None)  # a rerun, no sweep: the automatic column changes, the rest stays
+                with open(path, encoding="utf-8") as f:
+                    self.assertIn("agrees with SameBoy ea667ad", f.read())
+                got = {g["title"]: g for g in site_build.rows("gb")[1]}
             finally:
-                site_data.ROOT, site_build.SITE = root, site
-        self.assertEqual(got["Tetris"], {"match": "", "report": "playable", "notes": "the ending flickers"})
-        self.assertEqual(got["A | B"], {"match": "", "report": "", "notes": ""})
+                site_data.ROOT, site_build.SYSTEMS_DIR = root, systems
+        pick = lambda g: (g["status"], g["match"], g["report"], g["notes"])
+        self.assertEqual(pick(got["Tetris"]), ("partial", "99.9%", "playable", "the ending flickers"))
+        self.assertEqual(pick(got["A | B"]), ("partial", "", "", ""))
 
 
 if __name__ == "__main__":

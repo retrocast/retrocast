@@ -10,6 +10,9 @@ from pathlib import Path
 import argparse, html, json, os, re, shutil, subprocess, sys
 from string import Template
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import site_data  # SHOWCASE, image_name, COMPAT, title_of
+
 REPO = "retrocast/retrocast"
 SITE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "site")
 RELEASES = f"https://github.com/{REPO}/releases"
@@ -57,25 +60,32 @@ def write(path, text):
         f.write(text)
 
 
+SYSTEMS_DIR = os.path.join(SITE, "..", "systems")  # the compatibility files (tests: another)
 REPORTS = ("perfect", "playable", "issues", "broken")
 
 
-def compat(sid):
-    """{title: {match, report, notes}} from systems/SID/docs/compatibility.md (Game | Automatic | Match | Status | Notes)."""
-    path = os.path.join(SITE, "..", "systems", sid, "docs", "compatibility.md")
-    out = {}
+def rows(sid):
+    """(made, games) from systems/<x>/docs/compatibility.md (Game | Automatic | Match | Status | Notes):
+    the site's list, one game or arcade set a row, as site_data.py wrote it and players' reports filled it."""
+    folder, name = site_data.COMPAT.get(sid, (sid, "compatibility.md"))
+    path = os.path.join(SYSTEMS_DIR, folder, "docs", name)
+    made, games = "", []
     if not os.path.exists(path):
-        return out
+        return made, games
     with open(path, encoding="utf-8") as f:
         for line in f:
+            if m := re.match(r"Made (\d{4}-\d\d-\d\d)", line):
+                made = m[1]
             cells = [c.strip().replace("\\|", "|") for c in re.split(r" (?<!\\)\| ", line.strip().strip("|"))]
-            if len(cells) != 5 or cells[0] in ("Game", "---"):
+            if not line.startswith("|") or len(cells) != 5 or cells[0] in ("Game", "---"):
                 continue
-            report = next((r for r in REPORTS if r in cells[3].lower()), "")
-            out[cells[0]] = {"match": cells[2], "report": report, "notes": cells[4]}
-            if m := re.search(r" \((\w+)\)$", cells[0]):  # an arcade row, "Name (set)": found by its set too
-                out.setdefault(m[1], out[cells[0]])
-    return out
+            auto = cells[1].lower()
+            status = "ok" if "boots" in auto else "partial" if "partial" in auto else "no"
+            gid = re.search(r" \((\w+)\)$", cells[0])  # an arcade row, "Name (set)"
+            games.append({"title": cells[0], "id": gid[1] if gid else "", "status": status, "versions": [],
+                          "match": cells[2], "report": next((r for r in REPORTS if r in cells[3].lower()), ""),
+                          "notes": cells[4], "image": None})
+    return made, games
 
 
 def showcase(sid, games):
@@ -91,8 +101,7 @@ def showcase(sid, games):
             f'<div class="strip" tabindex="0">{cards}</div><button class="next" aria-label="Next">›</button></div>')
 
 
-def build(out_dir, data_dir=None, images_dir=None, release=None, fetch=True):
-    data_dir = data_dir or os.path.join(images_dir or "", "data")  # the lists ship in site-images.zip
+def build(out_dir, images_dir=None, release=None, fetch=True):
     if release is None and fetch:
         release = latest_release()
     systems = load(os.path.join(SITE, "systems.json"))
@@ -110,21 +119,17 @@ def build(out_dir, data_dir=None, images_dir=None, release=None, fetch=True):
     cards, wall, total = [], [], 0
     for s in systems:
         sid, e = s["id"], html.escape
-        p = os.path.join(data_dir, sid + ".json")
-        data = load(p) if os.path.exists(p) else None
-        games = data["games"] if data else []
-        reports = compat(sid)
-        for g in games:
-            g.update(reports.get(g["title"]) or reports.get(g.get("id"), {}))
-        for g in games:  # keep a picture only if the thumbnails have it
-            g.setdefault("image", None)
-            if g.get("image") and not (images_dir and os.path.exists(os.path.join(images_dir, sid, g["image"] + ".webp"))):
-                g["image"] = None
-            if g.get("image"):
+        made_on, games = rows(sid)
+        for t in site_data.SHOWCASE.get(sid, ()):  # a showcase picture: on the title's first row, if the thumbnails have it
+            image = site_data.image_name(t)
+            g = next((g for g in games if site_data.title_of(g["title"]) == t and not g["image"]), None)
+            if g and images_dir and os.path.exists(os.path.join(images_dir, sid, image + ".webp")):
+                g["image"] = image
                 os.makedirs(os.path.join(out_dir, "img", sid), exist_ok=True)
-                shutil.copy(os.path.join(images_dir, sid, g["image"] + ".webp"), os.path.join(out_dir, "img", sid))
-        if data:
-            write(os.path.join(out_dir, "data", sid + ".json"), json.dumps(data, ensure_ascii=False))
+                shutil.copy(os.path.join(images_dir, sid, image + ".webp"), os.path.join(out_dir, "img", sid))
+        if games:
+            write(os.path.join(out_dir, "data", sid + ".json"),
+                  json.dumps({"system": sid, "made": made_on, "games": games}, ensure_ascii=False))
         n = {k: sum(g["status"] == k for g in games) for k in ("ok", "partial", "no")}
         total += len(games)
         pics = [f"img/{sid}/{g['image']}.webp" for g in games if g.get("image") and g["status"] == "ok"]
@@ -148,11 +153,9 @@ def build(out_dir, data_dir=None, images_dir=None, release=None, fetch=True):
                     '<div class="az" id="az"></div><div id="out"></div>')
         else:
             body = '<p class="sub">No games tested yet on this system. The list fills in when the boot runs are made.</p>'
-        made = f' · tested {e(data["made"])}' if data and data.get("made") else ""
-        nv = sum(len(g["versions"]) for g in games)
-        nf = sum(len(g.get("failing", [])) for g in games)
+        made = f' · tested {e(made_on)}' if made_on else ""
         if games:
-            made += f" · {len(games)} games, {nv} versions, {nf} not yet"
+            made += f" · {len(games)} games, {n['no']} not yet"
         write(os.path.join(out_dir, sid, "index.html"), tpl["system.html"].substitute(
             name=e(s["name"]), cpu=e(s["cpu"]), made=made, body=body, footer=FOOTER, **n,
             site=js(dict(common, id=sid, games=len(games)))))
@@ -160,7 +163,7 @@ def build(out_dir, data_dir=None, images_dir=None, release=None, fetch=True):
     tag = release["tag"] if release else ""
     badges = f"<span>{len(systems)} systems</span>" + (f"<span>{total:,} games start-tested</span>" if total else "") + \
              "<span>recompilers checked cycle by cycle against an interpreter</span>"
-    tagline = (f"{html.escape(tag)} · " if tag else "") + "the emulator, a headless program and a recompiler per system, and the kit to recompile your own games."
+    tagline = (f"{html.escape(tag)} · " if tag else "") + "retrocast, which plays every system (and runs headless for scripts), a recompiler per system, and the kit to recompile your own games."
     write(os.path.join(out_dir, "index.html"), tpl["index.html"].substitute(
         badges=badges, cards="".join(cards), tagline=tagline, footer=FOOTER, site=js(dict(common, wall=wall))))
     write(os.path.join(out_dir, ".nojekyll"), "")

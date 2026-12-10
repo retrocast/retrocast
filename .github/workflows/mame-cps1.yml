@@ -44,7 +44,7 @@ jobs:
             echo
             cat changes.md
             echo
-            echo "To take it: \`python tools/arcade/cps1_gen_games.py MAME_DIR systems/cps1/runtime/games.c --left left.md\` with MAME_DIR holding $TAG's \`src/mame/capcom/cps1.cpp\` and \`cps1_v.cpp\`; then the CPS-1 tests, the boot test on a full folder and \`tools/release/site_data.py cps1 FOLDER --upload\`."
+            echo "To take it: \`python tools/arcade/cps1_gen_games.py MAME_DIR systems/cps1/runtime/games.c --left left.md\` with MAME_DIR holding $TAG's \`src/mame/capcom/cps1.cpp\` and \`cps1_v.cpp\`; then the CPS-1 tests, the boot test on a full folder, \`tools/release/site_data.py cps1 FOLDER\` (commit its compatibility.md) and \`--pictures --upload\` if the showcase changed."
             echo
             echo "_Written by the scheduled MAME check (.github/workflows/mame-cps1.yml)._"
           } > body.md
