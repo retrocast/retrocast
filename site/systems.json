@@ -1,5 +1,5 @@
 [
-  {"id": "nes", "name": "NES / Famicom", "cpu": "6502 · 30+ mappers · Disk System"},
+  {"id": "nes", "name": "NES / Famicom", "cpu": "6502 · 70+ mappers · Disk System"},
   {"id": "gb", "name": "Game Boy / Color", "cpu": "SM83 · MBC1-5 · clock"},
   {"id": "genesis", "name": "Genesis / Mega Drive", "cpu": "68000 + Z80 · YM2612"},
   {"id": "mastersystem", "name": "Master System / Game Gear", "cpu": "Z80 · Sega and Codemasters mappers"},
