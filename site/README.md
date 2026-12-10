@@ -10,8 +10,11 @@ A change to `site/` reaches the site with the next release, or run the workflow.
   ([template](../docs/templates.md)), committed: the one record of every game
   tested (an arcade set a row), its status (boots, partial: runs with a blank
   screen, not yet: fails to load or halts), Match, and the players' reports
-  (perfect, playable, issues, broken, with notes). The Game Gear's is
-  `systems/mastersystem/docs/compatibility-gg.md` (`site_data.COMPAT`).
+  (perfect, playable, issues, broken, with notes). `systems.json` names each
+  page's list (`"list"`): the Game Gear's is the Master System's
+  `compatibility-gg.md`. The Neo Geo's `"also"`, `compatibility-aes.md`, is
+  the record of its AES check (the same games and statuses, Match against
+  MAME's AES), not a page.
 - The pictures are **never committed**: only the games in `site_data.py`'s
   `SHOWCASE` have one, in `site-images.zip` on the release `site-images` as
   `<system>/<title's image_name>.webp`, shown as a strip at the top of the

@@ -114,8 +114,8 @@ class Compatibility(unittest.TestCase):
         import site_build
         with tempfile.TemporaryDirectory() as d:
             os.makedirs(os.path.join(d, "systems", "gb", "docs"))
-            root, systems = site_data.ROOT, site_build.SYSTEMS_DIR
-            site_data.ROOT, site_build.SYSTEMS_DIR = d, os.path.join(d, "systems")
+            root, repo = site_data.ROOT, site_build.REPO
+            site_data.ROOT, site_build.REPO = d, d
             try:
                 games = [{"title": "Tetris", "status": "ok", "versions": ["Tetris (World)"]},
                          {"title": "A | B", "status": "partial", "versions": ["A | B (Japan)"]}]
@@ -129,9 +129,9 @@ class Compatibility(unittest.TestCase):
                 site_data.write_compat("gb", games, None)  # a rerun, no sweep: the automatic column changes, the rest stays
                 with open(path, encoding="utf-8") as f:
                     self.assertIn("agrees with SameBoy ea667ad", f.read())
-                got = {g["title"]: g for g in site_build.rows("gb")[1]}
+                got = {g["title"]: g for g in site_build.rows({"list": "systems/gb/docs/compatibility.md"})[1]}
             finally:
-                site_data.ROOT, site_build.SYSTEMS_DIR = root, systems
+                site_data.ROOT, site_build.REPO = root, repo
         pick = lambda g: (g["status"], g["match"], g["report"], g["notes"])
         self.assertEqual(pick(got["Tetris"]), ("partial", "99.9%", "playable", "the ending flickers"))
         self.assertEqual(pick(got["A | B"]), ("partial", "", "", ""))

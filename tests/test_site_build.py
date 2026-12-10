@@ -20,10 +20,10 @@ class SiteBuild(unittest.TestCase):
         self.imgs = os.path.join(self.tmp.name, "imgs")
         self.out = os.path.join(self.tmp.name, "out")
         os.makedirs(os.path.join(self.imgs, "cps1"))
-        self.old_dir, site_build.SYSTEMS_DIR = site_build.SYSTEMS_DIR, self.systems
+        self.old_dir, site_build.REPO = site_build.REPO, self.tmp.name
 
     def tearDown(self):
-        site_build.SYSTEMS_DIR = self.old_dir
+        site_build.REPO = self.old_dir
         self.tmp.cleanup()
 
     def put(self, sysid, rows, name="compatibility.md", folder=None):  # the committed list, as site_data.py writes it

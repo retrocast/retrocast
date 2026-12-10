@@ -475,8 +475,6 @@ def neogeo_site(folders, frames, images, aes=False):
         return list(pool.map(entry, groups.items()))
 
 
-# a site list that is a mode of another system: its compatibility file there
-COMPAT = {"gamegear": ("mastersystem", "compatibility-gg.md")}
 ARCADE = ("cps1", "cps2", "neogeo")
 AUTO = {"ok": "✅ boots", "partial": "🟡 partial", "no": "❌ not yet"}
 
@@ -495,8 +493,8 @@ def match_of(csv_path):
 def write_compat(system, entries, match=None, reference="", aes=False):
     """systems/SYSTEM/docs/compatibility.md (aes: the Neo Geo's compatibility-aes.md): the automatic
     columns from this run, Status and Notes kept from the file as people reported them."""
-    folder, name = COMPAT.get(system, (system, "compatibility-aes.md" if aes else "compatibility.md"))
-    path = os.path.join(ROOT, "systems", folder, "docs", name)
+    page = next(x for x in json.loads(Path(SYSTEMS_JSON).read_text(encoding="utf-8")) if x["id"] == system)
+    path = os.path.join(ROOT, page["also"] if aes else page["list"])  # site/systems.json: the page's list
     kept, kept_match = {}, None  # Match too, without a new sweep
     if os.path.exists(path):
         with open(path, encoding="utf-8") as f:

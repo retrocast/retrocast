@@ -11,7 +11,7 @@ import argparse, html, json, os, re, shutil, subprocess, sys
 from string import Template
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import site_data  # SHOWCASE, image_name, COMPAT, title_of
+import site_data  # SHOWCASE, image_name, title_of
 
 REPO = "retrocast/retrocast"
 SITE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "site")
@@ -60,15 +60,14 @@ def write(path, text):
         f.write(text)
 
 
-SYSTEMS_DIR = os.path.join(SITE, "..", "systems")  # the compatibility files (tests: another)
+REPO = os.path.join(SITE, "..")  # where systems.json's paths start (tests: another)
 REPORTS = ("perfect", "playable", "issues", "broken")
 
 
-def rows(sid):
-    """(made, games) from systems/<x>/docs/compatibility.md (Game | Automatic | Match | Status | Notes):
-    the site's list, one game or arcade set a row, as site_data.py wrote it and players' reports filled it."""
-    folder, name = site_data.COMPAT.get(sid, (sid, "compatibility.md"))
-    path = os.path.join(SYSTEMS_DIR, folder, "docs", name)
+def rows(page):
+    """(made, games) from the page's list (site/systems.json: "list", a compatibility.md: Game | Automatic |
+    Match | Status | Notes), one game or arcade set a row, as site_data.py wrote it and players' reports filled it."""
+    path = os.path.join(REPO, page["list"])
     made, games = "", []
     if not os.path.exists(path):
         return made, games
@@ -119,7 +118,7 @@ def build(out_dir, images_dir=None, release=None, fetch=True):
     cards, wall, total = [], [], 0
     for s in systems:
         sid, e = s["id"], html.escape
-        made_on, games = rows(sid)
+        made_on, games = rows(s)
         for t in site_data.SHOWCASE.get(sid, ()):  # a showcase picture: on the title's first row, if the thumbnails have it
             image = site_data.image_name(t)
             g = next((g for g in games if site_data.title_of(g["title"]) == t and not g["image"]), None)

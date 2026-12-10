@@ -1,14 +1,14 @@
 [
-  {"id": "nes", "name": "NES / Famicom", "cpu": "6502 · 70+ mappers · Disk System"},
-  {"id": "gb", "name": "Game Boy / Color", "cpu": "SM83 · MBC1-5 · clock"},
-  {"id": "genesis", "name": "Genesis / Mega Drive", "cpu": "68000 + Z80 · YM2612"},
-  {"id": "mastersystem", "name": "Master System", "cpu": "Z80 · Sega and Codemasters mappers"},
-  {"id": "gamegear", "name": "Game Gear", "cpu": "Z80 · the Master System's, 4096 colours"},
-  {"id": "atari2600", "name": "Atari 2600", "cpu": "6507 · bankswitching"},
-  {"id": "cps1", "name": "Capcom Play System I", "cpu": "Arcade · 68000 + Z80 · YM2151, OKI and Q-Sound"},
-  {"id": "cps2", "name": "Capcom Play System II", "cpu": "Arcade · 68000 + Z80 · QSound"},
-  {"id": "neogeo", "name": "Neo Geo MVS / AES", "cpu": "Arcade and home · 68000 + Z80 · YM2610"},
-  {"id": "pce", "name": "PC Engine / TurboGrafx-16", "cpu": "HuC6280 · HuCards · six-channel PSG"},
-  {"id": "atari7800", "name": "Atari 7800", "cpu": "6502 · MARIA · POKEY"},
-  {"id": "atari5200", "name": "Atari 5200", "cpu": "6502 · ANTIC and GTIA · POKEY"}
+  {"id": "nes", "name": "NES / Famicom", "cpu": "6502 · 70+ mappers · Disk System", "list": "systems/nes/docs/compatibility.md"},
+  {"id": "gb", "name": "Game Boy / Color", "cpu": "SM83 · MBC1-5 · clock", "list": "systems/gb/docs/compatibility.md"},
+  {"id": "genesis", "name": "Genesis / Mega Drive", "cpu": "68000 + Z80 · YM2612", "list": "systems/genesis/docs/compatibility.md"},
+  {"id": "mastersystem", "name": "Master System", "cpu": "Z80 · Sega and Codemasters mappers", "list": "systems/mastersystem/docs/compatibility.md"},
+  {"id": "gamegear", "name": "Game Gear", "cpu": "Z80 · the Master System's, 4096 colours", "list": "systems/mastersystem/docs/compatibility-gg.md"},
+  {"id": "atari2600", "name": "Atari 2600", "cpu": "6507 · bankswitching", "list": "systems/atari2600/docs/compatibility.md"},
+  {"id": "cps1", "name": "Capcom Play System I", "cpu": "Arcade · 68000 + Z80 · YM2151, OKI and Q-Sound", "list": "systems/cps1/docs/compatibility.md"},
+  {"id": "cps2", "name": "Capcom Play System II", "cpu": "Arcade · 68000 + Z80 · QSound", "list": "systems/cps2/docs/compatibility.md"},
+  {"id": "neogeo", "name": "Neo Geo MVS / AES", "cpu": "Arcade and home · 68000 + Z80 · YM2610", "list": "systems/neogeo/docs/compatibility.md", "also": "systems/neogeo/docs/compatibility-aes.md"},
+  {"id": "pce", "name": "PC Engine / TurboGrafx-16", "cpu": "HuC6280 · HuCards · six-channel PSG", "list": "systems/pce/docs/compatibility.md"},
+  {"id": "atari7800", "name": "Atari 7800", "cpu": "6502 · MARIA · POKEY", "list": "systems/atari7800/docs/compatibility.md"},
+  {"id": "atari5200", "name": "Atari 5200", "cpu": "6502 · ANTIC and GTIA · POKEY", "list": "systems/atari5200/docs/compatibility.md"}
 ]
