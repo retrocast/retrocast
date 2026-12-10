@@ -4,10 +4,26 @@
 # tests/fuzz/run.sh BUILD [SECONDS]. Under Clang that is libFuzzer, which
 # mutates the seeds and writes any input that crashes to crash-* here; under
 # GCC each target replays the seeds once. Exit 1 if any target crashed.
-# FUZZ_CORPUS=DIR keeps what libFuzzer finds in DIR/<target> for the next run.
+# fuzz_state_<sys> needs a game of the system: the one named in game_for
+# below, or it is skipped. States are the machine's struct as saved, and a
+# system's state target runs only once its loader checks what it loads:
+# the ones in STATES_CHECKED (FUZZ_STATES=all runs every one). FUZZ_CORPUS=DIR keeps what libFuzzer finds in DIR/<target> for the next run.
 build=$1 seconds=${2:-60} failed=0
 export ASAN_OPTIONS=${ASAN_OPTIONS:-detect_leaks=0} UBSAN_OPTIONS=${UBSAN_OPTIONS:-print_stacktrace=1}
 root=$(cd "$(dirname "$0")/../.." && pwd)
+STATES_CHECKED="atari5200 cps1 cps2 neogeo"  # to come: nes gb genesis (2600, 7800, SMS, GG, PCE: no test game)
+# a game for each state target: a test ROM, or a seed set
+game_for() {
+    case $1 in
+        nes) echo "$root/tests/roms/nestest.nes" ;;
+        gb) find "$root/tests/roms/gb" -name '*.gb' 2>/dev/null | sort | head -1 ;;
+        genesis) echo "$root/tests/roms/genesis/VDPFIFOTesting.bin" ;;
+        atari5200) echo "$root/tests/roms/atari5200/acid5200/acid5200.rom" ;;
+        cps1) echo "$seeds/fuzz_cps1/ffight.zip" ;;
+        cps2) echo "$seeds/fuzz_cps2/ssf2t.zip" ;;
+        neogeo) echo "$seeds/fuzz_neogeo/mslug.zip" ;;
+    esac
+}
 seeds=$(mktemp -d)
 python3 "$root/tests/fuzz/seeds.py" "$seeds" || exit 1
 for t in "$build"/fuzz_*; do
@@ -18,6 +34,18 @@ for t in "$build"/fuzz_*; do
     cp "$seeds/qsound.zip" "$seeds/5200.rom" "$folder/"
     dirs=("$root/tests/roms")
     [ -d "$seeds/$name" ] && dirs+=("$seeds/$name")
+    unset FUZZ_GAME FUZZ_SEEDS
+    if [[ $name == fuzz_state_* ]]; then
+        if [ "$FUZZ_STATES" != all ] && [[ " $STATES_CHECKED " != *" ${name#fuzz_state_} "* ]]; then
+            echo "$name: skipped (its loader does not check states yet)"; rm -rf "$folder"; continue
+        fi
+        game=$(game_for "${name#fuzz_state_}")
+        if [ ! -f "$game" ]; then echo "$name: skipped (no game)"; rm -rf "$folder"; continue; fi
+        cp "$game" "$folder/"
+        export FUZZ_GAME="$folder/$(basename "$game")" FUZZ_SEEDS="$folder/seeds"
+        mkdir "$FUZZ_SEEDS"
+        dirs=("$FUZZ_SEEDS")  # a state, not games
+    fi
     if "$t" -help=1 2>&1 | grep -q libFuzzer; then
         FUZZ_FOLDER=$folder "$t" -max_total_time="$seconds" -timeout=10 -rss_limit_mb=4096 -max_len=1048576 \
              -print_final_stats=1 "$corpus" "${dirs[@]}" > "$name.log" 2>&1
