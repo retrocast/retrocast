@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #include "system.h"
@@ -12,10 +13,17 @@ extern const System FUZZ_SYSTEM;
 
 int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
     const System *sys = &FUZZ_SYSTEM;
-    static char path[64];
-    if (!path[0]) {  /* the system's first extension: some loaders go by it */
+    static char path[128];
+    if (!path[0]) {
+#ifdef FUZZ_FILE  /* an arcade set, found by name, or a game whose BIOS sits beside it (tests/fuzz/seeds.py) */
+        const char *folder = getenv("FUZZ_FOLDER");  /* run.sh's: qsound.zip, 5200.rom */
+        if (folder) snprintf(path, sizeof path, "%s", folder);
+        else snprintf(path, sizeof path, "/tmp/fuzz-%d", (int)getpid()), mkdir(path, 0700);
+        snprintf(path + strlen(path), sizeof path - strlen(path), "/%s", FUZZ_FILE);
+#else  /* the system's first extension: some loaders go by it */
         const char *ext = sys->detector->exts;
         snprintf(path, sizeof path, "/tmp/fuzz-%d%.*s", (int)getpid(), (int)strcspn(ext, " "), ext);
+#endif
     }
     FILE *f = fopen(path, "wb");
     if (!f) abort();

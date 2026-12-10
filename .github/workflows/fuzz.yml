@@ -1,0 +1,76 @@
+# Nightly fuzzing: every loader and the ZIP reader under libFuzzer (Clang,
+# AddressSanitizer, UBSan) for 5 minutes each, longer than CI's 30 s.
+# A crash uploads its input and opens an issue (or comments on the open one).
+name: Fuzz
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: Seconds per target
+        default: "300"
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  fuzz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      ASAN_OPTIONS: detect_leaks=0
+      UBSAN_OPTIONS: print_stacktrace=1
+    steps:
+      - uses: actions/checkout@v7
+      - id: key
+        run: echo "key=test-data-${{ hashFiles('tests/fetch_test_roms.py') }}" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v6  # CI's cache of the test data; only read here
+        with:
+          path: tests/roms
+          key: ${{ steps.key.outputs.key }}
+          enableCrossOsArchive: true
+      - name: Fetch test data (verified, or downloaded on a cache miss)
+        run: python tests/fetch_test_roms.py
+      - name: Build
+        run: |
+          sudo apt-get update && sudo apt-get install -y ninja-build
+          cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=clang -DSANITIZE=ON -DTESTS=ON -DFRONTEND=OFF
+          cmake --build build
+      # what earlier nights found: each run starts from it and saves it under a new key
+      - uses: actions/cache/restore@v6
+        with:
+          path: fuzz-corpus
+          key: fuzz-corpus-${{ github.run_id }}
+          restore-keys: fuzz-corpus-
+      - name: Fuzz
+        id: fuzz
+        run: FUZZ_CORPUS=fuzz-corpus tests/fuzz/run.sh build ${{ inputs.seconds || '300' }}
+      - uses: actions/cache/save@v6
+        if: always() && steps.fuzz.outcome != 'skipped'
+        with:
+          path: fuzz-corpus
+          key: fuzz-corpus-${{ github.run_id }}
+      - name: Crash inputs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: fuzz-crashes
+          path: |
+            crash-*
+            fuzz_*.log
+          if-no-files-found: ignore
+      - name: Report
+        if: failure() && steps.fuzz.outcome == 'failure'  # a crash, not a broken build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          title="Nightly fuzz found a crash"
+          body="$(grep -l -E 'ERROR|SUMMARY' fuzz_*.log | sed 's/\.log$//; s/^/- /')
+
+          Inputs and logs: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }} (artifact fuzz-crashes).
+          Replay one: \`build/fuzz_<target> crash-<hash>\`."
+          open=$(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[0].number')
+          if [ -n "$open" ]; then gh issue comment "$open" --body "$body"; else gh issue create --title "$title" --body "$body"; fi

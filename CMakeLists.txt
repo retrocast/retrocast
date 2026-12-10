@@ -23,6 +23,21 @@ set(GEN_DIR ${CMAKE_BINARY_DIR}/gen)
 include(cmake/detect_system.cmake)  # detect_system(): which system a ROM is for
 set(NES_DIR ${CMAKE_SOURCE_DIR}/systems/nes)
 
+# -DSANITIZE=ON (CI's clang-asan job), before the first target: AddressSanitizer and UndefinedBehaviorSanitizer on our code,
+# stopping at the first error (a test then fails with the file and line); GCC and Clang only.
+option(SANITIZE "Build with AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
+if(SANITIZE)
+    if(MSVC)
+        message(FATAL_ERROR "SANITIZE: GCC or Clang (MSVC has no UndefinedBehaviorSanitizer)")
+    endif()
+    set(sanitize -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer)
+    add_compile_options(${sanitize})
+    add_link_options(${sanitize})
+    if(TESTS AND CMAKE_C_COMPILER_ID MATCHES "Clang")  # coverage for libFuzzer's fuzz targets (tests/fuzz)
+        add_compile_options(-fsanitize=fuzzer-no-link)
+    endif()
+endif()
+
 # Shared by every system: input recordings and the pad bits (core/).
 add_library(core STATIC core/input_log.c core/detect.c core/zip.c core/romset.c core/capture.c core/file.c core/state_file.c core/devices/eeprom93c46.c core/audio/fm.c core/audio/opn.c core/audio/qsound.c core/audio/pokey.c)
 target_include_directories(core PUBLIC core core/audio core/devices)
@@ -177,18 +192,6 @@ add_compile_options($<$<NOT:$<C_COMPILER_ID:MSVC>>:-ffp-contract=off>)
 # MSVC's default object-file section limit (C1128); gcc and clang have none.
 add_compile_options($<$<C_COMPILER_ID:MSVC>:/bigobj>)
 
-# -DSANITIZE=ON (CI's clang-asan job): AddressSanitizer and UndefinedBehaviorSanitizer on our code,
-# stopping at the first error (a test then fails with the file and line); GCC and Clang only.
-option(SANITIZE "Build with AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
-if(SANITIZE)
-    if(MSVC)
-        message(FATAL_ERROR "SANITIZE: GCC or Clang (MSVC has no UndefinedBehaviorSanitizer)")
-    endif()
-    set(sanitize -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer)
-    add_compile_options(${sanitize})
-    add_link_options(${sanitize})
-endif()
-
 option(WERROR "Treat compiler warnings as errors" OFF)
 if(WERROR)
     add_compile_options($<IF:$<C_COMPILER_ID:MSVC>,/WX,-Werror>)
@@ -311,6 +314,13 @@ if(TESTS AND SANITIZE)
         add_executable(fuzz_${sys} tests/fuzz/fuzz_open.c core/frontend/settings.c ${fuzz_driver})
         target_include_directories(fuzz_${sys} PRIVATE core/frontend)
         target_compile_definitions(fuzz_${sys} PRIVATE FUZZ_SYSTEM=${sys}_system)
+        set(set_file_cps1 ffight.zip)  # the sets tests/fuzz/seeds.py makes
+        set(set_file_cps2 ssf2t.zip)
+        set(set_file_neogeo mslug.zip)
+        set(set_file_atari5200 game.a52)  # not a set: its BIOS sits in the same folder
+        if(DEFINED set_file_${sys})
+            target_compile_definitions(fuzz_${sys} PRIVATE FUZZ_FILE="${set_file_${sys}}")
+        endif()
         set(window ${sys}_window)
         if(sys STREQUAL "gamegear")
             set(window mastersystem_window)
