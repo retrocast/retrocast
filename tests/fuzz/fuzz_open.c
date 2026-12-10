@@ -1,0 +1,41 @@
+/* libFuzzer target: one system's loader and its first frames, fed any bytes.
+ * Built per system with FUZZ_SYSTEM=<sys>_system (CMakeLists.txt). A file a
+ * player could have must be refused with a reason, never crash. */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+
+#include "system.h"
+
+extern const System FUZZ_SYSTEM;
+
+int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
+    const System *sys = &FUZZ_SYSTEM;
+    static char path[64];
+    if (!path[0]) {  /* the system's first extension: some loaders go by it */
+        const char *ext = sys->detector->exts;
+        snprintf(path, sizeof path, "/tmp/fuzz-%d%.*s", (int)getpid(), (int)strcspn(ext, " "), ext);
+    }
+    FILE *f = fopen(path, "wb");
+    if (!f) abort();
+    fwrite(data, 1, size, f);
+    fclose(f);
+
+    Settings cfg;
+    settings_load(&cfg, NULL, NULL, sys->settings, sys->setting);
+    SysInfo info = {0};
+    char err[1024];
+    if (sys->open(path, &cfg, &info, err, sizeof err) == 0) {
+        /* sized as headless_main.c sizes them, so ASan sees a write past them */
+        uint32_t *rgb = calloc((size_t)info.width * info.height, sizeof *rgb);
+        float *samples = malloc(sizeof *samples * 8192 * (info.channels ? info.channels : 1));
+        InputFrame in = {0};
+        for (int i = 0; i < 2; i++) sys->frame(&in, rgb, samples, 8192);
+        free(rgb);
+        free(samples);
+        /* no close(): it writes saves beside the game, as headless_main.c avoids */
+    }
+    remove(path);
+    return 0;
+}

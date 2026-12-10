@@ -212,7 +212,22 @@ jobs:
           python -m unittest tests.test_headless -v || failed="$failed retrocast-headless"
           # broken games, ZIPs, states and recordings: refused or played, never a crash (or, on clang-asan, a memory error)
           python -m unittest tests.test_malformed -v || failed="$failed malformed-input"
+          # libFuzzer: 30 s a loader, seeded with tests/roms; a crashing input is kept as crash-* (uploaded below)
+          if [ "${{ matrix.cc }}" = clang-asan ]; then
+            echo "::group::fuzz"
+            tests/fuzz/run.sh build 30 || failed="$failed fuzz"
+            echo "::endgroup::"
+          fi
           if [ -n "$failed" ]; then echo "Failed:$failed"; exit 1; fi
+      - name: Fuzz crash inputs
+        if: failure() && matrix.cc == 'clang-asan'
+        uses: actions/upload-artifact@v7
+        with:
+          name: fuzz-crashes
+          path: |
+            crash-*
+            fuzz_*.log
+          if-no-files-found: ignore
 
   # The window program (retrocast, SDL3 built from source) with the touched
   # systems: MSVC; and the system detection over the same build (its C part

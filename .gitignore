@@ -28,3 +28,7 @@ site-images/
 gmon.out
 # reference tools downloaded once (Altirra, ...), kept between sessions
 /.tools/
+
+# fuzz runs (tests/fuzz/run.sh)
+crash-*
+fuzz_*.log
