@@ -86,9 +86,15 @@ dimmed, with the reason.
 
 ## The settings file
 
-Settings live in an `.ini` file next to the program: one per system for
-`retrocast` (`nes.ini`, `gb.ini`, ...) and one per recompiled game
-(`game_one.ini`). It is written with defaults and comments on first run.
+`retrocast` keeps its settings in `retrocast.ini`: `[retrocast]` holds the
+window's settings for every system (the start screen's Settings tab), and a
+section per system (`[nes]`, `[gb]`, ...) its own settings and controls. A
+window setting in a system's section overrides `[retrocast]` for that system
+(a game's Video tab; "Global (...)" there means none). The file is next to
+the program while `portable.txt` is there, else in your user folder
+(Windows: `%APPDATA%\retrocast`). A recompiled game has its own file next to
+it (`game_one.ini`), without sections. Either is written with defaults and
+comments on first run.
 The menu saves to it at once, keeping your other lines and comments, and
 you can edit it by hand (then restart the game):
 

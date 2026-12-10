@@ -212,8 +212,12 @@ that are its own. The frontend does the rest.
 
 The emulator runs on its own
 thread, so window moves and device changes do not stall the sound.
-Settings come from `<program>.ini` next to the program (`settings.c`);
-`retrocast` keeps one per system (`nes.ini`, `gb.ini`, ...). Each setting is
+Settings come from an ini file (`settings.c`): a recompiled game's
+`<program>.ini` next to it; `retrocast`'s `retrocast.ini`, with
+`[retrocast]` for the window's settings and a section per system (`[nes]`,
+`[gb]`, ...) for its own and its overrides of the window's, next to the
+program while `portable.txt` is there, else in the user's folder
+(`sdl3_main.c`: `settings_dir`). Each setting is
 one entry in a table (`SettingOption`: the window's in `settings.c`, a
 system's as `SETTINGS` in its `frontend.c`): its key, default, help and
 values. The table writes the file's comments and defaults, and gives the
