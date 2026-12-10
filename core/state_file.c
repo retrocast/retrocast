@@ -38,18 +38,13 @@
 #define FORMAT 1
 #define HEAD 28
 
-/* How this build lays out a struct beyond the C standard: the states are raw
- * structs, so one loads only where they match. Not the CPU: x64 and arm64 lay
- * them out alike. Windows (long is 4 bytes, MS bit-fields), the pointer size
- * and the byte order differ. */
+/* How this build lays out a struct beyond what the saved fields fix: the
+ * states are raw structs of fixed-width fields (no long, no bit-fields:
+ * tests/test_build_contract.py), so only the pointer size (pointers, size_t,
+ * and 32-bit x86 aligning 64-bit fields to 4) and the byte order differ. */
 static uint32_t layout(void) {
     const uint16_t one = 1;
-#ifdef _WIN32
-    const uint32_t windows = 1;
-#else
-    const uint32_t windows = 0;
-#endif
-    return windows | (uint32_t)sizeof(void *) << 8 | (uint32_t)sizeof(long) << 16 | (uint32_t)(*(const uint8_t *)&one == 0) << 24;
+    return (uint32_t)sizeof(void *) | (uint32_t)(*(const uint8_t *)&one == 0) << 8;
 }
 #define LARGEST (1u << 30)      /* no state is near this: a bigger file is not one */
 
@@ -174,7 +169,7 @@ int state_file_load(const char *path, const char *system, uint32_t version, uint
     else if (len < 12 || memcmp(d, name, 8)) why = "a state of another system";
     else if (get32le(d + 8) != FORMAT || len < HEAD) why = "saved by another version of the program";
     else if (get32le(d + 12) != layout())
-        why = "saved on another kind of computer (Windows and the others, 32 and 64 bits, lay a state out differently)";
+        why = "saved on another kind of computer (32 and 64 bits, or the byte order, lay a state out differently)";
     else if (get32le(d + 16) != version || get32le(d + 24) != size || len != HEAD + size)
         why = "saved by another version of the program";
     else if (get32le(d + 20) != game) why = "a state of another game";

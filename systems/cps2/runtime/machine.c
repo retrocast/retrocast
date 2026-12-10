@@ -205,7 +205,9 @@ unsigned cps2_cpu_speed = 100, cps2_cpu_speed_rest;
 
 static void run_native(M68k *cpu, Cps2RecompFn block)
 {
-    if (!setjmp(cpu->abort))
+    jmp_buf here;
+    cpu->abort = &here;
+    if (!setjmp(here))
         block(cpu);
 }
 

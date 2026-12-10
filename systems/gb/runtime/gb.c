@@ -717,7 +717,7 @@ void gb_free(Gb *g) { gb_cart_free(&g->cart); }
 /* ---- save states: a header, then the Gb struct as it is in memory (the
  * same build reads it back; a field-wise format when states must outlive
  * program updates) ---- */
-enum { GB_STATE_VERSION = 1 };  /* raised when what a state holds changes */
+enum { GB_STATE_VERSION = 2 };  /* raised when what a state holds changes */
 uint32_t gb_rom_hash(const Gb *g) {  /* FNV-1a */
     uint32_t h = 2166136261u;
     for (uint32_t i = 0; i < g->cart.rom_size; i++) h = (h ^ g->cart.rom[i]) * 16777619u;

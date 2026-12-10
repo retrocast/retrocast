@@ -9,7 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define STATE_VERSION 1 /* raised when what a state holds changes */
+#define STATE_VERSION 2 /* raised when what a state holds changes */
 
 static uint32_t game(const NeoMachine *s) /* the set's name */
 {
@@ -20,7 +20,7 @@ static uint32_t game(const NeoMachine *s) /* the set's name */
 static void clear_pointers(NeoMachine *m)
 {
     m->cpu.bus = m->audio.bus = NULL;
-    memset(m->cpu.abort, 0, sizeof(m->cpu.abort));
+    m->cpu.abort = NULL;
     m->game = NULL;
     m->program = m->bios = m->audio_bios = m->audio_rom = NULL;
     m->fix = m->fix_bios = m->sprites = m->zoom = NULL;

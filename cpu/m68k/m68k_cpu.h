@@ -58,7 +58,8 @@ typedef struct M68k {
     uint8_t ipl_late;     /* 1 + the level seen for one more instruction (a raise is seen late); 0: none */
     uint64_t cycles;      /* clocks since power-on */
     void *bus;            /* the owner's context for the functions below */
-    jmp_buf abort;        /* an address error ends the instruction */
+    jmp_buf *abort;       /* an address error ends the instruction: where to, set by the caller running it
+                             (a pointer: a jmp_buf's size is the C library's, and a state must not depend on it) */
 } M68k;
 
 /* Implemented by the system the CPU sits in. Addresses are 24 bits; fc is
