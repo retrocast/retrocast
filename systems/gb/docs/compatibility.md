@@ -51,7 +51,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Action Replay Pro | ❌ not yet |  |  |  |
 | Action Replay Xtreme - Special Edition for Pokemon Crystal | ❌ not yet |  |  |  |
 | Addams Family, The | ✅ boots | 100.0% |  |  |
-| Addams Family, The - Pugsley's Scavenger Hunt | ✅ boots |  |  |  |
+| Addams Family, The - Pugsley's Scavenger Hunt | ✅ boots | 100.0% |  |  |
 | Adventure Island | ✅ boots | 100.0% |  |  |
 | Adventure Island II - Aliens in Paradise | ✅ boots | 100.0% |  |  |
 | Adventures of Lolo | ✅ boots | 100.0% |  |  |
@@ -68,7 +68,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Akumajou Special - Boku Dracula-kun | ✅ boots | 100.0% |  |  |
 | Aladdin | ✅ boots | 100.0% |  |  |
 | Alfred Chicken | ✅ boots | 97.6% |  |  |
-| Alfred's Adventure | ✅ boots |  |  |  |
+| Alfred's Adventure | ✅ boots | 98.0% |  |  |
 | Alice in Wonderland | ✅ boots | 96.5% |  |  |
 | Alien 3 | ✅ boots | 100.0% |  |  |
 | Alien Games | ✅ boots | 97.3% |  |  |
@@ -119,14 +119,14 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Armorines - Project S.W.A.R.M. | ✅ boots | 100.0% |  |  |
 | Army Men | ✅ boots | 100.0% |  |  |
 | Army Men - Air Combat | ✅ boots | 100.0% |  |  |
-| Army Men - Sarge's Heroes 2 | ✅ boots |  |  |  |
+| Army Men - Sarge's Heroes 2 | ✅ boots | 100.0% |  |  |
 | Army Men 2 | ✅ boots | 100.0% |  |  |
-| Arthur's Absolutely Fun Day! | ✅ boots |  |  |  |
+| Arthur's Absolutely Fun Day! | ✅ boots | 100.0% |  |  |
 | Asmik-kun World 2 | ✅ boots | 100.0% |  |  |
 | Asterix | ✅ boots | 100.0% |  |  |
 | Asterix & Obelix | ✅ boots | 100.0% |  |  |
 | Asterix & Obelix Contre Cesar | ✅ boots | 100.0% |  |  |
-| Asterix - Sur la Trace D'Idefix | ✅ boots |  |  |  |
+| Asterix - Sur la Trace D'Idefix | ✅ boots | 100.0% |  |  |
 | Asteroids | ✅ boots | 100.0% |  |  |
 | Astro Rabby | ✅ boots | 100.0% |  |  |
 | Atlantis - The Lost Empire | ✅ boots | 100.0% |  |  |
@@ -140,7 +140,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Austin Powers Episode III | ✅ boots | 100.0% |  |  |
 | Austin Powers Episode IV | ✅ boots | 100.0% |  |  |
 | Avenging Spirit | ✅ boots | 99.6% |  |  |
-| Aventures de Buzz l'Eclair, Les | ✅ boots |  |  |  |
+| Aventures de Buzz l'Eclair, Les | ✅ boots | 100.0% |  |  |
 | Ayakashi no Shiro | ✅ boots | 100.0% |  |  |
 | Azarashi Sentai Inazuma - Dokidoki Daisakusen! | ✅ boots | 100.0% |  |  |
 | Azure Dreams | ✅ boots | 100.0% |  |  |
@@ -151,12 +151,12 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Babe and Friends | ✅ boots | 100.0% |  |  |
 | Baby Felix - Halloween | ✅ boots | 100.0% |  |  |
 | Baby T-Rex | ✅ boots | 100.0% |  |  |
-| Baby's Day Out | ✅ boots |  |  |  |
+| Baby's Day Out | ✅ boots | 100.0% |  |  |
 | Back to Earth 3D | ✅ boots | 100.0% |  |  |
 | Backgammon | ✅ boots | 100.0% |  |  |
 | Bad Badtz-Maru Robo Battle | ✅ boots | 100.0% |  |  |
 | Baiwan Dafuweng - Jin Ban | ✅ boots | 100.0% |  |  |
-| Bakenou TV '94 | ✅ boots |  |  |  |
+| Bakenou TV '94 | ✅ boots | 100.0% |  |  |
 | Bakenou V3 | ✅ boots | 100.0% |  |  |
 | Bakuchou Retrieve Master | ✅ boots | 99.8% |  |  |
 | Bakuchou Retsuden Shou - Hyper Fishing | ✅ boots | 100.0% |  |  |
@@ -171,7 +171,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Bamse | ✅ boots | 100.0% |  |  |
 | Banishing Racer | ✅ boots | 100.0% |  |  |
 | Barbie - Aventura Submarina | ✅ boots | 100.0% |  |  |
-| Barbie - Avventure nell'Oceano | ✅ boots |  |  |  |
+| Barbie - Avventure nell'Oceano | ✅ boots | 100.0% |  |  |
 | Barbie - Chasse au Tresor Sous-Marine | ✅ boots | 100.0% |  |  |
 | Barbie - Diepzee Avontuur | ✅ boots | 100.0% |  |  |
 | Barbie - Fashion Pack Games | ✅ boots | 100.0% |  |  |
@@ -183,7 +183,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Barca Total 2000 | ✅ boots | 100.0% |  |  |
 | Barcode Taisen Bardigun | ✅ boots | 100.0% |  |  |
 | Bart no Survival Camp | ✅ boots | 100.0% |  |  |
-| Bart Simpson's Escape from Camp Deadly | ✅ boots |  |  |  |
+| Bart Simpson's Escape from Camp Deadly | ✅ boots | 100.0% |  |  |
 | Baseball | ✅ boots | 100.0% |  |  |
 | Baseball Kids | ✅ boots | 100.0% |  |  |
 | Bases Loaded | ✅ boots | 100.0% |  |  |
@@ -212,9 +212,9 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Battleship | ✅ boots | 100.0% |  |  |
 | BattleTanx | ✅ boots | 100.0% |  |  |
 | Battletoads | ✅ boots | 100.0% |  |  |
-| Battletoads in Ragnarok's World | ✅ boots |  |  |  |
+| Battletoads in Ragnarok's World | ✅ boots | 100.0% |  |  |
 | Battletoads-Double Dragon | ✅ boots | 100.0% |  |  |
-| Beach'n Ball | ✅ boots |  |  |  |
+| Beach'n Ball | ✅ boots | 94.8% |  |  |
 | Beast Fighter | ❌ not yet |  |  |  |
 | Beatmania GB | ✅ boots | 100.0% |  |  |
 | Beatmania GB - Gotcha Mix 2 | ✅ boots | 100.0% |  |  |
@@ -230,11 +230,11 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Bibi und Tina - Fohlen Felix in Gefahr | ✅ boots | 100.0% |  |  |
 | Bikkuri Nekketsu Shin Kiroku! - Dokodemo Kin Medal | ✅ boots | 100.0% |  |  |
 | Bikkuriman 2000 - Charging Card GB | ✅ boots | 100.0% |  |  |
-| Bill & Ted's Excellent Game Boy Adventure - A Bogus Journey! | ✅ boots |  |  |  |
-| Bill & Ted's Excellent Portable Adventure - A Bogus Journey! | ✅ boots |  |  |  |
-| Bill Elliott's NASCAR Fast Tracks | ✅ boots |  |  |  |
+| Bill & Ted's Excellent Game Boy Adventure - A Bogus Journey! | ✅ boots | 100.0% |  |  |
+| Bill & Ted's Excellent Portable Adventure - A Bogus Journey! | ✅ boots | 100.0% |  |  |
+| Bill Elliott's NASCAR Fast Tracks | ✅ boots | 100.0% |  |  |
 | Billiard Club | ✅ boots | 100.0% |  |  |
-| Billy Bob's Huntin' 'n' Fishin' | ✅ boots |  |  |  |
+| Billy Bob's Huntin' 'n' Fishin' | ✅ boots | 100.0% |  |  |
 | Binary Monster 2 | ✅ boots | 100.0% |  |  |
 | Bingyuan Lixian Ji | ✅ boots | 100.0% |  |  |
 | Bingyuan Lixian Ji II | ✅ boots | 100.0% |  |  |
@@ -254,7 +254,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Blaster Master Jr. | ✅ boots | 100.0% |  |  |
 | Block Kuzushi GB | ✅ boots | 100.0% |  |  |
 | Blodia | ✅ boots | 100.0% |  |  |
-| Blue's Clues - Blue's Alphabet Book | ✅ boots |  |  |  |
+| Blue's Clues - Blue's Alphabet Book | ✅ boots | 100.0% |  |  |
 | Blues Brothers | ✅ boots | 100.0% |  |  |
 | Blues Brothers, The | ✅ boots | 100.0% |  |  |
 | Blues Brothers, The - Jukebox Adventure | ✅ boots | 100.0% |  |  |
@@ -262,7 +262,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Boarder Zone | ✅ boots | 100.0% |  |  |
 | Bob et Bobette - Les Dompteurs du Temps | ✅ boots | 100.0% |  |  |
 | Bob the Builder - Fix it Fun! | ✅ boots | 100.0% |  |  |
-| Bobby's World | ✅ boots |  |  |  |
+| Bobby's World | ✅ boots | 100.0% |  |  |
 | Boggle Plus | ✅ boots | 100.0% |  |  |
 | Boku no Camp-jou | ✅ boots | 100.0% |  |  |
 | Bokujou Monogatari 2 GB | ✅ boots | 100.0% |  |  |
@@ -282,10 +282,10 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Bomberman Max - Yami no Senshi | ✅ boots | 100.0% |  |  |
 | Bomberman Quest | ✅ boots | 100.0% |  |  |
 | Bomberman Selection | ✅ boots | 99.6% |  |  |
-| Bonk's Adventure | ✅ boots |  |  |  |
-| Bonk's Revenge | ✅ boots |  |  |  |
+| Bonk's Adventure | ✅ boots | 100.0% |  |  |
+| Bonk's Revenge | ✅ boots | 92.5% |  |  |
 | Booby Boys | ✅ boots | 100.0% |  |  |
-| Boomer's Adventure in ASMIK World | ✅ boots |  |  |  |
+| Boomer's Adventure in ASMIK World | ✅ boots | 100.0% |  |  |
 | Bouken! Dondoko Shima | ✅ boots | 100.0% |  |  |
 | Bouken! Puzzle Road | ✅ boots | 100.0% |  |  |
 | Boulder Dash | ✅ boots | 100.0% |  |  |
@@ -295,7 +295,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Boxxle II | ✅ boots | 100.0% |  |  |
 | Brain Bender | ✅ boots | 100.0% |  |  |
 | Brain Drain | ✅ boots | 100.0% |  |  |
-| Bram Stoker's Dracula | ✅ boots |  |  |  |
+| Bram Stoker's Dracula | ✅ boots | 100.0% |  |  |
 | Brave Saga - Shinshou Astaria | ✅ boots | 100.0% |  |  |
 | BreakThru! | ✅ boots | 100.0% |  |  |
 | Bubble Bobble | ✅ boots | 100.0% |  |  |
@@ -304,7 +304,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Bubble Ghost | ✅ boots | 100.0% |  |  |
 | Bubsy II | ✅ boots | 97.0% |  |  |
 | Buffy the Vampire Slayer | ✅ boots | 100.0% |  |  |
-| Bug's Life, A | ✅ boots |  |  |  |
+| Bug's Life, A | ✅ boots | 100.0% |  |  |
 | Bugs Bunny & Lola Bunny - Operation Carrot Patch | ✅ boots | 100.0% |  |  |
 | Bugs Bunny - Crazy Castle 3 | ✅ boots | 100.0% |  |  |
 | Bugs Bunny - Crazy Castle 4 | ✅ boots | 91.4% |  |  |
@@ -315,7 +315,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Bugs Bunny in - Crazy Castle 4 | ✅ boots | 91.4% |  |  |
 | Bundesliga Stars 2001 | ✅ boots | 100.0% |  |  |
 | Bung Greetings Demo | ✅ boots | 96.5% |  |  |
-| Bung New Year's Greetings Demo | ✅ boots |  |  |  |
+| Bung New Year's Greetings Demo | ✅ boots | 95.5% |  |  |
 | Bung's Math Test | 🟡 partial |  |  |  |
 | Burai Fighter Deluxe | ✅ boots | 100.0% |  |  |
 | Burai Senshi Color | ✅ boots | 100.0% |  |  |
@@ -359,7 +359,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Castelian | ✅ boots | 100.0% |  |  |
 | Castle Quest | ✅ boots | 100.0% |  |  |
 | Castlevania - The Adventure | ✅ boots | 100.0% |  |  |
-| Castlevania II - Belmont's Revenge | ✅ boots |  |  |  |
+| Castlevania II - Belmont's Revenge | ✅ boots | 100.0% |  |  |
 | Castlevania Legends | ✅ boots | 100.0% |  |  |
 | Caterpillar Construction Zone | ✅ boots | 100.0% |  |  |
 | Catrap | ✅ boots | 100.0% |  |  |
@@ -414,7 +414,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Columns GB - Tezuka Osamu Characters | ✅ boots | 99.7% |  |  |
 | Command Master | ✅ boots | 100.0% |  |  |
 | Commander Keen | ✅ boots | 100.0% |  |  |
-| Conker's Pocket Tales | ✅ boots |  |  |  |
+| Conker's Pocket Tales | ✅ boots | 100.0% |  |  |
 | Contra | ✅ boots | 100.0% |  |  |
 | Contra - The Alien Wars | ✅ boots | 100.0% |  |  |
 | Contra Spirits | ✅ boots | 100.0% |  |  |
@@ -437,10 +437,10 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Cross Hunter - Monster Hunter Version | ✅ boots | 100.0% |  |  |
 | Cross Hunter - Treasure Hunter Version | ✅ boots | 100.0% |  |  |
 | Cross Hunter - X Hunter Version | ✅ boots | 100.0% |  |  |
-| Cruis'n Exotica | ✅ boots |  |  |  |
+| Cruis'n Exotica | ✅ boots | 100.0% |  |  |
 | Crystal Quest | ✅ boots | 100.0% |  |  |
 | Crystalis | ✅ boots | 100.0% |  |  |
-| Cubix - Robots for Everyone - Race 'n Robots | ✅ boots |  |  |  |
+| Cubix - Robots for Everyone - Race 'n Robots | ✅ boots | 100.0% |  |  |
 | Cult Jump | ✅ boots | 100.0% |  |  |
 | Cult Master - Ultraman ni Miserarete | ✅ boots | 100.0% |  |  |
 | CutThroat Island | ✅ boots | 100.0% |  |  |
@@ -475,8 +475,8 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Data-Navi Pro Yakyuu 2 | ✅ boots | 100.0% |  |  |
 | Dave Mirra Freestyle BMX | ✅ boots | 100.0% |  |  |
 | David Beckham Soccer | ✅ boots | 100.0% |  |  |
-| David Crane's The Rescue of Princess Blobette | ✅ boots |  |  |  |
-| David O'Leary's Total Soccer 2000 | ✅ boots |  |  |  |
+| David Crane's The Rescue of Princess Blobette | ✅ boots | 100.0% |  |  |
+| David O'Leary's Total Soccer 2000 | ✅ boots | 100.0% |  |  |
 | Days of Thunder | ✅ boots | 100.0% |  |  |
 | Dead Heat Scramble | ✅ boots | 100.0% |  |  |
 | Deadly Skies | ✅ boots | 100.0% |  |  |
@@ -492,7 +492,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Densha de Go! | ✅ boots | 95.7% |  |  |
 | Densha de Go! 2 | ✅ boots | 100.0% |  |  |
 | Desert Strike - Return to the Gulf | ✅ boots | 100.0% |  |  |
-| Dexter's Laboratory - Robot Rampage | ✅ boots |  |  |  |
+| Dexter's Laboratory - Robot Rampage | ✅ boots | 100.0% |  |  |
 | Dexterity | ✅ boots | 100.0% |  |  |
 | Diablo | ✅ boots | 100.0% |  |  |
 | Dick Tracy | ✅ boots | 100.0% |  |  |
@@ -512,7 +512,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Dino Breeder 3 - Gaia Fukkatsu | ✅ boots | 100.0% |  |  |
 | Dino Breeder 4 | ✅ boots | 100.0% |  |  |
 | Dinosaur | ✅ boots | 100.0% |  |  |
-| Dinosaur'us | ✅ boots |  |  |  |
+| Dinosaur'us | ✅ boots | 100.0% |  |  |
 | Dirty Racing | ✅ boots | 96.8% |  |  |
 | Diva Starz | ✅ boots | 100.0% |  |  |
 | Diva Starz - Mall Mania | ✅ boots | 100.0% |  |  |
@@ -525,7 +525,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Doki x Doki Sasete!! | ✅ boots | 100.0% |  |  |
 | Dokidoki Densetsu - Mahoujin Guruguru | ✅ boots | 100.0% |  |  |
 | Donald Duck - Daisy o Sukue! | ✅ boots | 100.0% |  |  |
-| Donald Duck - Goin' Quackers | ✅ boots |  |  |  |
+| Donald Duck - Goin' Quackers | ✅ boots | 100.0% |  |  |
 | Donald Duck - Quack Attack | ✅ boots | 100.0% |  |  |
 | Donkey Kong | ✅ boots | 100.0% |  |  |
 | Donkey Kong 2001 | ✅ boots | 73.1% |  |  |
@@ -535,7 +535,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Donkey Kong Land | ✅ boots | 100.0% |  |  |
 | Donkey Kong Land 2 | ✅ boots | 100.0% |  |  |
 | Donkey Kong Land III | ✅ boots | 100.0% |  |  |
-| Doomsayer - A Hero's Crusade | ✅ boots |  |  |  |
+| Doomsayer - A Hero's Crusade | ✅ boots | 100.0% |  |  |
 | Doraemon - Aruke Aruke Labyrinth | ✅ boots | 98.7% |  |  |
 | Doraemon - Kimi to Pet no Monogatari | ✅ boots | 100.0% |  |  |
 | Doraemon - Taiketsu HimitsuDougu!! | ✅ boots | 100.0% |  |  |
@@ -563,7 +563,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Double Yakuman II | ✅ boots | 100.0% |  |  |
 | Double Yakuman Jr. | ✅ boots | 100.0% |  |  |
 | Doug - La Grande Aventure | ✅ boots | 100.0% |  |  |
-| Doug's Big Game | ✅ boots |  |  |  |
+| Doug's Big Game | ✅ boots | 100.0% |  |  |
 | Downtown - Nekketsu Koushinkyoku - Dokodemo Daiundoukai | ✅ boots | 100.0% |  |  |
 | Downtown Special - Kunio-kun no Jidaigeki Da yo Zenin Shuugou! | ✅ boots | 100.0% |  |  |
 | Dr. Franken | ✅ boots | 100.0% |  |  |
@@ -601,10 +601,10 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Dragon Warrior I & II | ✅ boots | 100.0% |  |  |
 | Dragon Warrior III | ✅ boots | 100.0% |  |  |
 | Dragon Warrior Monsters | ✅ boots | 99.8% |  |  |
-| Dragon Warrior Monsters 2 - Cobi's Journey | ✅ boots |  |  |  |
-| Dragon Warrior Monsters 2 - Tara's Adventure | ✅ boots |  |  |  |
-| Dragon's Lair | ✅ boots |  |  |  |
-| Dragon's Lair - The Legend | ✅ boots |  |  |  |
+| Dragon Warrior Monsters 2 - Cobi's Journey | ✅ boots | 100.0% |  |  |
+| Dragon Warrior Monsters 2 - Tara's Adventure | ✅ boots | 100.0% |  |  |
+| Dragon's Lair | ✅ boots | 100.0% |  |  |
+| Dragon's Lair - The Legend | ✅ boots | 100.0% |  |  |
 | DragonHeart | ✅ boots | 100.0% |  |  |
 | Driver | ✅ boots | 100.0% |  |  |
 | Driver - You Are the Wheelman | ✅ boots | 100.0% |  |  |
@@ -631,7 +631,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Earthworm Jim - Menace 2 the Galaxy | ✅ boots | 100.0% |  |  |
 | ECW Hardcore Revolution | ✅ boots | 100.0% |  |  |
 | Edd the Duck | ✅ boots | 100.0% |  |  |
-| Eddie's Puzzle Time | ✅ boots |  |  |  |
+| Eddie's Puzzle Time | ✅ boots | 69.1% |  |  |
 | Elang Chuanshuo - Shiji Zhi Zhan | 🟡 partial | 100.0% |  |  |
 | Elemental Fighter | ✅ boots | 100.0% |  |  |
 | Elevator Action | ✅ boots | 100.0% |  |  |
@@ -641,7 +641,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Emo Cheng 2 - Fengyun Pian | ❌ not yet |  |  |  |
 | Emo Cheng DX | ✅ boots | 100.0% |  |  |
 | Emo Dao | ✅ boots | 100.0% |  |  |
-| Emperor's New Groove, The | ✅ boots |  |  |  |
+| Emperor's New Groove, The | ✅ boots | 100.0% |  |  |
 | Equestriad 2001 | ✅ boots | 100.0% |  |  |
 | ESPN International Track & Field | ✅ boots | 100.0% |  |  |
 | ESPN National Hockey Night | ✅ boots | 100.0% |  |  |
@@ -771,7 +771,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Game of Harmony, The | ✅ boots | 100.0% |  |  |
 | Gamera - Daikaijuu Kuuchuu Kessen | ✅ boots | 100.0% |  |  |
 | Games Frenzy | ✅ boots | 100.0% |  |  |
-| GameShark | ✅ boots |  |  |  |
+| GameShark | ✅ boots | 100.0% |  |  |
 | GameShark MX | ✅ boots | 100.0% |  |  |
 | GameShark Online | 🟡 partial | 100.0% |  |  |
 | Ganbare Goemon - Kurofunetou no Nazo | ✅ boots | 100.0% |  |  |
@@ -784,8 +784,8 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Ganso! Doubutsu Uranai | ✅ boots | 99.2% |  |  |
 | Ganso!! Yancha Maru | ✅ boots | 100.0% |  |  |
 | Garfield Labyrinth | ✅ boots | 100.0% |  |  |
-| Gargoyle's Quest | ✅ boots |  |  |  |
-| Gargoyle's Quest II - The Demon Darkness | ✅ boots |  |  |  |
+| Gargoyle's Quest | ✅ boots | 100.0% |  |  |
+| Gargoyle's Quest II - The Demon Darkness | ✅ boots | 100.0% |  |  |
 | Gauntlet II | ✅ boots | 100.0% |  |  |
 | GB Basketball | ✅ boots | 100.0% |  |  |
 | GB Genjin | ✅ boots | 100.0% |  |  |
@@ -810,15 +810,15 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Genjin Cottsu | ✅ boots | 100.0% |  |  |
 | Genki Bakuhatsu Gambaruger | ✅ boots | 100.0% |  |  |
 | Gensou Maden Saiyuuki - Sabaku no Shijin | ✅ boots | 100.0% |  |  |
-| George Foreman's KO Boxing | ✅ boots |  |  |  |
-| Gerry Anderson's Thunderbirds | ✅ boots |  |  |  |
+| George Foreman's KO Boxing | ✅ boots | 100.0% |  |  |
+| Gerry Anderson's Thunderbirds | ✅ boots | 100.0% |  |  |
 | Get Chuu Club - Minna no Konchuu Daizukan | ✅ boots | 99.8% |  |  |
 | Getaway, The - High Speed II | ✅ boots | 100.0% |  |  |
 | Gex - Enter the Gecko | ✅ boots | 100.0% |  |  |
 | Gex 3 - Deep Cover Gecko | ✅ boots | 100.0% |  |  |
 | Gex 3 - Deep Pocket Gecko | ✅ boots | 100.0% |  |  |
 | Ghostbusters II | ✅ boots | 100.0% |  |  |
-| Ghosts'n Goblins | ✅ boots |  |  |  |
+| Ghosts'n Goblins | ✅ boots | 100.0% |  |  |
 | GI King! - Sanbiki no Yosouya | ✅ boots | 100.0% |  |  |
 | Gift | ✅ boots | 100.0% |  |  |
 | Gifty | ✅ boots | 100.0% |  |  |
@@ -903,8 +903,8 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | HAL Wrestling | ✅ boots | 100.0% |  |  |
 | Hali Xiaozi Dier Bu - Mishi de Mi | ❌ not yet |  |  |  |
 | Halloween Racer | ✅ boots | 100.0% |  |  |
-| Hammerin' Harry | ✅ boots |  |  |  |
-| Hammerin' Harry - Ghost Building Company | ✅ boots |  |  |  |
+| Hammerin' Harry | ✅ boots | 100.0% |  |  |
+| Hammerin' Harry - Ghost Building Company | ✅ boots | 100.0% |  |  |
 | Hamster Club | ✅ boots | 100.0% |  |  |
 | Hamster Club - Awasete Chuu | ✅ boots | 100.0% |  |  |
 | Hamster Club - Oshiema Chuu | ✅ boots | 100.0% |  |  |
@@ -926,7 +926,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Harry Potter 3 | 🟡 partial | 100.0% |  |  |
 | Harry Potter 3 - Shen Qi Zhi Guang Lun | ✅ boots | 100.0% |  |  |
 | Harry Potter and the Chamber of Secrets | ✅ boots | 100.0% |  |  |
-| Harry Potter and the Sorcerer's Stone | ✅ boots |  |  |  |
+| Harry Potter and the Sorcerer's Stone | ✅ boots | 100.0% |  |  |
 | Harry Potter II | ✅ boots | 100.0% |  |  |
 | Harry Potter to Kenja no Ishi | ✅ boots | 100.0% |  |  |
 | Harvest Moon 2 GBC | ✅ boots | 70.1% |  |  |
@@ -947,7 +947,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Hello Kitty no Magical Museum | ✅ boots | 100.0% |  |  |
 | Hello Kitty no Sweet Adventure - Daniel-kun ni Aitai | ✅ boots | 100.0% |  |  |
 | Hello Kitty to Dear Daniel no Dream Adventure | ✅ boots | 100.0% |  |  |
-| Hello Kitty's Cube Frenzy | ✅ boots |  |  |  |
+| Hello Kitty's Cube Frenzy | ✅ boots | 100.0% |  |  |
 | Heracles no Eikou - Ugokidashita Kamigami | ✅ boots | 100.0% |  |  |
 | Hercules | ✅ boots | 100.0% |  |  |
 | Hercules - The Legendary Journeys | ✅ boots | 100.0% |  |  |
@@ -958,8 +958,8 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Hexcite | ✅ boots | 100.0% |  |  |
 | Hexcite - The Shapes of Victory | ✅ boots | 100.0% |  |  |
 | Hiden Inyou Kikouhou - Ca Da | ✅ boots | 100.0% |  |  |
-| Higashio Osamu Kanshuu Pro Yakyuu Stadium '91 | ✅ boots |  |  |  |
-| Higashio Osamu Kanshuu Pro Yakyuu Stadium '92 | ✅ boots |  |  |  |
+| Higashio Osamu Kanshuu Pro Yakyuu Stadium '91 | ✅ boots | 100.0% |  |  |
+| Higashio Osamu Kanshuu Pro Yakyuu Stadium '92 | ✅ boots | 100.0% |  |  |
 | High Stakes Gambling | ✅ boots | 100.0% |  |  |
 | Hiryuu no Ken - Retsuden GB | ✅ boots | 100.0% |  |  |
 | Hiryuu no Ken Gaiden | ✅ boots | 100.0% |  |  |
@@ -972,7 +972,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Hollywood Pinball | ✅ boots | 100.0% |  |  |
 | Holy Magic Century | ✅ boots | 100.0% |  |  |
 | Home Alone | ✅ boots | 98.9% |  |  |
-| Home Alone 2 - Kevin's Dream | ✅ boots |  |  |  |
+| Home Alone 2 - Kevin's Dream | ✅ boots | 100.0% |  |  |
 | Home Alone 2 - Lost in New York | ✅ boots | 100.0% |  |  |
 | Hon Shougi | ✅ boots | 100.0% |  |  |
 | Hong Kong | ✅ boots | 100.0% |  |  |
@@ -1001,7 +1001,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Hunter x Hunter - Kindan no Hihou | ✅ boots | 100.0% |  |  |
 | Hype - The Time Quest | ✅ boots | 100.0% |  |  |
 | Hyper Black Bass | ✅ boots | 100.0% |  |  |
-| Hyper Black Bass '95 | ✅ boots |  |  |  |
+| Hyper Black Bass '95 | ✅ boots | 100.0% |  |  |
 | Hyper Dunk | ✅ boots | 100.0% |  |  |
 | Hyper Lode Runner | ✅ boots | 100.0% |  |  |
 | Hyper Olympic - Winter 2000 | ✅ boots | 100.0% |  |  |
@@ -1021,7 +1021,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | InfoGenius Productivity Pak - Berlitz German Translator | ✅ boots | 100.0% |  |  |
 | InfoGenius Productivity Pak - Berlitz Japanese Translator | ✅ boots | 100.0% |  |  |
 | InfoGenius Productivity Pak - Berlitz Spanish Translator | ✅ boots | 100.0% |  |  |
-| InfoGenius Productivity Pak - Frommer's Travel Guide | ✅ boots |  |  |  |
+| InfoGenius Productivity Pak - Frommer's Travel Guide | ✅ boots | 98.6% |  |  |
 | InfoGenius Productivity Pak - Personal Organizer and Phone Book | ✅ boots | 100.0% |  |  |
 | InfoGenius Productivity Pak - Spell Checker and Calculator | ✅ boots | 100.0% |  |  |
 | InfoGenius Systems - Personal Organizer with Phone Book | ✅ boots | 100.0% |  |  |
@@ -1038,7 +1038,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Iron Man X-O Manowar in Heavy Metal | ✅ boots | 100.0% |  |  |
 | Ishida Yoshio Tsumego Paradise | ✅ boots | 100.0% |  |  |
 | Ishido - The Way of Stones | ✅ boots | 100.0% |  |  |
-| It's a World Rally | ✅ boots |  |  |  |
+| It's a World Rally | ✅ boots | 100.0% |  |  |
 | Itsudemo Pachinko GB - CR Monster House | ✅ boots | 100.0% |  |  |
 | Itsudemo! Nyan to Wonderful | ✅ boots | 100.0% |  |  |
 | J.League Big Wave Soccer | ✅ boots | 100.0% |  |  |
@@ -1069,7 +1069,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Jeopardy! - Sports Edition | ✅ boots | 100.0% |  |  |
 | Jeopardy! - Teen Tournament | ✅ boots | 100.0% |  |  |
 | Jeremy McGrath Supercross 2000 | ✅ boots | 100.0% |  |  |
-| Jet de Go! - Let's Go by Airliner | ✅ boots |  |  |  |
+| Jet de Go! - Let's Go by Airliner | ✅ boots | 94.8% |  |  |
 | Jet Pack | ✅ boots | 100.0% |  |  |
 | Jet Pak Jak | ✅ boots | 100.0% |  |  |
 | Jet Pak Man | ✅ boots | 100.0% |  |  |
@@ -1077,11 +1077,11 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Jibaku-kun - Rei no Itsuki no Kajitsu | ✅ boots | 100.0% |  |  |
 | Jieba Tianwang 4 | 🟡 partial | 100.0% |  |  |
 | Jikuu Senki Mu | ✅ boots | 100.0% |  |  |
-| Jim Henson's Bear in the Big Blue House | ✅ boots |  |  |  |
-| Jim Henson's Muppets | ✅ boots |  |  |  |
+| Jim Henson's Bear in the Big Blue House | ✅ boots | 100.0% |  |  |
+| Jim Henson's Muppets | ✅ boots | 100.0% |  |  |
 | Jimmy Connors no Pro Tennis Tour | ✅ boots | 100.0% |  |  |
 | Jimmy Connors Tennis | ✅ boots | 100.0% |  |  |
-| Jimmy White's Cueball | ✅ boots |  |  |  |
+| Jimmy White's Cueball | ✅ boots | 96.8% |  |  |
 | Jingling Wang III | 🟡 partial | 100.0% |  |  |
 | Jinsei Game | ✅ boots | 100.0% |  |  |
 | Jinsei Game - Tomodachi Takusan Tsukurou yo! | ✅ boots | 100.0% |  |  |
@@ -1091,7 +1091,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Joe & Mac | ✅ boots | 100.0% |  |  |
 | Joe & Mac - Caveman Ninja | ✅ boots | 100.0% |  |  |
 | John Madden Football | ✅ boots | 68.9% |  |  |
-| John Romero's Daikatana | ✅ boots |  |  |  |
+| John Romero's Daikatana | ✅ boots | 100.0% |  |  |
 | Jordan vs Bird - One on One | ✅ boots | 100.0% |  |  |
 | Joryuu Janshi ni Chousen GB - Watashi-tachi ni Chousen Shitene! | ✅ boots | 100.0% |  |  |
 | Joshua & the Battle of Jericho | ✅ boots | 100.0% |  |  |
@@ -1099,7 +1099,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Juedui Wuli | 🟡 partial | 100.0% |  |  |
 | JumpStart Dino Adventure - Field Trip | ✅ boots | 100.0% |  |  |
 | Jungle Book, The | ✅ boots | 100.0% |  |  |
-| Jungle Book, The - Mowgli's Wild Adventure | ✅ boots |  |  |  |
+| Jungle Book, The - Mowgli's Wild Adventure | ✅ boots | 100.0% |  |  |
 | Jungle no Ouja Tar-chan | ✅ boots | 100.0% |  |  |
 | Jungle Strike | ✅ boots | 100.0% |  |  |
 | Jungle Wars | ✅ boots | 100.0% |  |  |
@@ -1110,9 +1110,9 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Juukou Senki Bullet Battlers | ✅ boots | 100.0% |  |  |
 | K.O. - The Pro Boxing | ✅ boots | 100.0% |  |  |
 | Kachiuma Yosou Keiba Kizoku | ✅ boots | 98.9% |  |  |
-| Kachiuma Yosou Keiba Kizoku EX '94 | ✅ boots |  |  |  |
-| Kachiuma Yosou Keiba Kizoku EX '95 | ✅ boots |  |  |  |
-| Kaept'n Blaubaer - Die verrueckte Schatzsuche | ✅ boots |  |  |  |
+| Kachiuma Yosou Keiba Kizoku EX '94 | ✅ boots | 100.0% |  |  |
+| Kachiuma Yosou Keiba Kizoku EX '95 | ✅ boots | 100.0% |  |  |
+| Kaept'n Blaubaer - Die verrueckte Schatzsuche | ✅ boots | 100.0% |  |  |
 | Kaeru no Tame ni Kane wa Naru | ✅ boots | 100.0% |  |  |
 | Kaijuu Ou Gojira | ✅ boots | 100.0% |  |  |
 | Kaisen Game - Navyblue | ✅ boots | 100.0% |  |  |
@@ -1152,7 +1152,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Keitai Keiba Eight Special | ✅ boots | 100.0% |  |  |
 | Kelly Club | ✅ boots | 100.0% |  |  |
 | Ken Griffey Jr. Presents Major League Baseball | ✅ boots | 100.0% |  |  |
-| Ken Griffey Jr.'s Slugfest | ✅ boots |  |  |  |
+| Ken Griffey Jr.'s Slugfest | ✅ boots | 100.0% |  |  |
 | Kenyuu Densetsu Yaiba | ✅ boots | 100.0% |  |  |
 | Kettou Transformers Beast Wars - Beast Senshi Saikyou Ketteisen | ✅ boots | 100.0% |  |  |
 | Kick Attack | ✅ boots | 100.0% |  |  |
@@ -1166,7 +1166,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Killer Instinct | ✅ boots | 100.0% |  |  |
 | Kindaichi Shounen no Jikenbo - 10 Nenme no Shoutaijou | ✅ boots | 100.0% |  |  |
 | King James Bible | 🟡 partial | 100.0% |  |  |
-| King of Fighters '95, The | ✅ boots |  |  |  |
+| King of Fighters '95, The | ✅ boots | 99.9% |  |  |
 | King of Fighters R2 | ❌ not yet |  |  |  |
 | King of Fighters, The - Heat of Battle | ✅ boots | 100.0% |  |  |
 | King of the Zoo | ✅ boots | 100.0% |  |  |
@@ -1178,15 +1178,15 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Kinniku Banzuke GB 2 - Mezase! Muscle Champion | ✅ boots | 100.0% |  |  |
 | Kinniku Banzuke GB 3 - Shinseiki Survival Retsuden! | ✅ boots | 100.0% |  |  |
 | Kinnikuman - The Dream Match | ✅ boots | 100.0% |  |  |
-| Kirby - Tilt 'n' Tumble | ✅ boots |  |  |  |
+| Kirby - Tilt 'n' Tumble | ✅ boots | 100.0% |  |  |
 | Kirby no Block Ball | ✅ boots | 99.3% |  |  |
 | Kirby no Kirakira Kids | ✅ boots | 100.0% |  |  |
 | Kirby no Pinball | ✅ boots | 100.0% |  |  |
-| Kirby's Block Ball | ✅ boots |  |  |  |
-| Kirby's Dream Land | ✅ boots |  |  |  |
-| Kirby's Dream Land 2 | ✅ boots |  |  |  |
-| Kirby's Pinball Land | ✅ boots |  |  |  |
-| Kirby's Star Stacker | ✅ boots |  |  |  |
+| Kirby's Block Ball | ✅ boots | 100.0% |  |  |
+| Kirby's Dream Land | ✅ boots | 100.0% |  |  |
+| Kirby's Dream Land 2 | ✅ boots | 99.7% |  |  |
+| Kirby's Pinball Land | ✅ boots | 100.0% |  |  |
+| Kirby's Star Stacker | ✅ boots | 100.0% |  |  |
 | Kirikou | ✅ boots | 100.0% |  |  |
 | Kisekae Series 2 - Oshare Nikki | ✅ boots | 99.5% |  |  |
 | Kisekae Series 3 - Kisekae Hamster | ✅ boots | 100.0% |  |  |
@@ -1225,11 +1225,11 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Koukiatsu Boy | ✅ boots | 100.0% |  |  |
 | Koushien Pocket | ✅ boots | 100.0% |  |  |
 | Krusty World | ✅ boots | 100.0% |  |  |
-| Krusty's Fun House | ✅ boots |  |  |  |
+| Krusty's Fun House | ✅ boots | 100.0% |  |  |
 | Kuma no Puutarou - Takara Sagashi da Ooiri Game Battle! | ✅ boots | 100.0% |  |  |
 | Kung-Fu Master | ✅ boots | 100.0% |  |  |
 | Kuusou Kagaku Sekai Gulliver Boy - Kuusou Kagaku Puzzle Purittopon!! | ✅ boots | 100.0% |  |  |
-| Kwirk - He's A-maze-ing! | ✅ boots |  |  |  |
+| Kwirk - He's A-maze-ing! | ✅ boots | 100.0% |  |  |
 | Kyoro-chan Land | ✅ boots | 100.0% |  |  |
 | Lamborghini American Challenge | ✅ boots | 100.0% |  |  |
 | Land Before Time, The | ✅ boots | 100.0% |  |  |
@@ -1240,7 +1240,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Last Action Hero | ✅ boots | 100.0% |  |  |
 | Laura | ✅ boots | 100.0% |  |  |
 | Lawnmower Man, The | ✅ boots | 100.0% |  |  |
-| Lazlos' Leap | ✅ boots |  |  |  |
+| Lazlos' Leap | ✅ boots | 100.0% |  |  |
 | Le Mans 24 Hours | ✅ boots | 100.0% |  |  |
 | Learn and Play - Blackjack & Solitaire | ✅ boots | 100.0% |  |  |
 | Legend - Ashita e no Tsubasa | ✅ boots | 100.0% |  |  |
@@ -1248,12 +1248,12 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Legend of the River King 2 | ✅ boots | 100.0% |  |  |
 | Legend of the River King GB | ✅ boots | 100.0% |  |  |
 | Legend of the River King GBC | ✅ boots | 100.0% |  |  |
-| Legend of Zelda, The - Link's Awakening | ✅ boots |  |  |  |
-| Legend of Zelda, The - Link's Awakening DX | ✅ boots |  |  |  |
+| Legend of Zelda, The - Link's Awakening | ✅ boots | 90.8% |  |  |
+| Legend of Zelda, The - Link's Awakening DX | ✅ boots | 90.8% |  |  |
 | Legend of Zelda, The - Oracle of Ages | ✅ boots | 100.0% |  |  |
 | Legend of Zelda, The - Oracle of Seasons | ✅ boots | 100.0% |  |  |
 | LEGO Alpha Team | ✅ boots | 100.0% |  |  |
-| LEGO Island 2 - The Brickster's Revenge | ✅ boots |  |  |  |
+| LEGO Island 2 - The Brickster's Revenge | ✅ boots | 100.0% |  |  |
 | LEGO Racers | ✅ boots | 100.0% |  |  |
 | LEGO Stunt Rally | ✅ boots | 98.8% |  |  |
 | Lemmings | ✅ boots | 100.0% |  |  |
@@ -1261,11 +1261,11 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Lemmings 2 - The Tribes | ✅ boots | 100.0% |  |  |
 | Lemmings VS | ✅ boots | 100.0% |  |  |
 | Lethal Weapon | ✅ boots | 100.0% |  |  |
-| Lil' Monster | ✅ boots |  |  |  |
+| Lil' Monster | ✅ boots | 100.0% |  |  |
 | Lingo | ✅ boots | 100.0% |  |  |
 | Lion King, The | ✅ boots | 100.0% |  |  |
-| Lion King, The - Simba's Mighty Adventure | ✅ boots |  |  |  |
-| Litti's Summer Sports | ✅ boots |  |  |  |
+| Lion King, The - Simba's Mighty Adventure | ✅ boots | 100.0% |  |  |
+| Litti's Summer Sports | ✅ boots | 100.0% |  |  |
 | Little Magic | ✅ boots | 100.0% |  |  |
 | Little Master - Raikuban no Densetsu | ✅ boots | 99.9% |  |  |
 | Little Master 2 - Raikou no Kishi | ✅ boots | 100.0% |  |  |
@@ -1273,7 +1273,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Little Mermaid, The | ✅ boots | 100.0% |  |  |
 | Little Nicky | ✅ boots | 100.0% |  |  |
 | LNF Stars 2001 | ✅ boots | 100.0% |  |  |
-| Lock n' Chase ~ Lock 'n' Chase | ✅ boots |  |  |  |
+| Lock n' Chase ~ Lock 'n' Chase | ✅ boots | 100.0% |  |  |
 | Lode Runner - Domudomu Dan no Yabou | ✅ boots | 100.0% |  |  |
 | Lodoss-tou Senki - Eiyuu Kishiden GB | ✅ boots | 100.0% |  |  |
 | Logical | ✅ boots | 99.5% |  |  |
@@ -1312,7 +1312,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Lunar Chase | ✅ boots | 96.5% |  |  |
 | Lunar Lander | ✅ boots | 100.0% |  |  |
 | Luoke Yingxiong EXE5 | ❌ not yet |  |  |  |
-| M&M's Minis Madness | ✅ boots |  |  |  |
+| M&M's Minis Madness | ✅ boots | 100.0% |  |  |
 | Mach Go Go Go | ✅ boots | 100.0% |  |  |
 | Macross 7 - Ginga no Heart o Furuwasero!! | ✅ boots | 100.0% |  |  |
 | Madden 95 | ✅ boots | 100.0% |  |  |
@@ -1323,7 +1323,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Madden NFL 2002 | ✅ boots | 100.0% |  |  |
 | Maerchen Club | ✅ boots | 100.0% |  |  |
 | Magi Nation | ✅ boots | 100.0% |  |  |
-| Magi-Nation - Keeper's Quest | ✅ boots |  |  |  |
+| Magi-Nation - Keeper's Quest | ✅ boots | 100.0% |  |  |
 | Magic Knight Rayearth | ✅ boots | 100.0% |  |  |
 | Magic Knight Rayearth 2nd. - The Missing Colors | ✅ boots | 100.0% |  |  |
 | Magical Chase GB - Minarai Mahoutsukai Kenja no Tani e | ✅ boots | 100.0% |  |  |
@@ -1353,9 +1353,9 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Mario no Picross | ✅ boots | 100.0% |  |  |
 | Mario Tennis | ✅ boots | 100.0% |  |  |
 | Mario Tennis GB | ✅ boots | 94.2% |  |  |
-| Mario's Picross | ✅ boots |  |  |  |
+| Mario's Picross | ✅ boots | 100.0% |  |  |
 | Marmalade Boy | ✅ boots | 97.7% |  |  |
-| Maru's Mission | ✅ boots |  |  |  |
+| Maru's Mission | ✅ boots | 100.0% |  |  |
 | Marvin Strikes Back! | ✅ boots | 99.9% |  |  |
 | Mary-Kate & Ashley - Get a Clue! | ✅ boots | 100.0% |  |  |
 | Mary-Kate and Ashley - Crush Course | ✅ boots | 100.0% |  |  |
@@ -1365,7 +1365,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Masakari Densetsu - Kintarou RPG Hen | ✅ boots | 100.0% |  |  |
 | Mask of Zorro, The | ✅ boots | 100.0% |  |  |
 | Master Karateka | ✅ boots | 100.0% |  |  |
-| Mat Hoffman's Pro BMX | ✅ boots |  |  |  |
+| Mat Hoffman's Pro BMX | ✅ boots | 100.0% |  |  |
 | Matchbox Emergency Patrol | ✅ boots | 100.0% |  |  |
 | Matchless 23 in 1 A | 🟡 partial | 99.8% |  |  |
 | Matel Gear II | 🟡 partial | 100.0% |  |  |
@@ -1377,7 +1377,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Max Steel - Covert Missions | ✅ boots | 100.0% |  |  |
 | Maya the Bee & Her Friends | ✅ boots | 100.0% |  |  |
 | Maya the Bee - Garden Adventures | ✅ boots | 100.0% |  |  |
-| McDonald's Monogatari - Honobono Tenchou Ikusei Game | ✅ boots |  |  |  |
+| McDonald's Monogatari - Honobono Tenchou Ikusei Game | ✅ boots | 100.0% |  |  |
 | McDonaldland | ✅ boots | 100.0% |  |  |
 | Medarot - Kabuto Version | ✅ boots | 100.0% |  |  |
 | Medarot - Kuwagata Version | ✅ boots | 100.0% |  |  |
@@ -1395,7 +1395,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Medarot 5 - Susutake Mura no Tenkousei - Kuwagata | ✅ boots | 100.0% |  |  |
 | Medarot Cardrobottle - Kabuto Version | ✅ boots | 91.4% |  |  |
 | Medarot Cardrobottle - Kuwagata Version | ✅ boots | 91.4% |  |  |
-| Mega Man - Dr. Wily's Revenge | ✅ boots |  |  |  |
+| Mega Man - Dr. Wily's Revenge | ✅ boots | 100.0% |  |  |
 | Mega Man II | ✅ boots | 100.0% |  |  |
 | Mega Man III | ✅ boots | 100.0% |  |  |
 | Mega Man IV | ✅ boots | 100.0% |  |  |
@@ -1432,11 +1432,11 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Mickey Mouse II | ✅ boots | 100.0% |  |  |
 | Mickey Mouse IV - Mahou no Labyrinth | ✅ boots | 100.0% |  |  |
 | Mickey Mouse V | ✅ boots | 100.0% |  |  |
-| Mickey's Chase | ✅ boots |  |  |  |
-| Mickey's Dangerous Chase | ✅ boots |  |  |  |
-| Mickey's Racing Adventure | ✅ boots |  |  |  |
-| Mickey's Speedway USA | ✅ boots |  |  |  |
-| Mickey's Ultimate Challenge | ✅ boots |  |  |  |
+| Mickey's Chase | ✅ boots | 100.0% |  |  |
+| Mickey's Dangerous Chase | ✅ boots | 100.0% |  |  |
+| Mickey's Racing Adventure | ✅ boots | 100.0% |  |  |
+| Mickey's Speedway USA | ✅ boots | 100.0% |  |  |
+| Mickey's Ultimate Challenge | ✅ boots | 100.0% |  |  |
 | Micro Machines | ✅ boots | 100.0% |  |  |
 | Micro Machines 1 and 2 - Twin Turbo | ✅ boots | 100.0% |  |  |
 | Micro Machines 2 - Turbo Tournament | ✅ boots | 100.0% |  |  |
@@ -1454,7 +1454,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Mikeneko Holmes no Kishidou | ✅ boots | 100.0% |  |  |
 | Millennium Winter Sports | ✅ boots | 100.0% |  |  |
 | Milon no Meikyuu Kumikyoku | ✅ boots | 100.0% |  |  |
-| Milon's Secret Castle | ✅ boots |  |  |  |
+| Milon's Secret Castle | ✅ boots | 100.0% |  |  |
 | Mind Bender | ✅ boots | 100.0% |  |  |
 | Miner 2049er Starring Bounty Bob | ✅ boots | 100.0% |  |  |
 | Minesweeper - Soukaitei | ✅ boots | 100.0% |  |  |
@@ -1463,8 +1463,8 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Mini 4 Boy | ✅ boots | 100.0% |  |  |
 | Mini 4 Boy II | ✅ boots | 100.0% |  |  |
 | Mini Putt | ✅ boots | 100.0% |  |  |
-| Mini Yonku GB Let's & Go!! | ✅ boots |  |  |  |
-| Mini Yonku GB Let's & Go!! - All-Star Battle Max | ✅ boots |  |  |  |
+| Mini Yonku GB Let's & Go!! | ✅ boots | 94.3% |  |  |
+| Mini Yonku GB Let's & Go!! - All-Star Battle Max | ✅ boots | 100.0% |  |  |
 | Mini-Putt | ✅ boots | 100.0% |  |  |
 | Minna no Shougi - Shokyuu Hen | ✅ boots | 97.8% |  |  |
 | Minnie & Friends - Yume no Kuni o Sagashite | ✅ boots | 99.9% |  |  |
@@ -1531,9 +1531,9 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Monster Truck | ✅ boots | 100.0% |  |  |
 | Monster Truck Wars | ✅ boots | 100.0% |  |  |
 | Monsters, Inc. | ✅ boots | 100.0% |  |  |
-| Montezuma's Return! | ✅ boots |  |  |  |
+| Montezuma's Return! | ✅ boots | 100.0% |  |  |
 | Moomin no Daibouken | ✅ boots | 98.9% |  |  |
-| Moomin's Tale | ✅ boots |  |  |  |
+| Moomin's Tale | ✅ boots | 100.0% |  |  |
 | Moorhuhn 2 - Die Jagd geht weiter | ✅ boots | 96.1% |  |  |
 | Moorhuhn 3 - ...Es Gibt Huhn! | ✅ boots | 100.0% |  |  |
 | Mortal Kombat | ✅ boots | 100.0% |  |  |
@@ -1547,7 +1547,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Motocross Maniacs | ✅ boots | 100.0% |  |  |
 | Motocross Maniacs 2 | ✅ boots | 100.0% |  |  |
 | Mouse Trap Hotel | ✅ boots | 100.0% |  |  |
-| Mr. Chin's Gourmet Paradise | ✅ boots |  |  |  |
+| Mr. Chin's Gourmet Paradise | ✅ boots | 98.4% |  |  |
 | Mr. Do! | ✅ boots | 99.2% |  |  |
 | Mr. Driller | ✅ boots | 100.0% |  |  |
 | Mr. Go no Baken Tekichuu Jutsu | ✅ boots | 100.0% |  |  |
@@ -1557,7 +1557,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Ms. Pac-Man - Special Colour Edition | ✅ boots | 100.0% |  |  |
 | MTV Sports - Pure Ride | ✅ boots | 100.0% |  |  |
 | MTV Sports - Skateboarding Featuring Andy MacDonald | ✅ boots | 100.0% |  |  |
-| MTV Sports - T.J. Lavin's Ultimate BMX | ✅ boots |  |  |  |
+| MTV Sports - T.J. Lavin's Ultimate BMX | ✅ boots | 100.0% |  |  |
 | Muchang Wuyu GB 6 | ❌ not yet | 100.0% |  |  |
 | Muhammad Ali Heavyweight Boxing | ✅ boots | 100.0% |  |  |
 | Mulan | ✅ boots | 100.0% |  |  |
@@ -1571,9 +1571,9 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Mythri | ❌ not yet |  |  |  |
 | Nada Asatarou & Kojima Takeo no Jissen Mahjong Kyoushitsu | ✅ boots | 100.0% |  |  |
 | Nada Asatarou no Powerful Mahjong - Tsugi no Itte 100 Dai | ✅ boots | 100.0% |  |  |
-| Nail 'n Scale | ✅ boots |  |  |  |
-| Nakajima Satoru - F-1 Hero GB - World Championship '91 | ✅ boots |  |  |  |
-| Nakajima Satoru Kanshuu - F-1 Hero GB '92 - The Graded Driver | ✅ boots |  |  |  |
+| Nail 'n Scale | ✅ boots | 100.0% |  |  |
+| Nakajima Satoru - F-1 Hero GB - World Championship '91 | ✅ boots | 99.3% |  |  |
+| Nakajima Satoru Kanshuu - F-1 Hero GB '92 - The Graded Driver | ✅ boots | 98.5% |  |  |
 | Nakayoshi Cooking Series 1 - Oishii Cake-ya-san | ✅ boots | 100.0% |  |  |
 | Nakayoshi Cooking Series 2 - Oishii Panya-san | ✅ boots | 100.0% |  |  |
 | Nakayoshi Cooking Series 3 - Tanoshii Obentou | ✅ boots | 100.0% |  |  |
@@ -1625,8 +1625,8 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Nettou Real Bout Garou Densetsu Special | ✅ boots | 100.0% |  |  |
 | Nettou Samurai Spirits | ✅ boots | 97.1% |  |  |
 | Nettou Samurai Spirits - Zankurou Musouken | ✅ boots | 100.0% |  |  |
-| Nettou The King of Fighters '95 | ✅ boots |  |  |  |
-| Nettou The King of Fighters '96 | ✅ boots |  |  |  |
+| Nettou The King of Fighters '95 | ✅ boots | 100.0% |  |  |
+| Nettou The King of Fighters '96 | ✅ boots | 99.9% |  |  |
 | Nettou Toushinden | ✅ boots | 100.0% |  |  |
 | Nettou World Heroes 2 Jet | ✅ boots | 100.0% |  |  |
 | Network Boukenki Bugsite - Alpha Version | ✅ boots | 100.0% |  |  |
@@ -1640,7 +1640,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | NFL Blitz 2001 | ✅ boots | 100.0% |  |  |
 | NFL Football | ✅ boots | 100.0% |  |  |
 | NFL Quarterback Club | ✅ boots | 100.0% |  |  |
-| NFL Quarterback Club '95 | ✅ boots |  |  |  |
+| NFL Quarterback Club '95 | ✅ boots | 100.0% |  |  |
 | NFL Quarterback Club 96 | ✅ boots | 100.0% |  |  |
 | NFL Quarterback Club II | ✅ boots | 100.0% |  |  |
 | NHL 2000 | ✅ boots | 100.0% |  |  |
@@ -1651,8 +1651,8 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Nichibutsu Mahjong - Yoshimoto Gekijou | ✅ boots | 100.0% |  |  |
 | Nick Faldo Championship Golf | ✅ boots | 100.0% |  |  |
 | Nicktoons Racing | ✅ boots | 100.0% |  |  |
-| Nigel Mansell's World Championship | ✅ boots |  |  |  |
-| Nigel Mansell's World Championship Racing | ✅ boots |  |  |  |
+| Nigel Mansell's World Championship | ✅ boots | 100.0% |  |  |
+| Nigel Mansell's World Championship Racing | ✅ boots | 100.0% |  |  |
 | Nihon Daihyou Team - Eikou no Eleven | ✅ boots | 100.0% |  |  |
 | Nihon Daihyou Team France de Ganbare! - J.League Supporter Soccer | ✅ boots | 100.0% |  |  |
 | Nikkan Berutomo Club | ✅ boots | 100.0% |  |  |
@@ -1682,7 +1682,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Nushi Tsuri Adventure - Kite no Bouken | ✅ boots | 100.0% |  |  |
 | Nv Wang Gedou 2000 | ❌ not yet |  |  |  |
 | NYR - New York Race | ✅ boots | 100.0% |  |  |
-| O'Leary Manager 2000 | ✅ boots |  |  |  |
+| O'Leary Manager 2000 | ✅ boots | 100.0% |  |  |
 | Oddworld Adventures | ✅ boots | 100.0% |  |  |
 | Oddworld Adventures 2 | ✅ boots | 100.0% |  |  |
 | Ohasuta Dance Dance Revolution GB | ✅ boots | 100.0% |  |  |
@@ -1706,7 +1706,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Other Life - Azure Dreams GB | ✅ boots | 100.0% |  |  |
 | Otogibanashi Taisen | ✅ boots | 100.0% |  |  |
 | Ottifanten - Kommando Stoertebeker | ✅ boots | 100.0% |  |  |
-| Otto's Ottifanten - Baby Bruno's Alptraum | ✅ boots |  |  |  |
+| Otto's Ottifanten - Baby Bruno's Alptraum | ✅ boots | 100.0% |  |  |
 | Ou Dorobou Jing - Angel Version | ✅ boots | 100.0% |  |  |
 | Ou Dorobou Jing - Devil Version | ✅ boots | 100.0% |  |  |
 | Out of Gas | ✅ boots | 99.8% |  |  |
@@ -1724,7 +1724,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Pachi-Slot Kids | ✅ boots | 100.0% |  |  |
 | Pachi-Slot Kids 2 | ✅ boots | 100.0% |  |  |
 | Pachi-Slot Kids 3 | ✅ boots | 100.0% |  |  |
-| Pachi-Slot World Cup '94 | ✅ boots |  |  |  |
+| Pachi-Slot World Cup '94 | ✅ boots | 100.0% |  |  |
 | Pachinko CR Daiku no Gen-san GB | ✅ boots | 100.0% |  |  |
 | Pachinko CR Mouretsu Genshijin T | ✅ boots | 100.0% |  |  |
 | Pachinko Data Card - Chou Ataru-kun | ✅ boots | 100.0% |  |  |
@@ -1762,7 +1762,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Penta Dragon | ✅ boots | 99.9% |  |  |
 | Perfect Choro Q | ✅ boots | 100.0% |  |  |
 | Perfect Dark | ✅ boots | 100.0% |  |  |
-| Peugeot - Orbital Diagnostic System | ✅ boots |  |  |  |
+| Peugeot - Orbital Diagnostic System | ✅ boots | 100.0% |  |  |
 | PGA European Tour | ✅ boots | 100.0% |  |  |
 | PGA Tour 96 | ✅ boots | 100.0% |  |  |
 | Phantasm | ✅ boots | 100.0% |  |  |
@@ -1775,7 +1775,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Piecrust | ✅ boots | 100.0% |  |  |
 | Pierre le Chef is... Out to Lunch | ✅ boots | 100.0% |  |  |
 | Pinball - 66hiki no Wani Daikoushin! | ✅ boots | 98.8% |  |  |
-| Pinball - Revenge of the 'Gator | ✅ boots |  |  |  |
+| Pinball - Revenge of the 'Gator | ✅ boots | 98.7% |  |  |
 | Pinball Deluxe | ✅ boots | 100.0% |  |  |
 | Pinball Dreams | ✅ boots | 100.0% |  |  |
 | Pinball Fantasies | ✅ boots | 100.0% |  |  |
@@ -1891,13 +1891,13 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Polaris SnoCross | ✅ boots | 100.0% |  |  |
 | Pong - The Next Level | ✅ boots | 100.0% |  |  |
 | Ponta to Hinako no Chindouchuu - Yuujou Hen | ✅ boots | 100.0% |  |  |
-| Pooh and Tigger's Hunny Safari | ✅ boots |  |  |  |
+| Pooh and Tigger's Hunny Safari | ✅ boots | 100.0% |  |  |
 | Pop Up | ✅ boots | 100.0% |  |  |
-| Pop'n Music GB | ✅ boots |  |  |  |
-| Pop'n Music GB - Animation Melody | ✅ boots |  |  |  |
-| Pop'n Music GB - Disney Tunes | ✅ boots |  |  |  |
-| Pop'n Pop | ✅ boots |  |  |  |
-| Pop'n TwinBee | ✅ boots |  |  |  |
+| Pop'n Music GB | ✅ boots | 100.0% |  |  |
+| Pop'n Music GB - Animation Melody | ✅ boots | 94.9% |  |  |
+| Pop'n Music GB - Disney Tunes | ✅ boots | 100.0% |  |  |
+| Pop'n Pop | ✅ boots | 100.0% |  |  |
+| Pop'n TwinBee | ✅ boots | 100.0% |  |  |
 | Popeye | ✅ boots | 100.0% |  |  |
 | Popeye 2 | ✅ boots | 100.0% |  |  |
 | Populous | ✅ boots | 100.0% |  |  |
@@ -1915,7 +1915,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Powerpuff Girls, The - Battle Him | ✅ boots | 100.0% |  |  |
 | Powerpuff Girls, The - Bulle Contre Lui | ✅ boots | 100.0% |  |  |
 | Powerpuff Girls, The - Il Terribile Mojo Jojo | ✅ boots | 100.0% |  |  |
-| Powerpuff Girls, The - L'Affreux Mojo Jojo | ✅ boots |  |  |  |
+| Powerpuff Girls, The - L'Affreux Mojo Jojo | ✅ boots | 100.0% |  |  |
 | Powerpuff Girls, The - Paint the Townsville Green | ✅ boots | 100.0% |  |  |
 | Powerpuff Girls, The - Panique a Townsville | ✅ boots | 100.0% |  |  |
 | Prehistorik Man | ✅ boots | 87.6% |  |  |
@@ -1969,7 +1969,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Qix Adventure | ✅ boots | 100.0% |  |  |
 | Quan Ba Tianxia | 🟡 partial | 100.0% |  |  |
 | Quarth | ✅ boots | 100.0% |  |  |
-| Quest - Brian's Journey | ✅ boots |  |  |  |
+| Quest - Brian's Journey | ✅ boots | 95.1% |  |  |
 | Quest - Fantasy Challenge | ✅ boots | 100.0% |  |  |
 | Quest for Camelot | ✅ boots | 100.0% |  |  |
 | Qui Qui | ✅ boots | 98.1% |  |  |
@@ -1980,9 +1980,9 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | R-Type DX | ✅ boots | 100.0% |  |  |
 | R-Type II | ✅ boots | 100.0% |  |  |
 | Race Days | ✅ boots | 100.0% |  |  |
-| Race Drivin' | ✅ boots |  |  |  |
+| Race Drivin' | ✅ boots | 100.0% |  |  |
 | Race Time | ❌ not yet |  |  |  |
-| Racin' Ratz | ✅ boots |  |  |  |
+| Racin' Ratz | ✅ boots | 100.0% |  |  |
 | Racing Damashii | ✅ boots | 100.0% |  |  |
 | Radar Mission | ✅ boots | 100.0% |  |  |
 | Radikal Bikers | ✅ boots | 100.0% |  |  |
@@ -2033,7 +2033,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Road Rash | ✅ boots | 100.0% |  |  |
 | Roadster | ✅ boots | 100.0% |  |  |
 | Roadsters | ✅ boots | 100.0% |  |  |
-| Roadsters '98 | ✅ boots |  |  |  |
+| Roadsters '98 | ✅ boots | 100.0% |  |  |
 | Robin Hood | ✅ boots | 100.0% |  |  |
 | Robin Hood - Prince of Thieves | ✅ boots | 100.0% |  |  |
 | RoboCop | ✅ boots | 99.2% |  |  |
@@ -2047,9 +2047,9 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Robot Poncots - Sun Version | ✅ boots | 97.2% |  |  |
 | Robot Ponkots - Sun Version - Comic Bom Bom Special Version | ✅ boots | 91.0% |  |  |
 | Robot Wars - Metal Mayhem | ✅ boots | 97.7% |  |  |
-| Rock'n! Monster!! | ✅ boots |  |  |  |
-| Rocket Power - Gettin' Air | ✅ boots |  |  |  |
-| Rocket Power - La Glisse de l'Extreme | ✅ boots |  |  |  |
+| Rock'n! Monster!! | ✅ boots | 100.0% |  |  |
+| Rocket Power - Gettin' Air | ✅ boots | 100.0% |  |  |
+| Rocket Power - La Glisse de l'Extreme | ✅ boots | 100.0% |  |  |
 | Rockman 3 | ✅ boots | 100.0% |  |  |
 | Rockman 8 | ❌ not yet |  |  |  |
 | Rockman DX6 | ❌ not yet |  |  |  |
@@ -2065,11 +2065,11 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Rocky Mountain - Trophy Hunter | ✅ boots | 100.0% |  |  |
 | Rocman X Gold + 4 in 1 | ❌ not yet |  |  |  |
 | Rodland | ✅ boots | 100.0% |  |  |
-| Roger Clemens' MVP Baseball | ✅ boots |  |  |  |
+| Roger Clemens' MVP Baseball | ✅ boots | 100.0% |  |  |
 | Roi Lion, Le - La Formidable Aventure de Simba | ✅ boots | 100.0% |  |  |
 | Rokumon Tengai Mon-Colle-Knight GB | ✅ boots | 100.0% |  |  |
-| Rolan's Curse | ✅ boots |  |  |  |
-| Rolan's Curse II | ✅ boots |  |  |  |
+| Rolan's Curse | ✅ boots | 100.0% |  |  |
+| Rolan's Curse II | ✅ boots | 100.0% |  |  |
 | Roland Garros French Open | ✅ boots | 100.0% |  |  |
 | Ronaldo V-Football | ✅ boots | 100.0% |  |  |
 | Ronaldo V-Soccer | ✅ boots | 100.0% |  |  |
@@ -2088,8 +2088,8 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Runelords | ✅ boots | 100.0% |  |  |
 | Sa-Ga 2 - Hihou Densetsu | ✅ boots | 100.0% |  |  |
 | Sa-Ga 3 - Jikuu no Hasha | ✅ boots | 100.0% |  |  |
-| Saban's Power Rangers - Lightspeed Rescue | ✅ boots |  |  |  |
-| Saban's Power Rangers - Time Force | ✅ boots |  |  |  |
+| Saban's Power Rangers - Lightspeed Rescue | ✅ boots | 100.0% |  |  |
+| Saban's Power Rangers - Time Force | ✅ boots | 100.0% |  |  |
 | Sabrina - The Animated Series - Spooked! | ✅ boots | 100.0% |  |  |
 | Sabrina - The Animated Series - Zapped! | ✅ boots | 100.0% |  |  |
 | Sagaia | ✅ boots | 100.0% |  |  |
@@ -2122,7 +2122,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Scotland Yard | ✅ boots | 100.0% |  |  |
 | Scrabble | ✅ boots | 100.0% |  |  |
 | SD Gundam - SD Sengokuden - Kunitori Monogatari | ✅ boots | 100.0% |  |  |
-| SD Gundam Gaiden - Lacroan' Heroes | ✅ boots |  |  |  |
+| SD Gundam Gaiden - Lacroan' Heroes | ✅ boots | 100.0% |  |  |
 | SD Hiryuu no Ken EX | ✅ boots | 100.0% |  |  |
 | SD Hiryuu no Ken Gaiden | ✅ boots | 100.0% |  |  |
 | SD Hiryuu no Ken Gaiden 2 | ✅ boots | 100.0% |  |  |
@@ -2145,8 +2145,8 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Senkai Ibunroku Juntei Taisen - TV Animation Senkaiden Houshin Engi Yori | ✅ boots | 100.0% |  |  |
 | Sensible Soccer - European Champions | ✅ boots | 100.0% |  |  |
 | Serpent | ✅ boots | 100.0% |  |  |
-| Sesame Street - Elmo's 123s | ✅ boots |  |  |  |
-| Sesame Street - Elmo's ABCs | ✅ boots |  |  |  |
+| Sesame Street - Elmo's 123s | ✅ boots | 100.0% |  |  |
+| Sesame Street - Elmo's ABCs | ✅ boots | 100.0% |  |  |
 | Sesame Street - The Adventures of Elmo in Grouchland | ✅ boots | 100.0% |  |  |
 | Sesame Street Sports | ✅ boots | 100.0% |  |  |
 | Sewing Machine Operation Software | ✅ boots | 100.0% |  |  |
@@ -2164,7 +2164,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Shaolin Shisan Gun - Ying Xiong Jiu Zhu | 🟡 partial | 100.0% |  |  |
 | Shaoling Legend - Hero, the Saver | 🟡 partial | 100.0% |  |  |
 | Shaq Fu | ✅ boots | 100.0% |  |  |
-| Shaun Palmer's Pro Snowboarder | ✅ boots |  |  |  |
+| Shaun Palmer's Pro Snowboarder | ✅ boots | 100.0% |  |  |
 | Shelly Club | ✅ boots | 100.0% |  |  |
 | Sheng Shou Wuyu - Shenlong Chuanshuo | ✅ boots | 98.9% |  |  |
 | Shenghuo Jiangmo Lu Waizhuan | ✅ boots | 100.0% |  |  |
@@ -2219,7 +2219,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Simpsons, The - Bart vs. the Juggernauts | ✅ boots | 99.5% |  |  |
 | Simpsons, The - Itchy & Scratchy - Miniature Golf Madness | ✅ boots | 100.0% |  |  |
 | Simpsons, The - Night of the Living Treehouse of Horror | ✅ boots | 100.0% |  |  |
-| Skate or Die - Bad 'N Rad | ✅ boots |  |  |  |
+| Skate or Die - Bad 'N Rad | ✅ boots | 100.0% |  |  |
 | Skate or Die - Tour de Thrash | ✅ boots | 100.0% |  |  |
 | Small Soldiers | ✅ boots | 100.0% |  |  |
 | SmartCom | ✅ boots | 100.0% |  |  |
@@ -2231,7 +2231,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Snoopy - Magic Show | ✅ boots | 100.0% |  |  |
 | Snoopy no Hajimete no Otsukai | ✅ boots | 100.0% |  |  |
 | Snoopy Tennis | ✅ boots | 100.0% |  |  |
-| Snoopy's Magic Show | ✅ boots |  |  |  |
+| Snoopy's Magic Show | ✅ boots | 100.0% |  |  |
 | Snow Bros. Jr. | ✅ boots | 100.0% |  |  |
 | Snow Brothers | ✅ boots | 100.0% |  |  |
 | Snow White and the Seven Dwarfs | ✅ boots | 100.0% |  |  |
@@ -2245,7 +2245,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Solitaire | ✅ boots | 100.0% |  |  |
 | Solitaire FunPak | ✅ boots | 100.0% |  |  |
 | Solomon | ✅ boots | 100.0% |  |  |
-| Solomon's Club | ✅ boots |  |  |  |
+| Solomon's Club | ✅ boots | 100.0% |  |  |
 | Sonic Adventure 7 | ✅ boots | 100.0% |  |  |
 | Sonic Adventure 8 | 🟡 partial | 100.0% |  |  |
 | Soreike! Anpanman - 5-tsu no Tou no Ousama | ✅ boots | 100.0% |  |  |
@@ -2269,14 +2269,14 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Space-Net - Cosmo Neo | ✅ boots | 99.7% |  |  |
 | Space-Net - Cosmo Red | ✅ boots | 100.0% |  |  |
 | Spacestation Silicon Valley | ✅ boots | 100.0% |  |  |
-| Spanky's Quest | ✅ boots |  |  |  |
+| Spanky's Quest | ✅ boots | 100.0% |  |  |
 | Spartan X | ✅ boots | 100.0% |  |  |
 | Spawn | ✅ boots | 100.0% |  |  |
 | Speedball 2 - Brutal Deluxe | ✅ boots | 100.0% |  |  |
 | Speedy Gonzales | ✅ boots | 100.0% |  |  |
 | Speedy Gonzales - Aztec Adventure | ✅ boots | 100.0% |  |  |
 | Spider-Man | ✅ boots | 100.0% |  |  |
-| Spider-Man - X-Men - Arcade's Revenge | ✅ boots |  |  |  |
+| Spider-Man - X-Men - Arcade's Revenge | ✅ boots | 100.0% |  |  |
 | Spider-Man 2 | ✅ boots | 100.0% |  |  |
 | Spider-Man 2 - The Sinister Six | ✅ boots | 100.0% |  |  |
 | Spider-Man 3 - Invasion of the Spider-Slayers | ✅ boots | 100.0% |  |  |
@@ -2296,7 +2296,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Spot - Cool Adventure | ✅ boots | 100.0% |  |  |
 | Spot - The Cool Adventure | ✅ boots | 100.0% |  |  |
 | Spot - The Video Game | ✅ boots | 100.0% |  |  |
-| Spud's Adventure | ✅ boots |  |  |  |
+| Spud's Adventure | ✅ boots | 100.0% |  |  |
 | Spy vs Spy | ✅ boots | 100.0% |  |  |
 | Spy vs Spy - Operation Boobytrap | ✅ boots | 100.0% |  |  |
 | Square Deal - The Game of Two-Dimensional Poker | ✅ boots | 100.0% |  |  |
@@ -2310,14 +2310,14 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Star Wars | ✅ boots | 100.0% |  |  |
 | Star Wars - The Empire Strikes Back | ✅ boots | 100.0% |  |  |
 | Star Wars - Yoda Stories | ✅ boots | 100.0% |  |  |
-| Star Wars Episode I - Obi-Wan's Adventures | ✅ boots |  |  |  |
+| Star Wars Episode I - Obi-Wan's Adventures | ✅ boots | 100.0% |  |  |
 | Star Wars Episode I - Racer | ✅ boots | 100.0% |  |  |
 | Stargate | ✅ boots | 100.0% |  |  |
 | StarHawk | ✅ boots | 100.0% |  |  |
 | Startled 911 | ❌ not yet | 100.0% |  |  |
 | Stop That Roach! | ✅ boots | 100.0% |  |  |
 | Stranded Kids | ✅ boots | 100.0% |  |  |
-| Street Fighter Alpha - Warriors' Dreams | ✅ boots |  |  |  |
+| Street Fighter Alpha - Warriors' Dreams | ✅ boots | 100.0% |  |  |
 | Street Fighter II | ✅ boots | 100.0% |  |  |
 | Street Hero | ❌ not yet |  |  |  |
 | Street Racer | ✅ boots | 100.0% |  |  |
@@ -2346,7 +2346,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Super Chinese Fighter EX | ✅ boots | 100.0% |  |  |
 | Super Chinese Fighter GB | ✅ boots | 100.0% |  |  |
 | Super Chinese Land | ✅ boots | 100.0% |  |  |
-| Super Chinese Land 1-2-3' | ✅ boots |  |  |  |
+| Super Chinese Land 1-2-3' | ✅ boots | 100.0% |  |  |
 | Super Chinese Land 2 | ✅ boots | 100.0% |  |  |
 | Super Chinese Land 3 | ✅ boots | 100.0% |  |  |
 | Super Doll Licca-chan - Kisekae Daisakusen | ✅ boots | 100.0% |  |  |
@@ -2415,7 +2415,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Taikong Zhanshi - Jingdian Ban | ❌ not yet |  |  |  |
 | Taikong Zhanshi DX3 - Zuizhong Huanxiang | ❌ not yet |  |  |  |
 | Taikyoku Renju | ✅ boots | 100.0% |  |  |
-| Tail 'Gator | ✅ boots |  |  |  |
+| Tail 'Gator | ✅ boots | 100.0% |  |  |
 | Taisen Tsume Shougi | ✅ boots | 100.0% |  |  |
 | Taito Chase H.Q. | ✅ boots | 100.0% |  |  |
 | Taito Memorial - Bubble Bobble | ✅ boots | 100.0% |  |  |
@@ -2486,12 +2486,12 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Tintin au Tibet | ✅ boots | 100.0% |  |  |
 | Tintin in Tibet | ✅ boots | 100.0% |  |  |
 | Tiny Toon Adventures | ✅ boots | 99.9% |  |  |
-| Tiny Toon Adventures - Babs' Big Break | ✅ boots |  |  |  |
+| Tiny Toon Adventures - Babs' Big Break | ✅ boots | 99.9% |  |  |
 | Tiny Toon Adventures - Buster Saves the Day | ✅ boots | 100.0% |  |  |
-| Tiny Toon Adventures - Dizzy's Candy Quest | ✅ boots |  |  |  |
+| Tiny Toon Adventures - Dizzy's Candy Quest | ✅ boots | 100.0% |  |  |
 | Tiny Toon Adventures - Wacky Sports | ✅ boots | 100.0% |  |  |
 | Tiny Toon Adventures 2 - Buster Bunny no Kattobi Daibouken | ✅ boots | 100.0% |  |  |
-| Tiny Toon Adventures 2 - Montana's Movie Madness | ✅ boots |  |  |  |
+| Tiny Toon Adventures 2 - Montana's Movie Madness | ✅ boots | 100.0% |  |  |
 | Tiny Toon Adventures 3 - Dokidoki Sport Festival | ✅ boots | 100.0% |  |  |
 | Tip Off | ✅ boots | 100.0% |  |  |
 | Titi - Le Tour du Monde en 80 Chats | ✅ boots | 100.0% |  |  |
@@ -2502,7 +2502,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Tokimeki Memorial Pocket - Culture Hen - Komorebi no Melody | ✅ boots | 100.0% |  |  |
 | Tokimeki Memorial Pocket - Sport Hen - Koutei no Photograph | ✅ boots | 100.0% |  |  |
 | Tokio Senki - Eiyuu Retsuden | ✅ boots | 100.0% |  |  |
-| Tokoro's Mahjong Jr. | ✅ boots |  |  |  |
+| Tokoro's Mahjong Jr. | ✅ boots | 100.0% |  |  |
 | Tokoro-san no Setagaya C.C. | ✅ boots | 100.0% |  |  |
 | Tokyo Disneyland - Fantasy Tour | ✅ boots | 100.0% |  |  |
 | Tokyo Disneyland - Mickey no Cinderella-jou Mystery Tour | ✅ boots | 100.0% |  |  |
@@ -2512,7 +2512,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Tom and Jerry - Mouse Hunt | ✅ boots | 100.0% |  |  |
 | Tom and Jerry - Mousehunt | ✅ boots | 100.0% |  |  |
 | Tom and Jerry in - Mouse Attacks! | ✅ boots | 100.0% |  |  |
-| Tom Clancy's Rainbow Six | ✅ boots |  |  |  |
+| Tom Clancy's Rainbow Six | ✅ boots | 100.0% |  |  |
 | Tom to Jerry | ✅ boots | 100.0% |  |  |
 | Tom to Jerry Part 2 | ✅ boots | 100.0% |  |  |
 | Tomb Raider | ✅ boots | 100.0% |  |  |
@@ -2521,10 +2521,10 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Tonic Trouble | ✅ boots | 100.0% |  |  |
 | Tonka Construction Site | ✅ boots | 86.4% |  |  |
 | Tonka Raceway | ✅ boots | 100.0% |  |  |
-| Tony Hawk's Pro Skater | ✅ boots |  |  |  |
-| Tony Hawk's Pro Skater 2 | ✅ boots |  |  |  |
-| Tony Hawk's Pro Skater 3 | ✅ boots |  |  |  |
-| Toobin' | ✅ boots |  |  |  |
+| Tony Hawk's Pro Skater | ✅ boots | 100.0% |  |  |
+| Tony Hawk's Pro Skater 2 | ✅ boots | 100.0% |  |  |
+| Tony Hawk's Pro Skater 3 | ✅ boots | 100.0% |  |  |
+| Toobin' | ✅ boots | 100.0% |  |  |
 | Toonsylvania | ✅ boots | 100.0% |  |  |
 | Tootuff | ✅ boots | 100.0% |  |  |
 | Top Gear Pocket | ✅ boots | 100.0% |  |  |
@@ -2543,7 +2543,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Tottemo! Lucky Man - Lucky Cookie Minna Daisuki!! | ✅ boots | 100.0% |  |  |
 | Tottoko Hamutarou - Tomodachi Daisakusen Dechu | ✅ boots | 100.0% |  |  |
 | Tottoko Hamutarou 2 - Hamu-chan Zu Daishuugou Dechu | ✅ boots | 100.0% |  |  |
-| Towers - Lord Baniff's Deceit | ✅ boots |  |  |  |
+| Towers - Lord Baniff's Deceit | ✅ boots | 100.0% |  |  |
 | Towers II - Plight of the Stargazer | ✅ boots | 100.0% |  |  |
 | Toxic Crusaders | ✅ boots | 99.4% |  |  |
 | Toy Story | ✅ boots | 100.0% |  |  |
@@ -2585,9 +2585,9 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Turrican | ✅ boots | 100.0% |  |  |
 | Tutty | ✅ boots | 100.0% |  |  |
 | TV Champion | ✅ boots | 100.0% |  |  |
-| Tweenies - Doodles' Bones | ✅ boots |  |  |  |
+| Tweenies - Doodles' Bones | ✅ boots | 100.0% |  |  |
 | Tweety Sekaiisshuu - 80 Hiki no Neko o Sagase! | ✅ boots | 100.0% |  |  |
-| Tweety's High-Flying Adventure | ✅ boots |  |  |  |
+| Tweety's High-Flying Adventure | ✅ boots | 100.0% |  |  |
 | Twin | ✅ boots | 100.0% |  |  |
 | TwinBee da!! | ✅ boots | 100.0% |  |  |
 | Two Hearts | ✅ boots | 100.0% |  |  |
@@ -2651,11 +2651,11 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Watashi no Restaurant | ✅ boots | 100.0% |  |  |
 | Waterworld | ✅ boots | 100.0% |  |  |
 | Wave Race | ✅ boots | 100.0% |  |  |
-| Wayne's World | ✅ boots |  |  |  |
+| Wayne's World | ✅ boots | 100.0% |  |  |
 | WCW - The Main Event | ✅ boots | 100.0% |  |  |
 | WCW Mayhem | ✅ boots | 100.0% |  |  |
 | WDL - World Destruction League - Thunder Tanks | ✅ boots | 100.0% |  |  |
-| We're Back! - A Dinosaur's Story | ✅ boots |  |  |  |
+| We're Back! - A Dinosaur's Story | ✅ boots | 100.0% |  |  |
 | Wedding Peach - Jamapii Panic | ✅ boots | 99.9% |  |  |
 | Welcome Nakayoshi Park | ✅ boots | 100.0% |  |  |
 | Wendy - Der Traum von Arizona | ✅ boots | 100.0% |  |  |
@@ -2667,9 +2667,9 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Who Wants to Be a Millionaire - 2nd Edition | ✅ boots | 100.0% |  |  |
 | Wild Snake | ✅ boots | 100.0% |  |  |
 | Wild Thornberrys, The - Rambler | ✅ boots | 100.0% |  |  |
-| Wily & Right no Rockboard - That's Paradise | ✅ boots |  |  |  |
+| Wily & Right no Rockboard - That's Paradise | ✅ boots | 99.3% |  |  |
 | Wings of Fury | ✅ boots | 100.0% |  |  |
-| Winner's Horse | ✅ boots |  |  |  |
+| Winner's Horse | ✅ boots | 100.0% |  |  |
 | Winnie the Pooh - Adventures in the 100 Acre Wood | ✅ boots | 100.0% |  |  |
 | Winter Gold | ✅ boots | 100.0% |  |  |
 | Winter Olympic Games | ✅ boots | 100.0% |  |  |
@@ -2713,7 +2713,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | X | ✅ boots | 100.0% |  |  |
 | X-Men - Mutant Academy | ✅ boots | 100.0% |  |  |
 | X-Men - Mutant Wars | ✅ boots | 100.0% |  |  |
-| X-Men - Wolverine's Rage | ✅ boots |  |  |  |
+| X-Men - Wolverine's Rage | ✅ boots | 100.0% |  |  |
 | Xena - Warrior Princess | ✅ boots | 100.0% |  |  |
 | Xenon 2 | ✅ boots | 100.0% |  |  |
 | Xenon 2 - Megablast | ✅ boots | 100.0% |  |  |
@@ -2733,7 +2733,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Yakouchuu GB | ✅ boots | 100.0% |  |  |
 | Yakuman | ✅ boots | 100.0% |  |  |
 | Yannick Noah Tennis | ✅ boots | 100.0% |  |  |
-| Yars' Revenge | ✅ boots |  |  |  |
+| Yars' Revenge | ✅ boots | 100.0% |  |  |
 | Yelu Wangzi | ❌ not yet |  |  |  |
 | Yin Ban Zhongwen RPG Zhanlve + Dongzuo + Yizhi 12 in 1 | ✅ boots | 100.0% |  |  |
 | Yinghan Zidian | ✅ boots | 100.0% |  |  |
@@ -2742,14 +2742,14 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Yinyang | 🟡 partial | 100.0% |  |  |
 | Yixing VS Tiexue Zhanshi | ❌ not yet |  |  |  |
 | Yogi Bear - Great Balloon Blast | ✅ boots | 100.0% |  |  |
-| Yogi Bear's Gold Rush | ✅ boots |  |  |  |
+| Yogi Bear's Gold Rush | ✅ boots | 100.0% |  |  |
 | Yomihon Yumegoyomi - Tenjin Kaisen 2 | ✅ boots | 100.0% |  |  |
 | Yongzhe Dou E Long VIII | ❌ not yet |  |  |  |
 | Yoshi | ✅ boots | 100.0% |  |  |
 | Yoshi no Cookie | ✅ boots | 100.0% |  |  |
 | Yoshi no Panepon | ✅ boots | 100.0% |  |  |
 | Yoshi no Tamago | ✅ boots | 100.0% |  |  |
-| Yoshi's Cookie | ✅ boots |  |  |  |
+| Yoshi's Cookie | ✅ boots | 100.0% |  |  |
 | Yousei Monogatari - Rod Land | ✅ boots | 100.0% |  |  |
 | Yu Yu Hakusho | ✅ boots | 100.0% |  |  |
 | Yu Yu Hakusho Dai-2-dan - Ankoku Bujutsukai Hen | ✅ boots | 100.0% |  |  |
@@ -2793,6 +2793,6 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Zok Zok Heroes | ✅ boots | 84.4% |  |  |
 | Zook Z | 🟡 partial | 100.0% |  |  |
 | Zool | ✅ boots | 100.0% |  |  |
-| Zool - Ninja of the 'Nth' Dimension | ✅ boots |  |  |  |
+| Zool - Ninja of the 'Nth' Dimension | ✅ boots | 100.0% |  |  |
 | Zoop | ✅ boots | 100.0% |  |  |
 | Zuigao Jimi | ✅ boots | 100.0% |  |  |
