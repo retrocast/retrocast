@@ -36,6 +36,8 @@ typedef struct {
 } Opn;
 
 void opn_reset(Opn *y);
+/* A loaded save state's chip (any bytes): each register cut to its bits, the chip's own settings from live. */
+void opn_state_fix(Opn *y, const Opn *live);
 /* A data write: port 0 or 1 (the second address/data pair), the register
  * its address write chose. */
 void opn_write(Opn *y, int port, int reg, uint8_t v);

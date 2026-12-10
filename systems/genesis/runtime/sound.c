@@ -17,7 +17,7 @@ static void ym_sample(Opn *y, float *l, float *r) {
     opn_sample(y, out, 8191, 0x3f);
     for (int c = 0; c < 6; c++) {
         int o = out[c];
-        if (c == 5 && y->dac_on) o = (y->dac - 128) << 6;
+        if (c == 5 && y->dac_on) o = (y->dac - 128) * 64;  /* not << : negative below 128 */
         float v = (float)o / (8192.0f * 3);  /* one channel at full: a third of full scale */
         if (y->ch[c].pan & 2) *l += v;
         if (y->ch[c].pan & 1) *r += v;

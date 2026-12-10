@@ -141,3 +141,19 @@ void opn_write(Opn *y, int port, int reg, uint8_t v) {
 }
 
 /* ---- the PSG ---- */
+
+void opn_state_fix(Opn *y, const Opn *live) {
+    y->rshift = live->rshift;  /* the chip's, not the state's */
+    for (int c = 0; c < 6; c++) {
+        OpnCh *ch = &y->ch[c];
+        ch->fnum &= 0x7FF, ch->block &= 7, ch->fb &= 7, ch->alg &= 7, ch->ams &= 3, ch->fms &= 7, ch->pan &= 3;
+        for (int i = 0; i < 4; i++) {
+            FmOp *o = &ch->op[i];
+            o->dt &= 7, o->mul &= 15, o->tl &= 127, o->ks &= 3, o->ar &= 31, o->am &= 1, o->dr &= 31;
+            o->sr &= 31, o->sl &= 15, o->rr &= 15, o->key &= 1, o->keyed &= 1, o->state &= 3;
+            o->att &= 0x3FF, o->phase &= 0xFFFFF;
+        }
+    }
+    for (int i = 0; i < 3; i++) y->fnum3[i] &= 0x7FF, y->block3[i] &= 7;
+    y->lfo_on &= 1, y->lfo_freq &= 7, y->lfo_step &= 127, y->ta &= 0x3FF;
+}
