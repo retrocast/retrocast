@@ -11,7 +11,7 @@
 build=$1 seconds=${2:-60} failed=0
 export ASAN_OPTIONS=${ASAN_OPTIONS:-detect_leaks=0} UBSAN_OPTIONS=${UBSAN_OPTIONS:-print_stacktrace=1}
 root=$(cd "$(dirname "$0")/../.." && pwd)
-STATES_CHECKED="atari5200 cps1 cps2 neogeo"  # to come: nes gb genesis (2600, 7800, SMS, GG, PCE: no test game)
+STATES_CHECKED="atari5200 cps1 cps2 neogeo nes"  # to come: gb genesis (2600, 7800, SMS, GG, PCE: no test game)
 # a game for each state target: a test ROM, or a seed set
 game_for() {
     case $1 in

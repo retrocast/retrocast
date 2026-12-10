@@ -56,7 +56,8 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
         InputFrame in = {0};
         for (int i = 0; i < 2; i++) sys->frame(&in, rgb, samples, 8192);
     }
-    if (sys->state_load(good, err, sizeof err)) abort();  /* a refused state must leave the game loadable */
+    if (sys->state_load(good, err, sizeof err))  /* any state must leave the game loadable */
+        fprintf(stderr, "the real state no longer loads: %s\n", err), abort();
     remove(path);
     return 0;
 }
