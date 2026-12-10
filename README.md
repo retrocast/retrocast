@@ -22,8 +22,8 @@ bring your own.
 | Game Boy, Game Boy Color | MBC1, 2, 3 (with clock), 5 | boot-ROM palette choice, some mid-line picture tricks | [README](systems/gb/README.md) |
 | Sega Genesis / Mega Drive | 3- and 6-button pads, battery saves | Sega CD, 32X | [README](systems/genesis/README.md) |
 | Master System, Game Gear | Sega and Codemasters cartridges, NTSC and PAL | FM sound unit, Game Gear stereo | [README](systems/mastersystem/README.md) |
-| PC Engine / TurboGrafx-16 | all 411 HuCards tried, up to 4 players | CD-ROM², SuperGrafx | [README](systems/pce/README.md) |
-| Atari 2600 | most cartridge types, NTSC and PAL | paddles, Pitfall II, Supercharger | [README](systems/atari2600/README.md) |
+| PC Engine / TurboGrafx-16 | 378 of 379 HuCards boot, up to 4 players | CD-ROM², SuperGrafx | [README](systems/pce/README.md) |
+| Atari 2600 | most cartridge types (Pitfall II's DPC, Supercharger), joysticks and paddles, NTSC and PAL | DPC+, CDF, driving controller, SECAM | [README](systems/atari2600/README.md) |
 | Atari 7800 | SuperGame, Absolute, Activision cartridges, NTSC and PAL | light gun, paddles | [README](systems/atari7800/README.md) |
 | Atari 5200 | 4 to 512 KB cartridges, sticks and keypads | needs your 5200 BIOS | [README](systems/atari5200/README.md) |
 | CPS-1 (arcade) | 214 sets, up to 4 players | DIP switch settings | [README](systems/cps1/README.md) |
