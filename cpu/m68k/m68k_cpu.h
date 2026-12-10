@@ -25,6 +25,7 @@
 #define m68k_write M68K_CAT(M68K_PREFIX, m68k_write)
 #define m68k_idle M68K_CAT(M68K_PREFIX, m68k_idle)
 #define m68k_aborted M68K_CAT(M68K_PREFIX, m68k_aborted)
+#define m68k_abort M68K_CAT(M68K_PREFIX, m68k_abort)
 #define m68k_iack M68K_CAT(M68K_PREFIX, m68k_iack)
 #define m68k_reset_out M68K_CAT(M68K_PREFIX, m68k_reset_out)
 #define m68k_set_sr M68K_CAT(M68K_PREFIX, m68k_set_sr)
@@ -58,8 +59,6 @@ typedef struct M68k {
     uint8_t ipl_late;     /* 1 + the level seen for one more instruction (a raise is seen late); 0: none */
     uint64_t cycles;      /* clocks since power-on */
     void *bus;            /* the owner's context for the functions below */
-    jmp_buf *abort;       /* an address error ends the instruction: where to, set by the caller running it
-                             (a pointer: a jmp_buf's size is the C library's, and a state must not depend on it) */
 } M68k;
 
 /* Implemented by the system the CPU sits in. Addresses are 24 bits; fc is
@@ -75,6 +74,12 @@ void m68k_idle(M68k *c, unsigned clocks);  /* internal clocks: no bus access */
 /* An access the CPU starts and drops (an address error): no address strobe,
  * so nothing is read or written; 4 clocks. */
 void m68k_aborted(M68k *c, uint32_t addr, unsigned fc, unsigned strobe, int write);
+/* Where an address error ends the running instruction: set (setjmp) by whoever
+ * runs one, the interpreter or a recompiled block. One for the core, not one
+ * per CPU, so a save state does not hold a jmp_buf (its size is the C
+ * library's); one 68000 instruction runs at a time.
+ * shortcut: one emulation thread; make it _Thread_local if 68000s ever run on several. */
+extern jmp_buf m68k_abort;
 /* Interrupt acknowledge: the vector number for the level, or -1 for the
  * autovector (24 + level). */
 int m68k_iack(M68k *c, int level);

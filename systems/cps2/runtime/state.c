@@ -21,7 +21,6 @@ int cps2_state_save(const Cps2Machine *s, const RomSet *rom, const char *path)
         return -1;
     memcpy(copy, s, sizeof(*copy));
     copy->cpu.bus = copy->audio_cpu.bus = NULL;
-    copy->cpu.abort = NULL;
     copy->program = copy->audio_program = copy->sound.rom = NULL;
     copy->sound.dsp = copy->opcodes = NULL;
     copy->tiles = copy->executed = NULL;
@@ -63,7 +62,6 @@ int cps2_state_load(Cps2Machine *s, const RomSet *rom, const char *path,
         return -1;
     }
     copy->cpu.bus = copy->audio_cpu.bus = s;
-    copy->cpu.abort = NULL;
     copy->program = s->program;
     copy->program_size = s->program_size;
     copy->opcodes = s->opcodes;

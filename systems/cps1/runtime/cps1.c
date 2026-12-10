@@ -386,9 +386,7 @@ static void cpu_step(Cps1 *s) {
     Cps1RecompFn f = NULL;
     if (s->recomp_on && !c->halted && !c->stopped && !c->trace && !c->ipl && !c->ipl_seen) f = s->recomp->lookup(at);
     if (f) {
-        jmp_buf here;
-        c->abort = &here;
-        if (!setjmp(here)) f(c);  /* an address error ends the block's instruction as the interpreter's */
+        if (!setjmp(m68k_abort)) f(c);  /* an address error ends the block's instruction as the interpreter's */
         m68k_speed(c, t0, cps1_cpu_speed, &cps1_cpu_speed_rest);
         s->cycles_native += c->cycles - t0;
         return;

@@ -47,7 +47,7 @@ uint32_t m68k_privilege(M68k *c) { return m68k_exception(c, 8, c->pc - 4, 4); }
 void m68k_address_error(M68k *c, uint32_t a, int write, int prog, unsigned strobe) {
     if (c->group0) {  /* a double fault (an odd vector 3 or stack): the CPU halts */
         c->halted = 1;
-        longjmp(*c->abort, 1);
+        longjmp(m68k_abort, 1);
     }
     c->group0 = 1;
     unsigned fc = prog ? fcp(c) : fcd(c);
@@ -74,7 +74,7 @@ void m68k_address_error(M68k *c, uint32_t a, int write, int prog, unsigned strob
     c->ae_adj = -2;
     (void)vector_jump(c, 3);
     c->group0 = 0;
-    longjmp(*c->abort, 1);
+    longjmp(m68k_abort, 1);
 }
 
 void m68k_reset(M68k *c) {
@@ -114,12 +114,12 @@ static int interrupt(M68k *c) {
     return 1;
 }
 
+jmp_buf m68k_abort;
+
 void m68k_step(M68k *c) {
     if (c->halted) { idle(c, 4); return; }
     c->ae_adj = -2;
-    jmp_buf here;
-    c->abort = &here;
-    if (setjmp(here)) return;
+    if (setjmp(m68k_abort)) return;
     if (c->trace) {  /* T was set at the last instruction */
         c->trace = 0;
         c->op = c->ir;

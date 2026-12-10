@@ -87,7 +87,6 @@ static int write_opcodes(const Cps2Machine *machine, const char *path)
 static void scrub(Cps2Machine *state)
 {
     state->cpu.bus = state->audio_cpu.bus = NULL;
-    state->cpu.abort = NULL;
     state->program = state->audio_program = state->sound.rom = NULL;
     state->opcodes = NULL;
     state->sound.dsp = NULL;

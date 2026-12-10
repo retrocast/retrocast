@@ -725,7 +725,10 @@ uint32_t gb_rom_hash(const Gb *g) {  /* FNV-1a */
 }
 
 int gb_state_save(const Gb *g, const char *path) {
-    return state_file_save(path, "GB", GB_STATE_VERSION, gb_rom_hash(g), &(StatePart){(void *)g, sizeof *g}, 1);
+    static Gb copy;  /* without this process's pointers (gb_state_load puts them back): the same moment, the same file */
+    copy = *g;
+    copy.cart.rom = copy.misses = NULL, copy.cpu.bus = NULL;
+    return state_file_save(path, "GB", GB_STATE_VERSION, gb_rom_hash(g), &(StatePart){&copy, sizeof copy}, 1);
 }
 
 /* Why the loaded state s cannot run on g's game, or NULL. A state is the

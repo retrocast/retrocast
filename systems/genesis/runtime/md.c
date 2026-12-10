@@ -254,9 +254,7 @@ static void cpu_step(Md *m) {
     MdRecompFn f = NULL;
     if (m->recomp_on && !c->halted && !c->stopped && !c->trace && !c->ipl && !c->ipl_seen) f = md_recomp_program->lookup(at);
     if (f) {
-        jmp_buf here;
-        c->abort = &here;
-        if (setjmp(here)) md_z80_catch_up(m);  /* an address error ended the block's instruction */
+        if (setjmp(m68k_abort)) md_z80_catch_up(m);  /* an address error ended the block's instruction */
         else f(c);
         m68k_speed(c, t0, md_cpu_speed, &md_cpu_speed_rest);
         m->cycles_native += c->cycles - t0;
@@ -365,7 +363,10 @@ uint32_t md_rom_hash(const Md *m) {
 
 enum { STATE_VERSION = 2 };  /* raised when what a state holds changes */
 int md_state_save(const Md *m, const char *path) {
-    StatePart parts[2] = {{(void *)m, sizeof *m}, {m->sram, m->sram_size}};
+    static Md copy;  /* without this process's pointers (md_state_load puts them back): the same moment, the same file */
+    copy = *m;
+    copy.rom = copy.sram = copy.misses = NULL, copy.cpu.bus = copy.z80.bus = NULL;
+    StatePart parts[2] = {{&copy, sizeof copy}, {m->sram, m->sram_size}};
     return state_file_save(path, "MD", STATE_VERSION, md_rom_hash(m), parts, m->sram ? 2 : 1);
 }
 
