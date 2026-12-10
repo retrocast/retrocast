@@ -249,4 +249,5 @@ LICENSES
 retrocast: GPL-3.0-or-later (LICENSE); the source is on the project page.
 SDL3 (linked into the game programs and the kit): zlib license (LICENSE-SDL3.txt).
 Roboto (the window menu's font, built into the programs): SIL Open Font License
-(LICENSE-Roboto.txt). stb_truetype (draws it): public domain.
+(LICENSE-Roboto.txt). stb_truetype (draws it) and stb_image_write (save states'
+pictures): public domain.

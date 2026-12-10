@@ -44,7 +44,7 @@ class TestStates(unittest.TestCase):
             run(RUNNER, fetch_ntr(ROM), "--frames", "10", "--save-state", state)
             code, out = run(RUNNER, fetch_ntr("vbl_nmi_timing/1.frame_basics.nes"), "--load-state", state)
         self.assertEqual(code, 2)
-        self.assertIn("different game", out)
+        self.assertIn("another game", out)
 
     @unittest.skipUnless(os.path.exists(BC_HEADLESS), "build with -DROMS=<Battle City ROM>")
     def test_interpreter_state_resumes_recompiled_in_lockstep(self):

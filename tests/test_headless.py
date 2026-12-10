@@ -80,5 +80,23 @@ class Headless(unittest.TestCase):
                 self.assertEqual(fa.read(), fb.read())
 
 
+    def test_state_is_a_picture(self):  # a PNG of the visible picture, the state in a chunk viewers skip
+        try:
+            from PIL import Image, ImageChops
+        except ImportError:
+            self.skipTest("no Pillow")
+        with tempfile.TemporaryDirectory() as d:
+            st, ppm = os.path.join(d, "s.state.png"), os.path.join(d, "a.ppm")
+            self.assertEqual(self.run_it(self.rom, "--frames", "30", "--save", st, "--ppm", ppm).returncode, 0)
+            with open(st, "rb") as f:
+                self.assertIn(b"rcSt", f.read())
+            with Image.open(st) as png, Image.open(ppm) as whole:
+                w, h = png.size
+                self.assertGreater(w * h, 1)
+                left, top = (whole.width - w) // 2, (whole.height - h) // 2
+                crop = whole.convert("RGB").crop((left, top, left + w, top + h))
+                self.assertIsNone(ImageChops.difference(png.convert("RGB"), crop).getbbox())
+
+
 if __name__ == "__main__":
     unittest.main()

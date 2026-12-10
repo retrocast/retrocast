@@ -32,6 +32,7 @@
 #include "input_log.h"
 #include "menu.h"
 #include "settings.h"
+#include "state_file.h"
 #include "system.h"
 #include "tv_frame.h"
 
@@ -371,6 +372,7 @@ static const char *state(Emu *u, int load, char *text, size_t size) {
     char err[128];
     const char *msg = text;
     SDL_LockMutex(u->lock);
+    state_file_picture(u->fb, info.width, info.height, info.cols, info.lines, info.dot);  /* the frame just made */
     if (!load) msg = sys->state_save(info.state_path) == 0 ? "state saved" : "could not save state";
     else if (sys->state_load(info.state_path, err, sizeof err) == 0) msg = "state loaded";
     else SDL_snprintf(text, size, "no state loaded (%s)", err);

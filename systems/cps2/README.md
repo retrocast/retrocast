@@ -12,7 +12,7 @@ into a native program ([recompiling](#recompiling)).
 | CPUs | ✅ works | the shared 68000 and Z80; the 68000 reads the ROM for data and the decrypted stream for opcodes |
 | Sound | ✅ works | the 8 MHz Z80 and QSound, stereo at about 24,038 Hz |
 | Picture | ✅ works | 384×224, three scroll layers, latched palette, banked object RAM, sprite priorities, raster interrupts |
-| Saves | ✅ works | EEPROM beside the set; save states F2, F4 in `SET.state` |
+| Saves | ✅ works | EEPROM beside the set; save states F2, F4 in `SET.state.png` |
 | Recompiler | ✅ works | the 68000 as C; lockstep clean on `ssf2`, `ssf2u` and the Phoenix set `ssf2ud` |
 
 ## Playing

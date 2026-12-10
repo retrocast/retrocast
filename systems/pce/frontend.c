@@ -77,7 +77,7 @@ static int sys_open(const char *path, const Settings *settings, SysInfo *info, c
         if (*p == '/' || *p == '\\') name = p + 1;
     snprintf(info->name, sizeof info->name, "%s", name);
     snprintf(info->tag, sizeof info->tag, "%s", japan ? "PC Engine" : "TurboGrafx-16");
-    if (snprintf(info->state_path, sizeof info->state_path, "%s.state", base) >= (int)sizeof info->state_path)
+    if (snprintf(info->state_path, sizeof info->state_path, "%s.state.png", base) >= (int)sizeof info->state_path)
         return snprintf(err, errlen, "%s: the path is too long", path), 1;
     info->width = info->cols = COLS;
     info->height = PCE_HEIGHT;

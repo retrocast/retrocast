@@ -56,17 +56,22 @@ class TestRecompiledRandom(unittest.TestCase):
             with open(state, "rb") as f:
                 data = f.read()
             self.assertEqual(load(data)[0], 0)
-            middle = len(data) // 2
-            for bad, why in ((b"", "not a PC Engine state"), (b"X" + data[1:], "not a PC Engine state"),
-                             (data[:8] + b"\1" + data[9:], "another version"), (data[:-1], "damaged"), (data + b"x", "damaged"),
+            at = data.index(b"rcSt") + 4  # the state's chunk (core/state_file.c): system, version, game, size, the struct
+
+            def chunk(body):  # data with the chunk's body replaced, its CRC right
+                return data[:at] + body + zlib.crc32(b"rcSt" + body).to_bytes(4, "big") + data[at + len(body) + 4:]
+            body = data[at:at + int.from_bytes(data[at - 8:at - 4], "big")]
+            middle = at + len(body) // 2
+            for bad, why in ((b"", "not a save state"), (b"X" + data[1:], "not a save state"),
+                             (chunk(body[:8] + b"\x09" + body[9:]), "another version"), (data[:middle], "damaged"),
                              (data[:middle] + bytes([data[middle] ^ 1]) + data[middle + 1:], "damaged")):
                 code, out = load(bad)
                 self.assertEqual(code, 1, why)
                 self.assertIn(why, out)
             # the checksum right, a field out of range (the CPU's fast flag, the first byte after mpr_latch and t)
-            fields = bytearray(data[20:])
+            fields = bytearray(body[20:])
             fields[17] = 9
-            code, out = load(data[:16] + zlib.crc32(fields).to_bytes(4, "little") + fields)
+            code, out = load(chunk(body[:20] + bytes(fields)))
             self.assertEqual(code, 1, out)
             self.assertIn("damaged", out)
             with open(ROM, "rb") as f:

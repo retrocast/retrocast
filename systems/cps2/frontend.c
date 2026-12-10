@@ -137,7 +137,7 @@ static int open_game(const char *path, const Settings *settings, SysInfo *info,
 #endif
 
     snprintf(eeprom_path, sizeof(eeprom_path), "%s/%s.eeprom", folder, id);
-    snprintf(info->state_path, sizeof(info->state_path), "%s/%s.state", folder, id);
+    snprintf(info->state_path, sizeof(info->state_path), "%s/%s.state.png", folder, id);
     size_t size = 0;
     void *saved = file_read(eeprom_path, &size);
     if (saved && size == sizeof(machine.eeprom.data))

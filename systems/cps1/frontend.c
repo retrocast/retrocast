@@ -61,7 +61,7 @@ static int sys_open(const char *path, const Settings *settings, SysInfo *info, c
     snprintf(info->tag, sizeof info->tag, "%s", g->id);
     size_t n = strlen(path);
     int ext = n > 4 && !text_casecmp(path + n - 4, ".zip") ? 4 : 0;
-    snprintf(info->state_path, sizeof info->state_path, "%.*s.state", (int)(n - (size_t)ext), path);
+    snprintf(info->state_path, sizeof info->state_path, "%.*s.state.png", (int)(n - (size_t)ext), path);
     eeprom_path[0] = 0;
     if (cps1_has_eeprom(g)) {  /* the settings the game keeps: read back if saved */
         snprintf(eeprom_path, sizeof eeprom_path, "%.*s.eeprom", (int)(n - (size_t)ext), path);

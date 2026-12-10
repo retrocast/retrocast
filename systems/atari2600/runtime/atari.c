@@ -1,4 +1,5 @@
 #include "atari.h"
+#include "state_file.h"
 #include "zip.h"
 
 #include <stdio.h>
@@ -243,10 +244,9 @@ void a26_frame(Atari2600 *a, const InputFrame *input) {
     }
 }
 
-/* A26STAT2's layout; A26STAT3 adds the cartridge's slices and RAM after it. */
+#define STATE_VERSION 1  /* raised when what a state holds changes */
+
 typedef struct {
-    char magic[8];
-    uint32_t hash;
     int pal;
     Cpu cpu;
     A26Riot riot;
@@ -255,123 +255,92 @@ typedef struct {
     uint32_t audio_phase[2];
     uint16_t audio_lfsr[2];
     unsigned sample_phase;
-} A26StateV2;
-
-typedef struct {
-    A26StateV2 v2;
     uint8_t slice[4];
     uint8_t ram[2048];
 } A26State;
 
+/* the parts: the machine, DPC, then 3E's RAM or the Supercharger's */
+static int state_parts(const Atari2600 *a, A26State *state, A26Dpc *dpc, void *ram3e, A26Supercharger *sc,
+                       StatePart *parts) {
+    int k = 0;
+    parts[k++] = (StatePart){state, sizeof *state};
+    parts[k++] = (StatePart){dpc, sizeof *dpc};
+    if (a->bus.cart.type == A26_CART_3E) parts[k++] = (StatePart){ram3e, sizeof a->bus.cart.ram3e};
+    if (a->bus.cart.type == A26_CART_SC) parts[k++] = (StatePart){sc, sizeof *sc};
+    return k;
+}
+
 int a26_save(Atari2600 *a, const char *path) {
     A26State state = {0};
-    memcpy(state.v2.magic, "A26STAT5", 8);
-    state.v2.hash = a->rom_hash;
-    state.v2.pal = a->pal;
-    state.v2.cpu = a->bus.cpu;
-    state.v2.cpu.bus = NULL;
+    state.pal = a->pal;
+    state.cpu = a->bus.cpu;
+    state.cpu.bus = NULL;
     for (unsigned i = 0; i < 32; i++) {
-        state.v2.cpu.read_map[i] = NULL;
-        state.v2.cpu.write_map[i] = NULL;
+        state.cpu.read_map[i] = NULL;
+        state.cpu.write_map[i] = NULL;
     }
-    state.v2.riot = a->bus.riot;
-    state.v2.tia = a->tia;
-    state.v2.bank = a->bus.cart.bank;
-    memcpy(state.v2.audio_phase, a->audio_phase, sizeof state.v2.audio_phase);
-    memcpy(state.v2.audio_lfsr, a->audio_lfsr, sizeof state.v2.audio_lfsr);
-    state.v2.sample_phase = a->sample_phase;
+    state.riot = a->bus.riot;
+    state.tia = a->tia;
+    state.bank = a->bus.cart.bank;
+    memcpy(state.audio_phase, a->audio_phase, sizeof state.audio_phase);
+    memcpy(state.audio_lfsr, a->audio_lfsr, sizeof state.audio_lfsr);
+    state.sample_phase = a->sample_phase;
     memcpy(state.slice, a->bus.cart.slice, sizeof state.slice);
     memcpy(state.ram, a->bus.cart.ram, sizeof state.ram);
-    FILE *file = fopen(path, "wb");
-    if (!file) return -1;
-    int failed = fwrite(&state, sizeof state, 1, file) != 1;
-    if (!failed && fwrite(&a->bus.cart.dpc, sizeof a->bus.cart.dpc, 1, file) != 1) failed = 1;
-    if (!failed && a->bus.cart.type == A26_CART_3E &&
-        fwrite(a->bus.cart.ram3e, sizeof a->bus.cart.ram3e, 1, file) != 1) failed = 1;
-    if (!failed && a->bus.cart.type == A26_CART_SC &&
-        fwrite(&a->bus.cart.sc, sizeof a->bus.cart.sc, 1, file) != 1) failed = 1;
-    if (fclose(file)) failed = 1;
-    return failed ? -1 : 0;
+    StatePart parts[3];
+    int n = state_parts(a, &state, &a->bus.cart.dpc, a->bus.cart.ram3e, &a->bus.cart.sc, parts);
+    return state_file_save(path, "A2600", STATE_VERSION, a->rom_hash, parts, n);
 }
 
 int a26_load(Atari2600 *a, const char *path) {
     A26State state;
-    FILE *file = fopen(path, "rb");
-    if (!file) return -1;
-    size_t got = fread(&state, 1, sizeof state, file);
     A26Dpc dpc;
-    a26_dpc_reset(&dpc);
-    int v5 = got >= sizeof state.v2.magic && !memcmp(state.v2.magic, "A26STAT5", 8);
-    int bad = v5 && fread(&dpc, sizeof dpc, 1, file) != 1;
     uint8_t ram3e[sizeof a->bus.cart.ram3e];
-    if (v5 && a->bus.cart.type == A26_CART_3E && fread(ram3e, sizeof ram3e, 1, file) != 1) bad = 1;
     A26Supercharger sc;
-    if (v5 && a->bus.cart.type == A26_CART_SC &&
-        (fread(&sc, sizeof sc, 1, file) != 1 || !a26_sc_sane(&sc))) bad = 1;
-    if (v5 && fgetc(file) != EOF) bad = 1;
-    fclose(file);
-    if (bad || got < sizeof state.v2.magic || !a26_dpc_sane(&dpc, a->tia.color_rate)) return -1;
-    int legacy = !memcmp(state.v2.magic, "A26STATE", 8);
-    int v4 = v5 || !memcmp(state.v2.magic, "A26STAT4", 8);
-    int v3 = v4 || !memcmp(state.v2.magic, "A26STAT3", 8);
-    if (got != (v3 ? sizeof state : sizeof state.v2)) return -1;
-    if (!v3) {  /* older states: no slices, no cartridge RAM */
-        memset(state.slice, 0, sizeof state.slice);
-        memset(state.ram, 0, sizeof state.ram);
-    }
+    StatePart parts[3];
+    int n = state_parts(a, &state, &dpc, ram3e, &sc, parts);
+    char err[64];
+    if (state_file_load(path, "A2600", STATE_VERSION, a->rom_hash, parts, n, err, sizeof err) ||
+        !a26_dpc_sane(&dpc, a->tia.color_rate) || (a->bus.cart.type == A26_CART_SC && !a26_sc_sane(&sc))) return -1;
     A26CartType type = a->bus.cart.type;
     unsigned limit = type == A26_CART_E0 ? 8 : type == A26_CART_E7 ? (unsigned)(a->bus.cart.size / 2048) : 256;
     if (type == A26_CART_3E && (state.slice[1] > 1 || (state.slice[1] && state.slice[0] >= 32))) return -1;
     if (state.slice[0] >= limit || state.slice[1] >= (type == A26_CART_E7 ? 4u : limit) ||
         state.slice[2] >= limit || state.slice[3]) return -1;
-    if ((!legacy && !v3 && memcmp(state.v2.magic, "A26STAT2", 8)) || state.v2.hash != a->rom_hash ||
-        state.v2.pal != a->pal || state.v2.bank >= a->bus.cart.banks || state.v2.tia.x >= 228 ||
-        state.v2.tia.y >= A26_HEIGHT || state.v2.tia.sample_count > 2048 ||
-        state.v2.tia.color_rate != (unsigned)(a->pal ? 3546895 : 3579545) ||
-        (state.v2.riot.divider != 1 && state.v2.riot.divider != 8 &&
-         state.v2.riot.divider != 64 && state.v2.riot.divider != 1024)) return -1;
-    if (legacy) {
-        state.v2.tia.pf_pixel = state.v2.tia.pf_reflect = state.v2.tia.rsync_skip = state.v2.tia.next_hmove = 0;
-        state.v2.tia.motion_counter = state.v2.tia.moving = 0;
-        state.v2.tia.audio_clock = (uint8_t)state.v2.tia.x;
-    }
-    if (!v4) {
-        state.v2.tia.paddle_clocks = 0;
-        state.v2.tia.scanlines = (uint16_t)state.v2.tia.y;
-        state.v2.tia.last_scanlines = 0;
-        memset(state.v2.tia.paddle, 255, sizeof state.v2.tia.paddle);
-    }
-    if (state.v2.tia.paddle_clocks > A26_PADDLE_MAX_CLOCKS + 1) return -1;
-    if (state.v2.tia.pf_pixel > 1 || state.v2.tia.pf_reflect > 1 ||
-        state.v2.tia.rsync_skip > state.v2.tia.x || state.v2.tia.next_hmove > 6 ||
-        state.v2.tia.motion_counter > 16 || state.v2.tia.moving > 0x1F || state.v2.tia.audio_clock >= 228 ||
-        (state.v2.tia.next_hmove && state.v2.tia.next_hmove <= state.v2.tia.pending_delay[0x2A])) return -1;
+    if (state.pal != a->pal || state.bank >= a->bus.cart.banks || state.tia.x >= 228 ||
+        state.tia.y >= A26_HEIGHT || state.tia.sample_count > 2048 ||
+        state.tia.color_rate != (unsigned)(a->pal ? 3546895 : 3579545) ||
+        (state.riot.divider != 1 && state.riot.divider != 8 &&
+         state.riot.divider != 64 && state.riot.divider != 1024)) return -1;
+    if (state.tia.paddle_clocks > A26_PADDLE_MAX_CLOCKS + 1) return -1;
+    if (state.tia.pf_pixel > 1 || state.tia.pf_reflect > 1 ||
+        state.tia.rsync_skip > state.tia.x || state.tia.next_hmove > 6 ||
+        state.tia.motion_counter > 16 || state.tia.moving > 0x1F || state.tia.audio_clock >= 228 ||
+        (state.tia.next_hmove && state.tia.next_hmove <= state.tia.pending_delay[0x2A])) return -1;
     for (unsigned i = 0; i < 5; i++)
-        if ((unsigned)state.v2.tia.position[i] >= A26_WIDTH) return -1;
+        if ((unsigned)state.tia.position[i] >= A26_WIDTH) return -1;
     unsigned pending = 0;
     for (unsigned i = 0; i < 64; i++) {
-        if (state.v2.tia.pending_delay[i] > (i >= sizeof state.v2.tia.reg ? 0 : i == 0x2A ? 6 : 2)) return -1;
-        if (state.v2.tia.pending_delay[i]) pending++;
+        if (state.tia.pending_delay[i] > (i >= sizeof state.tia.reg ? 0 : i == 0x2A ? 6 : 2)) return -1;
+        if (state.tia.pending_delay[i]) pending++;
     }
-    if (pending != state.v2.tia.pending_count) return -1;
-    a->bus.cpu = state.v2.cpu;
+    if (pending != state.tia.pending_count) return -1;
+    a->bus.cpu = state.cpu;
     for (unsigned i = 0; i < 32; i++) {
         a->bus.cpu.read_map[i] = NULL;
         a->bus.cpu.write_map[i] = NULL;
     }
-    a->bus.riot = state.v2.riot;
-    a->tia = state.v2.tia;
-    a->bus.cart.bank = state.v2.bank;
+    a->bus.riot = state.riot;
+    a->tia = state.tia;
+    a->bus.cart.bank = state.bank;
     a->bus.cart.dpc = dpc;
-    if (v5 && type == A26_CART_SC) a->bus.cart.sc = sc;
-    if (v5 && type == A26_CART_3E) memcpy(a->bus.cart.ram3e, ram3e, sizeof ram3e);
-    if (v3) {
-        memcpy(a->bus.cart.slice, state.slice, sizeof state.slice);
-        memcpy(a->bus.cart.ram, state.ram, sizeof state.ram);
-    }
-    memcpy(a->audio_phase, state.v2.audio_phase, sizeof a->audio_phase);
-    memcpy(a->audio_lfsr, state.v2.audio_lfsr, sizeof a->audio_lfsr);
-    a->sample_phase = state.v2.sample_phase;
+    if (type == A26_CART_SC) a->bus.cart.sc = sc;
+    if (type == A26_CART_3E) memcpy(a->bus.cart.ram3e, ram3e, sizeof ram3e);
+    memcpy(a->bus.cart.slice, state.slice, sizeof state.slice);
+    memcpy(a->bus.cart.ram, state.ram, sizeof state.ram);
+    memcpy(a->audio_phase, state.audio_phase, sizeof a->audio_phase);
+    memcpy(a->audio_lfsr, state.audio_lfsr, sizeof a->audio_lfsr);
+    a->sample_phase = state.sample_phase;
     connect_tia(a);
     return 0;
 }

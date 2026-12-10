@@ -15,7 +15,7 @@ The same in every window program: `retrocast` and recompiled games.
 | Key | Does |
 |---|---|
 | Esc | the menu (pause, states, reset, quit, settings) |
-| F2, F4 | save and load state (one slot, `ROM.state`) |
+| F2, F4 | save and load state (one slot, `ROM.state.png`: a picture of the game, the state inside) |
 | F5 | reset |
 | F10 | TV frame on or off |
 | F11 or Alt+Enter | fullscreen on or off |

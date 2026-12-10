@@ -17,6 +17,7 @@
 #include <string.h>
 
 #include "capture.h"
+#include "state_file.h"
 #include "system.h"
 #ifdef _WIN32
 #include <windows.h>
@@ -168,6 +169,7 @@ int headless_main(int argc, char **argv) {
     int status = 0;
     if (ppm && capture_ppm(ppm, visible, pw, ph, pw)) fprintf(stderr, "%s: cannot write\n", ppm), status = 1;
     if (wf && capture_wav_close(wf, (unsigned)info.sample_rate, (unsigned)channels)) fprintf(stderr, "%s: cannot write\n", wav), status = 1;
+    state_file_picture(visible, pw, ph, info.cols / dot, info.lines, 1);
     if (save && sys->state_save(save)) fprintf(stderr, "%s: cannot save the state\n", save), status = 1;
     printf("system=%s frames=%ld colours=%d\n", sys->detector->id, done, colours);
     if (why) fprintf(stderr, "halted: %s\n", why), status = 1;

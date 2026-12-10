@@ -1,28 +1,19 @@
-/* Save states: a header, then the machine struct with its pointers cleared
- * (docs/architecture.md, "Save states"), then for kof10th the fix layer it
- * writes into the loaded ROM. */
+/* Save states (core/state_file.h): the machine struct with its pointers
+ * cleared, then for kof10th the fix layer it writes into the loaded ROM. */
 #include "machine.h"
+
+#include "state_file.h"
+#include "zip.h" /* zip_crc32 */
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#ifdef _WIN32
-#include <windows.h>
-#else
-#include <unistd.h>
-#endif
 
-typedef struct {
-    char magic[8], game[24];
-    uint32_t size, crc;
-} StateHeader;
+#define STATE_VERSION 1 /* raised when what a state holds changes */
 
-static StateHeader header(const NeoMachine *s)
+static uint32_t game(const NeoMachine *s) /* the set's name */
 {
-    StateHeader h = {.size = sizeof(NeoMachine)};
-    memcpy(h.magic, "NEOGST02", sizeof(h.magic));
-    snprintf(h.game, sizeof(h.game), "%s", s->game->id);
-    return h;
+    return zip_crc32((const uint8_t *)s->game->id, strlen(s->game->id));
 }
 
 /* What a state does not keep: where the ROMs and the program's hooks are. */
@@ -48,68 +39,32 @@ static size_t fix_kept(const NeoMachine *s) { return s->cart.fix ? s->fix_size :
 int neogeo_state_save(const NeoMachine *s, const char *path)
 {
     NeoMachine *copy = malloc(sizeof(*copy));
-    size_t length = strlen(path) + 32;
-    char *temp = malloc(length);
-    if (!copy || !temp) {
-        free(copy);
-        free(temp);
+    if (!copy)
         return -1;
-    }
     memcpy(copy, s, sizeof(*copy));
     clear_pointers(copy);
-    StateHeader h = header(s);
-    h.crc = zip_crc32((const uint8_t *)copy, sizeof(*copy));
-#ifdef _WIN32
-    unsigned long pid = GetCurrentProcessId();
-#else
-    unsigned long pid = (unsigned long)getpid();
-#endif
-    snprintf(temp, length, "%s.%lu.tmp", path, pid);
-    FILE *file = fopen(temp, "wb");
-    int bad = !file;
-    if (file) {  /* written beside it, then moved over it: a failed save keeps the old state */
-        bad = fwrite(&h, sizeof(h), 1, file) != 1 || fwrite(copy, sizeof(*copy), 1, file) != 1 ||
-              (fix_kept(s) && fwrite(s->cart.fix, fix_kept(s), 1, file) != 1);
-        bad |= fclose(file) != 0;
-        if (!bad) {
-#ifdef _WIN32
-            bad = !MoveFileExA(temp, path, MOVEFILE_REPLACE_EXISTING);
-#else
-            bad = rename(temp, path) != 0;
-#endif
-        }
-        if (bad)
-            remove(temp);
-    }
-    free(temp);
+    StatePart parts[2] = {{copy, sizeof(*copy)}, {s->cart.fix, fix_kept(s)}};
+    int bad = state_file_save(path, "NEOGEO", STATE_VERSION, game(s), parts, fix_kept(s) ? 2 : 1);
     free(copy);
     return bad ? -1 : 0;
 }
 
 int neogeo_state_load(NeoMachine *s, const char *path, char *error, size_t error_size)
 {
-    FILE *file = fopen(path, "rb");
-    if (!file) {
-        snprintf(error, error_size, "Cannot open the Neo Geo state");
-        return -1;
-    }
     NeoMachine *copy = malloc(sizeof(*copy));
     uint8_t *fix = fix_kept(s) ? malloc(fix_kept(s)) : NULL;
-    StateHeader expected = header(s), found;
-    int bad = !copy || (fix_kept(s) && !fix) || fread(&found, sizeof(found), 1, file) != 1 ||
-              memcmp(found.magic, expected.magic, sizeof(found.magic)) ||
-              memcmp(found.game, expected.game, sizeof(found.game)) ||
-              found.size != sizeof(*copy) || fread(copy, sizeof(*copy), 1, file) != 1 ||
-              (fix && fread(fix, fix_kept(s), 1, file) != 1) ||
-              fgetc(file) != EOF || ferror(file) ||
-              found.crc != zip_crc32((const uint8_t *)copy, sizeof(*copy)) ||
-              copy->sample_count > NEOGEO_AUDIO_MAX || copy->cpu.ipl > 7 || copy->ym.address > 0x1ff ||
-              copy->code_size != s->code_size || copy->aes != s->aes;
-    fclose(file);
+    StatePart parts[2] = {{copy, sizeof(*copy)}, {fix, fix_kept(s)}};
+    int bad = !copy || (fix_kept(s) && !fix);
+    if (bad)
+        snprintf(error, error_size, "out of memory");
+    else if (state_file_load(path, "NEOGEO", STATE_VERSION, game(s), parts, fix ? 2 : 1, error, error_size))
+        bad = 1;
+    else if (copy->sample_count > NEOGEO_AUDIO_MAX || copy->cpu.ipl > 7 || copy->ym.address > 0x1ff ||
+             copy->code_size != s->code_size || copy->aes != s->aes)
+        bad = 1, snprintf(error, error_size, "a damaged state, or of the other machine (AES or MVS)");
     if (bad) {
         free(copy);
         free(fix);
-        snprintf(error, error_size, "The Neo Geo state is damaged or belongs to another set or version");
         return -1;
     }
     copy->cpu.bus = copy->audio.bus = s;

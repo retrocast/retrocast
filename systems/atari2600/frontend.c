@@ -84,8 +84,8 @@ static int sys_open(const char *path, const Settings *settings, SysInfo *info, c
     for (const char *p = path; *p; p++) if (*p == '/' || *p == '\\') name = p + 1;
     snprintf(info->name, sizeof info->name, "%s", name);
     snprintf(info->tag, sizeof info->tag, "%s", selected_pal ? "PAL" : "NTSC");
-    if (embedded) snprintf(info->state_path, sizeof info->state_path, "%s%s.state", file_program_dir(), name);
-    else snprintf(info->state_path, sizeof info->state_path, "%s.state", path);
+    if (embedded) snprintf(info->state_path, sizeof info->state_path, "%s%s.state.png", file_program_dir(), name);
+    else snprintf(info->state_path, sizeof info->state_path, "%s.state.png", path);
     info->width = info->cols = A26_WIDTH;
     info->height = info->lines = selected_pal ? 274 : 228; // Stella 7.0's window (FrameManager.hxx)
     info->fps = selected_pal ? 50.0 : 60.0;

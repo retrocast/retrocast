@@ -6,6 +6,7 @@
 
 #include "sm83_ops.h"    /* rd */
 #include "input_log.h"  /* PAD_* */
+#include "state_file.h"
 #include "recomp_rt.h"
 
 /* ---- timer (Pan Docs "Timer obscure behaviour") ---- */
@@ -716,9 +717,7 @@ void gb_free(Gb *g) { gb_cart_free(&g->cart); }
 /* ---- save states: a header, then the Gb struct as it is in memory (the
  * same build reads it back; a field-wise format when states must outlive
  * program updates) ---- */
-enum { GB_STATE_VERSION = 6 };
-typedef struct { char magic[4]; uint32_t version, size, rom_hash; } GbStateHeader;
-
+enum { GB_STATE_VERSION = 1 };  /* raised when what a state holds changes */
 uint32_t gb_rom_hash(const Gb *g) {  /* FNV-1a */
     uint32_t h = 2166136261u;
     for (uint32_t i = 0; i < g->cart.rom_size; i++) h = (h ^ g->cart.rom[i]) * 16777619u;
@@ -726,11 +725,7 @@ uint32_t gb_rom_hash(const Gb *g) {  /* FNV-1a */
 }
 
 int gb_state_save(const Gb *g, const char *path) {
-    GbStateHeader h = {{'G', 'B', 'S', 'S'}, GB_STATE_VERSION, (uint32_t)sizeof *g, gb_rom_hash(g)};
-    FILE *f = fopen(path, "wb");
-    if (!f) return -1;
-    int ok = fwrite(&h, sizeof h, 1, f) == 1 && fwrite(g, sizeof *g, 1, f) == 1;
-    return fclose(f) == 0 && ok ? 0 : -1;
+    return state_file_save(path, "GB", GB_STATE_VERSION, gb_rom_hash(g), &(StatePart){(void *)g, sizeof *g}, 1);
 }
 
 /* Why the loaded state s cannot run on g's game, or NULL. A state is the
@@ -752,19 +747,9 @@ static const char *state_bad(const Gb *g, Gb *s) {
 }
 
 int gb_state_load(Gb *g, const char *path, char *err, size_t errlen) {
-    FILE *f = fopen(path, "rb");
-    if (!f) return snprintf(err, errlen, "cannot open"), -1;
-    GbStateHeader h;
     Gb *s = malloc(sizeof *s);
-    int ok = s && fread(&h, sizeof h, 1, f) == 1 && !memcmp(h.magic, "GBSS", 4);
-    if (!ok) snprintf(err, errlen, "not a save state");
-    else if (h.version != GB_STATE_VERSION || h.size != sizeof *g)
-        ok = 0, snprintf(err, errlen, "saved by a different version of the program");
-    else if (h.rom_hash != gb_rom_hash(g))
-        ok = 0, snprintf(err, errlen, "saved with a different game");
-    else if (fread(s, sizeof *s, 1, f) != 1)
-        ok = 0, snprintf(err, errlen, "file is truncated");
-    fclose(f);
+    int ok = s && !state_file_load(path, "GB", GB_STATE_VERSION, gb_rom_hash(g), &(StatePart){s, sizeof *s}, 1, err, errlen);
+    if (!s) snprintf(err, errlen, "out of memory");
     const char *bad = ok ? state_bad(g, s) : NULL;
     if (bad) ok = 0, snprintf(err, errlen, "a damaged state: %s", bad);
     if (ok) {  /* everything but what belongs to this process: the ROM copy, the CPU's link to its bus,

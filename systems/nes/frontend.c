@@ -137,7 +137,7 @@ static int sys_open(const char *rom_path, const Settings *settings, SysInfo *inf
      * the game wrote to the disk, all sides as on the disk */
     if (embedded) snprintf(sav_path, sizeof sav_path, "%s%s", file_program_dir(), recomp_program->rom_name);
     else snprintf(sav_path, sizeof sav_path, "%s", rom_path);
-    if (snprintf(info->state_path, sizeof info->state_path, "%s.state", sav_path) >= (int)sizeof info->state_path)
+    if (snprintf(info->state_path, sizeof info->state_path, "%s.state.png", sav_path) >= (int)sizeof info->state_path)
         return snprintf(err, errlen, "%s: the path is too long", name), 1;
     if (snprintf(sav_path + strlen(sav_path), sizeof sav_path - strlen(sav_path), ".sav") >= (int)(sizeof sav_path - strlen(sav_path)))
         return snprintf(err, errlen, "%s: the path is too long", name), 1;

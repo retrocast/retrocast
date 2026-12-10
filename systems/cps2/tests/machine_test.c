@@ -118,9 +118,10 @@ int main(int argc, char **argv)
         ok = ok && cps2_state_load(machine, &rom, argv[1], error, sizeof(error)) &&
              machine->cpu.cycles == cycles;
         rom.game = &phoenix;
-        FILE *file = fopen(argv[1], "ab");
+        FILE *file = fopen(argv[1], "r+b"); /* a byte inside the state damaged */
         if (file) {
-            int write_ok = fputc(0, file) != EOF;
+            int c = fseek(file, -1000, SEEK_END) == 0 ? fgetc(file) : EOF;
+            int write_ok = c != EOF && fseek(file, -1000, SEEK_END) == 0 && fputc(c ^ 1, file) != EOF;
             ok = fclose(file) == 0 && write_ok && ok;
         } else {
             ok = 0;
