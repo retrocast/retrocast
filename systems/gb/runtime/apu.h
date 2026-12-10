@@ -133,6 +133,7 @@ typedef struct GbApu
 
 struct Gb;
 void apu_cycle(struct Gb *g);
+void apu_state_fix(GbApu *p);  /* a loaded save state's APU made safe to run */
 void apu_speed_switched(struct Gb *g);  /* after KEY1's switch took effect */          /* one M-cycle: the APU's 2 MHz clock advances */
 void apu_tick(struct Gb *g);           /* one 1 MHz output sample into the mix */
 void apu_div_changed(struct Gb *g, uint16_t old_div, uint16_t new_div);  /* DIV's internal counter moved */

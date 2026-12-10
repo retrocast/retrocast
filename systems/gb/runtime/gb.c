@@ -733,6 +733,24 @@ int gb_state_save(const Gb *g, const char *path) {
     return fclose(f) == 0 && ok ? 0 : -1;
 }
 
+/* Why the loaded state s cannot run on g's game, or NULL. A state is the
+ * machine's struct as saved, so a crafted file can hold any value: what the
+ * game and model fix is taken from g, registers are cut to their bits, and
+ * positions and clocks are checked (tests/fuzz: fuzz_state_gb). */
+static const char *state_bad(const Gb *g, Gb *s) {
+    GbCart *c = &s->cart;
+    c->rom_size = g->cart.rom_size, c->ram_size = g->cart.ram_size, c->type = g->cart.type, c->mbc = g->cart.mbc;
+    c->battery = g->cart.battery, c->has_rtc = g->cart.has_rtc, c->multicart = g->cart.multicart;
+    s->cgb = g->cgb, s->compat = g->compat;
+    s->double_speed &= 1, s->vbk &= 1, s->svbk &= 7, s->mode &= 3;
+    apu_state_fix(&s->apu);
+    if (s->dma_pos < 0 || s->dma_pos > 0xA0) return "the OAM DMA out of range";
+    if (s->dot < 0 || s->dot > 455 || s->ly > 153) return "the picture's position out of range";
+    uint64_t frame = gb_frame_cycles(s);  /* the frame runs to frame_end */
+    if (s->frame_end > s->cpu.cycles + 2 * frame) return "the clocks out of step";
+    return NULL;
+}
+
 int gb_state_load(Gb *g, const char *path, char *err, size_t errlen) {
     FILE *f = fopen(path, "rb");
     if (!f) return snprintf(err, errlen, "cannot open"), -1;
@@ -747,6 +765,8 @@ int gb_state_load(Gb *g, const char *path, char *err, size_t errlen) {
     else if (fread(s, sizeof *s, 1, f) != 1)
         ok = 0, snprintf(err, errlen, "file is truncated");
     fclose(f);
+    const char *bad = ok ? state_bad(g, s) : NULL;
+    if (bad) ok = 0, snprintf(err, errlen, "a damaged state: %s", bad);
     if (ok) {  /* everything but what belongs to this process: the ROM copy, the CPU's link to its bus,
                 * this program's recompiled code and the misses being recorded */
         s->cart.rom = g->cart.rom;
