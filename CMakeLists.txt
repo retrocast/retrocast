@@ -26,7 +26,7 @@ set(NES_DIR ${CMAKE_SOURCE_DIR}/systems/nes)
 # -DSANITIZE=ON (CI's clang-asan job), before the first target: AddressSanitizer and UndefinedBehaviorSanitizer on our code,
 # stopping at the first error (a test then fails with the file and line); GCC and Clang only.
 option(SANITIZE "Build with AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
-option(FUZZ "With SANITIZE and Clang: libFuzzer coverage for tests/fuzz (the nightly fuzz run)" OFF)
+option(FUZZ "With SANITIZE: the fuzz targets in tests/fuzz, with libFuzzer coverage under Clang (the nightly fuzz run)" OFF)
 if(SANITIZE)
     if(MSVC)
         message(FATAL_ERROR "SANITIZE: GCC or Clang (MSVC has no UndefinedBehaviorSanitizer)")
@@ -298,9 +298,9 @@ if(window_systems AND FRONTEND)
     endforeach()
 endif()
 
-# Fuzz targets (tests/fuzz), with the sanitizers: libFuzzer under Clang,
+# Fuzz targets (tests/fuzz), with -DFUZZ=ON and the sanitizers (the nightly run): libFuzzer under Clang,
 # else a main() that replays the files it is given (tests/fuzz/run.sh).
-if(TESTS AND SANITIZE)
+if(TESTS AND SANITIZE AND FUZZ)
     if(CMAKE_C_COMPILER_ID MATCHES "Clang")
         set(fuzz_driver "")
         set(fuzz_link -fsanitize=fuzzer)
