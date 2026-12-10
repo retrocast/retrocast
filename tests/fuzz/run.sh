@@ -1,5 +1,5 @@
 #!/bin/bash
-# Runs each fuzz target in BUILD (a -DTESTS=ON -DSANITIZE=ON build) for
+# Runs each fuzz target in BUILD (a -DTESTS=ON -DSANITIZE=ON -DFUZZ=ON build) for
 # SECONDS, seeded with tests/roms and the arcade sets of tests/fuzz/seeds.py:
 # tests/fuzz/run.sh BUILD [SECONDS]. Under Clang that is libFuzzer, which
 # mutates the seeds and writes any input that crashes to crash-* here; under
