@@ -149,7 +149,7 @@ static void load_hints(const char *path, Hints *h) {
     const char *v = toml_value(text, "prg_fnv1a");
     if (v && sscanf(v, "\"%8[0-9A-Fa-f]\"", h->prg_fnv1a) != 1) { fprintf(stderr, "%s: bad prg_fnv1a\n", path); exit(2); }
     for (char *p = h->prg_fnv1a; *p; p++) *p = (char)toupper((unsigned char)*p);
-    qsort(h->banked.v, h->banked.n, sizeof *h->banked.v, cmp_u32);
+    if (h->banked.n) qsort(h->banked.v, h->banked.n, sizeof *h->banked.v, cmp_u32);  /* NULL with none: undefined for qsort */
     free(text);
 }
 
@@ -257,7 +257,7 @@ static void add_misses(const char *path, const Rom *r, Hints *h, List *found, co
         free(groups[key]);
     }
     free(groups);
-    qsort(h->banked.v, h->banked.n, sizeof *h->banked.v, cmp_u32);
+    if (h->banked.n) qsort(h->banked.v, h->banked.n, sizeof *h->banked.v, cmp_u32);  /* NULL with none: undefined for qsort */
     fprintf(stderr, "%s: %ld ROM misses, %ld RAM (%ld in disk files); %ld new entries\n", path, nrom,
             nram + nfile, nfile, nnew);
     free(text);

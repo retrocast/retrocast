@@ -1346,6 +1346,10 @@ int cart_load(Cart *c, const uint8_t *d, size_t size, char *err, size_t errlen) 
         snprintf(err, errlen, "file shorter than its header says");
         return -1;
     }
+    if (c->prg_size % 0x2000 || c->chr_size % 0x400) {  /* NES 2.0's exponent sizes: read in 8 KB and 1 KB windows */
+        snprintf(err, errlen, "PRG or CHR size not in whole banks (%u, %u bytes)", c->prg_size, c->chr_size);
+        return -1;
+    }
     static const int SUPPORTED[] = {0, 1, 2, 3, 4, 5, 7, 9, 10, 11, 13, 16, 18, 19, 21, 22, 23, 24, 25, 26, 32,
                                     33, 34, 37, 41, 47, 48, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 75, 76, 77,
                                     78, 79, 80, 82, 85, 86, 87, 88, 89, 92, 93, 94, 95, 97, 113, 118, 119, 140,
