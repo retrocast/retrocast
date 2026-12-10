@@ -6,19 +6,20 @@ A change to `site/` reaches the site with the next release, or run the workflow.
 
 - `index.html`, `system.html`, `style.css`, `app.js`: the templates and their
   styles and scripts; `systems.json`: the systems, in order.
-- The game lists and title screens are **never committed**: they live only in
-  `site-images.zip` on the release `site-images`, as `data/<system>.json`
-  (every game tested, its status: boots, partial: runs with a blank screen,
-  not yet: fails to load or halts; its versions, the failing ones marked) and
-  `<system>/<image>.webp`. BIOSes, pirate copies and test carts are left out.
+- The game lists are each system's `docs/compatibility.md`
+  ([template](../docs/templates.md)), committed: the one record of every game
+  tested (an arcade set a row), its status (boots, partial: runs with a blank
+  screen, not yet: fails to load or halts), Match, and the players' reports
+  (perfect, playable, issues, broken, with notes). `systems.json` names each
+  page's list (`"list"`): the Game Gear's is the Master System's
+  `compatibility-gg.md`. The Neo Geo's `"also"`, `compatibility-aes.md`, is
+  the record of its AES check (the same games and statuses, Match against
+  MAME's AES), not a page.
+- The pictures are **never committed**: only the games in `site_data.py`'s
+  `SHOWCASE` have one, in `site-images.zip` on the release `site-images` as
+  `<system>/<title's image_name>.webp`, shown as a strip at the top of the
+  system page. With a run plan (`PLANS`), the title frame beside the in-play one.
 - No game, and no link to one, is ever part of the site.
-- Each system's `docs/compatibility.md` ([template](../docs/templates.md))
-  is committed and read by the build: it adds the Match column and the
-  players' reports (perfect, playable, issues, broken, with notes) to the
-  list. `site_data.py` rewrites its automatic columns and keeps the reports.
-- Pictures: only the games in `site_data.py`'s `SHOWCASE` get one, shown as
-  a strip at the top of the system page; the list itself has no pictures. With a
-  run plan (`PLANS`), the picture is the title frame beside the in-play one.
 
 ## Players' reports
 
@@ -31,26 +32,31 @@ site shows it from the next build. Nothing is written to the list unchecked.
 ## Refreshing a system's list (where the games are)
 
     python tools/release/site_data.py cps1 "D:/roms/CAPCOM - Play System I"
-    python tools/release/site_data.py cps2 "<ROM-FOLDER>"
-    python tools/release/site_data.py neogeo "<ROM-FOLDER>"
-    python tools/release/site_data.py pce "<ROM-FOLDER>"
-    python tools/release/site_data.py atari7800 "<ROM-FOLDER>"
+    python tools/release/site_data.py mastersystem "D:/roms/Sega - Master System - Mark III"
+    python tools/release/site_data.py gamegear "D:/roms/Sega - Game Gear"
     python tools/release/site_data.py atari5200 "<ROM-FOLDER>"    (the BIOS in it, also as a .7z)
-    python tools/release/site_data.py mastersystem "D:/roms/Sega - Master System - Mark III" --upload
     python tools/release/site_data.py gb "<ROM-FOLDER>" --match <sweep>/sweep.csv --reference "SameBoy ea667ad"
 
-It runs every game in the system's headless program (`build/`), writes
-`site-images/data/<system>.json` and the thumbnails into `site-images/<system>/`
-(256 px WebP, about 8 KB, marked "© its owner"). `--upload` updates
-`site-images.zip` on the release: the systems with data in `site-images/` are
-replaced, and every other system is kept as it was, so the folder may hold just
-the system you refreshed. The upload does not redeploy the site: the list
-appears with the next published release, or when the workflow is run by hand in
-an exception. Nothing to commit.
+It runs every game in `retrocast --headless` and rewrites the system's
+`compatibility.md`: commit it (the diff shows what changed). Run it when
+compatibility should be measured again, after a change to the emulation; the
+Match column is kept unless a new sweep is given, Status and Notes always.
+
+## The pictures
+
+    python tools/release/site_data.py nes "<ROM-FOLDER>" --pictures --upload
+
+Runs only the system's `SHOWCASE` games (minutes) and writes a 256 px WebP of
+each into `site-images/<system>/` (about 8 KB, marked "© its owner").
+`--upload` updates `site-images.zip` on the release: the systems in
+`site-images/` are replaced, every other system is kept, and only showcase
+pictures go in, so the zip stays small. The upload does not redeploy the
+site: the pictures appear with the next published release, or when the
+workflow is run by hand in an exception. Nothing to commit.
 
 ## Building it locally
 
-    python tools/release/site_build.py _site --images site-images
+    python tools/release/site_build.py _site --images site-images   (the lists: from systems/)
     python -m http.server -d _site
 
 The download menu lists the latest release's files, read from GitHub (`gh`).

@@ -6,40 +6,47 @@ import site_build
 TITLE = 'Ghouls\'n <Ghosts> & "Pokémon"'
 
 
-def game(title, gid, status="ok", image=None):
-    return {"title": title, "id": gid, "status": status, "versions": [gid], "image": image}
+AUTO = {"ok": "✅ boots", "partial": "🟡 partial", "no": "❌ not yet"}
+
+
+def game(title, status="ok", match="", report="", notes=""):
+    return f"| {title.replace('|', chr(92) + '|')} | {AUTO[status]} | {match} | {report} | {notes} |"
 
 
 class SiteBuild(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.data = os.path.join(self.tmp.name, "data")
+        self.systems = os.path.join(self.tmp.name, "systems")
         self.imgs = os.path.join(self.tmp.name, "imgs")
         self.out = os.path.join(self.tmp.name, "out")
-        os.makedirs(self.data)
         os.makedirs(os.path.join(self.imgs, "cps1"))
+        self.old_dir, site_build.REPO = site_build.REPO, self.tmp.name
 
     def tearDown(self):
+        site_build.REPO = self.old_dir
         self.tmp.cleanup()
 
-    def put(self, sysid, games):
-        with open(os.path.join(self.data, sysid + ".json"), "w", encoding="utf-8") as f:
-            json.dump({"system": sysid, "made": "2026-11-26", "games": games}, f)
+    def put(self, sysid, rows, name="compatibility.md", folder=None):  # the committed list, as site_data.py writes it
+        docs = os.path.join(self.systems, folder or sysid, "docs")
+        os.makedirs(docs, exist_ok=True)
+        with open(os.path.join(docs, name), "w", encoding="utf-8") as f:
+            f.write("# X compatibility\n\nMade 2026-11-26 by `tools/release/site_data.py`: ...\n\n"
+                    "| Game | Automatic | Match | Status | Notes |\n|---|---|---|---|---|\n" + "\n".join(rows) + "\n")
 
     def pic(self, name):
         with open(os.path.join(self.imgs, "cps1", name + ".webp"), "wb") as f:
             f.write(b"RIFF")
 
     def build(self, release=None):
-        site_build.build(self.out, self.data, self.imgs, release or {"tag": "v0", "assets": []})
+        site_build.build(self.out, self.imgs, release or {"tag": "v0", "assets": []})
 
     def read(self, *p):
         with open(os.path.join(self.out, *p), encoding="utf-8") as f:
             return f.read()
 
     def test_home_and_pages(self):
-        self.put("cps1", [game("Final Fight", "ffight")])
-        self.put("nes", [game("Tetris", "Tetris (World)", "no")])
+        self.put("cps1", [game("Final Fight (World) (ffight)")])
+        self.put("nes", [game("Tetris", "no")])
         self.build()
         home = self.read("index.html")
         self.assertIn("Capcom Play System I", home)
@@ -53,25 +60,28 @@ class SiteBuild(unittest.TestCase):
         for s in ("cps1", "nes"):
             self.assertTrue(os.path.exists(os.path.join(self.out, s, "index.html")))
             self.assertEqual(json.loads(self.read("data", s + ".json"))["system"], s)
+        g = json.loads(self.read("data", "cps1.json"))
+        self.assertEqual((g["made"], g["games"][0]["id"], g["games"][0]["status"]), ("2026-11-26", "ffight", "ok"))
 
     def test_no_data_system(self):
-        self.put("cps1", [game("Final Fight", "ffight")])
+        self.put("cps1", [game("Final Fight (World) (ffight)")])
         self.build()
         self.assertIn("not tested yet", self.read("index.html"))
         self.assertIn("No games tested yet", self.read("gb", "index.html"))
 
-    def test_missing_image(self):
-        self.pic("ffight")
-        self.put("cps1", [game("Final Fight", "ffight", image="ffight"), game("Strider", "strider", image="strider")])
+    def test_showcase_pictures(self):  # a SHOWCASE title's picture on its first row; none without the file
+        shown, missing = site_build.site_data.SHOWCASE["cps1"][:2]
+        image = site_build.site_data.image_name(shown)
+        self.pic(image)
+        self.put("cps1", [game(f"{shown} (Japan) (aj)"), game(f"{shown} (World) (bw)"), game(f"{missing} (World) (cw)"),
+                          game("Strider (World) (strider)")])
         self.build()
-        g = {x["id"]: x for x in json.loads(self.read("data", "cps1.json"))["games"]}
-        self.assertEqual(g["ffight"]["image"], "ffight")
-        self.assertIsNone(g["strider"]["image"])
-        self.assertTrue(os.path.exists(os.path.join(self.out, "img", "cps1", "ffight.webp")))
+        g = {x["id"]: x["image"] for x in json.loads(self.read("data", "cps1.json"))["games"]}
+        self.assertEqual(g, {"aj": image, "bw": None, "cw": None, "strider": None})
+        self.assertTrue(os.path.exists(os.path.join(self.out, "img", "cps1", image + ".webp")))
 
     def test_escaping(self):
-        self.put("cps1", [game(TITLE, "ghouls", image="ghouls")])
-        self.pic("ghouls")
+        self.put("cps1", [game(TITLE)])
         self.build()
         for root, _, files in os.walk(self.out):
             for f in files:
@@ -86,36 +96,35 @@ class SiteBuild(unittest.TestCase):
         home = self.read("index.html")
         for n in names:
             self.assertIn("https://github.com/retrocast/retrocast/releases/download/v0.7.1/" + n, home)
-        site_build.build(self.out, self.data, self.imgs, None, fetch=False)
+        site_build.build(self.out, self.imgs, None, fetch=False)
         home = self.read("index.html")
         self.assertIn("https://github.com/retrocast/retrocast/releases", home)
         self.assertNotIn("releases/download/", home)
 
-    def test_data_from_images_asset(self):  # the lists ship inside site-images.zip, as data/<system>.json
-        os.makedirs(os.path.join(self.imgs, "data"))
-        with open(os.path.join(self.imgs, "data", "cps1.json"), "w", encoding="utf-8") as f:
-            json.dump({"system": "cps1", "made": "2026-11-26", "games": [game("Final Fight", "ffight")]}, f)
-        site_build.build(self.out, images_dir=self.imgs, release={"tag": "v0", "assets": []})
-        self.assertIn("1 of 1 play", self.read("index.html"))
+    def test_reports_and_game_gear(self):  # Match, Status, Notes from the file; the Game Gear's beside the Master System's
+        self.put("mastersystem", [game("Columns")])
+        self.put("gamegear", [game("Shinobi", "partial", "97.5%", "✔ playable", "slow"), game("Columns", "no")],
+                 name="compatibility-gg.md", folder="mastersystem")
+        self.build()
+        g = json.loads(self.read("data", "gamegear.json"))["games"]
+        self.assertEqual([(x["title"], x["status"], x["match"], x["report"], x["notes"]) for x in g],
+                         [("Shinobi", "partial", "97.5%", "playable", "slow"), ("Columns", "no", "", "", "")])
+        self.assertEqual(json.loads(self.read("data", "mastersystem.json"))["games"][0]["status"], "ok")
 
     def test_wording_and_controls(self):  # what "boots" means is said; filters are buttons
-        self.put("cps1", [dict(game("Final Fight", "ffight"), versions=["ffight", "ffightj", "ffightb"], failing=["ffightb"])])
+        self.put("cps1", [game("Final Fight (World) (ffight)"), game("Final Fight (Japan) (ffightj)"),
+                          game("Final Fight (bootleg) (ffightb)", "no")])
         self.build()
         self.assertIn("games start-tested", self.read("index.html"))
         page = self.read("cps1", "index.html")
         self.assertIn("How games are tested", page)
-        self.assertIn("3 versions, 1 not yet", page)
+        self.assertIn("3 games, 1 not yet", page)
         self.assertNotIn('<span class="chip', page)
         self.assertIn('<button class="chip on" data-f="all"', page)
 
     def test_mac_labels(self):
         b = site_build.builds({"tag": "v1", "assets": ["retrocast-v1-macos-arm64.tar.gz", "retrocast-v1-macos-x64.tar.gz"]})
         self.assertEqual(sorted(x["arch"] for x in b), ["Apple Silicon", "Intel"])
-
-    def test_image_key_missing(self):
-        self.put("cps1", [{"title": "Strider", "id": "strider", "status": "ok", "versions": ["strider"]}])
-        self.build()
-        self.assertIsNone(json.loads(self.read("data", "cps1.json"))["games"][0]["image"])
 
 
 if __name__ == "__main__":
