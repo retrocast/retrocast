@@ -160,6 +160,7 @@ typedef struct Apu {
 } Apu;
 
 void apu_reset(Apu *a, Cart *cart, int power_on);
+void nes_apu_state_fix(Apu *a, const Apu *live);  /* a loaded state's APU, made safe to run (nes_state_load) */
 void apu_run(Apu *a, uint64_t cpu_cycle);           /* catch up to and including this cycle */
 int64_t apu_cycles_to_event(const Apu *a);           /* until IRQ or DMC fetch may change */
 uint8_t apu_read_status(Apu *a, uint8_t open_bus);   /* $4015 */

@@ -547,6 +547,40 @@ int nes_state_save(Nes *n, const char *path) {
     return (fclose(f) == 0 && ok) ? 0 : -1;
 }
 
+/* Why the loaded state s cannot run on n's game, or NULL. A state is the
+ * machine's struct as saved, so a crafted file can hold any value: what the
+ * game fixes is taken from n, and every offset and counter that indexes
+ * memory or divides is checked (tests/fuzz: fuzz_state_nes). */
+static const char *state_bad(const Nes *n, Nes *s) {
+    s->cart.mapper = n->cart.mapper, s->cart.submapper = n->cart.submapper, s->cart.region = n->cart.region;
+    s->cart.chr_ram = n->cart.chr_ram, s->cart.four_screen = n->cart.four_screen, s->cart.battery = n->cart.battery;
+    s->cart.disk_sides = n->cart.disk_sides, s->cart.n163_sound = n->cart.n163_sound;
+    s->cart.prg_size = n->cart.prg_size, s->cart.prg_ram_size = n->cart.prg_ram_size;
+    s->clk_cpu = n->clk_cpu, s->clk_dot = n->clk_dot;
+    s->ppu.vbl_line = n->ppu.vbl_line, s->ppu.pre_line = n->ppu.pre_line;
+    nes_apu_state_fix(&s->apu, &n->apu);
+    memset((void *)s->cpu.read_map, 0, sizeof s->cpu.read_map);  /* pointers: map_memory sets the ones it maps */
+    memset((void *)s->cpu.write_map, 0, sizeof s->cpu.write_map);
+    s->ppu.fine_x &= 7;  /* 3 bits */
+    for (int w = 0; w < 4; w++) {
+        uint32_t size = s->cart.prg_ram_window >> w & 1 ? sizeof s->cart.prg_ram : s->cart.prg_size;
+        if (size < 0x2000 || s->cart.prg_off[w] > size - 0x2000) return "a PRG bank outside the game";
+    }
+    uint32_t at_6000 = s->cart.rom_at_6000 ? s->cart.prg_size : sizeof s->cart.prg_ram;
+    if (at_6000 < 0x2000 || s->cart.ram_off > at_6000 - 0x2000) return "a PRG RAM bank outside the game";
+    for (int i = 0; i < 8; i++)
+        if (s->cart.chr_size < 0x400 || s->cart.chr_off[i] > s->cart.chr_size - 0x400) return "a CHR bank outside the game";
+    if (s->clk_rem < 0 || s->clk_rem >= s->clk_dot || s->ppu.scanline < 0 || s->ppu.scanline > s->ppu.pre_line ||
+        s->ppu.dot < 0 || s->ppu.dot > 340)
+        return "the picture's position out of range";
+    if (s->cpu.bus_pending < -(1 << 24) || s->cpu.bus_pending > 1 << 24 || s->cpu.bus_budget < -(1 << 24) ||
+        s->cpu.bus_budget > 1 << 24)
+        return "the bus's clock out of range";
+    if (s->apu.cycle > s->cpu.cycles || s->cpu.cycles - s->apu.cycle > 1 << 20)  /* the APU catches up cycle by cycle */
+        return "the sound's clock out of range";
+    return NULL;
+}
+
 int nes_state_load(Nes *n, const char *path, char *err, size_t errlen) {
     FILE *f = fopen(path, "rb");
     if (!f) { snprintf(err, errlen, "cannot open"); return -1; }
@@ -566,6 +600,8 @@ int nes_state_load(Nes *n, const char *path, char *err, size_t errlen) {
              (disk_size && fread(disk, disk_size, 1, f) != 1))
         ok = 0, snprintf(err, errlen, "file is truncated");
     fclose(f);
+    const char *bad = ok ? state_bad(n, s) : NULL;
+    if (bad) ok = 0, snprintf(err, errlen, "a damaged state: %s", bad);
     if (ok) {
         /* the state, except what belongs to this process: memory, linked
          * code, statistics */

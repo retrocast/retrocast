@@ -34,6 +34,39 @@ enum { FC_JITTER_PARITY = 1, IRQ_CLEAR_PARITY = 1, DMC_START_PARITY = 1 };
 static void quarter_frame(Apu *a);
 static void half_frame(Apu *a);
 
+/* A loaded state's registers cut to the bits they have (a crafted state can
+ * hold any byte; each field below indexes a table or shifts by its value),
+ * and what the cart decides taken from the running APU live. */
+static void pulse_state_fix(Pulse *p) {
+    p->duty &= 3, p->seq &= 7, p->period &= 0x7FF;
+    p->sweep_shift &= 7, p->sweep_period &= 7, p->sweep_div &= 7;
+    p->env.period &= 15, p->env.decay &= 15, p->env.divider &= 15;
+}
+
+void nes_apu_state_fix(Apu *a, const Apu *live) {
+    a->cart = live->cart, a->pal = live->pal, a->cpu_hz = live->cpu_hz, a->n163_gain = live->n163_gain;
+    a->has_mmc5 = live->has_mmc5, a->has_5b = live->has_5b, a->has_vrc6 = live->has_vrc6;
+    a->has_vrc7 = live->has_vrc7, a->has_fds = live->has_fds;
+    for (int i = 0; i < 2; i++) pulse_state_fix(&a->pulse[i]), pulse_state_fix(&a->mmc5.pulse[i]);
+    a->tri.seq &= 31, a->tri.lin &= 127, a->tri.lin_value &= 127;
+    a->noise.mode &= 1, a->noise.env.period &= 15, a->noise.env.decay &= 15, a->noise.env.divider &= 15;
+    a->dmc.level &= 127, a->dmc.bits &= 7;
+    for (int i = 0; i < 2; i++) a->vrc6.step[i] &= 15;
+    a->vrc6.acc_clock %= 14, a->vrc6.freq_ctrl &= 7;
+    a->s5b.addr &= 15, a->s5b.env_level &= 31;
+    for (int i = 0; i < 3; i++) a->s5b.tone_out[i] &= 1;
+    a->vrc7.addr &= 0x3F;
+    for (int c = 0; c < 6; c++)
+        for (int o = 0; o < 2; o++) a->vrc7.op[c][o].env &= 127, a->vrc7.op[c][o].phase &= 0x7FFFF;
+    for (int i = 0; i < 64; i++) a->fds.wave[i] &= 63, a->fds.mod_table[i] &= 7;
+    a->fds.mod_pos &= 63, a->fds.wave_pos &= 63, a->fds.out &= 63, a->fds.master &= 3;
+    if (a->fds.vol.gain > 32) a->fds.vol.gain = 32;
+    if (a->fds.mod.gain > 32) a->fds.mod.gain = 32;
+    if (a->buf_len < 0 || a->buf_len > APU_BUF) a->buf_len = 0;
+    if (a->acc_n < 0) a->acc_n = 0;
+    a->mix_dirty = 1;
+}
+
 void apu_reset(Apu *a, Cart *cart, int power_on) {
     if (power_on) {
         if (TND_OUT[1] == 0) mixer_tables();
