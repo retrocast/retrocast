@@ -1993,3 +1993,31 @@ int gb_apu_take_samples(Gb *g, float *out, int max) {
     p->buf_len -= n;
     return n;
 }
+
+/* A loaded state's APU made safe to run: a crafted state can hold any byte,
+ * and a bool holding other than 0 or 1 is undefined in C; counters that
+ * index are cut to their range (gb_state_load). */
+#define STATE_BOOL(f) (*(uint8_t *)&(f) = *(uint8_t *)&(f) != 0)
+void apu_state_fix(GbApu *p) {
+    STATE_BOOL(p->global_enable), STATE_BOOL(p->unshifted_sweep), STATE_BOOL(p->square_sweep_instant_calculation_done);
+    for (int c = 0; c < GB_N_CHANNELS; c++)
+        STATE_BOOL(p->is_active[c]), STATE_BOOL(p->out.edge_triggered[c]), p->samples[c] &= 15;
+    for (int i = 0; i < 2; i++) {
+        STATE_BOOL(p->square_channels[i].sample_surpressed), STATE_BOOL(p->square_channels[i].length_enabled);
+        STATE_BOOL(p->square_clock_active[i]), STATE_BOOL(p->square_duty_output[i]);
+        p->square_channels[i].current_sample_index &= 7, p->square_channels[i].current_volume &= 15;
+    }
+    STATE_BOOL(p->wave_channel.enable), STATE_BOOL(p->wave_channel.length_enabled);
+    STATE_BOOL(p->wave_channel.wave_form_just_read), STATE_BOOL(p->wave_channel.pulsed);
+    p->wave_channel.current_sample_index &= 31, p->wave_channel.shift &= 3;
+    STATE_BOOL(p->noise_channel.narrow), STATE_BOOL(p->noise_channel.length_enabled);
+    STATE_BOOL(p->noise_channel.current_lfsr_sample), STATE_BOOL(p->noise_channel.did_step_counter);
+    STATE_BOOL(p->noise_channel.countdown_reloaded);
+    p->noise_channel.current_volume &= 15, p->noise_channel.counter &= 0x3FFF;
+    STATE_BOOL(p->apu_cycles_in_2mhz), STATE_BOOL(p->pending_envelope_tick), STATE_BOOL(p->noise_counter_active);
+    STATE_BOOL(p->noise_background_counter_active), STATE_BOOL(p->lfsr_stepped_in_narrow);
+    STATE_BOOL(p->lfsr_bit_7_before_step), STATE_BOOL(p->noise_started_with_dac_disabled);
+    STATE_BOOL(p->noise_feedback_latch), STATE_BOOL(p->out.square_sweep_disable_stepping);
+    if (p->buf_len < 0 || p->buf_len > GB_APU_BUF) p->buf_len = 0;
+    if (p->acc_n < 0) p->acc_n = 0;
+}
