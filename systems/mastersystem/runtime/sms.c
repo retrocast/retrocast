@@ -244,10 +244,35 @@ int sms_save(const Sms *s, const char *path) {
     return state_file_save(path, "SMS", STATE_VERSION, game(s), &(StatePart){&copy, sizeof copy}, 1) != 0;
 }
 
+/* Why the loaded state l cannot run on s's game, or NULL. A state is the
+ * machine's struct as saved, so a crafted file can hold any value: what the
+ * game fixes is taken from s, registers are cut to their bits, and the clocks
+ * the machine catches up one step at a time are checked (tests/fuzz:
+ * fuzz_state_mastersystem, fuzz_state_gamegear). */
+static const char *state_bad(const Sms *s, Sms *l) {
+    l->cart.mapper = s->cart.mapper, l->pal = s->pal, l->vdp.gg = s->vdp.gg;
+    l->vdp.addr &= 0x3FFF;
+    SmsPsg *p = &l->psg;
+    for (int i = 0; i < 4; i++) p->vol[i] &= 15, p->out[i] &= 1;
+    for (int i = 0; i < 3; i++) p->period[i] &= 0x3FF;
+    p->noise &= 7, p->latch &= 7;
+    if (l->n_samples > sizeof l->samples / sizeof l->samples[0]) return "the sound buffer out of range";
+    if (l->line >= sms_lines(l)) return "the line out of range";
+    /* between frames: the CPU at the frame's end, the sound within a frame of it */
+    uint64_t start = l->line_start, frame = (uint64_t)SMS_LINE_TSTATES * SMS_LINES_PAL;
+    if (start >= 1ull << 56 || l->samples_made >= UINT64_MAX / SMS_CLOCK_NTSC - 1 || p->next >= 1ull << 56)  /* centuries: no sum below overflows */
+        return "the clocks out of range";
+    if (l->cpu.tstates < start || l->cpu.tstates > start + SMS_LINE_TSTATES || p->next + frame < start ||
+        p->next > start + frame || sample_time(l, l->samples_made) > start || sample_time(l, l->samples_made + 1) + frame < start)
+        return "the clocks out of step";
+    return NULL;
+}
+
 int sms_load(Sms *s, const char *path, char *err, size_t errlen) {
     static Sms loaded;
     if (state_file_load(path, "SMS", STATE_VERSION, game(s), &(StatePart){&loaded, sizeof loaded}, 1, err, errlen)) return 1;
-    if (loaded.cart.mapper != s->cart.mapper) { snprintf(err, errlen, "a state of another game"); return 1; }
+    const char *bad = state_bad(s, &loaded);
+    if (bad) { snprintf(err, errlen, "damaged: %s", bad); return 1; }
     const uint8_t *rom = s->cart.data;
     size_t rom_size = s->cart.size;
     uint8_t *misses = s->misses;

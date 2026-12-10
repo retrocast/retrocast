@@ -325,7 +325,11 @@ int a26_load(Atari2600 *a, const char *path) {
         if (state.tia.pending_delay[i]) pending++;
     }
     if (pending != state.tia.pending_count) return -1;
+    Cpu live = a->bus.cpu;
     a->bus.cpu = state.cpu;
+    a->bus.cpu.bus_pending = live.bus_pending;  /* the 2600 does not use the bus clock: keep the machine's */
+    a->bus.cpu.bus_budget = live.bus_budget;
+    a->bus.cpu.bus_step = live.bus_step;
     for (unsigned i = 0; i < 32; i++) {
         a->bus.cpu.read_map[i] = NULL;
         a->bus.cpu.write_map[i] = NULL;
