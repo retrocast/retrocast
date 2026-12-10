@@ -6,7 +6,7 @@ import subprocess
 import unittest
 
 SHARED = {"CMAKE_BUILD_TYPE", "FRONTEND", "SDL3_PREFIX", "AUTO_HINTS", "AUTO_HINTS_FRAMES",
-          "EMBED_ROM", "ROMS", "FDS_BIOS", "TESTS", "WERROR", "SYSTEMS"}
+          "EMBED_ROM", "ROMS", "FDS_BIOS", "TESTS", "WERROR", "SANITIZE", "SYSTEMS"}
 SETTING = re.compile(r"^\s*(?:option\((\w+)|set\((\w+)\s.*\bCACHE\s+(?!INTERNAL)\w+)", re.M)
 
 
