@@ -32,7 +32,25 @@
 #pragma GCC diagnostic pop
 #endif
 
-#define HEAD 20                 /* the chunk's data starts: system[8], version, game, size (little-endian) */
+/* The chunk's data: system[8], then little-endian format, layout, version,
+ * game and size, then the parts. system and format stay where they are in
+ * every format: FORMAT is raised when anything after them changes. */
+#define FORMAT 1
+#define HEAD 28
+
+/* How this build lays out a struct beyond the C standard: the states are raw
+ * structs, so one loads only where they match. Not the CPU: x64 and arm64 lay
+ * them out alike. Windows (long is 4 bytes, MS bit-fields), the pointer size
+ * and the byte order differ. */
+static uint32_t layout(void) {
+    const uint16_t one = 1;
+#ifdef _WIN32
+    const uint32_t windows = 1;
+#else
+    const uint32_t windows = 0;
+#endif
+    return windows | (uint32_t)sizeof(void *) << 8 | (uint32_t)sizeof(long) << 16 | (uint32_t)(*(const uint8_t *)&one == 0) << 24;
+}
 #define LARGEST (1u << 30)      /* no state is near this: a bigger file is not one */
 
 static const uint32_t *pic;
@@ -110,7 +128,8 @@ int state_file_save(const char *path, const char *system, uint32_t version, uint
         memcpy(chunk + 4, "rcSt", 4);
         memset(chunk + 8, 0, 8);
         memcpy(chunk + 8, system, strnlen(system, 8));
-        put32le(chunk + 16, version), put32le(chunk + 20, game), put32le(chunk + 24, (uint32_t)size);
+        put32le(chunk + 16, FORMAT), put32le(chunk + 20, layout()), put32le(chunk + 24, version), put32le(chunk + 28, game),
+            put32le(chunk + 32, (uint32_t)size);
         uint8_t *p = chunk + 8 + HEAD;
         for (int i = 0; i < n; i++) memcpy(p, parts[i].data, parts[i].size), p += parts[i].size;
         put32be(p, zip_crc32(chunk + 4, 4 + HEAD + size));
@@ -152,10 +171,13 @@ int state_file_load(const char *path, const char *system, uint32_t version, uint
     if (bytes < 0) why = "no state file";
     else if (!f) why = "cannot be read";
     else if (!d) why = "not a save state, or damaged";
-    else if (len < HEAD || memcmp(d, name, 8)) why = "a state of another system";
-    else if (get32le(d + 8) != version || get32le(d + 16) != size || len != HEAD + size)
+    else if (len < 12 || memcmp(d, name, 8)) why = "a state of another system";
+    else if (get32le(d + 8) != FORMAT || len < HEAD) why = "saved by another version of the program";
+    else if (get32le(d + 12) != layout())
+        why = "saved on another kind of computer (Windows and the others, 32 and 64 bits, lay a state out differently)";
+    else if (get32le(d + 16) != version || get32le(d + 24) != size || len != HEAD + size)
         why = "saved by another version of the program";
-    else if (get32le(d + 12) != game) why = "a state of another game";
+    else if (get32le(d + 20) != game) why = "a state of another game";
     else
         for (size_t i = 0, at = HEAD; i < (size_t)n; at += parts[i].size, i++) memcpy(parts[i].data, d + at, parts[i].size);
     free(f);

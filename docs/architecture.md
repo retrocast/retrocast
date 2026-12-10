@@ -139,11 +139,13 @@ recompiled builds (recompiled code keeps no state of its own), so a state
 saved by one loads in the other. Every system writes it with
 `core/state_file.c`: a PNG of the picture when it was saved (`GAME.state.png`,
 so a file browser shows it), with the state in a private `rcSt` chunk that
-image viewers skip: the system, its state version, the game's hash, the size,
+image viewers skip: the system, the file format, its state version, the game's hash, the size,
+the build's struct layout (Windows or not, pointer and `long` size, byte order),
 then the struct and any buffers beside it (CHR RAM, battery RAM), checked by
 the chunk's CRC. A state of another version is refused, not converted.
 Pointers (ROM data, bus, linked code) are re-created on load, and each system
-checks the values it loads (`tests/fuzz/fuzz_state.c`). Shortcut: the raw struct ties a state to one build layout; a
+checks the values it loads (`tests/fuzz/fuzz_state.c`). A state moves between x64 and arm64 on one OS family; across
+them it is refused. Shortcut: the raw struct ties a state to one build layout; a
 field-wise format is needed once states must survive program updates.
 
 ## Frontend

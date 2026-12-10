@@ -41,7 +41,7 @@ int LLVMFuzzerInitialize(int *argc, char ***argv) {
     real = file_read(good, &real_n);
     for (size_t at = 8; real && at + 12 <= real_n && !body; at += 12 + ((size_t)real[at] << 24 | (size_t)real[at + 1] << 16 |
                                                                         (size_t)real[at + 2] << 8 | real[at + 3]))
-        if (!memcmp(real + at + 4, "rcSt", 4)) body = at + 8 + 20, body_n = real_n - 12 - 4 - body;
+        if (!memcmp(real + at + 4, "rcSt", 4)) body = at + 8 + 28, body_n = real_n - 12 - 4 - body;
     if (!body) return fprintf(stderr, "%s: no state chunk\n", good), exit(2), 0;
     const char *seeds = getenv("FUZZ_SEEDS");
     if (seeds) {
@@ -62,7 +62,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
         uint8_t *f = malloc(real_n);
         memcpy(f, real, real_n);
         if (size > 1) memcpy(f + body, data + 1, size - 1 < body_n ? size - 1 : body_n);
-        uint32_t crc = zip_crc32(f + body - 24, 24 + body_n);  /* "rcSt", the header and the body */
+        uint32_t crc = zip_crc32(f + body - 32, 32 + body_n);  /* "rcSt", the header and the body */
         uint8_t *c = f + body + body_n;
         c[0] = (uint8_t)(crc >> 24), c[1] = (uint8_t)(crc >> 16), c[2] = (uint8_t)(crc >> 8), c[3] = (uint8_t)crc;
         if (!file_save(path, f, real_n)) abort();

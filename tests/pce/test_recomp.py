@@ -56,22 +56,25 @@ class TestRecompiledRandom(unittest.TestCase):
             with open(state, "rb") as f:
                 data = f.read()
             self.assertEqual(load(data)[0], 0)
-            at = data.index(b"rcSt") + 4  # the state's chunk (core/state_file.c): system, version, game, size, the struct
+            at = data.index(b"rcSt") + 4  # the state's chunk (core/state_file.c): system[8], format, layout, version, game, size (4 bytes each), the struct
 
             def chunk(body):  # data with the chunk's body replaced, its CRC right
                 return data[:at] + body + zlib.crc32(b"rcSt" + body).to_bytes(4, "big") + data[at + len(body) + 4:]
+            HEAD = 28
             body = data[at:at + int.from_bytes(data[at - 8:at - 4], "big")]
             middle = at + len(body) // 2
             for bad, why in ((b"", "not a save state"), (b"X" + data[1:], "not a save state"),
-                             (chunk(body[:8] + b"\x09" + body[9:]), "another version"), (data[:middle], "damaged"),
+                             (chunk(body[:16] + b"\x09" + body[17:]), "another version"),
+                             (chunk(body[:8] + b"\x09" + body[9:]), "another version"),
+                             (chunk(body[:12] + bytes([body[12] ^ 1]) + body[13:]), "another kind of computer"), (data[:middle], "damaged"),
                              (data[:middle] + bytes([data[middle] ^ 1]) + data[middle + 1:], "damaged")):
                 code, out = load(bad)
                 self.assertEqual(code, 1, why)
                 self.assertIn(why, out)
             # the checksum right, a field out of range (the CPU's fast flag, the first byte after mpr_latch and t)
-            fields = bytearray(body[20:])
+            fields = bytearray(body[HEAD:])
             fields[17] = 9
-            code, out = load(chunk(body[:20] + bytes(fields)))
+            code, out = load(chunk(body[:HEAD] + bytes(fields)))
             self.assertEqual(code, 1, out)
             self.assertIn("damaged", out)
             with open(ROM, "rb") as f:
