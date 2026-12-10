@@ -124,7 +124,7 @@ jobs:
         cc: [gcc, clang, clang-asan, cl, mingw]
         include:
           - {cc: gcc, os: ubuntu-latest}
-          - {cc: clang, os: ubuntu-latest}
+          - {cc: clang, os: macos-latest}   # arm64, Apple's Clang and libm: states must match the x64 builds'
           - {cc: clang-asan, os: ubuntu-latest}  # Clang with -DSANITIZE=ON: the same tests, memory and UB errors fail them
           - {cc: cl, os: windows-latest}
           - {cc: mingw, os: windows-latest}   # GCC on Windows: the only one that checks the _WIN32 code with GCC's warnings
@@ -159,10 +159,10 @@ jobs:
           save: ${{ github.ref == 'refs/heads/main' }}  # PRs restore main's cache
       # retrocast with SDL3 (ccache keeps it): its --headless mode is tested here; on Linux SDL3 without
       # a video backend (no X11/Wayland packages to install), which --headless never starts
-      - name: Configure and build (Linux)
-        if: runner.os == 'Linux'
+      - name: Configure and build (Linux, macOS)
+        if: runner.os != 'Windows'
         run: |
-          sudo apt-get update && sudo apt-get install -y ninja-build
+          if [ "$RUNNER_OS" = macOS ]; then brew install ninja; else sudo apt-get update && sudo apt-get install -y ninja-build; fi
           cc=${{ matrix.cc }} sanitize=OFF
           if [ "$cc" = clang-asan ]; then cc=clang sanitize=ON; fi
           cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=$cc -DSANITIZE=$sanitize -DCMAKE_C_COMPILER_LAUNCHER=ccache -DSDL_UNIX_CONSOLE_BUILD=ON -DWERROR=ON -DTESTS=ON "-DSYSTEMS=$SYSTEMS"
