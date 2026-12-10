@@ -30,5 +30,6 @@ uint8_t oki_status(const Oki *o);  /* bits 0-3 the voices playing; bits 4-7 set 
 /* The four voices: the sum of signal (12 bits) x volume (out of 32),
  * -262,144..262,016; 65,536 is full scale. */
 int oki_sample(Oki *o);
+void oki_state_fix(Oki *o);        /* a loaded save state: each voice's fields in their range */
 
 #endif

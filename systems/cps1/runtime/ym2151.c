@@ -179,3 +179,13 @@ int opm_sample(Opm *y) {
     r = r > 32767 ? 32767 : r < -32768 ? -32768 : r;
     return (l + r) / 2;
 }
+
+void opm_state_fix(Opm *y) {
+    for (int c = 0; c < 8; c++) {
+        OpmCh *ch = &y->ch[c];
+        ch->kc &= 0x7F, ch->kf &= 0x3F, ch->fb &= 7, ch->con &= 7, ch->pms &= 7, ch->ams &= 3, ch->pan &= 3;
+        for (int i = 0; i < 4; i++) ch->dt2[i] &= 3, fm_op_state_fix(&ch->op[i]);
+    }
+    y->pmd &= 0x7F, y->amd &= 0x7F, y->wave &= 3, y->ta &= 0x3FF, y->eg_sub %= 3, y->noise_state &= 1;
+    if (y->ta_cnt >= 1024) y->ta_cnt = 0;
+}

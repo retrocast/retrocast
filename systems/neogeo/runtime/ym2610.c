@@ -377,3 +377,25 @@ void ym2610_sample(Ym2610 *y, int16_t out[2])
     for (int k = 0; k < 2; ++k)
         out[k] = (int16_t)clamp((int)(clamp(mix[k], -32768, 32767) * 0.98 + ssg * 0.84), -32768, 32767);
 }
+
+void ym2610_state_fix(Ym2610 *y, const Ym2610 *live)
+{
+    opn_state_fix(&y->fm, &live->fm);
+    y->address &= 0x1ff;
+    for (int c = 0; c < 3; ++c)
+        y->tone_state[c] &= 1;
+    if (y->envelope_state > 32)
+        y->envelope_state = 32;
+    for (int c = 0; c < 6; ++c) {
+        if (y->adpcm_a[c].step > 48)
+            y->adpcm_a[c].step = 48;
+        y->adpcm_a[c].nibble &= 1;
+        y->adpcm_a[c].accumulator &= 0xfff;  /* 12 bits */
+    }
+    y->b_step = clamp(y->b_step, B_STEP_MIN, B_STEP_MAX);
+    y->b_accumulator = clamp(y->b_accumulator, -32768, 32767);  /* 16 bits, as b_decode keeps them */
+    y->b_output = clamp(y->b_output, -32768, 32767);
+    y->b_prev_output = clamp(y->b_prev_output, -32768, 32767);
+    y->sample_phase %= 3;
+    y->ssg_last = clamp(y->ssg_last, 0, 3 * 16382);  /* three channels at most */
+}

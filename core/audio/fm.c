@@ -128,3 +128,9 @@ int fm_algorithm(FmOp op[4], int alg, int fb, int16_t fb_out[2], const int am[4]
     }
     return out > clip ? clip : out < -clip - 1 ? -clip - 1 : out;
 }
+
+void fm_op_state_fix(FmOp *o) {
+    o->dt &= 7, o->mul &= 15, o->tl &= 127, o->ks &= 3, o->ar &= 31, o->am &= 1, o->dr &= 31;
+    o->sr &= 31, o->sl &= 15, o->rr &= 15, o->key &= 1, o->keyed &= 1, o->state &= 3;
+    o->att &= 0x3FF, o->phase &= 0xFFFFF;
+}

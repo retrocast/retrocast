@@ -258,3 +258,19 @@ void qsound_sample(QSound *q, int16_t out[2]) {
     }
     out[0] = q->out[0], out[1] = q->out[1];
 }
+
+static int fir_ok(const QsFir *f) {  /* fir_apply reads the delay line from delay_pos to the last tap */
+    return f->tap_count >= 0 && f->tap_count <= 95 && f->delay_pos >= 0 &&
+           f->delay_pos <= (f->tap_count > 0 ? f->tap_count - 1 : 0);
+}
+
+int qsound_state_ok(const QSound *q) {
+    if (q->state_counter < 0 || q->state_counter > 5 || q->echo.delay_pos < 0 || q->echo.delay_pos >= 1024) return 0;
+    for (int ch = 0; ch < 2; ++ch) {
+        const QsDelay *dry = &q->dry[ch], *wet = &q->wet[ch];
+        if (!fir_ok(&q->filter[ch]) || !fir_ok(&q->alt_filter[ch]) || (unsigned)dry->read_pos >= 51 ||
+            (unsigned)dry->write_pos >= 51 || (unsigned)wet->read_pos >= 51 || (unsigned)wet->write_pos >= 51)
+            return 0;
+    }
+    return 1;
+}

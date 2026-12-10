@@ -392,6 +392,8 @@ static const char *state_bad(const Md *m, Md *s) {
     /* run until (the 68000 to line_end, from frame_start) or caught up from (the Z80, the sound) one step
      * at a time: a frame's worth at most */
     uint64_t now = md_now(s), frame = (uint64_t)MD_LINE_CLOCKS * 313;
+    if (now >= 1ull << 56 || s->z80_clock >= 1ull << 56 || s->snd.next >= 1ull << 56)  /* centuries: no sum below overflows */
+        return "the clocks out of range";
     if (s->frame_start > now + frame || s->line_end > now + frame || s->z80_clock + frame < now || s->snd.next + frame < now)
         return "the clocks out of step";
     return NULL;
