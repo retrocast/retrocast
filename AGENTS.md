@@ -27,6 +27,8 @@ This file adds what an agent working in this repo needs on top.
   AddressSanitizer and UBSan; run the tests with `ASAN_OPTIONS=detect_leaks=0`.
   CI's `clang-asan` job does, and `tests/test_malformed.py` feeds every loader
   broken files. A file a player could have must never crash: refuse it with a reason.
+  With Clang the same build has libFuzzer targets (`tests/fuzz/`):
+  `tests/fuzz/run.sh build 60` mutates `tests/roms` against every loader.
 - **Reproduce with recordings:** `retrocast game --record f.rcin` and
   `<x>_headless game --replay f.rcin --frames N --ppm out.ppm` replay a
   player's session exactly.
