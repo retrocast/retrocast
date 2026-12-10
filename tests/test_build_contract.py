@@ -13,8 +13,8 @@ SETTING = re.compile(r"^\s*(?:option\((\w+)|set\((\w+)\s.*\bCACHE\s+(?!INTERNAL)
 def settings(text):
     return {a or b for a, b in SETTING.findall(text)}
 
-# a member of a machine's struct: long (4 bytes on Windows, 8 elsewhere), a bit-field (laid out by the
-# compiler) or a jmp_buf (sized by the C library)
+# a member of a machine's struct: long (4 bytes on Windows, 8 elsewhere) or long double (16 on x64, 8 on
+# Apple arm64), a bit-field (laid out by the compiler) or a jmp_buf (sized by the C library)
 UNPORTABLE = re.compile(r"^\s+(?:(?:unsigned|signed|const)\s+)*long\b[^(]*;|^\s+\w[\w\s]*\b\w+\s*:\s*\d+\s*;"
                         r"|^\s+jmp_buf\s+\w+", re.M)
 

@@ -214,6 +214,14 @@ jobs:
           python -m unittest tests.test_malformed -v || failed="$failed malformed-input"
           # libFuzzer runs nightly (fuzz.yml), not here: it took most of an hour
           if [ -n "$failed" ]; then echo "Failed:$failed"; exit 1; fi
+      # one save state per system, hashed: ci-ok checks every compiler saved the same bytes
+      - name: Save states
+        shell: bash
+        run: python tests/state_hashes.py build "states-${{ matrix.cc }}.txt"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: states-${{ matrix.cc }}
+          path: states-${{ matrix.cc }}.txt
 
   # The window program (retrocast, SDL3 built from source) with the touched
   # systems: MSVC; and the system detection over the same build (its C part
@@ -251,3 +259,15 @@ jobs:
         if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
         run: exit 1
       - run: 'echo "systems tested - ${{ needs.changes.outputs.systems }}"'
+      # a state saved by one build loads on the others (core/state_file.c): the same bytes from every compiler
+      - uses: actions/checkout@v7
+        if: needs.build-test.result == 'success'
+      - uses: actions/download-artifact@v8
+        if: needs.build-test.result == 'success'
+        with:
+          pattern: states-*
+          merge-multiple: true
+          path: states
+      - name: The same save states from every compiler
+        if: needs.build-test.result == 'success'
+        run: python3 tests/state_hashes.py --compare states/*.txt
