@@ -558,9 +558,9 @@ static const char *state_bad(const Nes *n, Nes *s) {
     s->cart.prg_size = n->cart.prg_size, s->cart.prg_ram_size = n->cart.prg_ram_size;
     s->clk_cpu = n->clk_cpu, s->clk_dot = n->clk_dot;
     s->ppu.vbl_line = n->ppu.vbl_line, s->ppu.pre_line = n->ppu.pre_line;
-    apu_state_fix(&s->apu, &n->apu);
-    memset(s->cpu.read_map, 0, sizeof s->cpu.read_map);  /* pointers: map_memory sets the ones it maps */
-    memset(s->cpu.write_map, 0, sizeof s->cpu.write_map);
+    nes_apu_state_fix(&s->apu, &n->apu);
+    memset((void *)s->cpu.read_map, 0, sizeof s->cpu.read_map);  /* pointers: map_memory sets the ones it maps */
+    memset((void *)s->cpu.write_map, 0, sizeof s->cpu.write_map);
     s->ppu.fine_x &= 7;  /* 3 bits */
     for (int w = 0; w < 4; w++) {
         uint32_t size = s->cart.prg_ram_window >> w & 1 ? sizeof s->cart.prg_ram : s->cart.prg_size;

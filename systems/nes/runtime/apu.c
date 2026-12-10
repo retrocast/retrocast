@@ -43,7 +43,7 @@ static void pulse_state_fix(Pulse *p) {
     p->env.period &= 15, p->env.decay &= 15, p->env.divider &= 15;
 }
 
-void apu_state_fix(Apu *a, const Apu *live) {
+void nes_apu_state_fix(Apu *a, const Apu *live) {
     a->cart = live->cart, a->pal = live->pal, a->cpu_hz = live->cpu_hz, a->n163_gain = live->n163_gain;
     a->has_mmc5 = live->has_mmc5, a->has_5b = live->has_5b, a->has_vrc6 = live->has_vrc6;
     a->has_vrc7 = live->has_vrc7, a->has_fds = live->has_fds;
