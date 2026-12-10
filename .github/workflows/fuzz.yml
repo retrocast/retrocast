@@ -37,7 +37,7 @@ jobs:
       - name: Build
         run: |
           sudo apt-get update && sudo apt-get install -y ninja-build
-          cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=clang -DSANITIZE=ON -DTESTS=ON -DFRONTEND=OFF
+          cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=clang -DSANITIZE=ON -DFUZZ=ON -DTESTS=ON -DFRONTEND=OFF
           cmake --build build
       # what earlier nights found: each run starts from it and saves it under a new key
       - uses: actions/cache/restore@v6
