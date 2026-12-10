@@ -20,10 +20,10 @@ class SiteBuild(unittest.TestCase):
         self.imgs = os.path.join(self.tmp.name, "imgs")
         self.out = os.path.join(self.tmp.name, "out")
         os.makedirs(os.path.join(self.imgs, "cps1"))
-        self.old_dir, site_build.REPO = site_build.REPO, self.tmp.name
+        self.old_dir, site_build.SOURCE = site_build.SOURCE, self.tmp.name
 
     def tearDown(self):
-        site_build.REPO = self.old_dir
+        site_build.SOURCE = self.old_dir
         self.tmp.cleanup()
 
     def put(self, sysid, rows, name="compatibility.md", folder=None):  # the committed list, as site_data.py writes it
@@ -121,6 +121,9 @@ class SiteBuild(unittest.TestCase):
         self.assertIn("3 games, 1 not yet", page)
         self.assertNotIn('<span class="chip', page)
         self.assertIn('<button class="chip on" data-f="all"', page)
+
+    def test_release_repo(self):  # the GitHub name the downloads are read from (a folder there empties the menu)
+        self.assertEqual(site_build.REPO, "retrocast/retrocast")
 
     def test_mac_labels(self):
         b = site_build.builds({"tag": "v1", "assets": ["retrocast-v1-macos-arm64.tar.gz", "retrocast-v1-macos-x64.tar.gz"]})

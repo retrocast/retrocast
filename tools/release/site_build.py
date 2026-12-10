@@ -60,14 +60,14 @@ def write(path, text):
         f.write(text)
 
 
-REPO = os.path.join(SITE, "..")  # where systems.json's paths start (tests: another)
+SOURCE = os.path.join(SITE, "..")  # the repository folder, where systems.json's paths start (tests: another)
 REPORTS = ("perfect", "playable", "issues", "broken")
 
 
 def rows(page):
     """(made, games) from the page's list (site/systems.json: "list", a compatibility.md: Game | Automatic |
     Match | Status | Notes), one game or arcade set a row, as site_data.py wrote it and players' reports filled it."""
-    path = os.path.join(REPO, page["list"])
+    path = os.path.join(SOURCE, page["list"])
     made, games = "", []
     if not os.path.exists(path):
         return made, games
