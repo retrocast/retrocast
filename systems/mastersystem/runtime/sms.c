@@ -8,6 +8,8 @@
 #include "input_log.h"
 #include "recomp_rt.h"
 #include "sms.h"
+#include "state_file.h"
+#include "zip.h"  /* zip_crc32: the game a state belongs to */
 
 /* ---- memory ---- */
 static int cart_ram_on(const Sms *s, uint16_t a) { return a >= 0x8000 && a < 0xC000 && s->cart.mapper <= SMS_MAPPER_CODEMASTERS && (s->cart.page[0] & 0x08); }
@@ -230,30 +232,22 @@ void sms_frame(Sms *s, uint16_t pad0, uint16_t pad1) {
 }
 
 /* ---- save states: the machine without the ROM pointer ---- */
-static const char MAGIC[8] = {'S', 'M', 'S', 'S', 'T', 'A', 'T', '2'};
+#define STATE_VERSION 1  /* raised when what a state holds changes */
+
+static uint32_t game(const Sms *s) { return zip_crc32(s->cart.data, s->cart.size); }
 
 int sms_save(const Sms *s, const char *path) {
-    FILE *f = fopen(path, "wb");
-    if (!f) return 1;
     Sms copy = *s;
     copy.cart.data = NULL;
     copy.cpu.bus = NULL;
     copy.misses = NULL;
-    uint32_t size = sizeof copy;
-    int bad = fwrite(MAGIC, 1, 8, f) != 8 || fwrite(&size, 4, 1, f) != 1 || fwrite(&copy, 1, sizeof copy, f) != sizeof copy;
-    return fclose(f) || bad;
+    return state_file_save(path, "SMS", STATE_VERSION, game(s), &(StatePart){&copy, sizeof copy}, 1) != 0;
 }
 
 int sms_load(Sms *s, const char *path, char *err, size_t errlen) {
     static Sms loaded;
-    FILE *f = fopen(path, "rb");
-    if (!f) { snprintf(err, errlen, "cannot open state %s", path); return 1; }
-    char magic[8];
-    uint32_t size = 0;
-    int bad = fread(magic, 1, 8, f) != 8 || memcmp(magic, MAGIC, 8) || fread(&size, 4, 1, f) != 1 ||
-              size != sizeof loaded || fread(&loaded, 1, sizeof loaded, f) != sizeof loaded;
-    fclose(f);
-    if (bad || loaded.cart.mapper != s->cart.mapper) { snprintf(err, errlen, "%s: incompatible save state", path); return 1; }
+    if (state_file_load(path, "SMS", STATE_VERSION, game(s), &(StatePart){&loaded, sizeof loaded}, 1, err, errlen)) return 1;
+    if (loaded.cart.mapper != s->cart.mapper) { snprintf(err, errlen, "a state of another game"); return 1; }
     const uint8_t *rom = s->cart.data;
     size_t rom_size = s->cart.size;
     uint8_t *misses = s->misses;

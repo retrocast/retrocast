@@ -80,7 +80,7 @@ static int open_game(const char *path, const Settings *settings, SysInfo *info, 
         if (*p == '/' || *p == '\\') name = p + 1;
     snprintf(info->name, sizeof info->name, "%s", name);
     snprintf(info->tag, sizeof info->tag, "%s", pal ? "PAL" : "NTSC");
-    snprintf(info->state_path, sizeof info->state_path, "%.*s.state", (int)(strlen(sav_path) - 4), sav_path);
+    snprintf(info->state_path, sizeof info->state_path, "%.*s.state.png", (int)(strlen(sav_path) - 4), sav_path);
     info->width = info->cols = machine.vdp.gg ? GG_WIDTH : SMS_WIDTH;
     info->height = machine.vdp.gg ? GG_HEIGHT : SMS_MAX_HEIGHT;
     info->lines = machine.vdp.gg ? GG_HEIGHT : SMS_HEIGHT;  /* the 224-line mode's middle 192 lines shown */

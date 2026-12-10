@@ -108,7 +108,7 @@ static int sys_open(const char *path, const Settings *settings, SysInfo *info, c
         if (*p == '/' || *p == '\\') name = p + 1;
     snprintf(info->name, sizeof info->name, "%s", name);
     snprintf(info->tag, sizeof info->tag, "%s", pal ? "PAL" : "NTSC");
-    snprintf(info->state_path, sizeof info->state_path, "%s.state", base);
+    snprintf(info->state_path, sizeof info->state_path, "%s.state.png", base);
     info->width = info->cols = A78_WIDTH;
     /* the lines MAME shows, centred in a few more */
     info->height = pal ? 276 : 240;

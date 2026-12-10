@@ -1,24 +1,14 @@
-/* Save states: a header, then the machine struct with its pointers cleared
- * (docs/architecture.md, "Save states"). Taken between frames. */
+/* Save states (core/state_file.h): the machine struct with its pointers
+ * cleared. Taken between frames. */
 #include "pce.h"
 
-#include "zip.h"  /* zip_crc32 */
+#include "state_file.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#ifdef _WIN32
-#include <windows.h>
-#else
-#include <unistd.h>
-#endif
 
-typedef struct {
-    char magic[8];
-    uint32_t size, game, crc;  /* of the struct, the ROM's crc, the struct's crc */
-} StateHeader;
-
-static const char MAGIC[8] = {'P', 'C', 'E', 'S', 'T', 'A', 'T', '1'};
+#define STATE_VERSION 1  /* raised when what a state holds changes */
 
 /* What a state does not keep: where things are, and the program's own counts. */
 static void clear(Pce *m) {
@@ -44,60 +34,23 @@ static int sane(const Pce *m) {
 
 int pce_state_save(const Pce *m, const char *path) {
     Pce *copy = malloc(sizeof *copy);
-    size_t length = strlen(path) + 32;
-    char *temp = malloc(length);
-    if (!copy || !temp) {
-        free(copy);
-        free(temp);
-        return -1;
-    }
+    if (!copy) return -1;
     memcpy(copy, m, sizeof *copy);
     clear(copy);
-    StateHeader h = {{0}, sizeof *copy, m->crc, zip_crc32((const uint8_t *)copy, sizeof *copy)};
-    memcpy(h.magic, MAGIC, sizeof h.magic);
-#ifdef _WIN32
-    unsigned long pid = GetCurrentProcessId();
-#else
-    unsigned long pid = (unsigned long)getpid();
-#endif
-    snprintf(temp, length, "%s.%lu.tmp", path, pid);
-    FILE *f = fopen(temp, "wb");
-    int bad = !f;
-    if (f) {  /* written beside it, then moved over it: a failed save keeps the old state */
-        bad = fwrite(&h, sizeof h, 1, f) != 1 || fwrite(copy, sizeof *copy, 1, f) != 1;
-        bad |= fclose(f) != 0;
-#ifdef _WIN32
-        if (!bad) bad = !MoveFileExA(temp, path, MOVEFILE_REPLACE_EXISTING);
-#else
-        if (!bad) bad = rename(temp, path) != 0;
-#endif
-        if (bad) remove(temp);
-    }
-    free(temp);
+    int bad = state_file_save(path, "PCE", STATE_VERSION, m->crc, &(StatePart){copy, sizeof *copy}, 1);
     free(copy);
     return bad ? -1 : 0;
 }
 
 int pce_state_load(Pce *m, const char *path, char *err, size_t errlen) {
-    FILE *f = fopen(path, "rb");
-    if (!f) {
-        snprintf(err, errlen, "no state file");
-        return -1;
-    }
     Pce *copy = malloc(sizeof *copy);
-    StateHeader h;
-    const char *why = NULL;
-    if (!copy) why = "out of memory";
-    else if (fread(&h, sizeof h, 1, f) != 1 || memcmp(h.magic, MAGIC, sizeof MAGIC)) why = "not a PC Engine state";
-    else if (h.game != m->crc) why = "a state of another game";
-    else if (h.size != sizeof *copy) why = "a state of another version";
-    else if (fread(copy, sizeof *copy, 1, f) != 1 || fgetc(f) != EOF || h.crc != zip_crc32((const uint8_t *)copy, sizeof *copy) ||
-             copy->crc != m->crc || copy->rom_size != m->rom_size || copy->populous != m->populous ||
+    int bad = !copy;
+    if (bad) snprintf(err, errlen, "out of memory");
+    else if (state_file_load(path, "PCE", STATE_VERSION, m->crc, &(StatePart){copy, sizeof *copy}, 1, err, errlen)) bad = 1;
+    else if (copy->crc != m->crc || copy->rom_size != m->rom_size || copy->populous != m->populous ||
              (m->sf2 ? copy->sf2 < 1 || copy->sf2 > 4 : copy->sf2 != 0) || !sane(copy))
-        why = "damaged";
-    fclose(f);
-    if (why) {
-        snprintf(err, errlen, "%s", why);
+        bad = 1, snprintf(err, errlen, "damaged");
+    if (bad) {
         free(copy);
         return -1;
     }

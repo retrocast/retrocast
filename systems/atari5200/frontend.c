@@ -143,7 +143,7 @@ static int sys_open(const char *path, const Settings *settings, SysInfo *info, c
     digit = 0;
     snprintf(info->name, sizeof info->name, "%s", name);
     snprintf(info->tag, sizeof info->tag, "%s", "Atari 5200");
-    snprintf(info->state_path, sizeof info->state_path, "%s.state", base);
+    snprintf(info->state_path, sizeof info->state_path, "%s.state.png", base);
     info->width = info->cols = COLS;
     info->height = info->lines = LINES;
     info->fps = (double)A52_CLOCK / (A52_CYCLES * A52_LINES);

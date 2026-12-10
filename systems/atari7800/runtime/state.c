@@ -6,7 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-static const char MAGIC[8] = {'A', '7', '8', 'S', 'T', 'A', 'T', '3'}; /* 3: POKEY's init shift-out */
+#define VERSION 1  /* raised when what a state holds changes */
 
 static uint32_t game(const A78Machine *m) {
     return cpu6502_rom_hash(m->cart.rom, m->cart.size) ^ (m->bios_size ? cpu6502_rom_hash(m->bios, m->bios_size) : 0);
@@ -51,7 +51,7 @@ int a78_state_save(const A78Machine *m, const char *path) {
     if (!copy) return -1;
     memcpy(copy, m, sizeof *copy);
     clear(copy);
-    int bad = state_file_save(path, MAGIC, game(m), copy, sizeof *copy);
+    int bad = state_file_save(path, "A7800", VERSION, game(m), &(StatePart){copy, sizeof *copy}, 1);
     free(copy);
     return bad;
 }
@@ -59,7 +59,7 @@ int a78_state_save(const A78Machine *m, const char *path) {
 int a78_state_load(A78Machine *m, const char *path, char *err, size_t errlen) {
     A78Machine *copy = malloc(sizeof *copy);
     if (!copy) return snprintf(err, errlen, "out of memory"), -1;
-    int bad = state_file_load(path, MAGIC, game(m), copy, sizeof *copy, err, errlen);
+    int bad = state_file_load(path, "A7800", VERSION, game(m), &(StatePart){copy, sizeof *copy}, 1, err, errlen);
     if (!bad && !sane(copy, m)) bad = -1, snprintf(err, errlen, "damaged, or of another setting");
     if (!bad) {
         copy->cart.rom = m->cart.rom;

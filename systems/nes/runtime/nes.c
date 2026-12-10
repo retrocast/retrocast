@@ -22,6 +22,7 @@
  * one ends the batch (cart_run). The MMC5 counts scanlines: while its IRQ is on, every line
  * start ends a batch, and a $5204 read catches the PPU up first. */
 #include "nes.h"
+#include "state_file.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -516,35 +517,25 @@ void nes_step(Nes *n) {
  * shortcut: the struct is stored raw, so a state only loads in builds with
  * the same layout (checked by size and version); write fields one by one
  * when states must survive program updates. */
-enum { STATE_VERSION = 21 };  /* 2: submapper, VRC2/VRC4 fields; 3: MMC5, Namco 163, 64 KB PRG RAM;
-                                4: MMC2/MMC4, SS88006, FME-7; 5: Bandai FCG EEPROMs; 6: TxSROM;
-                                7: emphasis in the frame buffer; 8: TC0690 IRQ delay;
-                                9: Namco 163 sound; 10: MMC5 sound; 11: Sunsoft 5B;
-                                12: VRC6 sound; 13: VRC7;
-                                14: regions (master clocks); 15: FDS; 16: more boards (cart.c);
-                                17: MMC5 split; 18: controller OUT, frame IRQ clear and DMC start delays;
-                                19: sprite evaluation by OAMADDR, sprite slots, DMC stop delay;
-                                20: OAM row corruption;
-                                21: $2001/$2006/$2007 delays, PPU address latch, OAM2 full, sprite lag start */
-
-typedef struct {
-    char magic[4];  /* "NESS" */
-    uint32_t version, size, prg_hash;
-} StateHeader;
+enum { STATE_VERSION = 1 };  /* raised when what a state holds changes */
 
 /* the game a state belongs to: PRG ROM, or for FDS the disk image */
 static uint32_t game_hash(const Nes *n) {
     return n->cart.disk ? n->cart.disk_hash : recomp_prg_hash(n->cart.prg, n->cart.prg_size);
 }
 
+/* the state's parts: the machine, CHR RAM, the disk sides as played */
+static int state_parts(const Nes *n, void *machine, StatePart *parts) {
+    int k = 0;
+    parts[k++] = (StatePart){machine, sizeof *n};
+    if (n->cart.chr_ram) parts[k++] = (StatePart){n->cart.chr, n->cart.chr_size};
+    if (n->cart.disk) parts[k++] = (StatePart){n->cart.disk, (size_t)FDS_RAW_SIDE * n->cart.disk_sides};
+    return k;
+}
+
 int nes_state_save(Nes *n, const char *path) {
-    StateHeader h = {{'N', 'E', 'S', 'S'}, STATE_VERSION, (uint32_t)sizeof *n, game_hash(n)};
-    FILE *f = fopen(path, "wb");
-    if (!f) return -1;
-    int ok = fwrite(&h, sizeof h, 1, f) == 1 && fwrite(n, sizeof *n, 1, f) == 1 &&
-             (!n->cart.chr_ram || fwrite(n->cart.chr, n->cart.chr_size, 1, f) == 1) &&
-             (!n->cart.disk || fwrite(n->cart.disk, FDS_RAW_SIDE, n->cart.disk_sides, f) == n->cart.disk_sides);
-    return (fclose(f) == 0 && ok) ? 0 : -1;
+    StatePart parts[3];
+    return state_file_save(path, "NES", STATE_VERSION, game_hash(n), parts, state_parts(n, n, parts));
 }
 
 /* Why the loaded state s cannot run on n's game, or NULL. A state is the
@@ -571,7 +562,7 @@ static const char *state_bad(const Nes *n, Nes *s) {
     for (int i = 0; i < 8; i++)
         if (s->cart.chr_size < 0x400 || s->cart.chr_off[i] > s->cart.chr_size - 0x400) return "a CHR bank outside the game";
     if (s->clk_rem < 0 || s->clk_rem >= s->clk_dot || s->ppu.scanline < 0 || s->ppu.scanline > s->ppu.pre_line ||
-        s->ppu.dot < 0 || s->ppu.dot > 340)
+        s->ppu.dot < 0 || s->ppu.dot > 340 || s->ppu.sp_lag > (s->ppu.dot < 256 ? s->ppu.dot : 256))  /* lag: dots of this line */
         return "the picture's position out of range";
     if (s->cpu.bus_pending < -(1 << 24) || s->cpu.bus_pending > 1 << 24 || s->cpu.bus_budget < -(1 << 24) ||
         s->cpu.bus_budget > 1 << 24)
@@ -582,24 +573,18 @@ static const char *state_bad(const Nes *n, Nes *s) {
 }
 
 int nes_state_load(Nes *n, const char *path, char *err, size_t errlen) {
-    FILE *f = fopen(path, "rb");
-    if (!f) { snprintf(err, errlen, "cannot open"); return -1; }
-    StateHeader h;
     Nes *s = malloc(sizeof *s);
-    uint8_t *chr = malloc(n->cart.chr_size);
+    uint8_t *chr = malloc(n->cart.chr_size + 1);
     size_t disk_size = n->cart.disk ? (size_t)FDS_RAW_SIDE * n->cart.disk_sides : 0;
     uint8_t *disk = malloc(disk_size + 1);
-    int ok = fread(&h, sizeof h, 1, f) == 1 && !memcmp(h.magic, "NESS", 4);
-    if (!ok) snprintf(err, errlen, "not a save state");
-    else if (h.version != STATE_VERSION || h.size != sizeof *n)
-        ok = 0, snprintf(err, errlen, "saved by a different version of the program");
-    else if (h.prg_hash != game_hash(n))
-        ok = 0, snprintf(err, errlen, "saved with a different game");
-    else if (fread(s, sizeof *s, 1, f) != 1 || s->cart.chr_size != n->cart.chr_size ||
-             (n->cart.chr_ram && fread(chr, n->cart.chr_size, 1, f) != 1) ||
-             (disk_size && fread(disk, disk_size, 1, f) != 1))
-        ok = 0, snprintf(err, errlen, "file is truncated");
-    fclose(f);
+    StatePart parts[3];
+    int k = state_parts(n, s, parts);
+    if (n->cart.chr_ram) parts[1].data = chr;
+    if (disk_size) parts[k - 1].data = disk;
+    int ok = s && chr && disk;
+    if (!ok) snprintf(err, errlen, "out of memory");
+    else ok = !state_file_load(path, "NES", STATE_VERSION, game_hash(n), parts, k, err, errlen);
+    if (ok && s->cart.chr_size != n->cart.chr_size) ok = 0, snprintf(err, errlen, "saved with a different game");
     const char *bad = ok ? state_bad(n, s) : NULL;
     if (bad) ok = 0, snprintf(err, errlen, "a damaged state: %s", bad);
     if (ok) {

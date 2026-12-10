@@ -8,6 +8,7 @@
 
 #include "input_log.h"  /* PAD_* */
 #include "recomp_rt.h"
+#include "state_file.h"
 
 enum { Z80_INT_CLOCKS = 2573 };  /* the Z80's INT pulse: BlastEm's measured 171.5 Z80 clocks (from memory) */
 enum { TH_TIMEOUT = 80540 }; /* 6-button pad: ~1.5 ms of master clocks without a TH rise resets its count */
@@ -360,16 +361,10 @@ uint32_t md_rom_hash(const Md *m) {
     return h;
 }
 
-enum { STATE_VERSION = 6 };  /* 2: the EEPROM; 3: the FM key latch; 4: the VDP FIFO, IPL latency; 5: its contents; 6: HV latch and scheduled fills */
-typedef struct { char magic[4]; uint32_t version, size, rom_hash; } StateHeader;
-
+enum { STATE_VERSION = 1 };  /* raised when what a state holds changes */
 int md_state_save(const Md *m, const char *path) {
-    StateHeader h = {{'M', 'D', 'S', 'S'}, STATE_VERSION, (uint32_t)sizeof *m, md_rom_hash(m)};
-    FILE *f = fopen(path, "wb");
-    if (!f) return -1;
-    int ok = fwrite(&h, sizeof h, 1, f) == 1 && fwrite(m, sizeof *m, 1, f) == 1 &&
-             (!m->sram || fwrite(m->sram, m->sram_size, 1, f) == 1);
-    return fclose(f) == 0 && ok ? 0 : -1;
+    StatePart parts[2] = {{(void *)m, sizeof *m}, {m->sram, m->sram_size}};
+    return state_file_save(path, "MD", STATE_VERSION, md_rom_hash(m), parts, m->sram ? 2 : 1);
 }
 
 /* Why the loaded state s cannot run on m's game, or NULL. A state is the
@@ -403,20 +398,12 @@ static const char *state_bad(const Md *m, Md *s) {
 }
 
 int md_state_load(Md *m, const char *path, char *err, size_t errlen) {
-    FILE *f = fopen(path, "rb");
-    if (!f) return snprintf(err, errlen, "cannot open"), -1;
-    StateHeader h;
     Md *s = malloc(sizeof *s);
     uint8_t *sram = m->sram ? malloc(m->sram_size) : NULL;
-    int ok = s && (sram || !m->sram) && fread(&h, sizeof h, 1, f) == 1 && !memcmp(h.magic, "MDSS", 4);
-    if (!ok) snprintf(err, errlen, "not a save state");
-    else if (h.version != STATE_VERSION || h.size != sizeof *m)
-        ok = 0, snprintf(err, errlen, "saved by a different version of the program");
-    else if (h.rom_hash != md_rom_hash(m))
-        ok = 0, snprintf(err, errlen, "saved with a different game");
-    else if (fread(s, sizeof *s, 1, f) != 1 || (sram && fread(sram, m->sram_size, 1, f) != 1))
-        ok = 0, snprintf(err, errlen, "file is truncated");
-    fclose(f);
+    StatePart parts[2] = {{s, sizeof *s}, {sram, m->sram_size}};
+    int ok = s && (sram || !m->sram);
+    if (!ok) snprintf(err, errlen, "out of memory");
+    else ok = !state_file_load(path, "MD", STATE_VERSION, md_rom_hash(m), parts, m->sram ? 2 : 1, err, errlen);
     const char *bad = ok ? state_bad(m, s) : NULL;
     if (bad) ok = 0, snprintf(err, errlen, "a damaged state: %s", bad);
     if (ok) {  /* all but what belongs to this process: the ROM and battery RAM buffers, the CPUs' links,

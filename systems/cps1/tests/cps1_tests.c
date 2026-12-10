@@ -1251,12 +1251,12 @@ static void test_state_refused(void) {
     for (int i = 0; i < 3; i++) cps1_frame(&m);
     assert(cps1_state_save(&m, "cps1_test.state") == 0);
     FILE *f = fopen("cps1_test.state", "rb");
-    static uint8_t buf[sizeof(Cps1) + 64];
+    static uint8_t buf[sizeof(Cps1) + 4096];  /* and the PNG around it */
     size_t n = fread(buf, 1, sizeof buf, f);
     fclose(f);
     prog_game.id = "other";                        /* another game's state */
     memcpy(&before, &m, sizeof m);
-    assert(cps1_state_load(&m, "cps1_test.state", err, sizeof err) == 1 && strstr(err, "prog"));
+    assert(cps1_state_load(&m, "cps1_test.state", err, sizeof err) == 1 && strstr(err, "another game"));
     assert(memcmp(&before, &m, sizeof m) == 0);
     prog_game.id = "prog";
     f = fopen("cps1_test.state", "wb"), fwrite(buf, 1, n / 2, f), fclose(f);  /* cut short */
@@ -1265,7 +1265,7 @@ static void test_state_refused(void) {
     f = fopen("cps1_test.state", "wb"), fwrite(buf, 1, n, f), fclose(f);
     assert(cps1_state_load(&m, "cps1_test.state", err, sizeof err) == 1 && memcmp(&before, &m, sizeof m) == 0);
     buf[0] ^= 1;
-    buf[8 + 16 + 4 + 4 + offsetof(Cps1, snd_n) + 1] ^= 0x40;  /* damaged inside, the right length */
+    buf[n / 2] ^= 0x40;                            /* damaged inside, the right length */
     f = fopen("cps1_test.state", "wb"), fwrite(buf, 1, n, f), fclose(f);
     assert(cps1_state_load(&m, "cps1_test.state", err, sizeof err) == 1 && memcmp(&before, &m, sizeof m) == 0);
     remove("cps1_test.state");

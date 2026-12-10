@@ -1,25 +1,17 @@
 #include "machine.h"
 
+#include "state_file.h"
+#include "zip.h" /* zip_crc32 */
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#ifdef _WIN32
-#include <windows.h>
-#else
-#include <unistd.h>
-#endif
 
-typedef struct {
-    char magic[8], game[24];
-    uint32_t size, crc;
-} StateHeader;
+#define STATE_VERSION 1 /* raised when what a state holds changes */
 
-static StateHeader header(const RomSet *rom)
+static uint32_t game(const RomSet *rom) /* the set's name */
 {
-    StateHeader h = {.size = sizeof(Cps2Machine)};
-    memcpy(h.magic, "CPS2ST01", sizeof(h.magic));
-    snprintf(h.game, sizeof(h.game), "%s", rom->game->id);
-    return h;
+    return zip_crc32((const uint8_t *)rom->game->id, strlen(rom->game->id));
 }
 
 int cps2_state_save(const Cps2Machine *s, const RomSet *rom, const char *path)
@@ -38,36 +30,7 @@ int cps2_state_save(const Cps2Machine *s, const RomSet *rom, const char *path)
     copy->audio_sample = NULL;
     copy->audio_context = NULL;
     copy->native_clocks = 0;
-    StateHeader h = header(rom);
-    h.crc = zip_crc32((const uint8_t *)copy, sizeof(*copy));
-    size_t length = strlen(path) + 32;
-    char *temp = malloc(length);
-    if (!temp) {
-        free(copy);
-        return -1;
-    }
-#ifdef _WIN32
-    unsigned long pid = GetCurrentProcessId();
-#else
-    unsigned long pid = (unsigned long)getpid();
-#endif
-    snprintf(temp, length, "%s.%lu.tmp", path, pid);
-    FILE *file = fopen(temp, "wb");
-    int bad = !file;
-    if (file) {
-        bad = fwrite(&h, sizeof(h), 1, file) != 1 || fwrite(copy, sizeof(*copy), 1, file) != 1;
-        bad |= fclose(file) != 0;
-        if (!bad) {
-#ifdef _WIN32
-            bad = !MoveFileExA(temp, path, MOVEFILE_REPLACE_EXISTING);
-#else
-            bad = rename(temp, path) != 0;
-#endif
-        }
-        if (bad)
-            remove(temp);
-    }
-    free(temp);
+    int bad = state_file_save(path, "CPS2", STATE_VERSION, game(rom), &(StatePart){copy, sizeof(*copy)}, 1);
     free(copy);
     return bad ? -1 : 0;
 }
@@ -92,27 +55,23 @@ static int sound_valid(const QSound *q)
 int cps2_state_load(Cps2Machine *s, const RomSet *rom, const char *path,
                     char *error, size_t error_size)
 {
-    FILE *file = fopen(path, "rb");
-    if (!file) {
-        snprintf(error, error_size, "Cannot open CPS-2 state");
+    Cps2Machine *copy = malloc(sizeof(*copy));
+    if (!copy) {
+        snprintf(error, error_size, "out of memory");
         return -1;
     }
-    Cps2Machine *copy = malloc(sizeof(*copy));
-    StateHeader expected = header(rom), found;
-    int bad = !copy || fread(&found, sizeof(found), 1, file) != 1 ||
-              memcmp(found.magic, expected.magic, sizeof(found.magic)) ||
-              memcmp(found.game, expected.game, sizeof(found.game)) ||
-              found.size != sizeof(*copy) || fread(copy, sizeof(*copy), 1, file) != 1 ||
-              fgetc(file) != EOF || ferror(file) ||
-              found.crc != zip_crc32((const uint8_t *)copy, sizeof(*copy)) ||
-              copy->object_bank > 1 || copy->scanline >= 262 || copy->rendered > 224 ||
+    if (state_file_load(path, "CPS2", STATE_VERSION, game(rom), &(StatePart){copy, sizeof(*copy)}, 1,
+                        error, error_size)) {
+        free(copy);
+        return -1;
+    }
+    int bad = copy->object_bank > 1 || copy->scanline >= 262 || copy->rendered > 224 ||
               copy->cpu.ipl > 7 || copy->audio_bank >= 16 ||
               (s->audio_program && 0x14000u + copy->audio_bank * 0x4000u > s->audio_size) ||
               !sound_valid(&copy->sound);
-    fclose(file);
     if (bad) {
         free(copy);
-        snprintf(error, error_size, "CPS-2 state is damaged or belongs to another set or version");
+        snprintf(error, error_size, "a damaged state");
         return -1;
     }
     copy->cpu.bus = copy->audio_cpu.bus = s;

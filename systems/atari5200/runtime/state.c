@@ -6,7 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-static const char MAGIC[8] = {'A', '5', '2', 'S', 'T', 'A', 'T', '7'}; /* 7: POKEY's init shift-out; 3: the per-cycle DMA map; 4: the key scan; 5: lines drawn as the beam goes; 6: the pot scan */
+#define VERSION 1  /* raised when what a state holds changes */
 
 static uint32_t game(const A52Machine *m) {
     return cpu6502_rom_hash(m->cart.rom, m->cart.size) ^ cpu6502_rom_hash(m->bios, 2048);
@@ -36,7 +36,7 @@ int a52_state_save(const A52Machine *m, const char *path) {
     if (!copy) return -1;
     memcpy(copy, m, sizeof *copy);
     clear(copy);
-    int bad = state_file_save(path, MAGIC, game(m), copy, sizeof *copy);
+    int bad = state_file_save(path, "A5200", VERSION, game(m), &(StatePart){copy, sizeof *copy}, 1);
     free(copy);
     return bad;
 }
@@ -44,7 +44,7 @@ int a52_state_save(const A52Machine *m, const char *path) {
 int a52_state_load(A52Machine *m, const char *path, char *err, size_t errlen) {
     A52Machine *copy = malloc(sizeof *copy);
     if (!copy) return snprintf(err, errlen, "out of memory"), -1;
-    int bad = state_file_load(path, MAGIC, game(m), copy, sizeof *copy, err, errlen);
+    int bad = state_file_load(path, "A5200", VERSION, game(m), &(StatePart){copy, sizeof *copy}, 1, err, errlen);
     if (!bad && !sane(copy, m)) bad = -1, snprintf(err, errlen, "damaged");
     if (!bad) {
         copy->cart.rom = m->cart.rom;

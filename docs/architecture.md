@@ -21,7 +21,7 @@ retrocast/
     input_log.c      input recordings, pad bits
     detect.c         which system a file is for, from its bytes; system_detect.c: the same as a program
     zip.c, romset.c  zips; MAME sets: chips found by size and CRC, wired into regions
-    state_file.c     a save state's checked header
+    state_file.c     a save state: a PNG of the picture, the state in a chunk
     capture.c, file.c  the headless programs' PPM and WAV; a whole file read
     audio/           sound chips used by two systems or more (fm, opn, qsound, pokey)
     devices/         other chips used by two systems or more (the 93C46 EEPROM)
@@ -136,9 +136,14 @@ interpreter's own checks (rungs 2, 3 and 6 below).
 ## Save states
 The whole machine is one struct per system, the same in interpreter and
 recompiled builds (recompiled code keeps no state of its own), so a state
-saved by one loads in the other: header (magic, version, struct size, game
-hash), then the struct. Pointers (ROM data, bus, linked code) are re-created
-on load. Shortcut: the raw struct ties a state to one build layout; a
+saved by one loads in the other. Every system writes it with
+`core/state_file.c`: a PNG of the picture when it was saved (`GAME.state.png`,
+so a file browser shows it), with the state in a private `rcSt` chunk that
+image viewers skip: the system, its state version, the game's hash, the size,
+then the struct and any buffers beside it (CHR RAM, battery RAM), checked by
+the chunk's CRC. A state of another version is refused, not converted.
+Pointers (ROM data, bus, linked code) are re-created on load, and each system
+checks the values it loads (`tests/fuzz/fuzz_state.c`). Shortcut: the raw struct ties a state to one build layout; a
 field-wise format is needed once states must survive program updates.
 
 ## Frontend

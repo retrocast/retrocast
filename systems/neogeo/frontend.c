@@ -1,6 +1,6 @@
 /* Neo Geo adapter for the shared SDL frontend: a MAME set ZIP with
  * neogeo.zip (and any parent) beside it, MAME's default BIOS. The backup RAM
- * is kept in SET.nv beside the set, F2/F4 save states in SET.state. A
+ * is kept in SET.nv beside the set, F2/F4 save states in SET.state.png. A
  * recompiled game's program may hold its set (EMBED_ROM): then the saves go
  * beside the program, and NAME.misses gets the code the interpreter ran. */
 #include "machine.h"
@@ -29,7 +29,7 @@ static const SettingOption SETTINGS[] = {
      "mvs = the arcade board, as MAME runs the sets; aes = the home console,\n"
      "with the AES BIOS from aes.zip beside the set (then bios is one of its\n"
      "options: asia, japan, unibios40, ...). The AES has no backup RAM (SET.nv)\n"
-     "and keeps its own save states (SET.aes.state). Games save to the memory\n"
+     "and keeps its own save states (SET.aes.state.png). Games save to the memory\n"
      "card, aes.card beside the sets, one card for every game.", 0},
     SETTING_CPU_SPEED,
     {NULL, NULL, NULL, NULL, NULL, 0},
@@ -146,7 +146,7 @@ static int open_game(const char *path, const Settings *settings, SysInfo *info, 
     /* the saves beside the set: a path that does not fit would save somewhere else */
     int card_n = snprintf(card_path, sizeof card_path, "%s/aes.card", folder);
     int nv_n = snprintf(nv_path, sizeof nv_path, "%s/%s.nv", folder, id);
-    int state_n = snprintf(info->state_path, sizeof info->state_path, "%s/%s%s.state", folder, id, aes ? ".aes" : "");
+    int state_n = snprintf(info->state_path, sizeof info->state_path, "%s/%s%s.state.png", folder, id, aes ? ".aes" : "");
     if (card_n < 0 || nv_n < 0 || state_n < 0 || (size_t)card_n >= sizeof card_path ||
         (size_t)nv_n >= sizeof nv_path || (size_t)state_n >= sizeof info->state_path) {
         free(machine.executed);
