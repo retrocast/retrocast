@@ -23,6 +23,10 @@ This file adds what an agent working in this repo needs on top.
 - **Test:** `RETROCAST_BUILD=build python -m unittest discover -s tests/<x> -t .`,
   and the C tests (`build/<x>_*_tests`). A change to `cpu/` or `core/`
   touches every system that uses it.
+- **Memory and undefined behaviour:** `-DSANITIZE=ON` (GCC or Clang) builds with
+  AddressSanitizer and UBSan; run the tests with `ASAN_OPTIONS=detect_leaks=0`.
+  CI's `clang-asan` job does, and `tests/test_malformed.py` feeds every loader
+  broken files. A file a player could have must never crash: refuse it with a reason.
 - **Reproduce with recordings:** `retrocast game --record f.rcin` and
   `<x>_headless game --replay f.rcin --frames N --ppm out.ppm` replay a
   player's session exactly.

@@ -177,6 +177,18 @@ add_compile_options($<$<NOT:$<C_COMPILER_ID:MSVC>>:-ffp-contract=off>)
 # MSVC's default object-file section limit (C1128); gcc and clang have none.
 add_compile_options($<$<C_COMPILER_ID:MSVC>:/bigobj>)
 
+# -DSANITIZE=ON (CI's clang-asan job): AddressSanitizer and UndefinedBehaviorSanitizer on our code,
+# stopping at the first error (a test then fails with the file and line); GCC and Clang only.
+option(SANITIZE "Build with AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
+if(SANITIZE)
+    if(MSVC)
+        message(FATAL_ERROR "SANITIZE: GCC or Clang (MSVC has no UndefinedBehaviorSanitizer)")
+    endif()
+    set(sanitize -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer)
+    add_compile_options(${sanitize})
+    add_link_options(${sanitize})
+endif()
+
 option(WERROR "Treat compiler warnings as errors" OFF)
 if(WERROR)
     add_compile_options($<IF:$<C_COMPILER_ID:MSVC>,/WX,-Werror>)

@@ -138,7 +138,7 @@ static void map(A78Machine *m) {
     Cpu *c = &m->cpu;
     for (unsigned page = 2; page < 32; ++page) {
         uint16_t a = (uint16_t)(page << 11);
-        c->write_map[page] = a >= 0x1800 && a < 0x2800 ? m->ram + a - 0x1800 :
+        c->write_map[page] = a >= 0x1800 && a < 0x2800 ? m->ram + (a - 0x1800) :  /* the offset first: ram + a alone points past the array */
                              m->cart.ram_mask == A78_RAM_16K && a >= 0x4000 && a < 0x8000 && !mapped_pokey(m, a)
                                  ? m->cart.ram + (a & 0x3fff) : NULL;
         c->read_map[page] = c->write_map[page] ? c->write_map[page] :

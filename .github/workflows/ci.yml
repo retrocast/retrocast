@@ -121,15 +121,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        cc: [gcc, clang, cl, mingw]
+        cc: [gcc, clang, clang-asan, cl, mingw]
         include:
           - {cc: gcc, os: ubuntu-latest}
           - {cc: clang, os: ubuntu-latest}
+          - {cc: clang-asan, os: ubuntu-latest}  # Clang with -DSANITIZE=ON: the same tests, memory and UB errors fail them
           - {cc: cl, os: windows-latest}
           - {cc: mingw, os: windows-latest}   # GCC on Windows: the only one that checks the _WIN32 code with GCC's warnings
     runs-on: ${{ matrix.os }}
     env:
       RETROCAST_STRICT: "1"   # a program the build should have made fails the tests, not skips them
+      ASAN_OPTIONS: detect_leaks=0   # clang-asan: memory left at exit is no error; bad reads and writes are
+      UBSAN_OPTIONS: print_stacktrace=1
       NES_SST_REQUIRED: "1"
       GB_SST_REQUIRED: "1"
       GENESIS_SST_REQUIRED: "1"   # the genesis system's tests (tests/genesis)
@@ -160,7 +163,9 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update && sudo apt-get install -y ninja-build
-          cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=${{ matrix.cc }} -DCMAKE_C_COMPILER_LAUNCHER=ccache -DSDL_UNIX_CONSOLE_BUILD=ON -DWERROR=ON -DTESTS=ON "-DSYSTEMS=$SYSTEMS"
+          cc=${{ matrix.cc }} sanitize=OFF
+          if [ "$cc" = clang-asan ]; then cc=clang sanitize=ON; fi
+          cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=$cc -DSANITIZE=$sanitize -DCMAKE_C_COMPILER_LAUNCHER=ccache -DSDL_UNIX_CONSOLE_BUILD=ON -DWERROR=ON -DTESTS=ON "-DSYSTEMS=$SYSTEMS"
           cmake --build build
       - name: MinGW-w64 GCC (Windows)
         if: matrix.cc == 'mingw'
@@ -205,6 +210,8 @@ jobs:
           done
           # retrocast --headless (skipped when SYSTEMS has no NES)
           python -m unittest tests.test_headless -v || failed="$failed retrocast-headless"
+          # broken games, ZIPs, states and recordings: refused or played, never a crash (or, on clang-asan, a memory error)
+          python -m unittest tests.test_malformed -v || failed="$failed malformed-input"
           if [ -n "$failed" ]; then echo "Failed:$failed"; exit 1; fi
 
   # The window program (retrocast, SDL3 built from source) with the touched
