@@ -63,5 +63,6 @@ void qsound_init(QSound *q, const uint16_t *dsp_rom, const uint8_t *samples, uin
 void qsound_write(QSound *q, int offset, uint8_t v);  /* 0: data high, 1: data low, 2: the register to write */
 uint8_t qsound_ready(const QSound *q);                /* $80 ready, 0 busy */
 void qsound_sample(QSound *q, int16_t out[2]);        /* the next sample, left and right */
+int qsound_state_ok(const QSound *q);                 /* a loaded save state's positions in range: 1 */
 
 #endif

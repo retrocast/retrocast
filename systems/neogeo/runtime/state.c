@@ -49,6 +49,16 @@ int neogeo_state_save(const NeoMachine *s, const char *path)
     return bad ? -1 : 0;
 }
 
+/* The clocks the machine catches up one step at a time more than a frame
+ * apart (tests/fuzz: fuzz_state_neogeo). */
+static int clocks_apart(const NeoMachine *m)
+{
+    uint64_t frame = (uint64_t)NEOGEO_LINES * NEOGEO_LINE_CLOCKS, cycles = m->cpu.cycles, z80 = m->audio.tstates;
+    return cycles >= 1ull << 56 || z80 >= 1ull << 56 || /* centuries: no sum below overflows */
+           m->frame_start > cycles + frame || z80 + frame < cycles / 3 || m->sample_due + frame < z80 ||
+           m->rtc.second_clock + 2 * 12000000ull < cycles;
+}
+
 int neogeo_state_load(NeoMachine *s, const char *path, char *error, size_t error_size)
 {
     NeoMachine *copy = malloc(sizeof(*copy));
@@ -59,9 +69,13 @@ int neogeo_state_load(NeoMachine *s, const char *path, char *error, size_t error
         snprintf(error, error_size, "out of memory");
     else if (state_file_load(path, "NEOGEO", STATE_VERSION, game(s), parts, fix ? 2 : 1, error, error_size))
         bad = 1;
-    else if (copy->sample_count > NEOGEO_AUDIO_MAX || copy->cpu.ipl > 7 || copy->ym.address > 0x1ff ||
+    else if (copy->sample_count > NEOGEO_AUDIO_MAX || copy->cpu.ipl > 7 ||
              copy->code_size != s->code_size || copy->aes != s->aes)
         bad = 1, snprintf(error, error_size, "a damaged state, or of the other machine (AES or MVS)");
+    else if (clocks_apart(copy))
+        bad = 1, snprintf(error, error_size, "a damaged state: the clocks out of step");
+    if (!bad)
+        ym2610_state_fix(&copy->ym, &s->ym);
     if (bad) {
         free(copy);
         free(fix);
@@ -74,6 +88,12 @@ int neogeo_state_load(NeoMachine *s, const char *path, char *error, size_t error
     copy->fix = s->fix, copy->fix_bios = s->fix_bios;
     copy->sprites = s->sprites, copy->zoom = s->zoom;
     copy->ym.rom_a = s->ym.rom_a, copy->ym.rom_b = s->ym.rom_b;
+    /* the ROMs' sizes are the game's, not the file's */
+    copy->program_size = s->program_size, copy->bios_size = s->bios_size;
+    copy->audio_bios_size = s->audio_bios_size, copy->audio_size = s->audio_size;
+    copy->fix_size = s->fix_size, copy->fix_bios_size = s->fix_bios_size;
+    copy->sprite_size = s->sprite_size, copy->sprite_mask = s->sprite_mask;
+    copy->ym.rom_a_size = s->ym.rom_a_size, copy->ym.rom_b_size = s->ym.rom_b_size;
     copy->cart.fix = s->cart.fix;
     copy->recomp = s->recomp;
     copy->executed = s->executed;

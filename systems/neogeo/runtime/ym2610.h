@@ -52,5 +52,7 @@ void ym2610_sample(Ym2610 *y, int16_t out[2]);
  * and 1, before their clamp), and the SSG's three channels mixed to one. */
 void ym2610_sample_parts(Ym2610 *y, int32_t mix[2], int *ssg);
 int ym2610_irq(const Ym2610 *y);
+/* a loaded save state: registers cut to their bits, the chip's ROMs live's */
+void ym2610_state_fix(Ym2610 *y, const Ym2610 *live);
 
 #endif

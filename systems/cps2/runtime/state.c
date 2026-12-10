@@ -35,23 +35,6 @@ int cps2_state_save(const Cps2Machine *s, const RomSet *rom, const char *path)
     return bad ? -1 : 0;
 }
 
-static int sound_valid(const QSound *q)
-{
-    if (q->state_counter < 0 || q->state_counter > 5 ||
-        q->echo.delay_pos < 0 || q->echo.delay_pos >= 1024)
-        return 0;
-    for (int ch = 0; ch < 2; ++ch) {
-        const QsFir *f = &q->filter[ch], *alt = &q->alt_filter[ch];
-        const QsDelay *dry = &q->dry[ch], *wet = &q->wet[ch];
-        if (f->tap_count < 0 || f->tap_count > 95 || f->delay_pos < 0 || f->delay_pos >= 95 ||
-            alt->tap_count < 0 || alt->tap_count > 95 || alt->delay_pos < 0 || alt->delay_pos >= 95 ||
-            (unsigned)dry->read_pos >= 51 || (unsigned)dry->write_pos >= 51 ||
-            (unsigned)wet->read_pos >= 51 || (unsigned)wet->write_pos >= 51)
-            return 0;
-    }
-    return 1;
-}
-
 int cps2_state_load(Cps2Machine *s, const RomSet *rom, const char *path,
                     char *error, size_t error_size)
 {
@@ -65,10 +48,15 @@ int cps2_state_load(Cps2Machine *s, const RomSet *rom, const char *path,
         free(copy);
         return -1;
     }
-    int bad = copy->object_bank > 1 || copy->scanline >= 262 || copy->rendered > 224 ||
+    /* the clocks run one step at a time to the frame's end (deadline): at most a frame apart */
+    uint64_t frame = 262 * 1024, cycles = copy->cpu.cycles, z80 = copy->audio_cpu.tstates;
+    int bad = cycles >= 1ull << 56 || z80 >= 1ull << 56 || /* centuries: no sum below overflows */
+              copy->deadline > cycles + frame || copy->line_clock > cycles + frame || copy->line_clock + frame < cycles ||
+              (s->audio_program && z80 + frame < cycles / 2) || copy->sample_clock / 15 + frame < z80 ||
+              copy->object_bank > 1 || copy->scanline >= 262 || copy->rendered > 224 ||
               copy->cpu.ipl > 7 || copy->audio_bank >= 16 ||
               (s->audio_program && 0x14000u + copy->audio_bank * 0x4000u > s->audio_size) ||
-              !sound_valid(&copy->sound);
+              !qsound_state_ok(&copy->sound);
     if (bad) {
         free(copy);
         snprintf(error, error_size, "a damaged state");

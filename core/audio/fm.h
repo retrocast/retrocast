@@ -18,6 +18,7 @@ typedef struct {
 } FmOp;
 
 void fm_key(FmOp *o, int on);
+void fm_op_state_fix(FmOp *o);  /* a loaded save state's operator: each field cut to its bits */
 /* Every sample, before the phase: takes a key change (kc: the 5-bit key code), then steps the envelope when clock is set. */
 void fm_eg_step(FmOp *o, int kc, uint32_t eg_cnt, int clock);
 int fm_op_out(const FmOp *o, int mod, int am);    /* phase plus modulation, through log-sin and exp: +-8168 */

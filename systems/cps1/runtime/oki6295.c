@@ -74,3 +74,15 @@ int oki_sample(Oki *o) {
     for (int i = 0; i < 4; i++) sum += voice(o, &o->v[i]);
     return sum;
 }
+
+void oki_state_fix(Oki *o) {
+    for (int i = 0; i < 4; i++) {
+        OkiVoice *s = &o->v[i];
+        s->playing &= 1;
+        if (s->step < 0 || s->step > 48) s->step = 0;
+        if (s->signal < -2048 || s->signal > 2047) s->signal = 0;
+        if (s->vol > 32) s->vol = 0;
+    }
+    if (o->pending < -1 || o->pending > 127) o->pending = -1;
+    o->pin7 &= 1;
+}

@@ -742,6 +742,7 @@ static const char *state_bad(const Gb *g, Gb *s) {
     if (s->dma_pos < 0 || s->dma_pos > 0xA0) return "the OAM DMA out of range";
     if (s->dot < 0 || s->dot > 455 || s->ly > 153) return "the picture's position out of range";
     uint64_t frame = gb_frame_cycles(s);  /* the frame runs to frame_end */
+    if (s->cpu.cycles >= 1ull << 56) return "the clocks out of range";  /* centuries: the sum below cannot overflow */
     if (s->frame_end > s->cpu.cycles + 2 * frame) return "the clocks out of step";
     return NULL;
 }

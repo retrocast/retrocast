@@ -40,6 +40,7 @@ typedef struct {
 void opm_reset(Opm *y);
 void opm_write(Opm *y, int port, uint8_t v);  /* port 0: register number, 1: data */
 uint8_t opm_status(const Opm *y);             /* bit 1 timer B, bit 0 timer A; never busy */
+void opm_state_fix(Opm *y);                    /* a loaded save state: each register cut to its bits */
 int opm_sample(Opm *y);                       /* one sample, mono (L + R) / 2: -32768..32767 */
 
 #endif
