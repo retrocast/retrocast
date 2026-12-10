@@ -5,14 +5,11 @@
 # mutates the seeds and writes any input that crashes to crash-* here; under
 # GCC each target replays the seeds once. Exit 1 if any target crashed.
 # fuzz_state_<sys> needs a game of the system: the one named in game_for
-# below, or it is skipped. States are the machine's struct as saved, and a
-# system's state target runs only once its loader checks what it loads:
-# the ones in STATES_CHECKED (FUZZ_STATES=all runs every one). FUZZ_CORPUS=DIR keeps what libFuzzer finds in DIR/<target> for the next run.
+# below, or it is skipped. FUZZ_CORPUS=DIR keeps what libFuzzer finds in DIR/<target> for the next run.
 build=$1 seconds=${2:-60} failed=0
 export ASAN_OPTIONS=${ASAN_OPTIONS:-detect_leaks=0} UBSAN_OPTIONS=${UBSAN_OPTIONS:-print_stacktrace=1}
 root=$(cd "$(dirname "$0")/../.." && pwd)
-STATES_CHECKED="atari5200 cps1 cps2 neogeo nes genesis gb"  # (2600, 7800, SMS, GG, PCE: no test game)
-# a game for each state target: a test ROM, or a seed set
+# a game for each state target: a test ROM, a seed set, or a made-up game of seeds.py
 game_for() {
     case $1 in
         nes) echo "$root/tests/roms/nestest.nes" ;;
@@ -22,6 +19,11 @@ game_for() {
         cps1) echo "$seeds/fuzz_cps1/ffight.zip" ;;
         cps2) echo "$seeds/fuzz_cps2/ssf2t.zip" ;;
         neogeo) echo "$seeds/fuzz_neogeo/mslug.zip" ;;
+        atari2600) echo "$seeds/games/game.a26" ;;
+        atari7800) echo "$seeds/games/game.a78" ;;
+        mastersystem) echo "$seeds/games/game.sms" ;;
+        gamegear) echo "$seeds/games/game.gg" ;;
+        pce) echo "$seeds/games/game.pce" ;;
     esac
 }
 seeds=$(mktemp -d)
@@ -36,9 +38,6 @@ for t in "$build"/fuzz_*; do
     [ -d "$seeds/$name" ] && dirs+=("$seeds/$name")
     unset FUZZ_GAME FUZZ_SEEDS
     if [[ $name == fuzz_state_* ]]; then
-        if [ "$FUZZ_STATES" != all ] && [[ " $STATES_CHECKED " != *" ${name#fuzz_state_} "* ]]; then
-            echo "$name: skipped (its loader does not check states yet)"; rm -rf "$folder"; continue
-        fi
         game=$(game_for "${name#fuzz_state_}")
         if [ ! -f "$game" ]; then echo "$name: skipped (no game)"; rm -rf "$folder"; continue; fi
         cp "$game" "$folder/"

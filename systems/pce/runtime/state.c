@@ -54,6 +54,7 @@ int pce_state_load(Pce *m, const char *path, char *err, size_t errlen) {
         free(copy);
         return -1;
     }
+    clear(copy);  /* the loaded pointers: pce_map makes them again */
     copy->rom = m->rom;
     copy->misses = m->misses;
     copy->recomp_on = m->recomp_on;

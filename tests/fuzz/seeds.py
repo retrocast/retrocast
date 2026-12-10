@@ -6,7 +6,8 @@ size, which random bytes never are. These seeds hold each chip of one set
 chip's CRC: no ROM data, a few KB deflated, and the fuzzer starts from a set
 the loader takes. Writes OUT/fuzz_<system>/<set>.zip, the names CMakeLists.txt
 gives the targets, and OUT/qsound.zip and OUT/5200.rom, which CPS-2 and the Atari 5200
-read beside the game (run.sh puts them in FUZZ_FOLDER).
+read beside the game (run.sh puts them in FUZZ_FOLDER). OUT/games/ holds a
+made-up game for each system without a test ROM, for its state target.
 """
 import os
 import re
@@ -72,6 +73,39 @@ def main(out):
     # the Atari 5200 BIOS, looked for beside the cartridge (systems/atari5200/frontend.c)
     with open(os.path.join(out, "5200.rom"), "wb") as f:
         f.write(forge(2048, 0x4248D3E3))
+    games(os.path.join(out, "games"))
+
+
+def games(out):
+    """A tiny game each, which loops: enough for a machine to run and save a state."""
+    os.makedirs(out, exist_ok=True)
+
+    def write(name, data):
+        with open(os.path.join(out, name), "wb") as f:
+            f.write(data)
+
+    rom = bytearray(b"\xea" * 4096)  # 2600: STA WSYNC; JMP $F000
+    rom[0:5] = b"\x85\x02\x4c\x00\xf0"
+    rom[0xFFC:0x1000] = b"\x00\xf0\x00\xf0"
+    write("game.a26", rom)
+    rom = bytearray(b"\xea" * 0x8000)  # 7800, at $8000: SEI; JMP $8001
+    rom[0:4] = b"\x78\x4c\x01\x80"
+    rom[-6:] = b"\x00\x80\x00\x80\x00\x80"
+    header = bytearray(128)
+    header[0], header[1:10], header[17:21] = 1, b"ATARI7800", b"fuzz"
+    header[49:53] = len(rom).to_bytes(4, "big")
+    header[100:116] = b"ACTUAL CART DATA"
+    write("game.a78", header + rom)
+    for name, region in (("game.sms", 4), ("game.gg", 6)):  # DI; IN A,($7E); JR -4
+        rom = bytearray(0x8000)
+        rom[0:5] = b"\xf3\xdb\x7e\x18\xfc"
+        rom[0x7FF0:0x7FF8] = b"TMR SEGA"
+        rom[0x7FFF] = region << 4 | 0xC
+        write(name, rom)
+    rom = bytearray(0x8000)  # PC Engine, bank 0 at $E000: SEI; JMP $E001
+    rom[0:4] = b"\x78\x4c\x01\xe0"
+    rom[0x1FFE:0x2000] = b"\x00\xe0"
+    write("game.pce", rom)
 
 
 if __name__ == "__main__":

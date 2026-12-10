@@ -62,6 +62,7 @@ int a78_state_load(A78Machine *m, const char *path, char *err, size_t errlen) {
     int bad = state_file_load(path, "A7800", VERSION, game(m), &(StatePart){copy, sizeof *copy}, 1, err, errlen);
     if (!bad && !sane(copy, m)) bad = -1, snprintf(err, errlen, "damaged, or of another setting");
     if (!bad) {
+        clear(copy);  /* the loaded pointers: a78_resume makes them again */
         copy->cart.rom = m->cart.rom;
         copy->bios = m->bios;
         copy->recomp = m->recomp;
