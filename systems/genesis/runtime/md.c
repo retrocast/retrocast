@@ -372,6 +372,36 @@ int md_state_save(const Md *m, const char *path) {
     return fclose(f) == 0 && ok ? 0 : -1;
 }
 
+/* Why the loaded state s cannot run on m's game, or NULL. A state is the
+ * machine's struct as saved, so a crafted file can hold any value: what the
+ * game fixes is taken from m, sound registers are cut to their bits, and
+ * counters that index or that the machine catches up one by one are checked
+ * (tests/fuzz: fuzz_state_genesis). */
+static const char *state_bad(const Md *m, Md *s) {
+    s->rom_size = m->rom_size, s->sram_start = m->sram_start, s->sram_size = m->sram_size, s->pal = m->pal;
+    MdEeprom *e = &s->eeprom;  /* the chip's wiring is the game's; its bytes and bus are the state's */
+    e->size = m->eeprom.size, e->mode = m->eeprom.mode, e->page = m->eeprom.page;
+    e->sda_in = m->eeprom.sda_in, e->sda_out = m->eeprom.sda_out, e->scl = m->eeprom.scl;
+    e->sda_in_bit = m->eeprom.sda_in_bit, e->sda_out_bit = m->eeprom.sda_out_bit, e->scl_bit = m->eeprom.scl_bit;
+    if (e->size) e->addr %= e->size;
+    s->z80_bank &= 0x1FF;
+    for (int i = 0; i < 2; i++)
+        if (s->th_count[i] > 6) s->th_count[i] = 0;
+    opn_state_fix(&s->snd.ym, &m->snd.ym);
+    Psg *p = &s->snd.psg;
+    for (int i = 0; i < 4; i++) p->vol[i] &= 15, p->out[i] &= 1;
+    for (int i = 0; i < 3; i++) p->period[i] &= 0x3FF;
+    p->noise &= 7, p->latch &= 7;
+    if (s->snd.n < 0 || s->snd.n > SND_BUF) return "the sound buffer out of range";
+    if (s->line < 0 || s->line > (s->pal ? 312 : 261)) return "the line out of range";
+    /* run until (the 68000 to line_end, from frame_start) or caught up from (the Z80, the sound) one step
+     * at a time: a frame's worth at most */
+    uint64_t now = md_now(s), frame = (uint64_t)MD_LINE_CLOCKS * 313;
+    if (s->frame_start > now + frame || s->line_end > now + frame || s->z80_clock + frame < now || s->snd.next + frame < now)
+        return "the clocks out of step";
+    return NULL;
+}
+
 int md_state_load(Md *m, const char *path, char *err, size_t errlen) {
     FILE *f = fopen(path, "rb");
     if (!f) return snprintf(err, errlen, "cannot open"), -1;
@@ -387,6 +417,8 @@ int md_state_load(Md *m, const char *path, char *err, size_t errlen) {
     else if (fread(s, sizeof *s, 1, f) != 1 || (sram && fread(sram, m->sram_size, 1, f) != 1))
         ok = 0, snprintf(err, errlen, "file is truncated");
     fclose(f);
+    const char *bad = ok ? state_bad(m, s) : NULL;
+    if (bad) ok = 0, snprintf(err, errlen, "a damaged state: %s", bad);
     if (ok) {  /* all but what belongs to this process: the ROM and battery RAM buffers, the CPUs' links,
                 * the recompiled code and the misses being recorded */
         if (sram) memcpy(m->sram, sram, m->sram_size);
