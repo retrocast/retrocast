@@ -1,6 +1,6 @@
 # Atari 7800 compatibility
 
-Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 900 frames and longer while the screen stays blank.
+Made 2026-12-11 by `tools/release/site_data.py`: each game runs up to 900 frames and longer while the screen stays blank.
 **Automatic**: boots (a picture, the CPU running), partial (runs, blank screen), not yet (fails to load or halts).
 **Match**: the share of the last frame that agrees with A7800 v5.2.
 **Status** and **Notes**: from players' reports (the game report issue form); empty until someone reports.
@@ -28,7 +28,7 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 900 frames
 | Basketbrawl | ✅ boots | 100.0% |  |  |
 | Bentley Bear's Crystal Quest | ✅ boots | 100.0% |  |  |
 | bonQ | ✅ boots | 99.7% |  |  |
-| Boom! | ✅ boots | 99.6% |  |  |
+| Boom! | ✅ boots | 100.0% |  |  |
 | Cartesian Chaos | ✅ boots | 100.0% |  |  |
 | Centipede | ✅ boots | 100.0% |  |  |
 | Choplifter! | ✅ boots | 100.0% |  |  |
@@ -47,7 +47,7 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 900 frames
 | Donkey Kong Junior | ✅ boots | 100.0% |  |  |
 | Donkey Kong XM | ❌ not yet | 83.7% |  |  |
 | Double Dragon | ✅ boots | 100.0% |  |  |
-| Dragon's Cache | ✅ boots | 99.9% |  |  |
+| Dragon's Cache | ✅ boots | 100.0% |  |  |
 | Dragon's Descent | ✅ boots | 100.0% |  |  |
 | Dragon's Havoc | ✅ boots | 100.0% |  |  |
 | Drelbs | ✅ boots | 88.3% |  |  |
@@ -103,7 +103,7 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 900 frames
 | Pac-Man Collection - Ultimate Edition | ✅ boots | 100.0% |  |  |
 | Pac-Man Plus 320 | ✅ boots | 100.0% |  |  |
 | Pete Rose Baseball | ✅ boots | 100.0% |  |  |
-| Pirate Cove | 🟡 partial | 100.0% |  |  |
+| Pirate Cove | ✅ boots | 100.0% |  |  |
 | Pit Fighter | ✅ boots | 95.4% |  |  |
 | Planet Smashers | ✅ boots | 100.0% |  |  |
 | Plink | ✅ boots | 100.0% |  |  |
@@ -123,7 +123,7 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 900 frames
 | Scramble | ✅ boots | 100.0% |  |  |
 | Scrapyard Dog | ✅ boots | 100.0% |  |  |
 | Sentinel | ✅ boots | 98.3% |  |  |
-| Serpentine | ✅ boots | 98.6% |  |  |
+| Serpentine | ✅ boots | 98.7% |  |  |
 | Shoot the UFO 2015 | ✅ boots | 100.0% |  |  |
 | Shuriken | ✅ boots | 99.8% |  |  |
 | Sick Pickles | ✅ boots | 100.0% |  |  |
