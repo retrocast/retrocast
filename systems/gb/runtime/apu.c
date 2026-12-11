@@ -2006,6 +2006,9 @@ void apu_state_fix(GbApu *p) {
         STATE_BOOL(p->square_channels[i].sample_surpressed), STATE_BOOL(p->square_channels[i].length_enabled);
         STATE_BOOL(p->square_clock_active[i]), STATE_BOOL(p->square_duty_output[i]);
         p->square_channels[i].current_sample_index &= 7, p->square_channels[i].current_volume &= 15;
+        STATE_BOOL(p->square_channels[i].did_tick), STATE_BOOL(p->square_channels[i].just_reloaded);
+        GB_envelope_clock_t *e = &p->square_channels[i].envelope_clock;
+        STATE_BOOL(e->locked), STATE_BOOL(e->clock), STATE_BOOL(e->should_lock);
     }
     STATE_BOOL(p->wave_channel.enable), STATE_BOOL(p->wave_channel.length_enabled);
     STATE_BOOL(p->wave_channel.wave_form_just_read), STATE_BOOL(p->wave_channel.pulsed);
@@ -2013,6 +2016,8 @@ void apu_state_fix(GbApu *p) {
     STATE_BOOL(p->noise_channel.narrow), STATE_BOOL(p->noise_channel.length_enabled);
     STATE_BOOL(p->noise_channel.current_lfsr_sample), STATE_BOOL(p->noise_channel.did_step_counter);
     STATE_BOOL(p->noise_channel.countdown_reloaded);
+    STATE_BOOL(p->noise_channel.envelope_clock.locked), STATE_BOOL(p->noise_channel.envelope_clock.clock);
+    STATE_BOOL(p->noise_channel.envelope_clock.should_lock);
     p->noise_channel.current_volume &= 15, p->noise_channel.counter &= 0x3FFF;
     STATE_BOOL(p->apu_cycles_in_2mhz), STATE_BOOL(p->pending_envelope_tick), STATE_BOOL(p->noise_counter_active);
     STATE_BOOL(p->noise_background_counter_active), STATE_BOOL(p->lfsr_stepped_in_narrow);

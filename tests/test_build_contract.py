@@ -13,6 +13,11 @@ SETTING = re.compile(r"^\s*(?:option\((\w+)|set\((\w+)\s.*\bCACHE\s+(?!INTERNAL)
 def settings(text):
     return {a or b for a, b in SETTING.findall(text)}
 
+# a member of a machine's struct: long (4 bytes on Windows, 8 elsewhere) or long double (16 on x64, 8 on
+# Apple arm64), a bit-field (laid out by the compiler) or a jmp_buf (sized by the C library)
+UNPORTABLE = re.compile(r"^\s+(?:(?:unsigned|signed|const)\s+)*long\b[^(]*;|^\s+\w[\w\s]*\b\w+\s*:\s*\d+\s*;"
+                        r"|^\s+jmp_buf\s+\w+", re.M)
+
 
 class BuildContract(unittest.TestCase):
     def test_only_shared_settings(self):
@@ -61,6 +66,20 @@ class BuildContract(unittest.TestCase):
     def test_pattern(self):
         self.assertEqual(settings('option(CPS2_HEADLESS "x" OFF)\nset(X 1 CACHE STRING "")\n'
                                   'set(D ${d} CACHE INTERNAL "")\n'), {"CPS2_HEADLESS", "X"})
+
+    def test_states_portable(self):
+        """A save state is the machine's structs as they sit in memory, and one
+        loads on any 64-bit little-endian build (core/state_file.c, layout):
+        their fields must not change size or place with the compiler."""
+        files = subprocess.run(["git", "ls-files", "systems/*/runtime/*.h", "cpu/*.h", "core/audio/*.h", "core/devices/*.h"],
+                               capture_output=True, text=True, check=True).stdout.split()
+        self.assertTrue(files)
+        for path in files:
+            if "recomp" in path:  # the recompilers' own tables, never saved
+                continue
+            with open(path, encoding="utf-8") as f:
+                found = UNPORTABLE.findall(f.read())
+            self.assertFalse(found, "%s: %s; use a fixed-width type" % (path, found))
 
 
 if __name__ == "__main__":

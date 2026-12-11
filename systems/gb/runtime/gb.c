@@ -717,7 +717,7 @@ void gb_free(Gb *g) { gb_cart_free(&g->cart); }
 /* ---- save states: a header, then the Gb struct as it is in memory (the
  * same build reads it back; a field-wise format when states must outlive
  * program updates) ---- */
-enum { GB_STATE_VERSION = 1 };  /* raised when what a state holds changes */
+enum { GB_STATE_VERSION = 2 };  /* raised when what a state holds changes */
 uint32_t gb_rom_hash(const Gb *g) {  /* FNV-1a */
     uint32_t h = 2166136261u;
     for (uint32_t i = 0; i < g->cart.rom_size; i++) h = (h ^ g->cart.rom[i]) * 16777619u;
@@ -725,7 +725,10 @@ uint32_t gb_rom_hash(const Gb *g) {  /* FNV-1a */
 }
 
 int gb_state_save(const Gb *g, const char *path) {
-    return state_file_save(path, "GB", GB_STATE_VERSION, gb_rom_hash(g), &(StatePart){(void *)g, sizeof *g}, 1);
+    static Gb copy;  /* without this process's pointers (gb_state_load puts them back): the same moment, the same file */
+    copy = *g;
+    copy.cart.rom = copy.misses = NULL, copy.cpu.bus = NULL;
+    return state_file_save(path, "GB", GB_STATE_VERSION, gb_rom_hash(g), &(StatePart){&copy, sizeof copy}, 1);
 }
 
 /* Why the loaded state s cannot run on g's game, or NULL. A state is the

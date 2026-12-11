@@ -1,8 +1,8 @@
 /* A save state's file: a PNG of the game's picture when it was saved, which
  * any image viewer shows, with the state in a private "rcSt" chunk that
  * viewers skip (docs/architecture.md, "Save states"). The chunk holds the
- * system, its state version, the game's hash and the state's parts, and the
- * PNG's own CRC checks it. The caller clears what a state does not keep
+ * system, its state version, the game's hash, the file format, the build's struct layout
+ * and the state's parts, and the PNG's own CRC checks it. The caller clears what a state does not keep
  * (pointers) and checks the values it loads. */
 #ifndef CORE_STATE_FILE_H
 #define CORE_STATE_FILE_H

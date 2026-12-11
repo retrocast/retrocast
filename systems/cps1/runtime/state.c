@@ -7,7 +7,7 @@
 #include "cps1.h"
 #include "state_file.h"
 
-#define STATE_VERSION 1  /* raised when what a state holds changes */
+#define STATE_VERSION 2  /* raised when what a state holds changes */
 
 static uint32_t game(const Cps1 *s) {  /* the set's name */
     return zip_crc32((const uint8_t *)s->rom->game->id, strlen(s->rom->game->id));

@@ -124,7 +124,7 @@ jobs:
         cc: [gcc, clang, clang-asan, cl, mingw]
         include:
           - {cc: gcc, os: ubuntu-latest}
-          - {cc: clang, os: ubuntu-latest}
+          - {cc: clang, os: macos-latest}   # arm64, Apple's Clang and libm: states must match the x64 builds'
           - {cc: clang-asan, os: ubuntu-latest}  # Clang with -DSANITIZE=ON: the same tests, memory and UB errors fail them
           - {cc: cl, os: windows-latest}
           - {cc: mingw, os: windows-latest}   # GCC on Windows: the only one that checks the _WIN32 code with GCC's warnings
@@ -159,10 +159,10 @@ jobs:
           save: ${{ github.ref == 'refs/heads/main' }}  # PRs restore main's cache
       # retrocast with SDL3 (ccache keeps it): its --headless mode is tested here; on Linux SDL3 without
       # a video backend (no X11/Wayland packages to install), which --headless never starts
-      - name: Configure and build (Linux)
-        if: runner.os == 'Linux'
+      - name: Configure and build (Linux, macOS)
+        if: runner.os != 'Windows'
         run: |
-          sudo apt-get update && sudo apt-get install -y ninja-build
+          if [ "$RUNNER_OS" = macOS ]; then brew install ninja; else sudo apt-get update && sudo apt-get install -y ninja-build; fi
           cc=${{ matrix.cc }} sanitize=OFF
           if [ "$cc" = clang-asan ]; then cc=clang sanitize=ON; fi
           cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=$cc -DSANITIZE=$sanitize -DCMAKE_C_COMPILER_LAUNCHER=ccache -DSDL_UNIX_CONSOLE_BUILD=ON -DWERROR=ON -DTESTS=ON "-DSYSTEMS=$SYSTEMS"
@@ -214,6 +214,14 @@ jobs:
           python -m unittest tests.test_malformed -v || failed="$failed malformed-input"
           # libFuzzer runs nightly (fuzz.yml), not here: it took most of an hour
           if [ -n "$failed" ]; then echo "Failed:$failed"; exit 1; fi
+      # one save state per system, hashed: ci-ok checks every compiler saved the same bytes
+      - name: Save states
+        shell: bash
+        run: python tests/state_hashes.py build "states-${{ matrix.cc }}.txt"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: states-${{ matrix.cc }}
+          path: states-${{ matrix.cc }}.txt
 
   # The window program (retrocast, SDL3 built from source) with the touched
   # systems: MSVC; and the system detection over the same build (its C part
@@ -235,7 +243,7 @@ jobs:
         run: |
           for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do set VSDIR=%%i
           call "%VSDIR%\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
-          cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=cl -DCMAKE_C_COMPILER_LAUNCHER=ccache -DWERROR=ON -DTESTS=ON "-DSYSTEMS=${{ needs.changes.outputs.cmake }};cps2;neogeo" || exit /b 1
+          cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=cl -DCMAKE_C_COMPILER_LAUNCHER=ccache -DWERROR=ON -DTESTS=ON "-DSYSTEMS=${{ needs.changes.outputs.cmake }}" || exit /b 1
           cmake --build build
       - name: Test system detection
         env:
@@ -251,3 +259,15 @@ jobs:
         if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
         run: exit 1
       - run: 'echo "systems tested - ${{ needs.changes.outputs.systems }}"'
+      # a state saved by one build loads on the others (core/state_file.c): the same bytes from every compiler
+      - uses: actions/checkout@v7
+        if: needs.build-test.result == 'success'
+      - uses: actions/download-artifact@v8
+        if: needs.build-test.result == 'success'
+        with:
+          pattern: states-*
+          merge-multiple: true
+          path: states
+      - name: The same save states from every compiler
+        if: needs.build-test.result == 'success'
+        run: python3 tests/state_hashes.py --compare states/*.txt

@@ -14,10 +14,10 @@ enum { GB_SKIP_DIV_EVENT_INACTIVE, GB_SKIP_DIV_EVENT_SKIPPED, GB_SKIP_DIV_EVENT_
 
 typedef struct
 {
-    uint8_t locked:1; // Represents FYNO's output on channel 4
-    uint8_t clock:1; // Represents FOSY on channel 4
-    uint8_t should_lock:1;  // Represents FYNO's input on channel 4
-    uint8_t padding:5;
+    /* 0 or 1 each; bytes, not bit-fields, so a save state is laid out alike by every compiler */
+    uint8_t locked; // Represents FYNO's output on channel 4
+    uint8_t clock; // Represents FOSY on channel 4
+    uint8_t should_lock;  // Represents FYNO's input on channel 4
 } GB_envelope_clock_t;
 
 typedef struct GbApu
@@ -56,9 +56,8 @@ typedef struct GbApu
         bool length_enabled; // NRX4
         GB_envelope_clock_t envelope_clock;
         uint8_t delay; // Hack for CGB D/E phantom step due to how sample_countdown is implemented in SameBoy
-        uint8_t did_tick:1;
-        uint8_t just_reloaded:1;
-        uint8_t padding:6;
+        uint8_t did_tick;  /* 0 or 1 */
+        uint8_t just_reloaded;
     } square_channels[2];
 
     struct {

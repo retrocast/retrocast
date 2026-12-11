@@ -585,7 +585,7 @@ static void run_until(NeoMachine *s, uint64_t until)
         }
         const volatile uint64_t before = c->cycles;  /* volatile: kept across the longjmp */
         if (block) {
-            if (!setjmp(c->abort))
+            if (!setjmp(m68k_abort))
                 block(c);
             s->native_clocks += c->cycles - before;
         } else {

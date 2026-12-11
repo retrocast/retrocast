@@ -534,8 +534,14 @@ static int state_parts(const Nes *n, void *machine, StatePart *parts) {
 }
 
 int nes_state_save(Nes *n, const char *path) {
+    static Nes copy;  /* without this process's pointers (nes_state_load puts them back): the same moment, the same file */
+    copy = *n;
+    copy.cart.prg = copy.cart.chr = copy.cart.disk = NULL, copy.ppu.cart = copy.apu.cart = NULL;
+    copy.misses = NULL, copy.ram_code = NULL, copy.cpu.bus = NULL;
+    memset(&copy.recomp, 0, sizeof copy.recomp);
+    memset((void *)copy.cpu.read_map, 0, sizeof copy.cpu.read_map), memset(copy.cpu.write_map, 0, sizeof copy.cpu.write_map);
     StatePart parts[3];
-    return state_file_save(path, "NES", STATE_VERSION, game_hash(n), parts, state_parts(n, n, parts));
+    return state_file_save(path, "NES", STATE_VERSION, game_hash(n), parts, state_parts(n, &copy, parts));
 }
 
 /* Why the loaded state s cannot run on n's game, or NULL. A state is the

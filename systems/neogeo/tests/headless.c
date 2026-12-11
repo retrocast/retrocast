@@ -45,7 +45,6 @@ extern const NeoRecomp neogeo_recomp_program;
 static void scrub(NeoMachine *m)
 {
     m->cpu.bus = m->audio.bus = NULL;
-    memset(m->cpu.abort, 0, sizeof(m->cpu.abort));
     m->program = m->bios = m->audio_bios = m->audio_rom = NULL;
     m->fix = m->fix_bios = m->sprites = m->zoom = NULL;
     m->ym.rom_a = m->ym.rom_b = NULL;

@@ -25,13 +25,11 @@ static void comparable(const Cps1 *src, Cps1 *out) {
     *out = *src;
     out->rom = NULL, out->cpu.bus = out->z80.bus = NULL, out->oki.rom = NULL, out->recomp = NULL, out->misses = NULL;
     out->qs.dsp = NULL, out->qs.rom = NULL;
-    memset(&out->cpu.abort, 0, sizeof out->cpu.abort);
     out->recomp_on = 0, out->cycles_native = out->cycles_interp = 0;
 }
 static int same_line(const Cps1 *a, const Cps1 *b) {
     M68k x = a->cpu, y = b->cpu;
     x.bus = y.bus = NULL;
-    memset(&x.abort, 0, sizeof x.abort), memset(&y.abort, 0, sizeof y.abort);
     Z80 p = a->z80, q = b->z80;
     p.bus = q.bus = NULL;
     return !memcmp(&x, &y, sizeof x) && !memcmp(&p, &q, sizeof p) && !memcmp(a->ram, b->ram, sizeof a->ram) &&
