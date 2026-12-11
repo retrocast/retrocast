@@ -26,10 +26,13 @@ static void step(SmsPsg *p) {
             p->lfsr = (uint16_t)(p->lfsr >> 1 | fb << 15);
         }
     }
-    float v = 0;
-    for (int i = 0; i < 3; i++) v += p->out[i] ? VOL[p->vol[i]] : 0;
-    v += p->lfsr & 1 ? VOL[p->vol[3]] : 0;
-    p->acc += v * 0.25f;
+    float v[4];
+    for (int i = 0; i < 3; i++) v[i] = p->out[i] ? VOL[p->vol[i]] : 0;
+    v[3] = p->lfsr & 1 ? VOL[p->vol[3]] : 0;
+    for (int i = 0; i < 4; i++) {
+        if (p->stereo & 16 << i) p->acc[0] += v[i] * 0.25f;
+        if (p->stereo & 1 << i) p->acc[1] += v[i] * 0.25f;
+    }
     p->steps++;
 }
 
@@ -50,15 +53,22 @@ void sms_psg_reset(SmsPsg *p) {
     memset(p, 0, sizeof *p);
     for (int i = 0; i < 4; i++) p->vol[i] = 15, p->count[i] = 1;
     p->lfsr = 0x8000;
+    p->stereo = 0xFF;  /* every channel on both sides (and always on a Master System) */
     p->next = PSG_STEP_CLOCKS;
 }
 
 /* One sample, centred: the average since the last one, less the DC a
- * one-sided square wave carries (a slow high-pass, as the console's output). */
-float sms_psg_take(SmsPsg *p) {
-    float v = p->steps ? p->acc / (float)p->steps : 0;
-    p->acc = 0;
+ * one-sided square wave carries (a slow high-pass, as the console's output).
+ * Returns the left side; *right gets the right. */
+float sms_psg_take(SmsPsg *p, float *right) {
+    float out[2];
+    for (int k = 0; k < 2; k++) {
+        float v = p->steps ? p->acc[k] / (float)p->steps : 0;
+        p->acc[k] = 0;
+        p->level[k] += (v - p->level[k]) * 0.002f;
+        out[k] = v - p->level[k];
+    }
     p->steps = 0;
-    p->level += (v - p->level) * 0.002f;
-    return v - p->level;
+    *right = out[1];
+    return out[0];
 }

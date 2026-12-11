@@ -5,6 +5,20 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-11 · Game Gear stereo
+- Port $06 (SMS Power, I/O Port Map) is kept by the PSG: bit n puts channel
+  n on the right, bit n+4 on the left; $FF at power-on and always on a
+  Master System. The PSG mixes the two sides apart, each with its own DC
+  filter; the system outputs two channels. Save states are version 2.
+- `sms_tests` test_stereo: with $06 = $01 a tone is heard on the right and
+  the left is silent on a Game Gear; on a Master System port $06 is not
+  written and both sides are equal. ctest 3 of 3; `tests/mastersystem`.
+- The 819 Game Gear cartridges for 1,200 frames, the WAV's two sides
+  compared: 120 differ in more than 1% of samples (James Bond 007 - The
+  Duel 93%, Phantasy Star Gaiden 82%, Ninja Gaiden 80%); no cartridge in
+  SMS mode does. The picture and RAM cannot change: $06 feeds only the mix.
+- Not checked: the sound against a reference emulator or a console.
+
 ## 2026-12-09 · The BIOS's VDP state, the frame flag before its interrupt
 - **What changed**: the VDP starts with the registers the BIOS leaves (R0 $36,
   R1 $80, R2-R5 $FF, R6 $FB, R10 $FF, as Genesis Plus GX) and the line counter

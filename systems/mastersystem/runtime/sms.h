@@ -79,7 +79,8 @@ typedef struct {
     uint16_t lfsr;
     uint8_t latch;
     uint64_t next;                  /* T-state of the next counter step */
-    float acc, level;
+    uint8_t stereo;                 /* Game Gear port $06: bit n channel n on the right, bit n+4 on the left */
+    float acc[2], level[2];         /* left, right */
     unsigned steps;
 } SmsPsg;
 
@@ -101,7 +102,8 @@ typedef struct Sms {
     uint8_t *misses;                /* by sms_code_index: 1 = run in the interpreter (pages * 48 KB) */
     uint32_t frames;
     uint64_t samples_made;          /* samples since power-on: their T-states follow from the clock */
-    float samples[1024];            /* this frame's, mono */
+    float samples[1024];            /* this frame's, left (the whole sound on a Master System) */
+    float samples_r[1024];          /* and right */
     unsigned n_samples;
     uint32_t writes;                /* VDP writes, for the headless program's report */
 } Sms;
@@ -160,6 +162,6 @@ static inline int sms_vdp_irq(const SmsVdp *v) {
 void sms_psg_reset(SmsPsg *p);
 void sms_psg_run(SmsPsg *p, uint64_t tstates);
 void sms_psg_write(SmsPsg *p, uint8_t v);
-float sms_psg_take(SmsPsg *p);
+float sms_psg_take(SmsPsg *p, float *right);
 
 #endif
