@@ -446,7 +446,9 @@ void menu_show(Menu *m) {
             if (!values_now(m, list, row, &o[i])) continue;  /* free text only: the file's */
             m->count[list]++;
             char *value = m->value[list][row];
-            if (overrides(m, list) ? !settings_in(m->ini, m->section, o[i].key, value, MENU_VALUE)
+            const char *live = list == 0 && m->setting_value ? m->setting_value(o[i].key) : NULL;
+            if (live) SDL_strlcpy(value, live, MENU_VALUE);
+            else if (overrides(m, list) ? !settings_in(m->ini, m->section, o[i].key, value, MENU_VALUE)
                                    : !settings_value(m->ini, m->section, m->system, o[i].key, value, MENU_VALUE))
                 value[0] = 0;  /* Global: no override */
         }

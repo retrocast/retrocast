@@ -25,6 +25,12 @@ static const SettingOption SETTINGS[] = {
      "game found wrong.", 0},
     {"controllers", "Controllers", "auto=Auto|joysticks=Joysticks|left-paddles=Left paddles|right-paddles=Right paddles|paddles=Both paddles",
      "auto", "Override cartridge controller detection on the next launch.", 0},
+    {"left_difficulty", "Left difficulty", "auto=From the ROM|b=B (Amateur)|a=A (Pro)", "auto",
+     "Set the left console switch. From the ROM restores the cartridge default.", 1},
+    {"right_difficulty", "Right difficulty", "auto=From the ROM|b=B (Amateur)|a=A (Pro)", "auto",
+     "Set the right console switch. From the ROM restores the cartridge default.", 1},
+    {"tv_type", "TV type", "color=Color|bw=B&W", "color",
+     "Set the console's TV-type switch. The cartridge chooses how to use it.", 1},
     {NULL, NULL, NULL, NULL, NULL, 0},
 };
 static int region = -1, controllers = -1;
@@ -33,8 +39,61 @@ static Atari2600 machine;
 static uint8_t *rom;
 static size_t rom_size;
 static int selected_pal;
+static unsigned configured_mask, configured_switches;
+static unsigned pending_switches;
+static int switches_pending;
+
+static unsigned switch_mask(const char *key) {
+    if (!strcmp(key, "left_difficulty")) return A26_SWITCH_LEFT;
+    if (!strcmp(key, "right_difficulty")) return A26_SWITCH_RIGHT;
+    if (!strcmp(key, "tv_type")) return A26_SWITCH_COLOR;
+    return 0;
+}
+
+static unsigned current_switches(void) {
+    return switches_pending ? pending_switches : machine.bus.riot.input_b & A26_SWITCH_MASK;
+}
+
+static int switch_setting(unsigned mask, const char *value) {
+    int on;
+    int automatic = mask != A26_SWITCH_COLOR && !strcmp(value, "auto");
+    if (automatic) on = (machine.difficulty & mask) != 0;
+    else if (!strcmp(value, mask == A26_SWITCH_COLOR ? "color" : "a")) on = 1;
+    else if (!strcmp(value, mask == A26_SWITCH_COLOR ? "bw" : "b")) on = 0;
+    else return 0;
+
+    if (rom) {
+        pending_switches = (current_switches() & ~mask) | (on ? mask : 0);
+        switches_pending = 1;
+    } else {
+        configured_mask = (configured_mask & ~mask) | (automatic ? 0 : mask);
+        configured_switches = (configured_switches & ~mask) | (on ? mask : 0);
+    }
+    return 1;
+}
+
+static const char *sys_setting_value(const char *key) {
+    unsigned mask = switch_mask(key);
+    if (!mask) return NULL;
+    int on = (current_switches() & mask) != 0;
+    if (mask == A26_SWITCH_COLOR) return on ? "color" : "bw";
+    return on ? "a" : "b";
+}
+
+static void sys_prepare_input(InputFrame *in, int replaying) {
+    if (!switches_pending) return;
+    if (!replaying) {
+        in->flags |= A26_INPUT_SWITCHES;
+        if (pending_switches & A26_SWITCH_COLOR) in->flags |= A26_INPUT_COLOR;
+        if (pending_switches & A26_SWITCH_LEFT) in->flags |= A26_INPUT_LEFT;
+        if (pending_switches & A26_SWITCH_RIGHT) in->flags |= A26_INPUT_RIGHT;
+    }
+    switches_pending = 0;
+}
 
 static int sys_setting(const char *key, const char *value) {
+    unsigned mask = switch_mask(key);
+    if (mask) return switch_setting(mask, value);
     if (!strcmp(key, "region")) {
         if (!strcmp(value, "auto")) region = -1;
         else if (!strcmp(value, "ntsc")) region = 0;
@@ -94,15 +153,16 @@ static int sys_open(const char *path, const Settings *settings, SysInfo *info, c
     info->players = 2 + (int)(machine.paddle_ports & 1) + (int)(machine.paddle_ports >> 1);
     info->sample_rate = 44100;
     info->channels = 1;
+    info->prepare_input = sys_prepare_input;
+    info->setting_value = sys_setting_value;
+    pending_switches = (machine.bus.riot.input_b & A26_SWITCH_MASK & ~configured_mask) |
+                       (configured_switches & configured_mask);
+    switches_pending = configured_mask != 0;
+    configured_mask = configured_switches = 0;
     return 0;
 }
 
-static void sys_reset(void) {
-    unsigned paddle_ports = machine.paddle_ports;
-    (void)a26_init(&machine, rom, rom_size, mapper, selected_pal);
-    machine.paddle_ports = paddle_ports;
-}
-
+static void sys_reset(void) { (void)a26_reset(&machine); }
 
 /* --play (retrocast --headless): scripted input, as the system's own headless program plays */
 static void sys_play(InputFrame *in, long frame, unsigned seed) {
@@ -132,7 +192,10 @@ static const char *sys_halted(char *buf, size_t len) {
 }
 static int sys_state_save(const char *path) { return a26_save(&machine, path); }
 static int sys_state_load(const char *path, char *err, size_t len) {
-    if (!a26_load(&machine, path)) return 0;
+    if (!a26_load(&machine, path)) {
+        switches_pending = 0;
+        return 0;
+    }
     snprintf(err, len, "Could not load Atari 2600 state"); return -1;
 }
 static const char *sys_key(int key, char *buf, size_t len) { (void)key; (void)buf; (void)len; return NULL; }

@@ -133,10 +133,12 @@ int headless_main(int argc, char **argv) {
     char buf[1024];
     for (; done < frames; done++) {
         InputFrame in = {0};
-        if (replay && done < log.count) in = log.frames[done];
+        int replaying = replay && done < log.count;
+        if (replaying) in = log.frames[done];
         else if (play) sys->play(&in, done, seed);
         for (int k = 0; k < npress; k++)
             if (done >= press_at[k] && done < press_at[k] + 6) in.pad[0] |= (uint16_t)press_bits[k];
+        if (info.prepare_input) info.prepare_input(&in, replaying);
         if (in.flags & INPUT_RESET) sys->reset();
         int n = sys->frame(&in, rgb, samples, MAX_SAMPLES);
         if (wf) {

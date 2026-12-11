@@ -105,6 +105,40 @@ static void test_paddle_controls(const char *state_path) {
     assert(machine.paddle_ports == 0);
 }
 
+static void test_console_switches(const char *state_path) {
+    /* Copy the cartridge's view of SWCHB into RIOT RAM. The menu's switch
+     * changes reach the machine as these input flags. */
+    uint8_t rom[2048] = {0xAD, 0x82, 0x02, 0x85, 0x80, 0x4C, 0, 0xF0};
+    rom[0x7FD] = 0xF0;
+    Atari2600 machine;
+    assert(a26_init(&machine, rom, sizeof rom, A26_CART_AUTO, 0) == 0);
+
+    InputFrame input = {0};
+    a26_frame(&machine, &input);
+    assert(machine.bus.riot.ram[0] == 0x3F);                /* B, B, Color */
+    input.flags = A26_INPUT_SWITCHES | A26_INPUT_LEFT;      /* left A, right B, B&W */
+    input.pad[0] = PAD_START;
+    a26_frame(&machine, &input);
+    assert(machine.bus.riot.ram[0] == 0x76);
+    assert(a26_save(&machine, state_path) == 0);
+
+    input.flags = 0, input.pad[0] = 0;                      /* the positions stay */
+    a26_frame(&machine, &input);
+    assert(machine.bus.riot.ram[0] == 0x77);
+    input.flags = A26_INPUT_SWITCHES | A26_INPUT_RIGHT | A26_INPUT_COLOR;
+    input.pad[0] = PAD_SELECT;
+    a26_frame(&machine, &input);
+    assert(machine.bus.riot.ram[0] == 0xBD);
+    assert(a26_reset(&machine) == 0);                       /* a reset keeps them */
+    input.flags = 0, input.pad[0] = 0;
+    a26_frame(&machine, &input);
+    assert(machine.bus.riot.ram[0] == 0xBF);
+
+    assert(a26_load(&machine, state_path) == 0);            /* and a state brings back its own */
+    a26_frame(&machine, &input);
+    assert(machine.bus.riot.ram[0] == 0x77);
+}
+
 static void test_region(void) {
     uint8_t rom[2048] = {
         0xA9, 2, 0x85, 0, 0x85, 2, /* VSYNC, one line */
@@ -189,6 +223,7 @@ int main(int argc, char **argv) {
     test_scanline();
     test_paddles();
     test_paddle_controls(argv[1]);
+    test_console_switches(argv[1]);
     test_region();
     test_variable_frames();
     A26Tia tia;

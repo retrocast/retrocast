@@ -8,6 +8,11 @@
 #include <string.h>
 
 static const SettingOption NONE[] = {{NULL, NULL, NULL, NULL, NULL, 0}};
+static const SettingOption LIVE[] = {
+    {"switch", "Switch", "a=A|b=B", "b", "Live switch", 1},
+    {NULL, NULL, NULL, NULL, NULL, 0}
+};
+static const char *switch_value(const char *key) { return !strcmp(key, "switch") ? "a" : NULL; }
 static const PadButton BUTTONS[] = {{PAD_A, "A"}, {PAD_B, "B"}, {PAD_X, "Button 1"}, {PAD_L, "*"}, {PAD_R, "#"}, {0, NULL}};
 
 int main(int argc, char **argv) {
@@ -131,6 +136,17 @@ int main(int argc, char **argv) {
         SDL_DestroyRenderer(ren);
     }
     SDL_DestroySurface(s);
+
+    /* Open the settings tab after a replay changed the live position to A.
+     * The file still says B, so the first Right must select B. */
+    m.system = LIVE;
+    m.setting_value = switch_value;
+    menu_show(&m);
+    CHECK(m.count[0] == 1 && !strcmp(m.value[0][0], "a"));
+    menu_key(&m, SDLK_E);
+    CHECK(menu_key(&m, SDLK_RIGHT) == MENU_SET);
+    CHECK(!strcmp(m.changed_value, "b"));
+    CHECK(settings_value(path, NULL, LIVE, "switch", value, sizeof value) && !strcmp(value, "b"));
     menu_free();
 
     remove(path);

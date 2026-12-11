@@ -33,6 +33,7 @@ typedef struct {
     const char *section;              /* and its section (retrocast: the system's), or NULL */
     /* System.choices_now: a setting's values for this game and its files, or NULL */
     const char *(*choices_now)(const char *key, char *buf, size_t size, char *why, size_t why_size);
+    const char *(*setting_value)(const char *key);  /* SysInfo.setting_value */
     const PadButton *buttons;         /* the Controls tab's rows */
     const PadShape *pad;              /* and the pad drawn beside them, or NULL */
     SDL_Scancode *keys;               /* player 1's key for each PAD_* bit (by its index): the frontend's, changed here */

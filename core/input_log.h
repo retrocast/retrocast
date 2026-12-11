@@ -7,7 +7,8 @@
  * stick): four pads of 2 button bytes then the stick's x and y (signed),
  * then flags, 17 bytes per frame. Version 1 ("NESI", 1; NES only) had 1
  * byte per pad; all four load.
- * Emulation is deterministic from power-on, so a recording replays exactly. */
+ * The remaining flag bits may carry system-specific changes (e.g. Atari 2600
+ * console switch positions). Emulation is deterministic from power-on. */
 #ifndef CORE_INPUT_LOG_H
 #define CORE_INPUT_LOG_H
 

@@ -11,12 +11,11 @@ In order of importance: the first item is the next one to do.
 | 3 | Compare with input | the sweep runs without input, and River Raid's crash bug was found only by playing |
 | 4 | H.E.R.O.'s "POWER" O missing two pixels | a known TIA difference from Stella, not yet explained |
 | 5 | Late HMOVE and other motion quirks | only the cases the unit tests cover are modelled |
-| 6 | Keys for the difficulty and colour switches | some games need difficulty A |
-| 7 | Compare sound with Stella | sound is checked only for coming out and for lockstep |
-| 8 | Driving controller, keypads | a few games |
-| 9 | SECAM palette | SECAM releases show NTSC/PAL colours |
-| 10 | Recompiled share and speed over many games | not measured |
-| 11 | Run the remaining NMOS opcodes against the SingleStepTests vectors | they are checked through the NES's 2A03 only |
+| 6 | Compare sound with Stella | sound is checked only for coming out and for lockstep |
+| 7 | Driving controller, keypads | a few games |
+| 8 | SECAM palette | SECAM releases show NTSC/PAL colours |
+| 9 | Recompiled share and speed over many games | not measured |
+| 10 | Run the remaining NMOS opcodes against the SingleStepTests vectors | they are checked through the NES's 2A03 only |
 
 ## Done
 
