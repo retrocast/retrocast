@@ -2,6 +2,21 @@
 
 What was checked, how, and the result. Newest first.
 
+## 2026-12-11 · KBCODE at power-on
+- H.E.R.O.'s power bar was all red where Altirra's is yellow with a red end.
+  The bar is drawn right: its cells are $1E (yellow) for each 4 units of power
+  at $31, and ours held 0. At frame 26 the game polls KBCODE itself ($8177:
+  a table of (KBCODE >> 1) & 15); ours read $FF before any key was scanned,
+  which it takes as key 1, so it started a game ($823B) instead of its demo
+  ($81F7), and the demo's power fill never ran. Altirra reads $00 until a key
+  is scanned; ours now does too.
+- Acid5200 before and after: the same 18 of 47.
+- The 181 cartridges against Altirra, frames 120 and 600, the old build and the
+  new: 14 rows better, none worse. Congo Bongo at frame 600 from 98.4% (4,628
+  RAM bytes) to 100% (1); H.E.R.O. 96.3% to 96.9%, its RAM from 66 bytes to
+  37; the rest by 1-2 RAM bytes. The picture still differs: Altirra's is
+  wider at the right edge. compatibility.md regenerated from this sweep.
+
 ## 2026-12-09 · Acid5200
 - Acid5200, the 5200 part of Altirra's Acid800 1.2 test suite
   (virtualdub.org), run as the full-suite cartridge `acid5200.rom` (3,600
