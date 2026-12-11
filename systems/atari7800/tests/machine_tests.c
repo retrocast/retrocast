@@ -170,7 +170,7 @@ int main(void) {
     cpu_write(&m.cpu, 0x0459, 0);
     a78_frame(&m);
     CHECK((cpu_read(&m.cpu, 0x045e) & 1) == 0);
-    CHECK(cpu_read(&m.cpu, 0x044e) == 0xff);
+    CHECK(cpu_read(&m.cpu, 0x044e) == 0xff); /* SKCTL in reset: no serial-complete bit (pokey.c) */
     CHECK(!m.cpu.irq);
 
     cpu_write(&m.cpu, 0x044f, 3);

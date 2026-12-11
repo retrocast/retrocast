@@ -13,7 +13,7 @@ static void enter_interrupt(Cpu *c, uint16_t vector) {
         vector = 0xFFFA;
         c->nmi = 0;
     }
-    push(c, (uint8_t)((c->p & ~FLAG_B) | FLAG_U));
+    push_interrupt_status(c, vector, (uint8_t)((c->p & ~FLAG_B) | FLAG_U));
     c->p |= FLAG_I;
     uint16_t lo = rd(c, vector);
     c->pc = lo | rd(c, vector + 1) << 8;

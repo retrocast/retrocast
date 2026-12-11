@@ -14,6 +14,7 @@ int main(void) {
     pokey_write(&chip, 8, 0x40);
     pokey_write(&chip, 14, 1);
     pokey_write(&chip, 9, 0);
+    for (int i = 0; i < 4; ++i) pokey_tick(&chip); /* STIMER reaches the dividers four cycles later. */
     CHECK(pokey_level(&chip) == 15);
     for (int i = 0; i < 5; ++i) pokey_tick(&chip);
     CHECK(pokey_level(&chip) == 15);
@@ -23,12 +24,14 @@ int main(void) {
     CHECK((pokey_read(&chip, 14) & 1) == 0);
     pokey_write(&chip, 14, 0);
     CHECK(!pokey_irq(&chip));
-    CHECK(pokey_read(&chip, 14) == 255);
+    CHECK(pokey_read(&chip, 14) == 0xf7);
     pokey_write(&chip, 1, 0x17);
     CHECK(pokey_level(&chip) == 7);
     for (int i = 0; i < 50; ++i) pokey_tick(&chip);
     CHECK(pokey_level(&chip) == 7);
-    CHECK(pokey_read(&chip, 10) != 255);
+    uint8_t random = pokey_read(&chip, 10);
+    for (int i = 0; i < 8; ++i) pokey_tick(&chip);
+    CHECK(pokey_read(&chip, 10) != random);
     /* Init mode: ones come into RANDOM from the top, then it reads $FF (Acid5200 pokey_noise). */
     pokey_write(&chip, 15, 0);
     pokey_tick(&chip), pokey_tick(&chip);
@@ -43,7 +46,7 @@ int main(void) {
     pokey_write(&chip, 3, 0xa9);
     pokey_write(&chip, 8, 0x50);
     pokey_write(&chip, 9, 0);
-    for (int i = 0; i < 264; ++i) pokey_tick(&chip);
+    for (int i = 0; i < 268; ++i) pokey_tick(&chip);
     CHECK(pokey_level(&chip) == 9);
     pokey_tick(&chip);
     CHECK(pokey_level(&chip) == 0);
@@ -54,7 +57,7 @@ int main(void) {
     pokey_write(&chip, 7, 0xa5);
     pokey_write(&chip, 8, 1);
     pokey_write(&chip, 9, 0);
-    for (int i = 0; i < 113; ++i) pokey_tick(&chip);
+    for (int i = 0; i < 83; ++i) pokey_tick(&chip);
     CHECK(pokey_level(&chip) == 0);
     pokey_tick(&chip);
     CHECK(pokey_level(&chip) == 5);
@@ -65,7 +68,7 @@ int main(void) {
     pokey_write(&chip, 1, 0xaf);
     pokey_write(&chip, 8, 0x44);
     pokey_write(&chip, 9, 0);
-    for (int i = 0; i < 27; ++i) pokey_tick(&chip);
+    for (int i = 0; i < 24; ++i) pokey_tick(&chip);
     CHECK(pokey_level(&chip) == 15);
     pokey_tick(&chip);
     CHECK(pokey_level(&chip) == 0);
@@ -76,7 +79,7 @@ int main(void) {
     pokey_write(&chip, 1, 0xaf);
     pokey_write(&chip, 8, 0x40);
     pokey_write(&chip, 9, 0);
-    pokey_tick(&chip);
+    for (int i = 0; i < 5; ++i) pokey_tick(&chip);
     pokey_write(&chip, 15, 0);
     for (int i = 0; i < 2; ++i) pokey_tick(&chip);
     CHECK(pokey_level(&chip) == 15);

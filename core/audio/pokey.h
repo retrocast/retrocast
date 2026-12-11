@@ -7,6 +7,8 @@ typedef struct {
     uint8_t frequency[4], control[4], counter[4], borrow[4], output[4];
     uint8_t filter[2];
     uint8_t audctl, skctl, irq_enable, irq_pending;
+    uint8_t serial_buffer, serial_shift, serial_bits, serial_queued;
+    uint8_t serial_phase, serial_delay, tone_delay, stimer_delay;
     unsigned clock28, clock114;
     unsigned poly4, poly5, poly9, poly17;
     unsigned init_cycles; /* cycles since SKCTL entered init mode, up to 16 */
