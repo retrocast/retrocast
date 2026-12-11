@@ -26,6 +26,12 @@ Checks of shared parts: [docs/verification-log.md](../../../docs/verification-lo
   refused, Board default restoring. `tests/cps1` with the ROM folder: 11 of 15
   (4 need `-DROMS`); on free play Final Fight reaches character select by
   `--set` and by replay. `menu` and `input_log` tests pass.
+- The menu gained headings (`SETTING_CAPTION`, any system's): a row the cursor
+  and clicks pass over, never written to the file. The CPS-1 tab is CPU speed,
+  then the switches under "DIP switches". `menu_test` checks the cursor passing
+  them both ways, wrapping; a software-rendered picture of the tab looked right.
+- CI's first run failed: GCC and Clang's `-Werror` wanted the new field in the
+  tests' own game entries; added (a Clang `-Wextra -Werror` pass is clean).
 - By hand, through `--set` on Final Fight: `game_mode=test` gives the test
   screen; `coin_a=bogus` is refused with the choices; a key the set doesn't
   have is ignored, as another set's in the same section.

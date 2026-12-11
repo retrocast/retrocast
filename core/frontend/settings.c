@@ -36,6 +36,7 @@ static const SettingOption TAIL[] = {
 /* A list's options as the file has them: the help as comments, the values, the default. */
 static void write_options(FILE *f, const SettingOption *o) {
     for (; o && o->key; o++) {
+        if (setting_is_caption(o)) continue;
         fprintf(f, "\n# %s: ", o->key);
         for (const char *h = o->help; *h; h++)
             fputs(*h == '\n' ? "\n# " : (char[2]){*h, 0}, f);

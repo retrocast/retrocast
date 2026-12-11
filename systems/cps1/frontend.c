@@ -17,9 +17,9 @@
 #include "m68k_misses.h"
 #include "system.h"
 
-/* The loaded set's DIP switches (games.c), then cpu_speed: rows built by sys_open. */
-enum { MAX_DIPS = 22 };  /* the most a set has: 16 */
-static SettingOption options[MAX_DIPS + 2] = {SETTING_CPU_SPEED};
+/* cpu_speed, then the loaded set's DIP switches (games.c) under a heading: built by sys_open. */
+enum { MAX_DIPS = 21 };  /* the most a set has: 16 */
+static SettingOption options[MAX_DIPS + 3] = {SETTING_CPU_SPEED};
 static Cps1 machine;
 static Cps1Rom rom;
 static int loaded;
@@ -72,10 +72,11 @@ static int sys_open(const char *path, const Settings *settings, SysInfo *info, c
     const Cps1Game *g = rom.game;
     loaded = 1;
     cps1_init(&machine, &rom);
-    int rows = 0;
-    for (const Cps1Dip *d = g->dips; d && d->key && rows < MAX_DIPS; d++)
+    int rows = 1;
+    if (g->dips && g->dips->key) options[rows++] = (SettingOption)SETTING_CAPTION("DIP switches");
+    for (const Cps1Dip *d = g->dips; d && d->key && rows <= MAX_DIPS + 1; d++)
         options[rows++] = (SettingOption){d->key, d->label, NULL, "default", "A DIP switch of this set, by MAME's name.", 1};
-    options[rows] = (SettingOption)SETTING_CPU_SPEED, options[rows + 1] = (SettingOption){0};
+    options[rows] = (SettingOption){0};
     for (int i = 0; i < n_pending; i++) {
         char *eq = strchr(pending[i], '=');
         *eq = 0;
@@ -170,7 +171,7 @@ static void sys_close(void) {
     free(machine.misses);
     machine.misses = NULL;
     if (loaded) cps1_unload(&rom), loaded = 0;
-    options[0] = (SettingOption)SETTING_CPU_SPEED, options[1] = (SettingOption){0};
+    options[1] = (SettingOption){0};  /* cpu_speed alone until the next set */
 }
 
 extern const SystemDetector cps1_detector;

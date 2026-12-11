@@ -12,6 +12,13 @@ static const SettingOption LIVE[] = {
     {"switch", "Switch", "a=A|b=B", "a", "A live setting", 1},
     {NULL, NULL, NULL, NULL, NULL, 0}
 };
+static const SettingOption GROUPED[] = {
+    SETTING_CAPTION("First"),
+    {"one", "One", "a=A|b=B", "a", "", 1},
+    SETTING_CAPTION("Second"),
+    {"two", "Two", "a=A|b=B", "a", "", 1},
+    {NULL, NULL, NULL, NULL, NULL, 0}
+};
 static const PadButton BUTTONS[] = {{PAD_A, "A"}, {PAD_B, "B"}, {PAD_X, "Button 1"}, {PAD_L, "*"}, {PAD_R, "#"}, {0, NULL}};
 
 int main(int argc, char **argv) {
@@ -144,6 +151,19 @@ int main(int argc, char **argv) {
     CHECK(!settings_in(path, NULL, "switch", value, sizeof value));  /* nothing written */
     live.replaying = 0;
     CHECK(menu_key(&live, SDLK_RIGHT) == MENU_SET && !strcmp(live.changed_value, "b"));
+
+    /* headings: rows the cursor passes over, never set, never in the file */
+    Menu grouped = {.heading = "test", .system_name = "Test", .system = GROUPED, .ini = path, .buttons = BUTTONS, .keys = keys};
+    menu_show(&grouped);
+    CHECK(grouped.count[0] == 4);
+    menu_key(&grouped, SDLK_E);  /* the system's tab: on One, under the first heading */
+    CHECK(menu_key(&grouped, SDLK_RIGHT) == MENU_SET && !strcmp(grouped.changed->key, "one"));
+    menu_key(&grouped, SDLK_DOWN);  /* past Second */
+    CHECK(menu_key(&grouped, SDLK_RIGHT) == MENU_SET && !strcmp(grouped.changed->key, "two"));
+    menu_key(&grouped, SDLK_DOWN);  /* wraps past First, to One */
+    CHECK(menu_key(&grouped, SDLK_RIGHT) == MENU_SET && !strcmp(grouped.changed->key, "one"));
+    menu_key(&grouped, SDLK_UP);  /* back past First, wrapping to Two */
+    CHECK(menu_key(&grouped, SDLK_RIGHT) == MENU_SET && !strcmp(grouped.changed->key, "two"));
     menu_free();
 
     remove(path);

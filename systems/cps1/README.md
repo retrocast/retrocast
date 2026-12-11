@@ -77,7 +77,8 @@ Start on the title (frame 1,300), then walks right.
 Forgotten Worlds' rotary dial turns with L and R. A third and fourth player
 use the third and fourth gamepad, in the order they are connected.
 
-The **CPS-1** tab in the pause menu lists the loaded set's DIP switches by
+The **CPS-1** tab in the pause menu lists the CPU speed, then, under **DIP
+switches**, the loaded set's switches by
 MAME's names and choices: coinage, difficulty, lives, bonus life, free play,
 demo sounds, flip screen and the rest. **Board default** puts a switch back.
 Changes reach the board at once; a game that reads its switches only at
