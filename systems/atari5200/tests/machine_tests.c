@@ -470,9 +470,10 @@ int main(void) {
     CHECK(machine.video.frame[0][32] == 0);
     CHECK(machine.video.frame[1][32] == 0x48);
 
-    rom[0x2000] = 0x42;
-    rom[0x7000] = 0x57;
-    rom[0x8000] = 0x58;
+    /* A raw 40K file is Bounty Bob's alternate layout: the fixed 8K first, then each half's four banks. */
+    rom[0x4000] = 0x42;
+    rom[0x9000] = 0x57;
+    rom[0x0000] = 0x58;
     CHECK(a52_init(&machine, rom, sizeof rom, bios, sizeof bios) == 0);
     (void)cpu_read(&machine.cpu, 0x4ff8);
     cpu_write(&machine.cpu, 0x5ff9, 0);

@@ -37,6 +37,8 @@ TWO_CHIP_SOURCE = os.path.join(HERE, "..", "..", "systems", "atari5200", "runtim
 def car(data, two_chip):
     """Altirra's CAR header: the 5200 cartridge type by size."""
     kind = {4096: 20, 8192: 19, 16384: 6 if two_chip else 16, 32768: 4, 40960: 7}[len(data)]
+    if len(data) == 40960:  # Bounty Bob's dump has its fixed 8K first; Altirra knows only type 7, fixed 8K last
+        data = data[0x2000:] + data[:0x2000]
     return b"CART" + kind.to_bytes(4, "big") + (sum(data) & 0xFFFFFFFF).to_bytes(4, "big") + bytes(4) + data
 
 
