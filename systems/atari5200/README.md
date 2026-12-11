@@ -12,7 +12,7 @@ program ([recompiling](../../docs/recompiling.md)).
 | CPU (6502C) | ✅ works | the shared 6502 core |
 | Cartridges | ✅ works | 4 to 32 KB, two-chip 16 KB, Bounty Bob 40 KB, Super Carts 64 to 512 KB; 180 of 181 No-Intro dumps show a picture |
 | Picture (ANTIC, GTIA) | 🟡 partial | DMA, mid-line GTIA writes and font fetches as Altirra; some games differ ([roadmap](docs/roadmap.md)) |
-| Sound (POKEY) | 🟡 partial | no two-tone mode or serial I/O |
+| Sound (POKEY) | 🟡 partial | two-tone mode; no external serial I/O |
 | Controllers | 🟡 partial | analog sticks and keypads; no trackball, no players 3 and 4 |
 | Save states | ✅ works | F2, F4 |
 | Recompiler | ✅ works | all 181 cartridges match the interpreter for 900 frames; the BIOS stays interpreted |

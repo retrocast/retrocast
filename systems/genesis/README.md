@@ -57,7 +57,6 @@ small for now: the sound chips and the Z80 take most of the time.
 
 ## Known gaps
 
-- Triple Play 96, Triple Play Gold and Phantasy Star Fukkokuban don't run.
 - Effects that change the picture in the middle of a line are drawn from
   the line's end state.
 - No Sega CD or 32X.

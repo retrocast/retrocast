@@ -11,7 +11,7 @@ program ([recompiling](../../docs/recompiling.md)).
 | CPU (6502C) | ✅ works | the shared 6502 core |
 | Cartridges | 🟡 partial | up to 48 KB, SuperGame up to 4 MB, Absolute, Activision; with or without an A78 header; 121 of 124 No-Intro dumps show a picture. No banked RAM or other v4 boards |
 | Picture (MARIA) | ✅ works | a line at a time, A7800's palette |
-| Sound (TIA, POKEY) | 🟡 partial | up to two POKEYs; no two-tone mode or serial I/O |
+| Sound (TIA, POKEY) | 🟡 partial | up to two POKEYs; two-tone mode; no serial I/O |
 | Controllers | 🟡 partial | two-button joysticks, two players; no light gun, paddles or keypads |
 | TV standards | ✅ works | NTSC and PAL |
 | Save states | ✅ works | F2, F4 |

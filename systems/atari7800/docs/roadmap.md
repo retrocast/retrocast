@@ -11,7 +11,7 @@ In order of importance: the first item is the next one to do.
 | 3 | Light gun | Alien Brigade, Barnyard Blaster, Meltdown can't be played |
 | 4 | Banked RAM, banksets and the other v4-header boards; the YM2151 at $460; the XM expansion | homebrew: Attack of the PETSCII Robots (banksets), 1942 and Pac-Man Collection 40th Anniversary (YM2151) don't load; Donkey Kong XM halts, and Plutos XM and Sirius XM stay blank |
 | 5 | The high score cartridge | scores aren't kept; its prototype dump also shows stripes out of step with A7800's |
-| 6 | POKEY two-tone mode and serial I/O | not emulated |
+| 6 | POKEY serial I/O | not emulated |
 | 7 | Paddles, keypads | a few games |
 | 8 | Pole Position II (Beta) | stays blank, with the BIOS too |
 | 9 | Atari 7800 Development Card | stops on a jam opcode (MAME lists it as not working too) |

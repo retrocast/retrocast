@@ -89,7 +89,7 @@ See the [root guide](../../docs/recompiling.md). For the NES:
 
 ## Known gaps
 
-- Oeka Kids, the Nintendo World Championships carts and VRC5 games don't load.
+- Oeka Kids games boot, but can't be drawn in (no tablet).
 - Datach games run, but cards can't be scanned (no barcode reader).
 - Many unlicensed and pirate boards are refused.
 - Kaijuu Monogatari's title logo is garbled; Tecmo Super Bowl and Family
