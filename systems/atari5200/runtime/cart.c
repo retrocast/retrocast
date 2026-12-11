@@ -52,7 +52,9 @@ int a52_cart_init(A52Cart *cart, const uint8_t *rom, size_t size) {
         break;
     case 32768: if (!type) type = LINEAR_32; if (type != LINEAR_32) return -1; break;
     case 40960:
-        if (!type) type = BANKED_40;
+        /* A raw 40K file is Bounty Bob Strikes Back! as MAME 0.289's hash/a5200.xml has it
+         * (crc 7873c6dd): the alternate layout. */
+        if (!type) type = BANKED_40_ALT;
         if (type != BANKED_40 && type != BANKED_40_ALT) return -1;
         break;
     default:

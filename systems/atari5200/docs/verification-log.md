@@ -2,6 +2,23 @@
 
 What was checked, how, and the result. Newest first.
 
+## 2026-12-11 · Bounty Bob Strikes Back!'s layout
+- The game never ran: a raw 40K file loaded as the standard Bounty Bob
+  layout (CAR type 7, the fixed 8K last), but the dump (crc 7873c6dd, sha1
+  cfdd2f8d..., as in MAME 0.289's hash/a5200.xml) has the fixed 8K first,
+  the alternate layout (type 159). Ours and the Altirra harness both read
+  it as type 7, so both showed a blank or garbled screen and agreed 100%.
+  A raw 40K file now loads as type 159.
+- Altirra 4.40 refuses type 159 ("unsupported mapper mode"), so
+  `a5200_altirra.py` rotates a 40K file by 8K into the standard layout and
+  gives it type 7. In ours the rotated type-7 file and the raw file give
+  the same picture at frame 1,800.
+- Against Altirra: identical at frame 120, 99.1% at 600, 98.1% at 1,800;
+  both show the title board, its birds eating different letters (RAM: 318
+  and 594 bytes). After the Acid5200 timing merged: identical at 120, 99.2%
+  at 600; compatibility.md: from partial to boots, 99.2%.
+- `atari5200_machine_tests`: the 40K banking check now places its bytes at
+  the alternate layout's offsets.
 ## 2026-12-11 · Acid5200 timing
 
 - ANTIC now tracks WSYNC, NMIST and NMI timing, display-list replay, VSCROL

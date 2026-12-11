@@ -27,7 +27,7 @@ Made 2026-12-11 by `tools/release/site_data.py`: each game runs up to 900 frames
 | Blaster | ✅ boots | 100.0% |  |  |
 | Blue Print | ✅ boots | 100.0% |  |  |
 | Boogie | ✅ boots | 100.0% |  |  |
-| Bounty Bob Strikes Back! | 🟡 partial | 100.0% |  |  |
+| Bounty Bob Strikes Back! | ✅ boots | 99.2% |  |  |
 | Buck Rogers - Planet of Zoom | ✅ boots | 100.0% |  |  |
 | Carol Shaw's River Raid | ✅ boots | 100.0% |  |  |
 | Castle Blast | ✅ boots | 100.0% |  |  |
