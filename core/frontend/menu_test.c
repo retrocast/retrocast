@@ -8,6 +8,10 @@
 #include <string.h>
 
 static const SettingOption NONE[] = {{NULL, NULL, NULL, NULL, NULL, 0}};
+static const SettingOption LIVE[] = {
+    {"switch", "Switch", "a=A|b=B", "a", "A live setting", 1},
+    {NULL, NULL, NULL, NULL, NULL, 0}
+};
 static const PadButton BUTTONS[] = {{PAD_A, "A"}, {PAD_B, "B"}, {PAD_X, "Button 1"}, {PAD_L, "*"}, {PAD_R, "#"}, {0, NULL}};
 
 int main(int argc, char **argv) {
@@ -131,6 +135,15 @@ int main(int argc, char **argv) {
         SDL_DestroyRenderer(ren);
     }
     SDL_DestroySurface(s);
+
+    /* a live setting is refused while a recording plays (it alone drives the game), and taken after */
+    Menu live = {.heading = "test", .system_name = "Test", .system = LIVE, .ini = path, .buttons = BUTTONS, .keys = keys, .replaying = 1};
+    menu_show(&live);
+    menu_key(&live, SDLK_E);  /* the system's tab */
+    CHECK(menu_key(&live, SDLK_RIGHT) == MENU_NONE && strstr(live.status, "not during a replay"));
+    CHECK(!settings_in(path, NULL, "switch", value, sizeof value));  /* nothing written */
+    live.replaying = 0;
+    CHECK(menu_key(&live, SDLK_RIGHT) == MENU_SET && !strcmp(live.changed_value, "b"));
     menu_free();
 
     remove(path);

@@ -4,6 +4,8 @@ import subprocess
 import tempfile
 import unittest
 
+from pathlib import Path
+
 from tests.games import ROOT, built
 
 
@@ -45,3 +47,37 @@ class TestCartridge(unittest.TestCase):
             result = subprocess.run([runner, os.path.join(directory, "game.state")],
                                     capture_output=True, text=True, check=False)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_frontend_switch_settings(self):
+        runner = Path(RUNNER.replace("atari2600_cart_tests", "retrocast")).resolve()
+        if not runner.is_file():
+            self.skipTest("build the SDL frontend first")
+        rom = bytearray(2048)
+        code = bytes.fromhex("a9 02 85 00 85 02 a9 00 85 00 85 01 ad 82 02 29 fe 85 09 "
+                             "a2 ff 85 02 ca d0 fb a2 06 85 02 ca d0 fb 4c 00 f0")
+        rom[:len(code)] = code
+        rom[-4:-2] = bytes((0, 0xF0))
+        with tempfile.TemporaryDirectory() as directory:
+            rom_path = Path(directory, "switches.a26")
+            out = Path(directory, "frame.ppm")
+            replay = Path(directory, "switches.rcin")
+            rom_path.write_bytes(rom)
+
+            def capture(*args):
+                result = subprocess.run(
+                    [runner, "--headless", rom_path, "--frames", "4", "--ppm", out, *args],
+                    capture_output=True, text=True,
+                )
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                return out.read_bytes()
+
+            default = capture()
+            selected = capture("--set", "left_difficulty=a", "--set", "right_difficulty=a",
+                               "--set", "tv_type=bw", "--set", "left_difficulty=auto")
+            self.assertNotEqual(selected, default)
+            # The same switch positions from a recording's live setting changes, made
+            # before frame 0. They win over the startup settings.
+            changes = [b"right_difficulty=a", b"tv_type=bw", b"left_difficulty=b"]
+            replay.write_bytes(b"RCIN\x02a26\0" + b"\0\0\0\0\x80" + bytes([len(changes)]) +
+                               b"".join(bytes([len(c)]) + c for c in changes) + 3 * b"\0\0\0\0\0")
+            self.assertEqual(capture("--replay", replay, "--set", "left_difficulty=a"), selected)

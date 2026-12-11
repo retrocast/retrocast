@@ -15,6 +15,24 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
 [Atari 7800](../systems/atari7800/docs/verification-log.md),
 [Atari 5200](../systems/atari5200/docs/verification-log.md).
 
+## 2026-12-11 · Live settings in recordings
+
+- A setting marked live (`SettingOption.live`) that the pause menu changes is
+  now recorded: the frame it comes before carries INPUT_SETTINGS and the
+  changes as "key=value" (`core/input_log.h`), and a replay, in the window
+  or `--headless`, calls the system's `setting()` before that frame. It
+  serves every system: the Atari 2600's console switches, the 7800's
+  difficulty switches, the Game Boy's palette and the rest. Files without
+  changes are as before; a file with them is refused by older builds.
+- While a recording plays, the menu refuses live settings ("not during a
+  replay") and writes nothing: the recording alone drives the game. They
+  are taken again after its last frame. `menu_test` checks both.
+- `input_log_test` round-trips two changes on one frame and refuses a
+  missing count, a cut-short entry and one without "="; `test_malformed`
+  feeds the loader broken recordings. The Atari 2600 test replays changes
+  and compares the picture with `--set`.
+- Not checked: recording in the SDL window by hand.
+
 ## 2026-12-11 · Shared 6502 interrupt entry and POKEY timing
 
 - The CPU exposes the IRQ/BRK status-push cycle to the bus. The Atari 5200

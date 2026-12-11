@@ -508,6 +508,10 @@ MenuAction menu_key(Menu *m, SDL_Keycode key) {
         SDL_snprintf(m->status, sizeof m->status, "%s: %s", o->label, m->why[list][*line][0] ? m->why[list][*line] : "no other value now");
         return MENU_NONE;
     }
+    if (o->live && m->replaying) {
+        SDL_snprintf(m->status, sizeof m->status, "%s: not during a replay", o->label);
+        return MENU_NONE;
+    }
     int at = index_of(choices, current);
     at = at < 0 ? 0 : (at + (key == SDLK_LEFT ? count - 1 : 1)) % count;
     choice(choices, at, value, sizeof value, name, sizeof name);

@@ -37,6 +37,12 @@ The game's startup scanlines select NTSC or PAL. Use the region setting to force
 | F5 | Reset |
 | F2, F4 | Save state, load state |
 
+Open the **Atari 2600** tab in the pause menu to change **Left difficulty**,
+**Right difficulty**, or **TV type**. Changes apply when play resumes, and menu
+choices are saved as startup preferences. A recording keeps each change at its
+frame, so a replay flips the switches where the player did. The cartridge
+decides how to respond to the TV-type switch.
+
 Paddle games use the left stick or Left/Right to turn and the same fire
 button as the joystick. A centred stick holds the last paddle position. The
 cartridge's input reads select which ports use paddles. Use the controllers
@@ -50,6 +56,8 @@ assigned in console port order.
 | `mapper` | `auto`, `2k`, `4k`, `f8`, `f6`, `f4`, `f8sc`, `f6sc`, `f4sc`, `fa`, `e0`, `e7`, `3f`, `fe`, `f0`, `ua`, `cv`, `dpc`, `3e`, `sc` |
 | `controllers` | `auto`, `joysticks`, `left-paddles`, `right-paddles`, `paddles` |
 | `region` | `auto`, `ntsc`, `pal` |
+| `left_difficulty`, `right_difficulty` | `auto` (cartridge default), `a`, `b` |
+| `tv_type` | `color`, `bw` |
 
 `atari2600_headless game.a26` takes `--mapper`, `--region`, `--controllers`, `--frames N`,
 `--play` (scripted input), `--record FILE`, `--replay FILE`,
@@ -70,7 +78,6 @@ See the [root guide](../../docs/recompiling.md). For the 2600:
 
 - DPC+, CDF and multicarts are still unsupported.
 - A game whose controllers are found wrong needs Controllers set by hand.
-- The difficulty and colour switches have no key.
 
 The [roadmap](docs/roadmap.md) lists everything left, in order.
 

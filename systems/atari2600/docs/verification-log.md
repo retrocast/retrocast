@@ -5,6 +5,29 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-11 · Console switches in the pause menu
+
+- The Atari 2600 settings tab sets the left and right difficulty and TV-type
+  switches, live: `setting()` writes them into SWCHB (`a26_set_switches`)
+  between frames, and they survive a reset. The menu is their one control;
+  no key or pad button toggles them. A choice is also saved as a startup
+  preference. [Stella Programmer's Guide](https://www.ataricompendium.com/archives/documents/tech_docs/2600_Stella_Guide_12-3-79_reformatted.pdf)
+- Recordings and replays use the shared mechanism for live settings
+  (`core/input_log.h`): a change is stored as "key=value" with the frame it
+  came before, and a replay calls `setting()` there. Nothing about the
+  switches is specific to the recording format.
+- Save states are version 2 (SWCHB holds the switch positions); a version 1
+  state loads with the cartridge's default positions.
+- `atari2600_runtime_tests` sets the switches and checks them across a
+  reset and a state load. `tests/atari2600` checks that `--set` and a
+  recording of the same changes draw the same picture, the recording winning
+  over the startup settings.
+- Stella 7.0c returned the same switch bytes for a synthetic cartridge;
+  `a2600_stella.py` on Combat at frames 60 and 300: RAM identical, 99.56% of
+  the picture.
+- Not checked: changing the settings by hand in the SDL window, and a
+  recording made there.
+
 ## 2026-12-04 · Atari 2600 cartridge hardware and attract-mode timing
 - Compared RAM and frames with Stella 7.0c using the Atari 2600 reference
   harness. Kool-Aid Man first diverged at Stella frame 249, when HMOVE

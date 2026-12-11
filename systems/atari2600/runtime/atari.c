@@ -117,6 +117,7 @@ int a26_init(Atari2600 *a, const uint8_t *rom, size_t size, A26CartType type, in
     a->pal = pal;
     a->paddle_ports = paddle_ports(rom, size);
     a->difficulty = difficulty(rom, size);
+    a->bus.riot.input_b = (uint8_t)(0x3f | a->difficulty);
     a->rom_hash = 2166136261u;
     for (size_t i = 0; i < size; i++) a->rom_hash = (a->rom_hash ^ rom[i]) * 16777619u;
     const Cpu6502Program *code = a26_recomp_program.code;
@@ -130,6 +131,20 @@ int a26_init(Atari2600 *a, const uint8_t *rom, size_t size, A26CartType type, in
         return a26_init(a, rom, size, type, pal);
     }
     return 0;
+}
+
+int a26_reset(Atari2600 *a) {
+    unsigned paddle_ports = a->paddle_ports;
+    uint8_t switches = a->bus.riot.input_b & A26_SWITCH_MASK;
+    if (a26_init(a, a->bus.cart.rom, a->bus.cart.size, a->bus.cart.type, a->pal)) return -1;
+    a->paddle_ports = paddle_ports;
+    a->bus.riot.input_b = (uint8_t)((a->bus.riot.input_b & ~A26_SWITCH_MASK) | switches);
+    return 0;
+}
+
+void a26_set_switches(Atari2600 *a, unsigned mask, unsigned value) {
+    mask &= A26_SWITCH_MASK;
+    a->bus.riot.input_b = (uint8_t)((a->bus.riot.input_b & ~mask) | (value & mask));
 }
 
 static uint8_t direction(uint16_t pad) {
@@ -166,7 +181,7 @@ static void set_input(Atari2600 *a, const InputFrame *input) {
         }
         a->bus.riot.input_a &= (uint8_t)(port == 0 ? (pins << 4) | 15 : 0xF0 | pins);
     }
-    a->bus.riot.input_b = (uint8_t)(0x3F | a->difficulty); /* B, or A where the game wants it */
+    a->bus.riot.input_b |= 3; /* Release the momentary switches before applying this frame. */
     if (input->pad[0] & PAD_START) a->bus.riot.input_b &= (uint8_t)~1;
     if (input->pad[0] & PAD_SELECT) a->bus.riot.input_b &= (uint8_t)~2;
     for (unsigned i = 0; i < 2; i++) {
@@ -244,7 +259,7 @@ void a26_frame(Atari2600 *a, const InputFrame *input) {
     }
 }
 
-#define STATE_VERSION 1  /* raised when what a state holds changes */
+#define STATE_VERSION 2  /* raised when what a state holds changes */
 
 typedef struct {
     int pal;
@@ -300,8 +315,12 @@ int a26_load(Atari2600 *a, const char *path) {
     StatePart parts[3];
     int n = state_parts(a, &state, &dpc, ram3e, &sc, parts);
     char err[64];
-    if (state_file_load(path, "A2600", STATE_VERSION, a->rom_hash, parts, n, err, sizeof err) ||
-        !a26_dpc_sane(&dpc, a->tia.color_rate) || (a->bus.cart.type == A26_CART_SC && !a26_sc_sane(&sc))) return -1;
+    if (state_file_load(path, "A2600", STATE_VERSION, a->rom_hash, parts, n, err, sizeof err)) {
+        if (state_file_load(path, "A2600", 1, a->rom_hash, parts, n, err, sizeof err)) return -1;
+        state.riot.input_b = (uint8_t)((state.riot.input_b & 3) | 0x3c | a->difficulty);
+    }
+    if (!a26_dpc_sane(&dpc, a->tia.color_rate) ||
+        (a->bus.cart.type == A26_CART_SC && !a26_sc_sane(&sc))) return -1;
     A26CartType type = a->bus.cart.type;
     unsigned limit = type == A26_CART_E0 ? 8 : type == A26_CART_E7 ? (unsigned)(a->bus.cart.size / 2048) : 256;
     if (type == A26_CART_3E && (state.slice[1] > 1 || (state.slice[1] && state.slice[0] >= 32))) return -1;

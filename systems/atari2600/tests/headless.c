@@ -125,14 +125,11 @@ int main(int argc, char **argv) {
         if (record) input_log_write(record, input, 2, analog);
         if (input.flags & INPUT_RESET) {
             uint64_t compiled = machine.compiled_cycles, total = machine.total_cycles;
-            if (a26_init(&machine, rom, size, mapper, pal) ||
-                (diff && a26_init(&reference, rom, size, mapper, pal))) goto done;
-            machine.paddle_ports = paddle_ports;
+            if (a26_reset(&machine) || (diff && a26_reset(&reference))) goto done;
             machine.trace = trace_path ? &trace : NULL;
             machine.compiled_cycles = compiled;
             machine.total_cycles = total;
             if (diff) {
-                reference.paddle_ports = paddle_ports;
                 reference.program = NULL;
                 machine.reference = &reference;
             }

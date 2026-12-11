@@ -7,7 +7,11 @@
  * stick): four pads of 2 button bytes then the stick's x and y (signed),
  * then flags, 17 bytes per frame. Version 1 ("NESI", 1; NES only) had 1
  * byte per pad; all four load.
- * Emulation is deterministic from power-on, so a recording replays exactly. */
+ * Any version: a frame whose flags have INPUT_SETTINGS is followed by a
+ * count byte, then that many settings, each a length byte and "key=value"
+ * (no NUL): live setting changes made before that frame.
+ * The remaining flag bits may carry system-specific changes (e.g. Atari 2600
+ * console switch positions). Emulation is deterministic from power-on. */
 #ifndef CORE_INPUT_LOG_H
 #define CORE_INPUT_LOG_H
 
@@ -24,15 +28,20 @@ enum {
     PAD_UP = 0x10, PAD_DOWN = 0x20, PAD_LEFT = 0x40, PAD_RIGHT = 0x80,
     PAD_X = 0x100, PAD_Y = 0x200, PAD_L = 0x400, PAD_R = 0x800
 };
-enum { INPUT_RESET = 0x01 };
+enum { INPUT_RESET = 0x01, INPUT_SETTINGS = 0x80 };
 
 /* players 1-4: buttons, flags, and the left stick (-127..127 each way,
  * right and down positive; 0: centred, or the game doesn't read it) */
 typedef struct { uint16_t pad[4]; uint8_t flags; int8_t stick[4][2]; } InputFrame;
 
+enum { INPUT_SETTING_MAX = 64 };  /* "key=value" and its NUL */
+typedef struct { long frame; char text[INPUT_SETTING_MAX]; } InputSetting;  /* before frame */
+
 typedef struct {
     InputFrame *frames;
     long count;
+    InputSetting *settings;  /* in frame order */
+    long n_settings;
     char system[5];  /* who recorded it ("nes" for version 1) */
 } InputLog;
 
@@ -40,6 +49,10 @@ typedef struct {
  * input_log_write takes the same. */
 FILE *input_log_create(const char *path, const char *system, int pads, int analog);  /* writes the header; NULL on error */
 void input_log_write(FILE *f, InputFrame fr, int pads, int analog);
+/* The same with the settings changed before this frame ("key=value" each, at most 255). */
+void input_log_write_settings(FILE *f, InputFrame fr, int pads, int analog, const char *const *settings, int n);
+/* Apply the log's settings for frame: setting(key, value) for each, in order. */
+void input_log_settings(const InputLog *log, long frame, int (*setting)(const char *key, const char *value));
 int input_log_load(const char *path, InputLog *log);  /* 0 ok, -1 error */
 void input_log_free(InputLog *log);
 
