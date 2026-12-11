@@ -156,7 +156,8 @@ def ports_of(name, ports=None, cur=None):
             if op == "PORT_DIPSETTING" and state.get("dip"):
                 state["dip"][1].append((num(args[0]), label_of(args[1])))
             elif op == "PORT_CONDITION" and state.get("dip"):
-                state["dip"][2] = True
+                state["dip"][2] = state["dip"][2] or []
+                state["dip"][2].append((args[0].strip('" '), num(args[1]), args[2].strip(), num(args[3])))
             if op == "PORT_INCLUDE":
                 ports_of(args[0], ports)
             elif op == "PORT_START":
@@ -183,40 +184,54 @@ def ports_of(name, ports=None, cur=None):
 def label_of(arg):
     """A DIP name or setting as MAME shows it: DEF_STR( Free_Play ) is "Free Play"."""
     m = re.fullmatch(r'DEF_STR\(\s*(\w+)\s*\)', arg.strip())
+    coins = m and re.fullmatch(r"(\d+)C_(\d+)C", m.group(1))
+    if coins:  # MAME's "2 Coins/1 Credit"
+        c, k = coins.groups()
+        return "%s Coin%s/%s Credit%s" % (c, "s" * (c != "1"), k, "s" * (k != "1"))
     return m.group(1).replace("_", " ") if m else arg.strip().strip('"')
 
 
-DIP_FIELDS = ("DIFFICULTY", "DIFFICULTY_2", "DIFFICULTY_3", "LIVES", "LIVES_2", "LIVES_3", "FREE_PLAY")
-
-
-def dip_field(port, mask, name, settings, kind):
-    choices, values = ["default=Board default"], []
-    for i, (bits, label) in enumerate(settings, 1):
-        key = str(i) if kind == "difficulty" else label.lower().replace(" ", "-") if kind == "lives" else label.lower()
-        if bits & ~mask or not re.fullmatch(r"[a-z0-9-]+", key) or any(c in label for c in "|="):
-            raise ValueError("unsupported DIP choice %s: %s" % (name, label))
-        choices.append("%s=%s" % (key, label))
-        values.append(bits)
-    assert 0 < mask <= 0xFF and len(values) <= 8
-    return ("DSWA", "DSWB", "DSWC").index(port), mask, "|".join(choices), tuple(values)
+def slug(text, sep, limit=31):
+    return re.sub(r"[^a-z0-9]+", sep, text.lower()).strip(sep)[:limit].rstrip(sep)
 
 
 def dip_fields(ports):
-    """The difficulty, lives and free-play switches the menu offers, in MAME's order (cps1.h)."""
-    groups = {"difficulty": [], "lives": [], "free play": []}
-    for port in ("DSWA", "DSWB", "DSWC"):
+    """Each named switch the menu offers, in MAME's order: (bank, mask, key, label, choices, bits).
+    A switch with a PORT_CONDITION is offered when it holds at the defaults: Ghouls'n Ghosts' normal
+    mode, not its debug mode on the same bits.
+    shortcut: flipping the mode switch doesn't swap the rows; offer the debug rows when players ask."""
+    defaults = {p: port_value({m: v for m, v in ports[p].items()}) for p in ("DSWA", "DSWB", "DSWC") if p in ports}
+    holds = lambda c: (defaults.get(c[0], 0xFF) & c[1]) == c[3] if c[2] == "EQUALS" else (defaults.get(c[0], 0xFF) & c[1]) != c[3]
+    out, keys = [], set()
+    for bank, port in enumerate(("DSWA", "DSWB", "DSWC")):
         for mask, (name, settings, conditional) in sorted(ports["_dips"].get(port, {}).items(), key=lambda d: d[0] & -d[0]):
-            kind = next((k for k in groups if name.lower().startswith(k)), None)
-            if kind and not conditional:
-                groups[kind].append(dip_field(port, mask, name, settings, kind))
-    assert len(groups["difficulty"]) <= 3 and len(groups["lives"]) <= 3 and len(groups["free play"]) <= 1
-    return tuple(groups["difficulty"] + [None] * (3 - len(groups["difficulty"])) + groups["lives"] +
-                 [None] * (3 - len(groups["lives"])) + groups["free play"] + [None] * (1 - len(groups["free play"])))
+            assert all(c[2] in ("EQUALS", "NOTEQUALS") for c in conditional or ()), conditional
+            if not all(map(holds, conditional or ())) or name in ("Unknown", "Unused") or not settings:
+                continue
+            key, n = slug(name, "_"), 2
+            while key in keys:
+                key, n = "%s_%d" % (slug(name, "_", 28), n), n + 1
+            keys.add(key)
+            label = name.replace("|", "/").replace("=", "-")
+            choices, values = ["default=Board default"], []
+            for bits, text in settings:
+                short = re.sub(r"(\d+) Coins?/(\d+) Credits?", r"\1c-\2c", text)  # the file's 2c-1c, the menu's 2 Coins/1 Credit
+                value, m = slug(short, "-") or "0", 2
+                while value in [c.split("=")[0] for c in choices]:
+                    value, m = "%s-%d" % (slug(short, "-", 28), m), m + 1
+                choices.append("%s=%s" % (value, text.replace("|", "/").replace("=", "-")))
+                values.append(bits)
+            assert 0 < mask <= 0xFF and not any(v & ~mask for v in values) and len(values) <= 24 and len("|".join(choices)) < 960, (name, settings)
+            out.append((bank, mask, key, label, "|".join(choices), tuple(values)))
+    for i, a in enumerate(out):  # two rows never set the same bits
+        assert not any(b[0] == a[0] and b[1] & a[1] for b in out[i + 1:]), (a[2], out)
+    return tuple(out)
 
 
 def fmt_dips(layout):
-    return "{%s}" % ", ".join("[CPS1_DIP_%s] = {%d, 0x%02x, %s, {%s}}" % (
-        DIP_FIELDS[i], f[0], f[1], json.dumps(f[2]), ", ".join("0x%02x" % v for v in f[3])) for i, f in enumerate(layout) if f)
+    return "{%s, {0}}" % ", ".join("{%d, 0x%02x, \"%s\", %s, %s, {%s}}" % (
+        bank, mask, key, json.dumps(label), json.dumps(choices), ", ".join("0x%02x" % v for v in values))
+        for bank, mask, key, label, choices, values in layout)
 
 
 def port_value(fields):
@@ -350,11 +365,11 @@ def main():
     layouts = {}
     for g, _ in entries:
         layouts.setdefault(dip_fields(ports_of(g["input"])), len(layouts))
-    o.append("/* The difficulty, lives and free-play DIP switches the menu offers: bank, mask,\n"
-             " * choices, then each choice's bits (cps1.h). */")
+    o.append("/* The DIP switches the menu offers: bank, mask, key, MAME's name, choices,\n"
+             " * then each choice's bits (cps1.h). */")
     for lay, n in layouts.items():
         if any(lay):
-            o.append("static const Cps1Dip DIPS_%d[CPS1_DIP_COUNT] = %s;" % (n, fmt_dips(lay)))
+            o.append("static const Cps1Dip DIPS_%d[] = %s;" % (n, fmt_dips(lay)))
     o.append("")
     o.append("const Cps1Game cps1_games[] = {")
     for g, (rows, sizes, stars) in entries:

@@ -813,29 +813,37 @@ static void test_dip_defaults(void) {
     prog_game.dip[0] = prog_game.dip[1] = prog_game.dip[2] = 0xFF;
 }
 
-static void test_dip_choices(void) {
+static const Cps1Dip *dip_named(const Cps1Game *g, const char *key) {
+    for (const Cps1Dip *d = g->dips; d && d->key; d++)
+        if (!strcmp(d->key, key)) return d;
+    return NULL;
+}
+
+static void test_dip_choices(void) {  /* Final Fight's switches, as MAME names them, through the 68000's ports */
     boot_program();
     const Cps1Game *game = cps1_games;
     while (game->id && strcmp(game->id, "ffight")) ++game;
     assert(game->id);
     memcpy(prog_game.dip, game->dip, sizeof prog_game.dip);
     cps1_init(&m, &prog_rom);
-    const Cps1Dip *dips = game->dips;
-    assert(dips && strstr(dips[CPS1_DIP_DIFFICULTY].choices, "4=Normal"));
-    assert(cps1_dip_set(&dips[CPS1_DIP_DIFFICULTY], game->dip, m.dip, "8"));
-    assert(cps1_dip_set(&dips[CPS1_DIP_DIFFICULTY_2], game->dip, m.dip, "1"));
+    const Cps1Dip *level1 = dip_named(game, "difficulty_level_1"), *coin_a = dip_named(game, "coin_a");
+    assert(level1 && strstr(level1->choices, "|normal=Normal|") && !strcmp(coin_a->label, "Coin A"));
+    assert(strstr(coin_a->choices, "|2c-1c=2 Coins/1 Credit|"));
+    assert(cps1_dip_set(level1, game->dip, m.dip, "hardest"));
+    assert(cps1_dip_set(dip_named(game, "difficulty_level_2"), game->dip, m.dip, "easy"));
     unsigned bank_b = (game->dip[1] & ~0x1f) | 0x18;
     assert(m68k_read(&m.cpu, 0x80001c, 5, 3) >> 8 == bank_b);
+    assert(cps1_dip_set(coin_a, game->dip, m.dip, "2c-1c"));
+    assert(m68k_read(&m.cpu, 0x80001a, 5, 3) >> 8 == ((game->dip[0] & ~7) | 2));
 
-    assert(cps1_dip_set(&dips[CPS1_DIP_FREE_PLAY], game->dip, m.dip, "on"));
-    assert(cps1_dip_set(&dips[CPS1_DIP_LIVES], game->dip, m.dip, "4"));
+    assert(cps1_dip_set(dip_named(game, "free_play"), game->dip, m.dip, "on"));
+    assert(cps1_dip_set(dip_named(game, "lives"), game->dip, m.dip, "4"));
     unsigned bank_c = (game->dip[2] & ~7) | 1;
     assert(m68k_read(&m.cpu, 0x80001e, 5, 3) >> 8 == bank_c);
-    assert(!cps1_dip_set(&dips[CPS1_DIP_LIVES], game->dip, m.dip, "99") && m.dip[2] == bank_c);
-    assert(cps1_dip_set(&dips[CPS1_DIP_FREE_PLAY], game->dip, m.dip, "default"));
+    assert(!cps1_dip_set(dip_named(game, "lives"), game->dip, m.dip, "99") && m.dip[2] == bank_c);
+    assert(cps1_dip_set(dip_named(game, "free_play"), game->dip, m.dip, "default"));
     assert((m.dip[2] & 7) == ((game->dip[2] & 4) | 1));
-    assert(!cps1_dip_set(&dips[CPS1_DIP_LIVES_2], game->dip, m.dip, "4"));
-    assert(!cps1_dip_set(NULL, game->dip, m.dip, "on"));
+    assert(!dip_named(game, "lives_2") && !cps1_dip_set(NULL, game->dip, m.dip, "on"));
     memset(prog_game.dip, 0xff, sizeof prog_game.dip);
 }
 

@@ -15,7 +15,7 @@ window, for tests. `cps1recomp` turns one into a native program
 | Q-Sound board | ✅ works | Kabuki decoding as MAME's, the Q-Sound chip sample for sample with MAME's high-level version, stereo at 24,038 Hz |
 | Picture | ✅ works | palette, three scroll layers, sprites, priority masks, graphics ROM mapper, stars, flip screen, vertical monitors |
 | Bootlegs | 🟡 partial | MAME's inits and video quirks; sets on their own memory maps aren't supported |
-| Settings | 🟡 partial | difficulty, lives and free-play DIP switches where the board provides them |
+| Settings | ✅ works | every DIP switch MAME names for the set, in the pause menu; the 68000's speed |
 | Saves | ✅ works | the 93C46 EEPROM in `GAME.eeprom`; save states F2, F4 in `GAME.state.png` |
 | Recompiler | ✅ works | the 68000 as C; lockstep `--diff` clean on ffight, sf2, wof and dino; the Z80 is interpreted |
 
@@ -77,22 +77,20 @@ Start on the title (frame 1,300), then walks right.
 Forgotten Worlds' rotary dial turns with L and R. A third and fourth player
 use the third and fourth gamepad, in the order they are connected.
 
-The **CPS-1** tab in the pause menu lists difficulty, lives and free play
-when the loaded set has those DIP switches. The menu uses the set's choice
-names. Where a set has several independent switches, such as Three Wonders,
-the numbered rows follow the order in MAME. Choose **Board default** to
-restore the original switch position. Changes reach the emulated board
-immediately. A game that checks its switches at startup needs a reset.
+The **CPS-1** tab in the pause menu lists the loaded set's DIP switches by
+MAME's names and choices: coinage, difficulty, lives, bonus life, free play,
+demo sounds, flip screen and the rest. **Board default** puts a switch back.
+Changes reach the board at once; a game that reads its switches only at
+startup needs a reset. On Ghouls'n Ghosts, Willow and Three Wonders the menu
+offers the normal mode's switches, not the debug mode's on the same bits.
 
-`[cps1]` in `retrocast.ini` keeps the choices; a set without one of
-these switches ignores it. The game's own service menu still controls the
-settings it keeps in its EEPROM.
+`[cps1]` in `retrocast.ini` keeps the choices, one section for every set: a
+set takes the switches it has and ignores the rest. The game's own service
+menu still controls the settings it keeps in its EEPROM.
 
 | Key | Values |
 |---|---|
-| `difficulty`, `difficulty_2`, `difficulty_3` | `default` or the displayed choices in order, starting at `1` |
-| `lives`, `lives_2`, `lives_3` | `default`, the number of lives, or a combined choice such as `start-4-continue-5` |
-| `free_play` | `default`, `on`, `off` |
+| a switch's name in lower case, `_` between words (`coin_a`, `difficulty`, `lives`, `free_play`, `demo_sounds`, ...) | `default`, or a choice in lower case, `-` between words (`2c-1c`, `hardest`, `4`, `on`) |
 | `cpu_speed` | 100 to 400 percent: the 68000 faster than the real one, against slowdown; a game timed to the CPU may run wrong (`CPS1_CPU_SPEED` for `cps1_headless`) |
 
 ## Recompiling
@@ -109,7 +107,6 @@ See the [root guide](../../docs/recompiling.md). For the CPS-1:
 
 ## Known gaps
 
-- Other DIP settings, including coinage and bonus-life thresholds, use the board defaults.
 - Bootlegs on their own memory maps, and a few other sets
   (`tools/arcade/cps1_gen_games.py --left` lists them, with the reason).
 - The Q-Sound DSP isn't emulated instruction by instruction.

@@ -22,7 +22,7 @@ typedef enum { MENU_NONE, MENU_RESUME, MENU_SAVE, MENU_LOAD, MENU_RESET, MENU_QU
                MENU_OPEN /* pick a game (Open game...) */,
                MENU_PICK /* choices, or a recent game: picked (-1: Cancel) */ } MenuAction;
 
-enum { MENU_OPTIONS = 24, MENU_VALUE = 48, MENU_CHOICES = 512, MENU_WHY = 96 };
+enum { MENU_OPTIONS = 24, MENU_VALUE = 48, MENU_CHOICES = 1024, MENU_WHY = 96 };
 
 typedef struct {
     /* set once by the frontend */
