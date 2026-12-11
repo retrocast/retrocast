@@ -892,7 +892,7 @@ Made 2026-12-11 by `tools/release/site_data.py`: each game runs 2400 frames left
 | Ice Hockey | ✅ boots | 100.0% |  |  |
 | Ide Yousuke Meijin no Jissen Mahjong | ✅ boots | 100.0% |  |  |
 | Ide Yousuke Meijin no Jissen Mahjong II | ✅ boots | 100.0% |  |  |
-| Idemitsu - Space College - Kikenbutsu no Yasashii Butsuri to Kagaku | ❌ not yet |  |  |  |
+| Idemitsu - Space College - Kikenbutsu no Yasashii Butsuri to Kagaku | ✅ boots |  |  |  |
 | Idol Hakkenden | ✅ boots | 100.0% |  |  |
 | Idol Shisen Mahjong | ❌ not yet |  |  |  |
 | Igo - Kyuu Roban Taikyoku | ✅ boots | 100.0% |  |  |
@@ -1343,8 +1343,8 @@ Made 2026-12-11 by `tools/release/site_data.py`: each game runs 2400 frames left
 | New York Nyankies | ✅ boots | 100.0% |  |  |
 | NewZealand Story, The | ✅ boots | 100.0% |  |  |
 | NFL | ✅ boots | 100.0% |  |  |
-| NHK Gakuen - Space School - Sansu 5 Nen | ❌ not yet |  |  |  |
-| NHK Gakuen - Space School - Sansu 6 Nen | ❌ not yet |  |  |  |
+| NHK Gakuen - Space School - Sansu 5 Nen | ✅ boots |  |  |  |
+| NHK Gakuen - Space School - Sansu 6 Nen | ✅ boots |  |  |  |
 | Nichibutsu Mahjong III - Mahjong G Men | ✅ boots | 100.0% |  |  |
 | Nigel Mansell's World Championship | ✅ boots | 100.0% |  |  |
 | Nigel Mansell's World Championship Racing | ✅ boots | 100.0% |  |  |

@@ -5,6 +5,24 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-11 · Board 547: VRC5 (Konami QTa adapter)
+- **How**: after nesdev's "NES 2.0 Mapper 547" (registers, QTRAM, the kanji
+  ROM's wiring and its 256 KB to 128 KB address map) and FCEUX's vrc5.cpp
+  (the kanji ports' bank table). Every background nametable fetch also
+  reads QTRAM; that byte picks the tile's 4 KB: kanji ROM (the second plane
+  all 1s or 0s) or CHR RAM. Sprites use $D500's CHR RAM bank. The IRQ is
+  VRC3's 16-bit cycle counter.
+- **Games**: all four (NHK Gakuen Space School x3, Idemitsu Space College)
+  boot to the student-number screen with its kanji readable ("受講者番号を
+  入力して下さい。"); the keypad takes digits and OK. No reference runs
+  this board: MesenCE 2.2.1 and MAME 0.289 refuse mapper 547.
+- **Tests**: `TestVrc5` (PRG and RAM windows, the kanji ports) and the
+  VRC5 row of `test_cpu_cycle_irqs` in `tests/nes/test_mappers.py`.
+- **Not checked**: past the number screen (the number entered was refused:
+  the games' number rules are unknown); the IRQ in a game (the first screen
+  doesn't use it); $1000 switched to the kanji ROM (no game uses it).
+  Save state version 3 (QTRAM).
+
 ## 2026-12-11 · Board 96: Oeka Kids
 - **How**: after nesdev's "INES Mapper 096": $8000-$FFFF bits 0-1 32 KB
   PRG, bit 2 the 16 KB half of 32 KB CHR RAM; the 4 KB at $0000 is PPU
