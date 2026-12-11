@@ -66,7 +66,11 @@ static int open_game(const char *path, const Settings *settings, SysInfo *info, 
         snprintf(sav_path, sizeof sav_path, "%s.sav", path);
     }
     int pal = region < 0 ? strstr(path, "(Europe)") != NULL : region;
-    sms_init(&machine, rom, rom_size, pal, gg || sms_gg_mode(rom, rom_size, path));
+    if (sms_init(&machine, rom, rom_size, pal, gg || sms_gg_mode(rom, rom_size, path))) {  /* else the last game's machine plays on */
+        free(rom), rom = NULL;
+        snprintf(err, errlen, "%s: not a Master System ROM", path);
+        return 1;
+    }
     pal = machine.pal;  /* the Game Gear is 60 Hz only */
     /* a recompiled game notes the ROM code it interpreted in <program>.misses (read by the next build) */
     snprintf(misses_path, sizeof misses_path, "%s%s.misses", file_program_dir(), APP_NAME);

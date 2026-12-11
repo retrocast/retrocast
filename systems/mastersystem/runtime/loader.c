@@ -26,6 +26,9 @@ int sms_load_rom(const char *path, uint8_t **out, size_t *size, char *err, size_
     }
     fclose(f);
     size_t skip = n % 0x4000 == 512 ? 512 : 0;
+    if ((size_t)n == skip) {  /* a copier header and nothing after it */
+        free(data); snprintf(err, errlen, "%s: not a Master System ROM (size)", path); return 1;
+    }
     if (skip) memmove(data, data + skip, (size_t)n - skip);
     *out = data;
     *size = (size_t)n - skip;
