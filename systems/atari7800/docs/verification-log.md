@@ -2,6 +2,28 @@
 
 What was checked, how, and the result. Newest first.
 
+## 2026-12-11 · The RIOT at the CPU's clock
+- **Food Fight (Europe)**: its title loop is paced by the RIOT timer (TIM1024T
+  = $FF, then wait while INTIM >= $E4) and counts its 16-bit title timer
+  ($7B/$7C) once per pass. A7800 made about 1.28 passes a PAL frame, ours
+  0.86: ours clocked the RIOT once per 6 master clocks (1.19 MHz, the speed
+  of a slow TIA/RIOT access), MAME's a7800 at the CPU's 1.79 MHz all the
+  time (`MOS6532(config, m_riot, clock/8)`). Ours now ticks it every 4
+  master clocks. The USA versions use another loop and matched either way.
+- **Sweeps** (`a7800_sweep.py`, A7800 v5.2, both clocks with the same
+  binary): the No-Intro set (123): 233 of 246 frames unchanged, 8 better, 5
+  lower; the 243-cartridge set: 455 unchanged, 12 better, 9 lower. Better:
+  Food Fight (Europe) at 600 (97.4%, 565 bytes → 99.8%, 19), Xevious (Europe)
+  (98.2% → 99.3%), Boom! (99.6% → 100%), Super Huey (14-17 bytes → 6-9).
+  Lower: Dragon's Cache 2021 (100% → 99.9%); the rest by RAM bytes only
+  (Space Duel PAL 26 → 61, Asteroids Deluxe, Alien Brigade, Desert Falcon:
+  1-13). compatibility.md regenerated from the second set: 140 boot (139),
+  Pirate Cove partial → boots.
+- The three ctest suites pass. Save state version 2 (the RIOT phase is
+  now 0-3).
+- **Not checked**: real hardware; whether the 6532 really keeps counting at
+  1.79 MHz while MARIA halts the CPU (MAME's clock is continuous; so is ours).
+
 ## 2026-12-04 · Gaps redone against A7800, on 124 cartridges
 
 - `tools/reference/a7800.py` runs a game in A7800 5.2 and in ours from

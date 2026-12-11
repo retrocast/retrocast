@@ -62,8 +62,8 @@ static unsigned vblank_start(const A78Machine *m) {
 
 static void devices(A78Machine *m, unsigned clocks) {
     unsigned ticks = m->ri_phase + clocks;
-    m->ri_phase = ticks % 6;
-    a26_riot_run(&m->riot, ticks / 6);
+    m->ri_phase = ticks % 4;  /* the RIOT counts the CPU's 1.79 MHz clock, even while a slow access stretches a cycle (MAME's a7800) */
+    a26_riot_run(&m->riot, ticks / 4);
     if (!m->pokey_config.base[0] && !m->pokey_config.base[1]) {
         /* the TIA ticks on the even clocks */
         a26_tia_sound(&m->tia, (m->clock + clocks + 1) / 2 - (m->clock + 1) / 2);
