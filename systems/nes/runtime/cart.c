@@ -8,7 +8,7 @@
  * "INES Mapper 153", "INES Mapper 157", "INES Mapper 159", "INES Mapper 118"
  * (TxSROM), "VRC1" (75), "VRC6" (24, 26), "VRC7" (85), "INES Mapper 032" (Irem G-101), "INES Mapper 033"
  * (Taito TC0190), "INES Mapper 048" (TC0690), "Taito X1-005" (80), "INES
- * Mapper 207" and "NES 2.0 submappers" (032: 1); the EEPROMs from
+ * Mapper 207" and "NES 2.0 submappers" (032: 1), "NES-EVENT" (105); the EEPROMs from
  * the 24C02/X24C01 datasheets' I2C protocol. */
 #include "cart.h"
 #include "fds.h"
@@ -59,6 +59,27 @@ static void mmc1_update(Cart *c) {
         set_chr(c, 0, 8, (uint32_t)(c->reg[1] & 0x1E) * 4);
     }
 }
+
+/* NES-EVENT (105, Nintendo World Championships 1990): MMC1 with two 128 KB PRG chips and a timer.
+ * $A000: bit 4 holds the timer at 0 and acknowledges its IRQ, bit 3 picks the second chip (MMC1
+ * banking from $E000) over the first (bits 1-2: a 32 KB bank). Until bit 4 is written 0 then 1, the
+ * first 32 KB is mapped whatever the registers say. CHR: 8 KB of RAM. */
+static void event_update(Cart *c) {
+    uint8_t ctl = c->reg[0], sel = c->reg[1];
+    static const int MIRROR[4] = {MIRROR_SINGLE_LOW, MIRROR_SINGLE_HIGH, MIRROR_VERTICAL, MIRROR_HORIZONTAL};
+    c->mirroring = MIRROR[ctl & 3];
+    uint32_t b = c->reg[3] & 7;  /* 16 KB bank in the second chip */
+    if (c->event_init < 2) set_prg32(c, 0);
+    else if (!(sel & 8)) set_prg32(c, (sel >> 1) & 3);
+    else if (!(ctl & 8)) set_prg32(c, 4 + b / 2);
+    else if (!(ctl & 4)) { set_prg16(c, 0, 8); set_prg16(c, 1, 8 + b); }
+    else { set_prg16(c, 0, 8 + b); set_prg16(c, 1, 15); }
+    set_chr(c, 0, 8, 0);
+}
+
+/* The timer's IRQ: at $20000000 with the four DIP switches as bits 28-25.
+ * shortcut: the switches are all open (5 minutes 0 seconds); the tournament closed C (6:15), a setting when asked. */
+#define EVENT_DUE 0x20000000u
 
 static int is_rambo(const Cart *c) { return c->mapper == 64 || c->mapper == 158; }
 
@@ -382,6 +403,13 @@ void cart_run(Cart *c, uint64_t cycle) {
         return;
     }
     if (is_cycle_counter(c)) { cycle_counter_run(c, n); return; }
+    if (c->mapper == 105) {  /* counts while $A000 bit 4 is clear; the IRQ as it reaches EVENT_DUE */
+        if (c->reg[1] & 0x10) return;
+        uint32_t was = c->event_counter;
+        c->event_counter = (uint32_t)((was + (uint64_t)n) & 0x3FFFFFFF);
+        if (was < EVENT_DUE && (uint64_t)was + (uint64_t)n >= EVENT_DUE) c->irq_line = 1;
+        return;
+    }
     int irq;
     uint16_t mask = count16_mask(c, &irq);
     if (mask) {
@@ -412,6 +440,9 @@ int64_t cart_cycles_to_irq(const Cart *c, uint64_t cycle) {
     } else if (is_cycle_counter(c)) {
         need = cycle_counter_due(c);
         if (need < 0) return -1;
+    } else if (c->mapper == 105) {
+        if ((c->reg[1] & 0x10) || c->event_counter >= EVENT_DUE) return -1;
+        need = EVENT_DUE - c->event_counter;
     } else if (c->mapper == 18 || c->mapper == 69 || is_bandai(c)) {
         int irq;
         uint16_t mask = count16_mask(c, &irq);
@@ -1202,6 +1233,7 @@ static void update_banks(Cart *c) {
     case 4: case 118: case 37: case 47: case 64: case 158: case 119:
     case 76: case 88: case 95: case 154: mmc3_update(c); break;
     case 155: mmc1_update(c); break;  /* MMC1A */
+    case 105: event_update(c); break;
     case 65: banks8_update(c); break;
     case 82: x1017_update(c); break;
     case 67: case 68: {
@@ -1352,7 +1384,7 @@ int cart_load(Cart *c, const uint8_t *d, size_t size, char *err, size_t errlen) 
     }
     static const int SUPPORTED[] = {0, 1, 2, 3, 4, 5, 7, 9, 10, 11, 13, 16, 18, 19, 21, 22, 23, 24, 25, 26, 32,
                                     33, 34, 37, 41, 47, 48, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 75, 76, 77,
-                                    78, 79, 80, 82, 85, 86, 87, 88, 89, 92, 93, 94, 95, 97, 113, 118, 119, 140,
+                                    78, 79, 80, 82, 85, 86, 87, 88, 89, 92, 93, 94, 95, 97, 105, 113, 118, 119, 140,
                                     152, 153, 154, 155, 157, 158, 159, 180, 184, 185, 188, 206, 207, 210, 228, 232};
     int ok = 0;
     for (size_t i = 0; i < sizeof SUPPORTED / sizeof *SUPPORTED; i++) ok |= c->mapper == SUPPORTED[i];
@@ -1372,7 +1404,7 @@ int cart_load(Cart *c, const uint8_t *d, size_t size, char *err, size_t errlen) 
     memset(c->chr + c->chr_size, 0xFF, 0x400);
     memcpy(c->prg, d + off, c->prg_size);
     memcpy(c->chr, d + off + c->prg_size, c->chr_rom_size);
-    if (c->mapper == 1 || c->mapper == 155) c->reg[0] = 0x0C;  /* power-on: last bank fixed at $C000 */
+    if (c->mapper == 1 || c->mapper == 155 || c->mapper == 105) c->reg[0] = 0x0C;  /* power-on: last bank fixed at $C000 */
     if (cart_is_mmc3(c) || c->mapper == 206 || c->mapper == 76 || c->mapper == 88 || c->mapper == 95 ||
         c->mapper == 154) { c->reg[6] = 0; c->reg[7] = 1; c->reg[15] = 0xFE; }
     if (c->mapper == 34 && c->submapper != 1 && c->submapper != 2) c->submapper = c->chr_rom_size > 0x2000 ? 1 : 2;
@@ -1414,6 +1446,10 @@ int cart_load(Cart *c, const uint8_t *d, size_t size, char *err, size_t errlen) 
     return 0;
 }
 
+void cart_reset(Cart *c) {
+    if (c->mapper == 105) c->event_init = 0, event_update(c);
+}
+
 void cart_free(Cart *c) {
     free(c->prg);
     free(c->chr);
@@ -1448,15 +1484,24 @@ static void mmc1_write(Cart *c, uint16_t a, uint8_t v, uint64_t cycle) {
     if (v & 0x80) {
         c->mmc1_shift = c->mmc1_count = 0;
         c->reg[0] |= 0x0C;
-        mmc1_update(c);
+        if (c->mapper == 105) event_update(c);
+        else mmc1_update(c);
         return;
     }
     if (cycle == last + 1) return;  /* RMW double writes: only the first counts */
     c->mmc1_shift |= (uint8_t)((v & 1) << c->mmc1_count);
     if (++c->mmc1_count == 5) {
-        c->reg[(a >> 13) & 3] = c->mmc1_shift;
+        int r = (a >> 13) & 3;
+        if (c->mapper == 105 && r == 1) {
+            cart_run(c, cycle);  /* the timer up to this write, under the old bit 4 */
+            if (c->event_init == 0 && !(c->mmc1_shift & 0x10)) c->event_init = 1;
+            else if (c->event_init == 1 && (c->mmc1_shift & 0x10)) c->event_init = 2;
+            if (c->mmc1_shift & 0x10) c->event_counter = 0, c->irq_line = 0;
+        }
+        c->reg[r] = c->mmc1_shift;
         c->mmc1_shift = c->mmc1_count = 0;
-        mmc1_update(c);
+        if (c->mapper == 105) event_update(c);
+        else mmc1_update(c);
     }
 }
 
@@ -1530,7 +1575,7 @@ int cart_cpu_write(Cart *c, uint16_t a, uint8_t v, uint64_t cycle) {
     switch (c->mapper) {
     case 0: case 5: case 20: case 79: case 87: case 82: case 86: case 113: case 140: case 184: return 0;
     case 19: n163_write(c, a, v); return 1;
-    case 1: case 155: mmc1_write(c, a, v, cycle); return 1;
+    case 1: case 155: case 105: mmc1_write(c, a, v, cycle); return 1;
     case 4: case 118: case 37: case 47: case 64: case 119: case 158: mmc3_write(c, a, v); return 1;
     case 65: h3001_write(c, a, v); return 1;
     case 67: sunsoft3_write(c, a, v); update_banks(c); return 1;

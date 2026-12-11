@@ -54,6 +54,8 @@ typedef struct Cart {
     uint8_t irq_toggle, irq_prescale;  /* Sunsoft-3 counter write order; RAMBO-1 CPU cycles / 4 */
     uint8_t mmc1_shift, mmc1_count;
     uint64_t mmc1_last_write;        /* CPU cycle (consecutive writes are ignored) */
+    uint32_t event_counter;          /* NES-EVENT (105): the 30-bit timer, CPU cycles while $A000 bit 4 is clear */
+    uint8_t event_init;              /* 0 power-on, 1 bit 4 written 0, 2 then 1: PRG banking unlocked */
     uint8_t mmc3_select;
     uint8_t txsrom_nt[4];            /* TxSROM (118): CIRAM page of each nametable */
     uint8_t irq_latch, irq_counter, irq_reload, irq_enabled, irq_line;
@@ -135,6 +137,8 @@ void cart_fds_check(Cart *c, const uint8_t id[10]);
 /* Returns 0 on success, else writes a message to err. Copies the data. */
 int cart_load(Cart *c, const uint8_t *data, size_t size, char *err, size_t errlen);
 void cart_free(Cart *c);
+/* The console's reset button: what the board does on it (NES-EVENT locks its PRG banking again). */
+void cart_reset(Cart *c);
 
 /* CPU $4020-$FFFF. open_bus is returned for unmapped addresses. */
 uint8_t cart_cpu_read(Cart *c, uint16_t a, uint8_t open_bus);
