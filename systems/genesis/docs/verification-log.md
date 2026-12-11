@@ -17,7 +17,18 @@ Checks of shared parts: [docs/verification-log.md](../../../docs/verification-lo
   far as other games'). Unchanged, BlastEm and ours both stayed black. The
   original dumps run in `retrocast` to the same title screens. `md_tests`:
   a swapped 4 MB ROM reads "SE" at $100 and its third megabyte at $300000.
-- **Result**: both games run.
+  Every other game: `main`'s `genesis_headless` and this one over the
+  2,614 files of the sweep, 68000 RAM at frames 120 and 600 and the picture
+  at 600: 2,612 the same, the two Triple Play dumps not. The BlastEm sweep
+  (`tools/reference/genesis_blastem_sweep.py`) again: 2,531 of 2,574 at
+  99.9%+ at frame 120 and 2,414 at 600, as before. `docs/compatibility.md`
+  made again (`tools/release/site_data.py genesis scratch/mdroms --match
+  ... --reference "BlastEm (libretro nightly, commit unknown)"`).
+- **Result**: both games run; no other game changes. The list now has
+  1,285 boot, 29 partial, 1 not yet. Both TNN Bass games went from boots to
+  partial, with `main`'s `retrocast` too: with the six-button pad,
+  `retrocast`'s default, they stay black (with `pad=3`, as BlastEm and
+  `genesis_headless`, they run); the list was made before that default.
 
 ## 2026-12-09 · HINT and the V counter at the line change
 - **What changed**: the line counter counts on the moves into lines 0 to 224
