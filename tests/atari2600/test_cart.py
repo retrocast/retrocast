@@ -1,6 +1,5 @@
 """Exercise fixed and bank-switched Atari cartridge hardware."""
 import os
-import struct
 import subprocess
 import tempfile
 import unittest
@@ -49,29 +48,6 @@ class TestCartridge(unittest.TestCase):
                                     capture_output=True, text=True, check=False)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
-    def test_console_switch_replay(self):
-        runner = RUNNER.replace("atari2600_cart_tests", "atari2600_headless")
-        rom = bytearray(2048)
-        rom[:8] = bytes.fromhex("ad 82 02 85 80 4c 00 f0")  # Copy SWCHB to $80.
-        rom[-4:-2] = bytes((0, 0xF0))
-        # Flags: $02 sets all three switches, $04 Color, $08 left A, $10 right A.
-        frames = [(0, 0), (0, 0x0A), (0, 0), (0, 0x16), (0, 0), (0, 0x02)]
-        with tempfile.TemporaryDirectory() as directory:
-            rom_path = Path(directory, "switches.a26")
-            replay = Path(directory, "switches.rcin")
-            copy = Path(directory, "recorded.rcin")
-            ram = Path(directory, "ram.bin")
-            rom_path.write_bytes(rom)
-            replay.write_bytes(b"RCIN\x02a26\0" + b"".join(struct.pack("<HHB", pad, 0, flags)
-                                                           for pad, flags in frames))
-            result = subprocess.run(
-                [runner, rom_path, "--replay", replay, "--record", copy],
-                env=dict(os.environ, A26_RAM=str(ram)), capture_output=True, text=True,
-            )
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            self.assertEqual(copy.read_bytes(), replay.read_bytes())
-            self.assertEqual(list(ram.read_bytes()[::128]), [0x3F, 0x77, 0x77, 0xBF, 0xBF, 0x37])
-
     def test_frontend_switch_settings(self):
         runner = Path(RUNNER.replace("atari2600_cart_tests", "retrocast")).resolve()
         if not runner.is_file():
@@ -99,6 +75,9 @@ class TestCartridge(unittest.TestCase):
             selected = capture("--set", "left_difficulty=a", "--set", "right_difficulty=a",
                                "--set", "tv_type=bw", "--set", "left_difficulty=auto")
             self.assertNotEqual(selected, default)
-            # Apply the same switch positions from a recording. They win over local settings.
-            replay.write_bytes(b"RCIN\x02a26\0" + b"\0\0\0\0\x12" + 15 * b"\0")
+            # The same switch positions from a recording's live setting changes, made
+            # before frame 0. They win over the startup settings.
+            changes = [b"right_difficulty=a", b"tv_type=bw", b"left_difficulty=b"]
+            replay.write_bytes(b"RCIN\x02a26\0" + b"\0\0\0\0\x80" + bytes([len(changes)]) +
+                               b"".join(bytes([len(c)]) + c for c in changes) + 3 * b"\0\0\0\0\0")
             self.assertEqual(capture("--replay", replay, "--set", "left_difficulty=a"), selected)

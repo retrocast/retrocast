@@ -142,6 +142,11 @@ int a26_reset(Atari2600 *a) {
     return 0;
 }
 
+void a26_set_switches(Atari2600 *a, unsigned mask, unsigned value) {
+    mask &= A26_SWITCH_MASK;
+    a->bus.riot.input_b = (uint8_t)((a->bus.riot.input_b & ~mask) | (value & mask));
+}
+
 static uint8_t direction(uint16_t pad) {
     uint8_t pins = 15;
     if (pad & PAD_UP) pins &= (uint8_t)~1;
@@ -175,12 +180,6 @@ static void set_input(Atari2600 *a, const InputFrame *input) {
             a->tia.paddle[port * 2] = a->tia.paddle[port * 2 + 1] = 255;
         }
         a->bus.riot.input_a &= (uint8_t)(port == 0 ? (pins << 4) | 15 : 0xF0 | pins);
-    }
-    if (input->flags & A26_INPUT_SWITCHES) {
-        uint8_t switches = (input->flags & A26_INPUT_COLOR ? A26_SWITCH_COLOR : 0) |
-                           (input->flags & A26_INPUT_LEFT ? A26_SWITCH_LEFT : 0) |
-                           (input->flags & A26_INPUT_RIGHT ? A26_SWITCH_RIGHT : 0);
-        a->bus.riot.input_b = (uint8_t)((a->bus.riot.input_b & ~A26_SWITCH_MASK) | switches);
     }
     a->bus.riot.input_b |= 3; /* Release the momentary switches before applying this frame. */
     if (input->pad[0] & PAD_START) a->bus.riot.input_b &= (uint8_t)~1;

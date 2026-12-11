@@ -8,23 +8,25 @@ Checks of shared parts: [docs/verification-log.md](../../../docs/verification-lo
 ## 2026-12-11 · Console switches in the pause menu
 
 - The Atari 2600 settings tab sets the left and right difficulty and TV-type
-  switches; it shows their current positions, and a change applies on the
-  next live frame and is saved as a startup preference. The switches have no
-  key or button: the menu is their one control. A change is recorded as
-  input flags with all three positions, and a replay takes them from the
-  recording. They reach the cartridge via SWCHB and survive a reset.
-  [Stella Programmer's Guide](https://www.ataricompendium.com/archives/documents/tech_docs/2600_Stella_Guide_12-3-79_reformatted.pdf)
+  switches, live: `setting()` writes them into SWCHB (`a26_set_switches`)
+  between frames, and they survive a reset. The menu is their one control;
+  no key or pad button toggles them. A choice is also saved as a startup
+  preference. [Stella Programmer's Guide](https://www.ataricompendium.com/archives/documents/tech_docs/2600_Stella_Guide_12-3-79_reformatted.pdf)
+- Recordings and replays use the shared mechanism for live settings
+  (`core/input_log.h`): a change is stored as "key=value" with the frame it
+  came before, and a replay calls `setting()` there. Nothing about the
+  switches is specific to the recording format.
 - Save states are version 2 (SWCHB holds the switch positions); a version 1
   state loads with the cartridge's default positions.
-- `atari2600_runtime_tests` sets the switches through the flags and checks
-  them across a reset and a state load; `tests/atari2600` replays and
-  re-records a recording of flag changes, and checks that `--set` and a
-  recording of the same positions draw the same picture. The menu test checks
-  that editing starts from the live position when the file differs.
+- `atari2600_runtime_tests` sets the switches and checks them across a
+  reset and a state load. `tests/atari2600` checks that `--set` and a
+  recording of the same changes draw the same picture, the recording winning
+  over the startup settings.
 - Stella 7.0c returned the same switch bytes for a synthetic cartridge;
   `a2600_stella.py` on Combat at frames 60 and 300: RAM identical, 99.56% of
   the picture.
-- Not checked: changing the settings by hand in the SDL window.
+- Not checked: changing the settings by hand in the SDL window, and a
+  recording made there.
 
 ## 2026-12-04 · Atari 2600 cartridge hardware and attract-mode timing
 - Compared RAM and frames with Stella 7.0c using the Atari 2600 reference

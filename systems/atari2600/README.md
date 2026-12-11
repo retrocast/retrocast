@@ -39,9 +39,9 @@ The game's startup scanlines select NTSC or PAL. Use the region setting to force
 
 Open the **Atari 2600** tab in the pause menu to change **Left difficulty**,
 **Right difficulty**, or **TV type**. Changes apply when play resumes, and menu
-choices are saved as startup preferences. The menu shows the current switch
-positions, including those a replayed recording set. The cartridge decides how to
-respond to the TV-type switch.
+choices are saved as startup preferences. A recording keeps each change at its
+frame, so a replay flips the switches where the player did. The cartridge
+decides how to respond to the TV-type switch.
 
 Paddle games use the left stick or Left/Right to turn and the same fire
 button as the joystick. A centred stick holds the last paddle position. The

@@ -33,11 +33,6 @@ typedef struct {
     char name[256];           /* the game, for the window title */
     char tag[16];             /* after it: "Game (NTSC)" */
     char state_path[1024];    /* F2 / F4 */
-    /* Optional. Merge live setting changes into the frame before recording it.
-     * Called with the emulator lock held, including during replay. */
-    void (*prepare_input)(InputFrame *in, int replaying);
-    /* Optional live value for a system setting, or NULL to show its file value. */
-    const char *(*setting_value)(const char *key);
 } SysInfo;
 
 typedef struct { uint16_t bit; const char *label; } PadButton;  /* System.buttons */

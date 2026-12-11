@@ -228,6 +228,8 @@ typedef struct {
     long max_frames;
     InputLog *replay;
     FILE *record;
+    char changed[16][INPUT_SETTING_MAX];  /* live settings the menu changed since the last frame, for the recording */
+    int n_changed;
 } Emu;
 
 static int emu_thread(void *arg) {
@@ -244,8 +246,7 @@ static int emu_thread(void *arg) {
         }
         InputFrame in;
         int reset = SDL_SetAtomicInt(&u->reset, 0);
-        int replaying = frame < u->replay->count;
-        if (replaying) {
+        if (frame < u->replay->count) {
             in = u->replay->frames[frame];
         } else {
             int pads = SDL_GetAtomicInt(&u->pads);
@@ -258,8 +259,17 @@ static int emu_thread(void *arg) {
             in.flags = reset ? INPUT_RESET : 0;
         }
         SDL_LockMutex(u->lock);
-        if (info.prepare_input) info.prepare_input(&in, replaying);
-        if (u->record) input_log_write(u->record, in, info.players, info.analog);
+        /* live setting changes before this frame: a replay's, then the menu's (already applied) */
+        const char *changes[16 + 64];
+        int n = 0;
+        if (frame < u->replay->count) {
+            input_log_settings(u->replay, frame, sys->setting);
+            for (long i = 0; i < u->replay->n_settings && n < 64; i++)
+                if (u->replay->settings[i].frame == frame) changes[n++] = u->replay->settings[i].text;
+        }
+        for (int i = 0; i < u->n_changed; i++) changes[n++] = u->changed[i];
+        if (u->record) input_log_write_settings(u->record, in, info.players, info.analog, changes, n);
+        u->n_changed = 0;
         if (in.flags & INPUT_RESET) sys->reset();
         int ns = sys->frame(&in, u->fb, samples, MAX_FRAMES);  /* sample frames */
         u->fb_new = 1;
@@ -663,7 +673,6 @@ next_game:
                 SDL_snprintf(ini_path, sizeof ini_path, "%s%s.ini", SDL_GetBasePath(), sys->app);
             }
             settings_load(&cfg, ini_path, several ? sys->app : NULL, sys->settings, setting);
-            info = (SysInfo){0};
             opened = sys->open(rom_path, &cfg, &info, err, sizeof err);
             if (opened == 2 && !start) return SDL_Log("%s", err), 2;  /* usage */
             if (!opened && (info.width > MAX_W || info.height > MAX_H))
@@ -753,7 +762,7 @@ next_game:
     }
     static uint32_t fb[MAX_W * MAX_H];
     Menu menu = {.heading = heading, .system_name = sys->detector->name, .system = sys->settings, .ini = ini_path,
-                 .section = several ? sys->app : NULL, .setting_value = info.setting_value,
+                 .section = several ? sys->app : NULL,
                  .choices_now = sys->choices_now, .buttons = sys->buttons ? sys->buttons : ALL_BUTTONS, .pad = sys->pad, .keys = keymap, .pads = padmap,
                  .keys2 = keymap2, .gamepads = gamepads, .remembered = remembered, .players = info.players, .games = several};
     int running = 1, menu_hold = 0, dialog = 0;
@@ -787,10 +796,8 @@ next_game:
             if (code && (code == SDLK_ESCAPE || menu.open)) {
                 MenuAction act = code == SDLK_ESCAPE && !menu.listen ? (menu.open ? MENU_RESUME : MENU_NONE) : menu_key(&menu, code);
                 if (code == SDLK_ESCAPE && !menu.open) {  /* open: the game pauses, its sound too */
-                    SDL_SetAtomicInt(&emu.paused, 1);
-                    SDL_LockMutex(emu.lock);
                     menu_show(&menu);
-                    SDL_UnlockMutex(emu.lock);
+                    SDL_SetAtomicInt(&emu.paused, 1);
                     if (audio) SDL_PauseAudioStreamDevice(audio);
                 }
                 char text[160];
@@ -808,6 +815,8 @@ next_game:
                     } else if (strcmp(key, "aspect") && strcmp(key, "window_scale")) {  /* not the window's: the system's */
                         SDL_LockMutex(emu.lock);
                         sys->setting(key, value);
+                        if (menu.changed->live && emu.n_changed < 16)  /* recorded with the next frame */
+                            SDL_snprintf(emu.changed[emu.n_changed++], INPUT_SETTING_MAX, "%s=%s", key, value);
                         menu_refresh(&menu);  /* one setting may change what another can take */
                         SDL_UnlockMutex(emu.lock);
                     }

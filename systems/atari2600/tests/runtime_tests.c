@@ -107,7 +107,7 @@ static void test_paddle_controls(const char *state_path) {
 
 static void test_console_switches(const char *state_path) {
     /* Copy the cartridge's view of SWCHB into RIOT RAM. The menu's switch
-     * changes reach the machine as these input flags. */
+     * settings (frontend.c) set them through a26_set_switches. */
     uint8_t rom[2048] = {0xAD, 0x82, 0x02, 0x85, 0x80, 0x4C, 0, 0xF0};
     rom[0x7FD] = 0xF0;
     Atari2600 machine;
@@ -116,21 +116,23 @@ static void test_console_switches(const char *state_path) {
     InputFrame input = {0};
     a26_frame(&machine, &input);
     assert(machine.bus.riot.ram[0] == 0x3F);                /* B, B, Color */
-    input.flags = A26_INPUT_SWITCHES | A26_INPUT_LEFT;      /* left A, right B, B&W */
+    a26_set_switches(&machine, A26_SWITCH_MASK, A26_SWITCH_LEFT);  /* left A, right B, B&W */
     input.pad[0] = PAD_START;
     a26_frame(&machine, &input);
     assert(machine.bus.riot.ram[0] == 0x76);
     assert(a26_save(&machine, state_path) == 0);
 
-    input.flags = 0, input.pad[0] = 0;                      /* the positions stay */
+    input.pad[0] = 0;                                       /* the positions stay */
     a26_frame(&machine, &input);
     assert(machine.bus.riot.ram[0] == 0x77);
-    input.flags = A26_INPUT_SWITCHES | A26_INPUT_RIGHT | A26_INPUT_COLOR;
+    a26_set_switches(&machine, A26_SWITCH_MASK, A26_SWITCH_RIGHT | A26_SWITCH_COLOR);
+    a26_set_switches(&machine, A26_SWITCH_LEFT, A26_SWITCH_LEFT);  /* one switch alone */
+    a26_set_switches(&machine, A26_SWITCH_LEFT, 0);
     input.pad[0] = PAD_SELECT;
     a26_frame(&machine, &input);
     assert(machine.bus.riot.ram[0] == 0xBD);
     assert(a26_reset(&machine) == 0);                       /* a reset keeps them */
-    input.flags = 0, input.pad[0] = 0;
+    input.pad[0] = 0;
     a26_frame(&machine, &input);
     assert(machine.bus.riot.ram[0] == 0xBF);
 
