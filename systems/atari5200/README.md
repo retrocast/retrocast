@@ -46,7 +46,7 @@ Breakout, The Activision Decathlon) read where the stick is, not just its
 direction. Play them with a gamepad's left stick: the D-pad and the keys can
 only push it all the way.
 
-`atari5200.ini`:
+`[atari5200]` in `retrocast.ini`:
 
 | Key | Values |
 |---|---|

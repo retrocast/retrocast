@@ -38,7 +38,7 @@ build/retrocast path/to/game.md
 | Start | Start | Enter |
 | Mode | Back | Right Shift |
 
-`genesis.ini`:
+`[genesis]` in `retrocast.ini`:
 
 | Key | Values |
 |---|---|

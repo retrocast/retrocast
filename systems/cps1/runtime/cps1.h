@@ -77,6 +77,18 @@ typedef struct { uint32_t bank_size[4]; uint8_t n; Cps1Range range[8]; } Cps1Map
 /* The code to draw for a layer's tile code, or -1: not drawn. */
 int cps1_gfx_map(const Cps1Mapper *m, int type, int code);
 
+/* A DIP switch the menu offers (games.c, from MAME's names and settings): its
+ * bank (A-C), mask, key in the settings file, MAME's name, the choices as
+ * "key=label|..." after "default=Board default", and each choice's bits. */
+typedef struct {
+    uint8_t bank, mask;
+    const char *key, *label, *choices;
+    uint8_t bits[24];
+} Cps1Dip;
+/* Sets a switch to a choice's key ("default": the game's default), leaving
+ * the bank's other switches; 0: no such switch or choice. */
+int cps1_dip_set(const Cps1Dip *dip, const uint8_t defaults[3], uint8_t banks[3], const char *value);
+
 typedef struct {
     const char *id, *title;
     uint8_t group;
@@ -97,6 +109,7 @@ typedef struct {
     uint8_t init;                /* CPS1_INIT_* */
     uint8_t z80_raw;             /* $F00000 reads the Z80 ROM as dumped (MAME's audiorom_raw: Slam Masters' protection) */
     uint8_t kludge;              /* a bootleg's own video wiring, MAME's bootleg_kludge (video.c) */
+    const Cps1Dip *dips;         /* the switches the menu offers, ending with a NULL key; or NULL: none */
 } Cps1Game;
 
 extern const Cps1Game cps1_games[];

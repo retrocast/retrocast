@@ -15,7 +15,7 @@ window, for tests. `cps1recomp` turns one into a native program
 | Q-Sound board | ✅ works | Kabuki decoding as MAME's, the Q-Sound chip sample for sample with MAME's high-level version, stereo at 24,038 Hz |
 | Picture | ✅ works | palette, three scroll layers, sprites, priority masks, graphics ROM mapper, stars, flip screen, vertical monitors |
 | Bootlegs | 🟡 partial | MAME's inits and video quirks; sets on their own memory maps aren't supported |
-| Settings | 🟡 partial | the DIP switches keep each game's defaults |
+| Settings | ✅ works | every DIP switch MAME names for the set, in the pause menu; the 68000's speed |
 | Saves | ✅ works | the 93C46 EEPROM in `GAME.eeprom`; save states F2, F4 in `GAME.state.png` |
 | Recompiler | ✅ works | the 68000 as C; lockstep `--diff` clean on ffight, sf2, wof and dino; the Z80 is interpreted |
 
@@ -77,10 +77,21 @@ Start on the title (frame 1,300), then walks right.
 Forgotten Worlds' rotary dial turns with L and R. A third and fourth player
 use the third and fourth gamepad, in the order they are connected.
 
-`cps1.ini` next to `retrocast`:
+The **CPS-1** tab in the pause menu lists the CPU speed, then, under **DIP
+switches**, the loaded set's switches by
+MAME's names and choices: coinage, difficulty, lives, bonus life, free play,
+demo sounds, flip screen and the rest. **Board default** puts a switch back.
+Changes reach the board at once; a game that reads its switches only at
+startup needs a reset. On Ghouls'n Ghosts, Willow and Three Wonders the menu
+offers the normal mode's switches, not the debug mode's on the same bits.
+
+`[cps1]` in `retrocast.ini` keeps the choices, one section for every set: a
+set takes the switches it has and ignores the rest. The game's own service
+menu still controls the settings it keeps in its EEPROM.
 
 | Key | Values |
 |---|---|
+| a switch's name in lower case, `_` between words (`coin_a`, `difficulty`, `lives`, `free_play`, `demo_sounds`, ...) | `default`, or a choice in lower case, `-` between words (`2c-1c`, `hardest`, `4`, `on`) |
 | `cpu_speed` | 100 to 400 percent: the 68000 faster than the real one, against slowdown; a game timed to the CPU may run wrong (`CPS1_CPU_SPEED` for `cps1_headless`) |
 
 ## Recompiling
@@ -97,7 +108,6 @@ See the [root guide](../../docs/recompiling.md). For the CPS-1:
 
 ## Known gaps
 
-- DIP switch settings: each game keeps its defaults.
 - Bootlegs on their own memory maps, and a few other sets
   (`tools/arcade/cps1_gen_games.py --left` lists them, with the reason).
 - The Q-Sound DSP isn't emulated instruction by instruction.

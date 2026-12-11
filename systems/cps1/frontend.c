@@ -2,8 +2,7 @@
  * table and loaded, the players' controls (buttons 1-3 = B, A, X; Start;
  * a coin on Select; players 3 and 4 on the boards that have them), the 384x224 picture on a 4:3 monitor, mono sound
  * (stereo on the Q-Sound board), save states, the EEPROM of the Q-Sound
- * board and Pang! 3 in GAME.eeprom next to the zip (MAME's nvram layout). The DIP switches
- * keep their defaults; the one setting is cpu_speed. */
+ * board and Pang! 3 in GAME.eeprom next to the zip (MAME's nvram layout). */
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -18,17 +17,37 @@
 #include "m68k_misses.h"
 #include "system.h"
 
-static const SettingOption SETTINGS[] = {
-    SETTING_CPU_SPEED,
-    {NULL, NULL, NULL, NULL, NULL, 0},
-};
+/* cpu_speed, then the loaded set's DIP switches (games.c) under a heading: built by sys_open. */
+enum { MAX_DIPS = 21 };  /* the most a set has: 16 */
+static SettingOption options[MAX_DIPS + 3] = {SETTING_CPU_SPEED};
 static Cps1 machine;
 static Cps1Rom rom;
 static int loaded;
+static char pending[32][64];  /* "key=value": the file's and --set's switches until a set is open */
+static int n_pending;
 static char misses_path[1024];  /* a recompiled game's NAME.misses, next to the program */
 static char eeprom_path[1024];  /* GAME.eeprom, or "": the board has none */
 
-static int sys_setting(const char *key, const char *value) { return !strcmp(key, "cpu_speed") && m68k_speed_parse(value, &cps1_cpu_speed); }
+static const Cps1Dip *dip_of(const char *key) {
+    for (const Cps1Dip *d = loaded ? rom.game->dips : NULL; d && d->key; d++)
+        if (!strcmp(key, d->key)) return d;
+    return NULL;
+}
+
+static int sys_setting(const char *key, const char *value) {
+    if (!strcmp(key, "cpu_speed")) return m68k_speed_parse(value, &cps1_cpu_speed);
+    if (loaded) return cps1_dip_set(dip_of(key), rom.game->dip, machine.dip, value);
+    /* before a set is open: kept, and taken by the set that has this switch */
+    if (n_pending == 32 || !*value || snprintf(pending[n_pending], sizeof pending[0], "%s=%s", key, value) >= (int)sizeof pending[0]) return 0;
+    n_pending++;
+    return 1;
+}
+
+static const char *sys_choices(const char *key, char *buf, size_t size, char *why, size_t why_size) {
+    (void)buf; (void)size; (void)why; (void)why_size;
+    const Cps1Dip *d = dip_of(key);
+    return d ? d->choices : NULL;
+}
 
 static int sys_open(const char *path, const Settings *settings, SysInfo *info, char *err, size_t errlen) {
     (void)settings;
@@ -53,6 +72,19 @@ static int sys_open(const char *path, const Settings *settings, SysInfo *info, c
     const Cps1Game *g = rom.game;
     loaded = 1;
     cps1_init(&machine, &rom);
+    int rows = 1;
+    if (g->dips && g->dips->key) options[rows++] = (SettingOption)SETTING_CAPTION("DIP switches");
+    for (const Cps1Dip *d = g->dips; d && d->key && rows <= MAX_DIPS + 1; d++)
+        options[rows++] = (SettingOption){d->key, d->label, NULL, "default", "A DIP switch of this set, by MAME's name.", 1};
+    options[rows] = (SettingOption){0};
+    for (int i = 0; i < n_pending; i++) {
+        char *eq = strchr(pending[i], '=');
+        *eq = 0;
+        const Cps1Dip *d = dip_of(pending[i]);  /* none: another set's switch, kept in the same section */
+        if (d && !cps1_dip_set(d, g->dip, machine.dip, eq + 1))
+            fprintf(stderr, "%s: ignored '%s=%s', not one of the choices: %s\n", g->id, pending[i], eq + 1, d->choices);
+    }
+    n_pending = 0;
 #ifdef APP_NAME
     snprintf(misses_path, sizeof misses_path, "%s%s.misses", file_program_dir(), APP_NAME);
 #endif
@@ -85,8 +117,11 @@ static int sys_open(const char *path, const Settings *settings, SysInfo *info, c
 static void sys_reset(void) {
     static uint8_t eeprom[sizeof machine.eeprom.data];
     uint8_t *misses = machine.misses;  /* the session's, kept */
+    uint8_t switches[sizeof machine.dip];
+    memcpy(switches, machine.dip, sizeof switches);
     memcpy(eeprom, machine.eeprom.data, sizeof eeprom);  /* not erased by a reset */
     cps1_init(&machine, &rom);
+    memcpy(machine.dip, switches, sizeof switches);
     machine.misses = misses;
     if (*eeprom_path) memcpy(machine.eeprom.data, eeprom, sizeof eeprom);
 }
@@ -136,6 +171,7 @@ static void sys_close(void) {
     free(machine.misses);
     machine.misses = NULL;
     if (loaded) cps1_unload(&rom), loaded = 0;
+    options[1] = (SettingOption){0};  /* cpu_speed alone until the next set */
 }
 
 extern const SystemDetector cps1_detector;
@@ -145,5 +181,5 @@ static const PadShape PAD[] = {{0, 0, 0, 100, 46, 3}, PAD_STICK(20, 23, 28, 12),
     PAD_ROUND(PAD_B, 48, 17, 11), PAD_ROUND(PAD_A, 62, 15, 11), PAD_ROUND(PAD_X, 76, 15, 11),
     PAD_ROUND(PAD_Y, 48, 32, 11), PAD_ROUND(PAD_L, 62, 30, 11), PAD_ROUND(PAD_R, 76, 30, 11),
     PAD_ROUND(PAD_SELECT, 92, 10, 6), PAD_ROUND(PAD_START, 92, 28, 6), {0}};
-const System cps1_system = {&cps1_detector, "cps1", SETTINGS, sys_setting, sys_open, sys_reset, sys_frame,
-                            sys_halted, sys_state_save, sys_state_load, sys_key, sys_close, NULL, BUTTONS, PAD, sys_play};
+const System cps1_system = {&cps1_detector, "cps1", options, sys_setting, sys_open, sys_reset, sys_frame,
+                            sys_halted, sys_state_save, sys_state_load, sys_key, sys_close, sys_choices, BUTTONS, PAD, sys_play};

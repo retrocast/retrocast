@@ -41,7 +41,7 @@ it isn't.
 | Select | Select | Right Shift |
 | Pause | X or Y | S or A |
 
-`atari7800.ini`:
+`[atari7800]` in `retrocast.ini`:
 
 | Key | Values |
 |---|---|

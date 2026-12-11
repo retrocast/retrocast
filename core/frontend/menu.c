@@ -368,6 +368,7 @@ int menu_pad(Menu *m, SDL_JoystickID which, SDL_GamepadButton button) {
     return 1;
 }
 static const SettingOption *option_at(const Menu *m, int list, int row) { return &table_of(m, list)[m->index[list][row]]; }
+static int caption_at(const Menu *m, int list, int row) { return list >= 0 && row < m->count[list] && setting_is_caption(option_at(m, list, row)); }
 
 /* Characters before c (or the end). */
 static size_t until(const char *s, char c) {
@@ -429,7 +430,8 @@ static const char *values_now(Menu *m, int list, int row, const SettingOption *o
 
 void menu_refresh(Menu *m) {
     for (int list = 0; list < 2; list++)
-        for (int row = 0; row < m->count[list]; row++) values_now(m, list, row, option_at(m, list, row));
+        for (int row = 0; row < m->count[list]; row++)
+            if (!setting_is_caption(option_at(m, list, row))) values_now(m, list, row, option_at(m, list, row));
 }
 
 void menu_show(Menu *m) {
@@ -443,6 +445,11 @@ void menu_show(Menu *m) {
             if (!o[i].label) continue;
             int row = m->count[list];
             m->index[list][row] = i;
+            if (setting_is_caption(&o[i])) {  /* a heading: a row, no values */
+                m->now[list][row][0] = m->why[list][row][0] = m->value[list][row][0] = 0;
+                m->count[list]++;
+                continue;
+            }
             if (!values_now(m, list, row, &o[i])) continue;  /* free text only: the file's */
             m->count[list]++;
             char *value = m->value[list][row];
@@ -480,9 +487,10 @@ MenuAction menu_key(Menu *m, SDL_Keycode key) {
     const int rows = rows_in(m, m->tab);
     int *line = &m->line[m->tab];
     if (*line >= rows) *line = 0;
-    if (key == SDLK_UP) *line = (*line + rows - 1) % rows;
-    if (key == SDLK_DOWN) *line = (*line + 1) % rows;
     const int list = list_of(m, m->tab), enter = key == SDLK_RETURN || key == SDLK_KP_ENTER;
+    const int step = key == SDLK_UP ? rows - 1 : 1;
+    if (key == SDLK_UP || key == SDLK_DOWN) *line = (*line + step) % rows;
+    for (int n = 0; n < rows && caption_at(m, list, *line); n++) *line = (*line + step) % rows;  /* headings are passed */
     if (kind_of(m, m->tab) == TAB_CONTROLS) {
         if (enter) {
             m->listen = *line + 1;
@@ -539,6 +547,7 @@ SDL_Keycode menu_click(Menu *m, float x, float y, int press) {
         if (press && inside(&m->tab_at[t], &at)) m->tab = t, m->status[0] = 0;
     const int row = (int)SDL_floorf((y - m->hit.y) / m->hit.h);
     if (x < m->hit.x || x > m->hit.x + m->hit.w || y < m->hit.y || row >= m->hit_rows) return 0;
+    if (caption_at(m, list_of(m, m->tab), m->top[m->tab] + row)) return 0;  /* a heading: nothing to pick */
     m->line[m->tab] = m->top[m->tab] + row;
     return press ? SDLK_RETURN : 0;
 }
@@ -607,6 +616,7 @@ void menu_draw(Menu *m, SDL_Renderer *ren) {
     const int count = rows_in(m, m->tab);
     int *line = &m->line[m->tab], *top = &m->top[m->tab];
     if (*line >= count) *line = 0;
+    while (*line + 1 < count && caption_at(m, list, *line)) ++*line;  /* a tab opening on a heading: the row under it */
     const float first = y + lh * (controls ? 2.3f : 1.3f), bottom = box.y + box.h - lh * 1.1f;
     if (controls) {  /* the shown player and what plays it: < Player 2   Keyboard (second keys) + pad > */
         const int p = m->player;
@@ -651,6 +661,12 @@ void menu_draw(Menu *m, SDL_Renderer *ren) {
             continue;
         }
         const SettingOption *o = option_at(m, list, i);
+        if (setting_is_caption(o)) {  /* a heading, in gold, over a line */
+            draw(&small, ren, box.x + pad * 0.5f, ty + lh * 0.12f, o->label, gold);
+            SDL_SetRenderDrawColor(ren, 255, 210, 80, 60);
+            SDL_RenderFillRect(ren, &(SDL_FRect){box.x + pad * 0.5f, ry + lh * 0.85f, list_w + pad * 0.5f, 1});
+            continue;
+        }
         const char *choices = m->now[list][i];
         char value[MENU_VALUE], name[64], shown[80];
         const int fixed = !choice(choices, 1, value, sizeof value, name, sizeof name);  /* one value or none: dimmed */

@@ -45,7 +45,7 @@ its disk is kept in `ROM.sav`.
 
 The NES pad is A, B, Select, Start and the D-pad ([controls](../../docs/controls.md)).
 
-`nes.ini` (or a recompiled game's own `.ini`):
+`[nes]` in `retrocast.ini` (or a recompiled game's own `.ini`):
 
 | Key | Values |
 |---|---|

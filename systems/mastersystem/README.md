@@ -42,7 +42,7 @@ mode, as on the console.
 | Button 1, 2 | B, A | Z, X |
 | Pause (Master System), Start (Game Gear) | Start | Enter |
 
-`mastersystem.ini` (`gamegear.ini` for the Game Gear):
+`[mastersystem]` in `retrocast.ini` (`[gamegear]` for the Game Gear):
 
 | Key | Values |
 |---|---|

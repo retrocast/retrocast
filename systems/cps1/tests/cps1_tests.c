@@ -73,7 +73,7 @@ static size_t zip_build(void) {  /* local headers and data, the directory, the e
 
 static uint8_t even[4] = {1, 2, 5, 6}, odd[4] = {3, 4, 7, 8}, swapped[4] = {0x22, 0x11, 0x44, 0x33};
 static uint8_t gfx[2][4] = {{0xA0, 0xA1, 0xA2, 0xA3}, {0xB0, 0xB1, 0xB2, 0xB3}}, plain[3] = {9, 8, 7};
-static Cps1Game test_game = {"test", "Test", CPS1_PLAIN, {16, 16, 3, 0}, {0}, 6, {{0}}, {{0}, 0, {{0}}}, 10, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0};
+static Cps1Game test_game = {"test", "Test", CPS1_PLAIN, {16, 16, 3, 0}, {0}, 6, {{0}}, {{0}, 0, {{0}}}, 10, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, NULL};
 
 static void make_test_game(void) {
     Cps1File f[6] = {
@@ -145,7 +145,7 @@ static void test_detector(void) {
 static Cps1 m;
 static uint8_t prog[1 << 20];
 static Cps1Game prog_game = {"prog", "Program", CPS1_PLAIN, {1 << 20, 0, 0, 0},
-                             {0x20, 0x0004, 0x00, 0x02, 0x04, 0x06, 0x2E, {0x26, 0x28, 0x2A, 0x2C}, 0x30, {0}}, 0, {{0}}, {{0}, 0, {{0}}}, 10, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0};
+                             {0x20, 0x0004, 0x00, 0x02, 0x04, 0x06, 0x2E, {0x26, 0x28, 0x2A, 0x2C}, 0x30, {0}}, 0, {{0}}, {{0}, 0, {{0}}}, 10, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, NULL};
 static Cps1Rom prog_rom;
 
 static void w16(uint32_t a, uint16_t v) { prog[a] = (uint8_t)(v >> 8), prog[a + 1] = (uint8_t)v; }
@@ -429,7 +429,7 @@ static void test_gfx_mapper(void) {  /* S224B: a tile outside its layer's range 
 
 static void test_layout_gfx8(void) {  /* 8-bit graphics chips: one byte into every 8, at the offset's slot */
     static uint8_t a[2] = {0xA0, 0xA1}, b[2] = {0xB0, 0xB1};
-    static Cps1Game g8 = {"g8", "G8", CPS1_PLAIN, {0, 16, 0, 0}, {0}, 2, {{0}}, {{0}, 0, {{0}}}, 10, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0};
+    static Cps1Game g8 = {"g8", "G8", CPS1_PLAIN, {0, 16, 0, 0}, {0}, 2, {{0}}, {{0}, 0, {{0}}}, 10, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, NULL};
     g8.files[0] = (Cps1File){zip_crc32(a, 2), 2, CPS1_R_GFX, CPS1_LOAD_GFX8, 1, 0, 0, 0};
     g8.files[1] = (Cps1File){zip_crc32(b, 2), 2, CPS1_R_GFX, CPS1_LOAD_GFX8, 6, 0, 0, 0};
     zcount = 0;
@@ -449,7 +449,7 @@ static void test_layout_gfx8(void) {  /* 8-bit graphics chips: one byte into eve
  * with skip and len; and an 8-bit chip one byte in every 4 (ROM_LOAD32_BYTE). */
 static void test_continue(void) {
     static uint8_t w[8] = {0xA0, 0xA1, 0xA2, 0xA3, 0xB0, 0xB1, 0xB2, 0xB3}, q[4] = {1, 2, 3, 4};
-    static Cps1Game gp = {"gp", "GP", CPS1_PLAIN, {0, 16, 4, 0}, {0}, 4, {{0}}, {{0}, 0, {{0}}}, 10, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0};
+    static Cps1Game gp = {"gp", "GP", CPS1_PLAIN, {0, 16, 4, 0}, {0}, 4, {{0}}, {{0}, 0, {{0}}}, 10, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, NULL};
     gp.files[0] = (Cps1File){zip_crc32(w, 8), 8, CPS1_R_GFX, CPS1_LOAD_GFX4, 0, 0, 4, 0};  /* the first half at slot 0 */
     gp.files[1] = (Cps1File){zip_crc32(w, 8), 8, CPS1_R_GFX, CPS1_LOAD_GFX4, 4, 4, 4, 0};  /* ROM_CONTINUE: the second at slot 4 */
     gp.files[2] = (Cps1File){zip_crc32(q, 4), 4, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0, 0, 2, 0};  /* ROM_IGNORE: 2 bytes used */
@@ -468,7 +468,7 @@ static void test_continue(void) {
 
 static void test_load32(void) {  /* four byte chips interleaved by 4 */
     static uint8_t c[4][2] = {{0x10, 0x11}, {0x20, 0x21}, {0x30, 0x31}, {0x40, 0x41}};
-    static Cps1Game g4 = {"g4", "G4", CPS1_PLAIN, {0, 8, 0, 0}, {0}, 4, {{0}}, {{0}, 0, {{0}}}, 10, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0};
+    static Cps1Game g4 = {"g4", "G4", CPS1_PLAIN, {0, 8, 0, 0}, {0}, 4, {{0}}, {{0}, 0, {{0}}}, 10, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, NULL};
     static const char *names[4] = {"c0", "c1", "c2", "c3"};
     zcount = 0;
     for (int i = 0; i < 4; i++) {
@@ -813,6 +813,40 @@ static void test_dip_defaults(void) {
     prog_game.dip[0] = prog_game.dip[1] = prog_game.dip[2] = 0xFF;
 }
 
+static const Cps1Dip *dip_named(const Cps1Game *g, const char *key) {
+    for (const Cps1Dip *d = g->dips; d && d->key; d++)
+        if (!strcmp(d->key, key)) return d;
+    return NULL;
+}
+
+static void test_dip_choices(void) {  /* Final Fight's switches, as MAME names them, through the 68000's ports */
+    boot_program();
+    const Cps1Game *game = cps1_games;
+    while (game->id && strcmp(game->id, "ffight")) ++game;
+    assert(game->id);
+    memcpy(prog_game.dip, game->dip, sizeof prog_game.dip);
+    cps1_init(&m, &prog_rom);
+    const Cps1Dip *level1 = dip_named(game, "difficulty_level_1"), *coin_a = dip_named(game, "coin_a");
+    assert(level1 && strstr(level1->choices, "|normal=Normal|") && !strcmp(coin_a->label, "Coin A"));
+    assert(strstr(coin_a->choices, "|2c-1c=2 Coins/1 Credit|"));
+    assert(cps1_dip_set(level1, game->dip, m.dip, "hardest"));
+    assert(cps1_dip_set(dip_named(game, "difficulty_level_2"), game->dip, m.dip, "easy"));
+    unsigned bank_b = (game->dip[1] & ~0x1f) | 0x18;
+    assert(m68k_read(&m.cpu, 0x80001c, 5, 3) >> 8 == bank_b);
+    assert(cps1_dip_set(coin_a, game->dip, m.dip, "2c-1c"));
+    assert(m68k_read(&m.cpu, 0x80001a, 5, 3) >> 8 == ((game->dip[0] & ~7) | 2));
+
+    assert(cps1_dip_set(dip_named(game, "free_play"), game->dip, m.dip, "on"));
+    assert(cps1_dip_set(dip_named(game, "lives"), game->dip, m.dip, "4"));
+    unsigned bank_c = (game->dip[2] & ~7) | 1;
+    assert(m68k_read(&m.cpu, 0x80001e, 5, 3) >> 8 == bank_c);
+    assert(!cps1_dip_set(dip_named(game, "lives"), game->dip, m.dip, "99") && m.dip[2] == bank_c);
+    assert(cps1_dip_set(dip_named(game, "free_play"), game->dip, m.dip, "default"));
+    assert((m.dip[2] & 7) == ((game->dip[2] & 4) | 1));
+    assert(!dip_named(game, "lives_2") && !cps1_dip_set(NULL, game->dip, m.dip, "on"));
+    memset(prog_game.dip, 0xff, sizeof prog_game.dip);
+}
+
 static void test_dial(void) {  /* Forgotten Worlds: R turns player 1's dial 20 steps a frame */
     boot_program();
     prog_game.dial = 1;
@@ -839,7 +873,7 @@ static void write_zip(const char *path) {
 
 static void test_clone_parent(void) {
     static uint8_t own[4] = {1, 2, 3, 4}, shared[4] = {5, 6, 7, 8};
-    static Cps1Game clone = {"clone", "Clone", CPS1_PLAIN, {8, 0, 0, 0}, {0}, 2, {{0}}, {{0}, 0, {{0}}}, 10, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, "cps1_par", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0};
+    static Cps1Game clone = {"clone", "Clone", CPS1_PLAIN, {8, 0, 0, 0}, {0}, 2, {{0}}, {{0}, 0, {{0}}}, 10, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, "cps1_par", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, NULL};
     clone.files[0] = (Cps1File){zip_crc32(own, 4), 4, CPS1_R_MAIN, CPS1_LOAD_PLAIN, 0, 0, 0, 0};
     clone.files[1] = (Cps1File){zip_crc32(shared, 4), 4, CPS1_R_MAIN, CPS1_LOAD_PLAIN, 4, 0, 0, 1};
     zcount = 0, zip_add("own", own, 4), zip_build(), write_zip("cps1_clone.zip");
@@ -866,8 +900,8 @@ static void test_clone_parent(void) {
 static void test_name_partial(void) {  /* wof.zip holding wofr1: a set whole in the zip beats the one named like it, partly there */
     static uint8_t a[4] = {1, 1, 1, 1}, b[4] = {2, 2, 2, 2}, c[4] = {3, 3, 3, 3};
     static Cps1Game two[2] = {
-        {"cps1_nm", "Named", CPS1_PLAIN, {12, 0, 0, 0}, {0}, 3, {{0}}, {{0}, 0, {{0}}}, 10, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
-        {"cps1_r1", "R1", CPS1_PLAIN, {8, 0, 0, 0}, {0}, 2, {{0}}, {{0}, 0, {{0}}}, 10, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0}};
+        {"cps1_nm", "Named", CPS1_PLAIN, {12, 0, 0, 0}, {0}, 3, {{0}}, {{0}, 0, {{0}}}, 10, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, NULL},
+        {"cps1_r1", "R1", CPS1_PLAIN, {8, 0, 0, 0}, {0}, 2, {{0}}, {{0}, 0, {{0}}}, 10, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, NULL}};
     two[0].files[0] = (Cps1File){zip_crc32(a, 4), 4, CPS1_R_MAIN, CPS1_LOAD_PLAIN, 0, 0, 0, 0};
     two[0].files[1] = (Cps1File){zip_crc32(b, 4), 4, CPS1_R_MAIN, CPS1_LOAD_PLAIN, 4, 0, 0, 0};
     two[0].files[2] = (Cps1File){zip_crc32(c, 4), 4, CPS1_R_MAIN, CPS1_LOAD_PLAIN, 8, 0, 0, 0};
@@ -881,7 +915,7 @@ static void test_name_partial(void) {  /* wof.zip holding wofr1: a set whole in 
 
 static void test_chip_elsewhere(void) {  /* an own chip the zip lacks, found by CRC in another zip of the folder */
     static uint8_t a[4] = {1, 2, 3, 4}, b[4] = {5, 6, 7, 8}, c[4] = {9, 10, 11, 12};
-    static Cps1Game g = {"cps1_lack", "Lack", CPS1_PLAIN, {12, 0, 0, 0}, {0}, 3, {{0}}, {{0}, 0, {{0}}}, 10, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0};
+    static Cps1Game g = {"cps1_lack", "Lack", CPS1_PLAIN, {12, 0, 0, 0}, {0}, 3, {{0}}, {{0}, 0, {{0}}}, 10, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, NULL};
     g.files[0] = (Cps1File){zip_crc32(a, 4), 4, CPS1_R_MAIN, CPS1_LOAD_PLAIN, 0, 0, 0, 0};
     g.files[1] = (Cps1File){zip_crc32(b, 4), 4, CPS1_R_MAIN, CPS1_LOAD_PLAIN, 4, 0, 0, 0};
     g.files[2] = (Cps1File){zip_crc32(c, 4), 4, CPS1_R_MAIN, CPS1_LOAD_PLAIN, 8, 0, 0, 0};
@@ -907,8 +941,8 @@ static void test_chip_elsewhere(void) {  /* an own chip the zip lacks, found by 
 static void test_match_order(void) {  /* a zip two games match: the one with more of its own files */
     static uint8_t a[4] = {9, 9, 9, 1}, b[4] = {9, 9, 9, 2};
     static Cps1Game two[2] = {
-        {"small", "Small", CPS1_PLAIN, {8, 0, 0, 0}, {0}, 1, {{0}}, {{0}, 0, {{0}}}, 10, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
-        {"big", "Big", CPS1_PLAIN, {8, 0, 0, 0}, {0}, 2, {{0}}, {{0}, 0, {{0}}}, 10, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0}};
+        {"small", "Small", CPS1_PLAIN, {8, 0, 0, 0}, {0}, 1, {{0}}, {{0}, 0, {{0}}}, 10, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, NULL},
+        {"big", "Big", CPS1_PLAIN, {8, 0, 0, 0}, {0}, 2, {{0}}, {{0}, 0, {{0}}}, 10, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, NULL}};
     two[0].files[0] = (Cps1File){zip_crc32(a, 4), 4, CPS1_R_MAIN, CPS1_LOAD_PLAIN, 0, 0, 0, 0};
     two[1].files[0] = two[0].files[0];
     two[1].files[1] = (Cps1File){zip_crc32(b, 4), 4, CPS1_R_MAIN, CPS1_LOAD_PLAIN, 4, 0, 0, 0};
@@ -1022,7 +1056,7 @@ static void test_qsound_bank(void) {  /* $D003 = 2: $8000 shows ROM $10000 (MAME
 
 static void test_qsound_needs_zip(void) {  /* no qsound.zip beside the game: refused, the file named */
     static uint8_t chip[4] = {1, 2, 3, 4};
-    static Cps1Game qs = {"qs", "Q", CPS1_QSOUND, {4, 0, 0, 0}, {0}, 1, {{0}}, {{0}, 0, {{0}}}, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0};
+    static Cps1Game qs = {"qs", "Q", CPS1_QSOUND, {4, 0, 0, 0}, {0}, 1, {{0}}, {{0}, 0, {{0}}}, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, NULL};
     qs.files[0] = (Cps1File){zip_crc32(chip, 4), 4, CPS1_R_MAIN, CPS1_LOAD_PLAIN, 0, 0, 0, 0};
     zcount = 0, zip_add("chip", chip, 4), zip_build();
     Cps1Rom r;
@@ -1321,6 +1355,7 @@ int main(void) {
     test_recomp_embedded();
     test_in2_port();
     test_dip_defaults();
+    test_dip_choices();
     test_dial();
     test_clone_parent();
     test_match_order();

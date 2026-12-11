@@ -38,6 +38,9 @@ typedef struct {
     const char *help;     /* what it does: the file's comment and the menu's description ('\n': a new line in the file) */
     int live;             /* the system's setting() takes it at once; else when the game is opened again */
 } SettingOption;
+/* A heading in the menu's list, grouping the rows under it: no key, nothing in the file. */
+#define SETTING_CAPTION(label) {"", label, NULL, NULL, "", 0}
+static inline int setting_is_caption(const SettingOption *o) { return o->key && !o->key[0]; }
 
 /* The 68000 systems' cpu_speed (cpu/m68k/m68k_cpu.h: m68k_speed). */
 #define SETTING_CPU_SPEED                                                                            \
