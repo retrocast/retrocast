@@ -1,6 +1,6 @@
 # Atari 5200 compatibility
 
-Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 900 frames and longer while the screen stays blank.
+Made 2026-12-11 by `tools/release/site_data.py`: each game runs up to 900 frames and longer while the screen stays blank.
 **Automatic**: boots (a picture, the CPU running), partial (runs, blank screen), not yet (fails to load or halts).
 **Match**: the share of the last frame that agrees with Altirra 4.40.
 **Status** and **Notes**: from players' reports (the game report issue form); empty until someone reports.
@@ -12,8 +12,8 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 900 frames
 | A.E. | 🟡 partial | 100.0% |  |  |
 | Activision Decathlon, The | ✅ boots | 100.0% |  |  |
 | Asteroids | ✅ boots | 98.4% |  |  |
-| Astro Chase | ✅ boots | 97.9% |  |  |
-| Astrogrover | ✅ boots | 96.7% |  |  |
+| Astro Chase | ✅ boots | 98.1% |  |  |
+| Astrogrover | ✅ boots | 96.8% |  |  |
 | Atari PAM - Pete's Test | ✅ boots | 100.0% |  |  |
 | Atari PAM Diagnostics | ✅ boots | 100.0% |  |  |
 | Atari PAM System Test | ✅ boots | 100.0% |  |  |
@@ -31,24 +31,24 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 900 frames
 | Buck Rogers - Planet of Zoom | ✅ boots | 100.0% |  |  |
 | Carol Shaw's River Raid | ✅ boots | 100.0% |  |  |
 | Castle Blast | ✅ boots | 100.0% |  |  |
-| Castle Crisis | ✅ boots | 99.6% |  |  |
-| Centipede | ✅ boots | 96.8% |  |  |
+| Castle Crisis | ✅ boots | 99.7% |  |  |
+| Centipede | ✅ boots | 96.9% |  |  |
 | Choplifter! | ✅ boots | 100.0% |  |  |
-| Congo Bongo | ✅ boots | 98.4% |  |  |
-| Countermeasure | ✅ boots | 80.2% |  |  |
+| Congo Bongo | ✅ boots | 100.0% |  |  |
+| Countermeasure | ✅ boots | 80.1% |  |  |
 | David Crane's Pitfall II - Lost Caverns | ✅ boots | 99.5% |  |  |
 | Defender | ✅ boots | 100.0% |  |  |
 | Dig Dug | ✅ boots | 100.0% |  |  |
 | Dreadnaught Factor, The | ✅ boots | 98.3% |  |  |
 | Final Legacy | ✅ boots | 100.0% |  |  |
 | Frisky Tom | ✅ boots | 100.0% |  |  |
-| Frogger | ✅ boots | 100.0% |  |  |
-| Frogger II - Threeedeep! | ✅ boots | 99.1% |  |  |
-| Galaxian | ✅ boots | 98.6% |  |  |
+| Frogger | ✅ boots | 99.8% |  |  |
+| Frogger II - Threeedeep! | ✅ boots | 99.7% |  |  |
+| Galaxian | ✅ boots | 98.3% |  |  |
 | Gorf | ✅ boots | 100.0% |  |  |
 | Gremlins | ✅ boots | 100.0% |  |  |
 | Gyruss | ✅ boots | 99.9% |  |  |
-| H.E.R.O. | ✅ boots | 96.1% |  |  |
+| H.E.R.O. | ✅ boots | 96.9% |  |  |
 | James Bond 007 | ✅ boots | 100.0% |  |  |
 | Joust | ✅ boots | 100.0% |  |  |
 | Jr. Pac-Man | ✅ boots | 100.0% |  |  |
@@ -63,13 +63,13 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 900 frames
 | Mario Bros. | ✅ boots | 100.0% |  |  |
 | Meebzork | ✅ boots | 100.0% |  |  |
 | MegaMania | ✅ boots | 100.0% |  |  |
-| Meteorites | ✅ boots | 99.3% |  |  |
-| Microgammon SB | 🟡 partial | 99.3% |  |  |
+| Meteorites | ✅ boots | 100.0% |  |  |
+| Microgammon SB | 🟡 partial | 100.0% |  |  |
 | Millipede | ✅ boots | 100.0% |  |  |
 | Miner 2049er Starring Bounty Bob | ✅ boots | 100.0% |  |  |
 | Miniature Golf | ✅ boots | 100.0% |  |  |
 | Missile Command | ✅ boots | 100.0% |  |  |
-| Montezuma's Revenge - Featuring Panama Joe | ✅ boots | 99.1% |  |  |
+| Montezuma's Revenge - Featuring Panama Joe | ✅ boots | 99.9% |  |  |
 | Moon Patrol | ✅ boots | 100.0% |  |  |
 | Mountain King | ✅ boots | 100.0% |  |  |
 | Mr. Do!'s Castle | ✅ boots | 100.0% |  |  |
@@ -80,10 +80,10 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 900 frames
 | Pole Position | ✅ boots | 100.0% |  |  |
 | Popeye | ✅ boots | 100.0% |  |  |
 | Q-bert | ✅ boots | 100.0% |  |  |
-| QIX | ✅ boots | 99.6% |  |  |
+| QIX | ✅ boots | 99.8% |  |  |
 | Quest for Quintana Roo | ✅ boots | 100.0% |  |  |
 | RealSports Baseball | ✅ boots | 100.0% |  |  |
-| RealSports Basketball | ✅ boots | 99.4% |  |  |
+| RealSports Basketball | ✅ boots | 99.7% |  |  |
 | RealSports Football | ✅ boots | 100.0% |  |  |
 | RealSports Soccer | ✅ boots | 100.0% |  |  |
 | RealSports Tennis | ✅ boots | 100.0% |  |  |
@@ -91,8 +91,8 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 900 frames
 | Road Runner | ✅ boots | 100.0% |  |  |
 | Robotron 2084 | ✅ boots | 100.0% |  |  |
 | Space Dungeon | ✅ boots | 100.0% |  |  |
-| Space Invaders | ✅ boots | 99.7% |  |  |
-| Space Race | ✅ boots | 97.7% |  |  |
+| Space Invaders | ✅ boots | 100.0% |  |  |
+| Space Race | ✅ boots | 100.0% |  |  |
 | Space Shuttle - A Journey Into Space | ✅ boots | 95.5% |  |  |
 | Spitfire | ✅ boots | 100.0% |  |  |
 | Sport Goofy | ✅ boots | 100.0% |  |  |
@@ -113,4 +113,4 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 900 frames
 | Yellow Submarine | ✅ boots | 100.0% |  |  |
 | Zaxxon | ✅ boots | 100.0% |  |  |
 | Zenji | ✅ boots | 100.0% |  |  |
-| Zone Ranger | ✅ boots | 97.5% |  |  |
+| Zone Ranger | ✅ boots | 97.9% |  |  |

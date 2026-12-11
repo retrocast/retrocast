@@ -297,6 +297,7 @@ int a52_init(A52Machine *m, const uint8_t *rom, size_t size,
     m->cart = cart;
     m->bios = bios;
     m->gtia.trigger_latch = 15;
+    m->pokey.key = 0xff; /* KBCODE reads $00 until a key is scanned (Altirra); H.E.R.O. reads it unpressed */
     m->pot_count = 228; /* no scan until POTGO */
     const A52Pad idle = {A52_POT_CENTER, A52_POT_CENTER, 0, 0, 0};
     const A52Pad pads[4] = {idle, idle, idle, idle};
