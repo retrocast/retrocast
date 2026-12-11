@@ -8,15 +8,15 @@ In order of importance: the first item is the next one to do.
 |---|---|---|
 | 1 | The TAMA5 board (cartridge type $FD) | Game de Hakken!! Tamagotchi doesn't load |
 | 2 | The MBC6 board, with its flash (type $20) | Net de Get doesn't load |
-| 3 | The Pocket Camera board (type $FC), with a stand-in picture for the sensor | Game Boy Camera, Camera Gold and Pocket Camera don't load |
-| 4 | OAM DMA, DMA and sprite timing against Gambatte | its largest groups of failing checks ([tests](tests.md)) |
-| 5 | Compatibility mode: the boot ROM's button palettes and the logo tilemap | some games need the tilemap; players can't pick a palette |
-| 6 | Recompile code run from WRAM | two sampled games run 29% and 74% recompiled |
-| 7 | Catch up the PPU and APU lazily, as the NES does | recompiled games run no faster than the interpreter |
-| 8 | A Color game's boot DIV; the DMG0's start position in the frame | unchecked, or known only within a test's window |
-| 9 | The link cable (a serial partner) | two-player games |
-| 10 | HuC3 infrared and tone generator | a few Hudson games |
-| 11 | Super Game Boy features (borders, palettes, multiplayer) | the 3 SGB Shootout tests, SGB-enhanced games |
+| 3 | OAM DMA, DMA and sprite timing against Gambatte | its largest groups of failing checks ([tests](tests.md)) |
+| 4 | Compatibility mode: the boot ROM's button palettes and the logo tilemap | some games need the tilemap; players can't pick a palette |
+| 5 | Recompile code run from WRAM | two sampled games run 29% and 74% recompiled |
+| 6 | Catch up the PPU and APU lazily, as the NES does | recompiled games run no faster than the interpreter |
+| 7 | A Color game's boot DIV; the DMG0's start position in the frame | unchecked, or known only within a test's window |
+| 8 | The link cable (a serial partner) | two-player games |
+| 9 | HuC3 infrared and tone generator | a few Hudson games |
+| 10 | Super Game Boy features (borders, palettes, multiplayer) | the 3 SGB Shootout tests, SGB-enhanced games |
+| 11 | Pocket Camera: a picture from a webcam or an image file instead of the stand-in gradient | photos show only the gradient |
 
 ## Done
 

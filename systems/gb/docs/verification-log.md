@@ -5,6 +5,36 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-11 · Pocket Camera; blank battery RAM reads $FF
+- **How**: the board (type $FC) after Pan Docs and SameBoy's camera.c and
+  memory.c (MIT): MBC5-like banking with RAM readable while disabled, bank
+  bit 4 maps the sensor registers, a shot takes 129,792 T-cycles (+2,048
+  without bit 7 of register 1) + exposure x 64, clocked only while the CPU
+  isn't halted, and leaves a 128x112 picture in RAM bank 0 at $A100. The
+  sensor is a stand-in diagonal gradient; `tools/reference/gb_sameboy.c`
+  now gives SameBoy the same one (its own is noise).
+- **Found on the way**: SameBoy fills blank battery RAM with $FF, ours with
+  0; the camera games check their save area at boot and took another path
+  (Game Boy Camera 90% at frame 600). Ours now reads $FF too.
+- **Game sweep** (`gb_sameboy_sweep.py --jobs 8`, 3,837 files, frames 120
+  and 600, this branch with blank RAM 0 and with $FF): 7,115 of 7,400 frames
+  unchanged, 261 better, 24 lower; the same 136 files not run. Pictures at
+  99.9%+: 3,372 → 3,373 (frame 120), 3,292 → 3,301 (600); RAM identical 824
+  → 850 and 674 → 699. Better: Super B-Daman Rising Valkyrie (74% → 100%),
+  Game Boy Camera and Gold (90% → 100%), Mizuki Shigeru no Shin Youkaiden
+  (94% → 100%), Wario Land II (96% → 100% at 120). Lower: Honkaku Shougi -
+  Shougi Ou at 600 (98.4% → 97.6%); the other 23 by RAM bytes only (Top
+  Gear Rally 2, Yu-Gi-Oh! Duel Monsters, Kirby's Block Ball: 1-28 bytes).
+- **Camera games against SameBoy** (the sweep, frames 120 and 600): all
+  five at 100% of SameBoy's picture; RAM identical in Pocket Camera (Japan)
+  and the Debug Game Tester, 0-2 bytes off in Game Boy Camera and Gold,
+  21-37 in the Hello Kitty prototype.
+- **Tests**: `gb_camera_tests` (banking, RAM read while disabled, the
+  registers, a shot's length to the cycle, the picture), `gb_hudson_tests`
+  updated for blank RAM.
+- **Not checked**: photos taken by playing; the camera's other registers
+  (SameBoy doesn't emulate them either). Save state version 3.
+
 ## 2026-12-07 · Compatibility list from SameBoy's method
 
 - **What**: `docs/compatibility.md` lists every title with its automatic

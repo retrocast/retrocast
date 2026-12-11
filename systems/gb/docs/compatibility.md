@@ -1,6 +1,6 @@
 # Game Boy / Color compatibility
 
-Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left alone, then 7170 with Start and A taps (SameBoy's method).
+Made 2026-12-11 by `tools/release/site_data.py`: each game runs 2390 frames left alone, then 7170 with Start and A taps (SameBoy's method).
 **Automatic**: boots (a picture, the CPU running), partial (runs, blank screen), not yet (fails to load or halts).
 **Match**: the share of the last frame that agrees with SameBoy ea667ad.
 **Status** and **Notes**: from players' reports (the game report issue form); empty until someone reports.
@@ -104,8 +104,8 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Antz Racing | ✅ boots | 96.5% |  |  |
 | Antz World Sportz | ✅ boots | 100.0% |  |  |
 | Aoki Densetsu Shoot! | ✅ boots | 100.0% |  |  |
-| Aprilia - DiTech Interface | 🟡 partial |  |  |  |
-| Aqualife | ✅ boots | 96.3% |  |  |
+| Aprilia - DiTech Interface | 🟡 partial | 100.0% |  |  |
+| Aqualife | ✅ boots | 99.1% |  |  |
 | Arcade Classic No. 1 - Asteroids & Missile Command | ✅ boots | 100.0% |  |  |
 | Arcade Classic No. 2 - Centipede & Millipede | ✅ boots | 100.0% |  |  |
 | Arcade Classic No. 3 - Galaga & Galaxian | ✅ boots | 100.0% |  |  |
@@ -160,7 +160,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Bakenou V3 | ✅ boots | 100.0% |  |  |
 | Bakuchou Retrieve Master | ✅ boots | 99.8% |  |  |
 | Bakuchou Retsuden Shou - Hyper Fishing | ✅ boots | 100.0% |  |  |
-| Bakukyuu Renpatsu!! Super B-Daman - Gekitan! Rising Valkyrie!! | ✅ boots | 74.2% |  |  |
+| Bakukyuu Renpatsu!! Super B-Daman - Gekitan! Rising Valkyrie!! | ✅ boots | 100.0% |  |  |
 | Bakuretsu Senshi Warrior | ✅ boots | 99.8% |  |  |
 | Bakusou Dekotora Densetsu GB Special - Otoko Dokyou no Tenka Touitsu | ✅ boots | 100.0% |  |  |
 | Bakusou Senki Metal Walker GB - Koutetsu no Yuujou | ✅ boots | 100.0% |  |  |
@@ -316,7 +316,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Bundesliga Stars 2001 | ✅ boots | 100.0% |  |  |
 | Bung Greetings Demo | ✅ boots | 96.5% |  |  |
 | Bung New Year's Greetings Demo | ✅ boots | 95.5% |  |  |
-| Bung's Math Test | 🟡 partial |  |  |  |
+| Bung's Math Test | 🟡 partial | 100.0% |  |  |
 | Burai Fighter Deluxe | ✅ boots | 100.0% |  |  |
 | Burai Senshi Color | ✅ boots | 100.0% |  |  |
 | Burai Senshi Deluxe | ✅ boots | 100.0% |  |  |
@@ -367,7 +367,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Catz | ✅ boots | 100.0% |  |  |
 | Cave Noire | ✅ boots | 100.0% |  |  |
 | Centipede | ✅ boots | 100.0% |  |  |
-| CGB Test Cartridge | 🟡 partial |  |  |  |
+| CGB Test Cartridge | 🟡 partial | 100.0% |  |  |
 | Chachamaru Boukenki 3 - Abyss no Tou | ✅ boots | 100.0% |  |  |
 | Chachamaru Panic | ✅ boots | 100.0% |  |  |
 | Chalvo 55 - Super Puzzle Action | ✅ boots | 100.0% |  |  |
@@ -746,8 +746,8 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Game & Watch Gallery 2 | ✅ boots | 100.0% |  |  |
 | Game & Watch Gallery 3 | ✅ boots | 97.2% |  |  |
 | Game Boy Aging Cartridge | ✅ boots | 100.0% |  |  |
-| Game Boy Camera | ❌ not yet |  |  |  |
-| Game Boy Camera Gold | ❌ not yet |  |  |  |
+| Game Boy Camera | ✅ boots | 100.0% |  |  |
+| Game Boy Camera Gold | ✅ boots | 100.0% |  |  |
 | Game Boy Color | 🟡 partial | 100.0% |  |  |
 | Game Boy Controller Kensa Cartridge | ✅ boots | 100.0% |  |  |
 | Game Boy Datenlogger 1 | 🟡 partial | 99.7% |  |  |
@@ -941,7 +941,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Heiankyou Alien | ✅ boots | 99.6% |  |  |
 | Heisei Tensai Bakabon | ✅ boots | 100.0% |  |  |
 | Hejin Zhuangbei II | ❌ not yet | 100.0% |  |  |
-| Hello Kitty - Pocket Camera | ❌ not yet |  |  |  |
+| Hello Kitty - Pocket Camera | ✅ boots | 100.0% |  |  |
 | Hello Kitty no Beads Factory | ✅ boots | 100.0% |  |  |
 | Hello Kitty no Happy House | ✅ boots | 100.0% |  |  |
 | Hello Kitty no Magical Museum | ✅ boots | 100.0% |  |  |
@@ -977,7 +977,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Hon Shougi | ✅ boots | 100.0% |  |  |
 | Hong Kong | ✅ boots | 100.0% |  |  |
 | Honkaku Hanafuda GB | ✅ boots | 100.0% |  |  |
-| Honkaku Shougi - Shougi Ou | ✅ boots | 98.4% |  |  |
+| Honkaku Shougi - Shougi Ou | ✅ boots | 97.6% |  |  |
 | Honkaku Taisen Shougi Ayumu | ✅ boots | 100.0% |  |  |
 | Honkaku Yonin Uchi Mahjong - Mahjong Ou | ✅ boots | 100.0% |  |  |
 | Honmei Boy | ✅ boots | 98.3% |  |  |
@@ -1188,7 +1188,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Kirby's Pinball Land | ✅ boots | 100.0% |  |  |
 | Kirby's Star Stacker | ✅ boots | 100.0% |  |  |
 | Kirikou | ✅ boots | 100.0% |  |  |
-| Kisekae Series 2 - Oshare Nikki | ✅ boots | 99.5% |  |  |
+| Kisekae Series 2 - Oshare Nikki | ✅ boots | 100.0% |  |  |
 | Kisekae Series 3 - Kisekae Hamster | ✅ boots | 100.0% |  |  |
 | Kitchen Panic | ✅ boots | 100.0% |  |  |
 | Kiteretsu Daihyakka - Bouken Ooedo Juraki | ✅ boots | 100.0% |  |  |
@@ -1466,7 +1466,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Mini Yonku GB Let's & Go!! | ✅ boots | 94.3% |  |  |
 | Mini Yonku GB Let's & Go!! - All-Star Battle Max | ✅ boots | 100.0% |  |  |
 | Mini-Putt | ✅ boots | 100.0% |  |  |
-| Minna no Shougi - Shokyuu Hen | ✅ boots | 97.8% |  |  |
+| Minna no Shougi - Shokyuu Hen | ✅ boots | 100.0% |  |  |
 | Minnie & Friends - Yume no Kuni o Sagashite | ✅ boots | 99.9% |  |  |
 | Minolta 2085 Adj. Program | 🟡 partial | 100.0% |  |  |
 | Minolta 2097 Adj. Program | 🟡 partial | 100.0% |  |  |
@@ -1492,7 +1492,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Missile Command | ✅ boots | 100.0% |  |  |
 | Mission - Impossible | ✅ boots | 100.0% |  |  |
 | Mission Bravo | ✅ boots | 100.0% |  |  |
-| Mizuki Shigeru no Shin Youkaiden | ✅ boots | 94.0% |  |  |
+| Mizuki Shigeru no Shin Youkaiden | ✅ boots | 100.0% |  |  |
 | Mobile Golf | ✅ boots | 100.0% |  |  |
 | Mobile Trainer | ✅ boots | 100.0% |  |  |
 | Mofa Qiu - Magic Ball | ✅ boots | 100.0% |  |  |
@@ -1674,7 +1674,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | No Fear - Downhill Mountain Biking | ✅ boots | 100.0% |  |  |
 | Nobunaga no Yabou - Game Boy Ban | ✅ boots | 100.0% |  |  |
 | Nobunaga no Yabou - Game Boy Ban 2 | ✅ boots | 100.0% |  |  |
-| Nobunaga's Ambition | 🟡 partial |  |  |  |
+| Nobunaga's Ambition | 🟡 partial | 100.0% |  |  |
 | Noddy and the Birthday Party | ✅ boots | 100.0% |  |  |
 | Nontan to Issho - Kurukuru Puzzle | ✅ boots | 100.0% |  |  |
 | Noobow | ✅ boots | 100.0% |  |  |
@@ -1796,7 +1796,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Pocket Billiards - Funk the 9 Ball | ✅ boots | 100.0% |  |  |
 | Pocket Bomberman | ✅ boots | 100.0% |  |  |
 | Pocket Bowling | ✅ boots | 100.0% |  |  |
-| Pocket Camera | ❌ not yet |  |  |  |
+| Pocket Camera | ✅ boots | 100.0% |  |  |
 | Pocket Color Billiards | ✅ boots | 100.0% |  |  |
 | Pocket Color Block | ✅ boots | 100.0% |  |  |
 | Pocket Color Mahjong | ✅ boots | 100.0% |  |  |
@@ -2644,7 +2644,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Wario Land - Super Mario Land 3 | ✅ boots | 97.2% |  |  |
 | Wario Land 2 | ✅ boots | 86.1% |  |  |
 | Wario Land 3 | ✅ boots | 94.4% |  |  |
-| Wario Land II | ✅ boots | 95.1% |  |  |
+| Wario Land II | ✅ boots | 96.0% |  |  |
 | Warlocked | ✅ boots | 97.9% |  |  |
 | Warriors of Might and Magic | ✅ boots | 100.0% |  |  |
 | Watashi no Kitchen | ✅ boots | 99.7% |  |  |
@@ -2721,7 +2721,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Xiao Taiji - Shenhua Lixian | 🟡 partial | 100.0% |  |  |
 | Xin Fengkuang A Gei Pao Pao Tang | ❌ not yet |  |  |  |
 | Xin Fengshenbang | ✅ boots | 90.8% |  |  |
-| Xin Guangming Yu Hei'an 2 - Zhushen de Yichan | 🟡 partial |  |  |  |
+| Xin Guangming Yu Hei'an 2 - Zhushen de Yichan | 🟡 partial | 100.0% |  |  |
 | Xin Shediao Yingxiong Chuan | 🟡 partial | 100.0% |  |  |
 | Xin Shiqi Shidai | ❌ not yet |  |  |  |
 | Xingqiu Dazhan II - Kelong Ren Zhanyi | 🟡 partial | 100.0% |  |  |
@@ -2737,7 +2737,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Yelu Wangzi | ❌ not yet |  |  |  |
 | Yin Ban Zhongwen RPG Zhanlve + Dongzuo + Yizhi 12 in 1 | ✅ boots | 100.0% |  |  |
 | Yinghan Zidian | ✅ boots | 100.0% |  |  |
-| Yingxiong Jian 2 | ❌ not yet |  |  |  |
+| Yingxiong Jian 2 | 🟡 partial | 100.0% |  |  |
 | Yingxiong Tianxia | ✅ boots | 100.0% |  |  |
 | Yinyang | 🟡 partial | 100.0% |  |  |
 | Yixing VS Tiexue Zhanshi | ❌ not yet |  |  |  |

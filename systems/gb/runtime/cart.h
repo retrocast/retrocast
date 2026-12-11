@@ -1,5 +1,5 @@
 /* Game Boy cartridges: the header, ROM only, MBC1, MBC2, MBC3 (with its
- * clock), MBC5 and MBC7 (Pan Docs). */
+ * clock), MBC5, MBC7 and the Pocket Camera (Pan Docs). */
 #ifndef GB_CART_H
 #define GB_CART_H
 
@@ -7,7 +7,7 @@
 #include <stdint.h>
 #include "eeprom93c46.h"
 
-enum { MBC_NONE, MBC_1, MBC_2, MBC_3, MBC_5, MBC_7, MBC_HUC1, MBC_HUC3 };
+enum { MBC_NONE, MBC_1, MBC_2, MBC_3, MBC_5, MBC_7, MBC_HUC1, MBC_HUC3, MBC_CAMERA };
 
 typedef struct {
     uint8_t *rom;
@@ -36,6 +36,10 @@ typedef struct {
     uint16_t tilt_x, tilt_y;  /* latched accelerometer values */
     int8_t tilt_dx, tilt_dy;  /* simulated gravity in whole g */
     uint8_t tilt_ready;
+    /* Pocket Camera: its sensor registers ($A000-$A035 while bank bit 4 is
+     * set), the 512 kHz clock's phase and a shot's remaining T-cycles */
+    uint8_t cam_regs[0x36], cam_mapped, cam_phase;
+    int32_t cam_countdown;
 } GbCart;
 
 /* Copies the ROM. 0 on success, else a message in err. */
@@ -45,6 +49,7 @@ uint8_t gb_cart_read(const GbCart *c, uint16_t addr);    /* $0000-$7FFF, $A000-$
 uint32_t gb_cart_bank(const GbCart *c, uint16_t addr);   /* the ROM bank mapped at addr ($0000-$7FFF) */
 void gb_cart_write(GbCart *c, uint16_t addr, uint8_t v);
 void gb_cart_tick(GbCart *c);                            /* one normal-speed M-cycle */
+void gb_cart_camera_tick(GbCart *c);                     /* one M-cycle the CPU isn't halted */
 void gb_cart_rtc_advance(GbCart *c, uint64_t seconds);  /* time that passed with the program closed */
 
 #endif

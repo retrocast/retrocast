@@ -14,7 +14,7 @@ int gb_cart_load(GbCart *c, const uint8_t *d, size_t size, char *err, size_t err
         {0x0F, MBC_3, 1, 1}, {0x10, MBC_3, 1, 1}, {0x11, MBC_3, 0, 0}, {0x12, MBC_3, 0, 0}, {0x13, MBC_3, 1, 0},
         {0x19, MBC_5, 0, 0}, {0x1A, MBC_5, 0, 0}, {0x1B, MBC_5, 1, 0},
         {0x1C, MBC_5, 0, 0}, {0x1D, MBC_5, 0, 0}, {0x1E, MBC_5, 1, 0},  /* rumble: the motor is ignored */
-        {0x22, MBC_7, 1, 0}, {0xFE, MBC_HUC3, 1, 1}, {0xFF, MBC_HUC1, 1, 0},
+        {0x22, MBC_7, 1, 0}, {0xFC, MBC_CAMERA, 1, 0}, {0xFE, MBC_HUC3, 1, 1}, {0xFF, MBC_HUC1, 1, 0},
     };
     uint8_t type = d[0x147];
     int k = -1;
@@ -38,10 +38,10 @@ int gb_cart_load(GbCart *c, const uint8_t *d, size_t size, char *err, size_t err
     if (!c->ram_size && memchr(WITH_RAM, type, sizeof WITH_RAM)) c->ram_size = 0x2000;
     if (c->mbc == MBC_7) {
         c->ram_size = 256;
-        memset(c->ram, 0xFF, c->ram_size);
         eeprom_init(&c->eeprom, 0);
         c->tilt_x = c->tilt_y = 0x8000;
     }
+    memset(c->ram, 0xFF, c->ram_size);  /* blank battery RAM reads $FF (as SameBoy; a new cartridge's save check sees no save) */
     if (c->mbc == MBC_HUC1 || c->mbc == MBC_HUC3) c->ram_on = 1;
     c->rom_bank = 1;
     /* MBC1 multicart: 8 Mbit, and bank $10 (at $40000) has a header with the logo too */
@@ -68,7 +68,7 @@ static uint32_t rom_bank(const GbCart *c, int high) {
         break;
     }
     case MBC_2: case MBC_3: b = high ? (c->rom_bank ? c->rom_bank : 1) : 0; break;
-    case MBC_5: case MBC_7: case MBC_HUC1: case MBC_HUC3: b = high ? c->rom_bank : 0; break;
+    case MBC_5: case MBC_7: case MBC_HUC1: case MBC_HUC3: case MBC_CAMERA: b = high ? c->rom_bank : 0; break;
     default: b = (uint32_t)high;
     }
     return b & (c->rom_size / 0x4000 - 1);
@@ -81,7 +81,7 @@ uint32_t gb_cart_bank(const GbCart *c, uint16_t a) { return rom_bank(c, a >= 0x4
 static uint8_t mbc3_rtc_bank(const GbCart *c) { return c->bank2 & 0x0F; }
 
 static int ram_offset(const GbCart *c, uint16_t a) {  /* -1: no RAM there */
-    if (!c->ram_on || !c->ram_size) return -1;
+    if ((!c->ram_on && c->mbc != MBC_CAMERA) || !c->ram_size) return -1;  /* the camera reads RAM disabled */
     uint32_t bank = c->mbc == MBC_1 ? (c->mode ? c->bank2 : 0) : c->bank2;
     if (c->mbc == MBC_3 && !c->has_rtc && bank >= 8) return -1;
     if (c->mbc == MBC_3 && c->has_rtc) {
@@ -171,8 +171,74 @@ static void huc3_exec(GbCart *c) {
     }
 }
 
+/* ---- Pocket Camera, after SameBoy Core/camera.c and memory.c (MIT, Lior
+ * Halphon): the sensor registers, a shot's length, and the picture made
+ * from a stand-in sensor image (camera_sensor) with the gain, exposure, edge enhancement and the
+ * 4x4 dithering thresholds. The shot lands in RAM bank 0 at $A100-$AEFF
+ * (16 x 14 tiles) when it ends; until then RAM reads 0 and ignores writes. */
+/* The stand-in sensor: a diagonal gradient, dark at the top left
+ * (tools/reference/gb_sameboy.c gives SameBoy the same one). */
+static long camera_sensor(int x, int y) { return (x * 255 / 127 + y * 255 / 111) / 2; }
+
+static long camera_pixel(const GbCart *c, int x, int y) {
+    static const double GAIN[32] = {
+        0.8809390, 0.9149149, 0.9457498, 0.9739758, 1.0000000, 1.0241412, 1.0466537, 1.0677433,
+        1.0875793, 1.1240310, 1.1568911, 1.1868043, 1.2142561, 1.2396208, 1.2743837, 1.3157323,
+        1.3525190, 1.3856512, 1.4157897, 1.4434309, 1.4689574, 1.4926697, 1.5148087, 1.5355703,
+        1.5551159, 1.5735801, 1.5910762, 1.6077008, 1.6235366, 1.6386550, 1.6531183, 1.6669808};
+    x = x == 128 ? 127 : x > 128 || x < 0 ? 0 : x;  /* edges as SameBoy clamps them */
+    y = y == 112 ? 111 : y > 112 || y < 0 ? 0 : y;
+    long v = camera_sensor(x, y);
+    v = (long)(v * GAIN[c->cam_regs[1] & 0x1F]);
+    return v * (c->cam_regs[2] << 8 | c->cam_regs[3]) / 0x1000;
+}
+
+static void camera_shoot(GbCart *c) {
+    static const double EDGE[8] = {0.5, 0.75, 1, 1.25, 2, 3, 4, 5};
+    double edge = EDGE[(c->cam_regs[4] >> 4) & 7];
+    int enhance = (c->cam_regs[1] & 0xE0) == 0xE0;
+    if (c->ram_size < 0xF00) return;
+    for (int y = 0; y < 112; y++)
+        for (int x = 0; x < 128; x++) {
+            long v = camera_pixel(c, x, y);
+            if (enhance)
+                v += (long)(v * 4 * edge) - (long)(camera_pixel(c, x - 1, y) * edge) - (long)(camera_pixel(c, x + 1, y) * edge) -
+                     (long)(camera_pixel(c, x, y - 1) * edge) - (long)(camera_pixel(c, x, y + 1) * edge);
+            const uint8_t *t = &c->cam_regs[6 + ((x & 3) + (y & 3) * 4) * 3];
+            int shade = v < t[0] ? 3 : v < t[1] ? 2 : v < t[2] ? 1 : 0;
+            uint8_t *row = &c->ram[0x100 + (y >> 3) * 0x100 + (x >> 3) * 0x10 + (y & 7) * 2];
+            uint8_t bit = (uint8_t)(0x80 >> (x & 7));
+            row[0] = (uint8_t)((row[0] & ~bit) | (shade & 1 ? bit : 0));
+            row[1] = (uint8_t)((row[1] & ~bit) | (shade & 2 ? bit : 0));
+        }
+}
+
+static void camera_write(GbCart *c, unsigned r, uint8_t v) {
+    if (r >= 0x36) return;
+    if (r) { c->cam_regs[r] = v; return; }
+    v &= 7;
+    if ((v & 1) && !(c->cam_regs[0] & 1)) {
+        unsigned exposure = (unsigned)c->cam_regs[2] << 8 | c->cam_regs[3];
+        c->cam_countdown = (int32_t)(129792 + (c->cam_regs[1] & 0x80 ? 0 : 2048) + exposure * 64 + (c->cam_phase & 4));
+    }
+    if (c->cam_regs[0] & 1) v |= 1;  /* a shot can't be cancelled (as SameBoy) */
+    c->cam_regs[0] = v;
+}
+
+void gb_cart_camera_tick(GbCart *c) {
+    c->cam_phase = (uint8_t)(c->cam_phase + 4);
+    if (!c->cam_countdown) return;
+    c->cam_countdown -= 4;
+    if (c->cam_countdown > 0) return;
+    c->cam_countdown = 0;
+    camera_shoot(c);
+    c->cam_regs[0] &= (uint8_t)~1;
+}
+
 uint8_t gb_cart_read(const GbCart *c, uint16_t a) {
     if (a < 0x8000) return c->rom[rom_bank(c, a >= 0x4000) * 0x4000 + (a & 0x3FFF)];
+    if (c->mbc == MBC_CAMERA && c->cam_mapped) return (a & 0x7F) ? 0 : c->cam_regs[0];
+    if (c->mbc == MBC_CAMERA && (c->cam_regs[0] & 1)) return 0;  /* RAM is the sensor's during a shot */
     if (c->mbc == MBC_7) return mbc7_read(c, a);
     if (c->mbc == MBC_2) return c->ram_on ? (uint8_t)(0xF0 | c->ram[a & 0x1FF]) : 0xFF;
     if (c->mbc == MBC_3 && c->has_rtc && mbc3_rtc_bank(c) >= 0x08) {
@@ -195,7 +261,10 @@ uint8_t gb_cart_read(const GbCart *c, uint16_t a) {
 
 void gb_cart_write(GbCart *c, uint16_t a, uint8_t v) {
     if (a >= 0xA000) {
-        if (c->mbc == MBC_7) {
+        if (c->mbc == MBC_CAMERA && c->cam_mapped) {
+            camera_write(c, a & 0x7F, v);
+        } else if (c->mbc == MBC_CAMERA && (!c->ram_on || (c->cam_regs[0] & 1))) {  /* RAM off or a shot running: ignored */
+        } else if (c->mbc == MBC_7) {
             mbc7_write(c, a, v);
         } else if (c->mbc == MBC_2) {
             if (c->ram_on) c->ram[a & 0x1FF] = v & 0x0F;
@@ -243,6 +312,11 @@ void gb_cart_write(GbCart *c, uint16_t a, uint8_t v) {
             if (c->mbc == MBC_HUC3) c->ram_on = c->mode == 0 || c->mode == 0x0A;
         } else if (a < 0x4000) c->rom_bank = v & 0x7F;
         else if (a < 0x6000) c->bank2 = v & 3;
+        break;
+    case MBC_CAMERA:
+        if (a < 0x2000) c->ram_on = (v & 0x0F) == 0x0A;
+        else if (a < 0x4000) c->rom_bank = v & 0x3F;
+        else if (a < 0x6000) c->bank2 = v & 0x0F, c->cam_mapped = (v & 0x10) != 0;
         break;
     case MBC_7:
         if (a < 0x2000) c->ram_on = (v & 0x0F) == 0x0A;
