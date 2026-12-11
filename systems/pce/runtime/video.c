@@ -110,6 +110,7 @@ void pce_vce_write(PceVideo *v, unsigned port, uint8_t value) {
 static void draw(PceVideo *v, int d, uint16_t *out, int w) {
     uint16_t bg[PCE_MAX_WIDTH] = {0}, spr[PCE_MAX_WIDTH] = {0};
     uint8_t front[PCE_MAX_WIDTH] = {0};
+    uint8_t s0[PCE_MAX_WIDTH] = {0};  /* where sprite 0 has an opaque pixel */
     if (v->reg[CR] & 0x80) {
         static const int widths[4] = {32, 64, 128, 128};
         int mw = widths[v->reg[MWR] >> 4 & 3], mh = v->reg[MWR] & 0x40 ? 64 : 32;
@@ -153,10 +154,19 @@ static void draw(PceVideo *v, int d, uint16_t *out, int w) {
                 uint16_t p2 = v->vram[(base + 32) & 0x7FFF], p3 = v->vram[(base + 48) & 0x7FFF];
                 for (int px = 0; px < 16; px++) {
                     int x = sx + cx * 16 + px;
-                    if (x < 0 || x >= w || spr[x]) continue;
+                    if (x < 0 || x >= w) continue;
                     unsigned bit = attr & 0x800 ? (unsigned)px : 15u - (unsigned)px;
                     unsigned c = (p0 >> bit & 1) | (p1 >> bit & 1) << 1 | (p2 >> bit & 1) << 2 | (p3 >> bit & 1) << 3;
-                    if (c) spr[x] = (uint16_t)(colour + c), front[x] = attr & 0x80 ? 1 : 0;
+                    if (!c) continue;
+                    /* SATB entry 0 is drawn first. MAME 0.289's huc6270 and
+                     * Mesen2's PceVdc set the collision flag (status bit 0)
+                     * when another sprite's opaque pixel lands on sprite 0's,
+                     * only with the collision IRQ enabled in CR bit 0. The
+                     * sprites' priority bits don't matter here. */
+                    if (i == 0) s0[x] = 1;
+                    else if (s0[x] && (v->reg[CR] & 1)) v->status |= ST_CR;
+                    if (spr[x]) continue;
+                    spr[x] = (uint16_t)(colour + c), front[x] = attr & 0x80 ? 1 : 0;
                 }
             }
         }

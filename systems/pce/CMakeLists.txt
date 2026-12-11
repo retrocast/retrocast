@@ -62,6 +62,9 @@ if(TESTS)
     add_executable(pce_psg_test tests/psg_test.c)
     target_link_libraries(pce_psg_test PRIVATE pcecore pce_recomp_none)
     add_test(NAME pce_psg COMMAND pce_psg_test)
+    add_executable(pce_vdc_test tests/vdc_test.c)
+    target_link_libraries(pce_vdc_test PRIVATE pcecore pce_recomp_none)
+    add_test(NAME pce_vdc COMMAND pce_vdc_test)
 
     # A HuCard of random instructions, recompiled for the lockstep test.
     add_executable(pce_random_rom tests/random_rom.c)

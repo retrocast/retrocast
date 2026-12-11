@@ -62,7 +62,8 @@ See the [root guide](../../docs/recompiling.md). For the PC Engine:
 - No SuperGrafx, CD-ROM² or mouse.
 - A width or dot clock changed within a frame isn't drawn; games wider than
   352 dots lose the columns past it.
-- No sprite 0 collision.
+- Sprite 0 collision sets the VDC's status bit as on hardware, but only at
+  the line's end, not at the colliding pixel's cycle.
 
 The [roadmap](docs/roadmap.md) lists everything left, in order.
 
