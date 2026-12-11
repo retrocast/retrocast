@@ -10,6 +10,7 @@ BUILD = os.environ.get("RETROCAST_BUILD", os.path.join(ROOT, "build"))
 EXE = ".exe" if os.name == "nt" else ""
 RUNNER = os.path.join(BUILD, "pce_machine_test" + EXE)
 PSG = os.path.join(BUILD, "pce_psg_test" + EXE)
+VDC = os.path.join(BUILD, "pce_vdc_test" + EXE)
 
 
 @built(RUNNER, "build with SYSTEMS=pce and TESTS=ON first")
@@ -21,6 +22,11 @@ class TestMachine(unittest.TestCase):
     def test_psg(self):
         """The PSG on register programs (systems/pce/tests/psg_test.c)."""
         r = subprocess.run([PSG], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_vdc(self):
+        """Sprite 0 collision (systems/pce/tests/vdc_test.c)."""
+        r = subprocess.run([VDC], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
 

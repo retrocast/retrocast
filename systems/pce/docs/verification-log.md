@@ -2,6 +2,48 @@
 
 What was checked, how, and the result. Newest first.
 
+## 2026-12-11 · Sprite 0 collision
+- **What changed**: the VDC's status bit 0 (CR) is now set when an opaque
+  pixel from another SATB entry lands on one from entry 0, with the
+  collision IRQ enabled in CR bit 0. `draw()` tracks sprite 0's opaque
+  pixels for the line; the flag clears on a status read and raises IRQ1
+  like the other status bits. No machine state was added, so save states
+  are unchanged. MAME 0.289's `huc6270.cpp` and Mesen2's `PceVdc.cpp`
+  agree on the rule: sprite 0 against another sprite, gated by CR bit 0;
+  the background does not count and the sprites' priority bits do not
+  change it.
+- **How**: `pce_vdc_test` (17 C checks, no ROM): sprite 0 alone; a second
+  sprite on and off its pixel; transparent pixels on either sprite; two
+  sprites with no sprite 0; sprite 0 in front; CR bit 0 clear; an opaque
+  background pixel under sprite 0; the status read clearing the flag and
+  IRQ1; and the flag still set on the next line. `ctest` in `build-pce`.
+  Then `tools/reference/pce_sprite0_rom.py` built a HuCard whose IRQ1
+  handler counts collisions in RAM at $2000, run for 120 frames in ours
+  and in Mednafen (libretro nightly, commit unknown) through
+  `tools/reference/pce_mednafen.py`.
+- **Result**: all 17 checks pass; ctest 5 of 5; the PCE Python suite 11 of
+  12 (one SingleStepTests corpus skipped, not downloaded). With sprite 1
+  40 dots clear of sprite 0, both emulators count 0 collisions and the
+  pictures map 99.95%. With the sprites overlapping on one row, both see
+  a collision every frame and the pictures map 99.97%, but Mednafen
+  counts two IRQs a frame where ours counts one; with two opaque rows it
+  counts four where ours counts two. Which pixels collide therefore
+  agrees, but the reference raises the flag twice as often, likely once
+  during its extra pre-display sprite evaluation as well as on the drawn
+  line. Our one-line-at-a-time renderer has no such pass.
+- **Regressions**: the 485 HuCards in the old build and the new, frames
+  120, 600 and 1,800: every picture identical. Eight games enable CR bit 0
+  (Dodge Danpei, Kattobi! Takuhai-kun, Keith Courage, Mashin Eiyuuden
+  Wataru, Pro Tennis World Court, Racing Damashii, Shiryou Sensen,
+  Tatsunoko Fighter); only Dodge Danpei raises a collision within 1,800
+  frames. Against Mednafen at frames 120 and 600 all eight pictures map
+  100% in both builds; RAM is unchanged except Dodge Danpei at 600, one
+  more byte off (29 to 30).
+- **Not checked**: play past the attract modes in those eight games; the
+  cycle within the line at which IRQ1 rises, CR bit 0 clear on real
+  hardware, SuperGrafx's second VDC, and whether Mednafen's extra flag
+  happens on a console.
+
 ## 2026-12-09 · The CD-ROM signal; the Mednafen comparison's columns
 - **What changed**: bit 7 of the I/O port reads 1 (no CD-ROM unit), as in
   Mednafen; it read 0, and the 240p Test Suite reported a Duo (TG-16+CD).
