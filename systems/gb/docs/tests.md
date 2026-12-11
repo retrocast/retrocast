@@ -16,8 +16,8 @@ The latest totals; how each was reached is in the [verification log](verificatio
 | ↳ ax6, ashiepaws | Shootout e7e6d80 | 6 of 6 | its own pictures | 2026-12-07 | same |
 | Gambatte tests, DMG-08 | c-sp game-boy-test-roms v7.0 | 1,340 of 1,651 | the result each ROM's name encodes | 2026-12-07 | DMG LCDC object and window enable in mode 3 |
 | Gambatte tests, CGB-04C | c-sp game-boy-test-roms v7.0 | 2,160 of 3,023 | the result each ROM's name encodes | 2026-12-07 | Color VBlank flag a dot into line 144 |
-| Game sweep, frame 120 | 3,564 .gb and .gbc dumps | 3,147 of 3,433 run at 99.9%+ of SameBoy's picture; 131 do not run | SameBoy ea667ad | 2026-12-07 | DMG window toggled at its WX match |
-| Game sweep, frame 600 | same | 3,079 of 3,433 at 99.9%+ | SameBoy ea667ad | 2026-12-07 | same |
+| Game sweep, frame 120 | 3,837 .gb and .gbc dumps | 3,373 of 3,701 run at 99.9%+ of SameBoy's picture; 136 do not run | SameBoy ea667ad | 2026-12-11 | Pocket Camera; blank battery RAM $FF |
+| Game sweep, frame 600 | same | 3,301 of 3,701 at 99.9%+ | SameBoy ea667ad | 2026-12-11 | same |
 
 Other references used while fixing: DocBoy 63fba7b (PPU and speed switch).
 The Gambatte groups with the most failures are OAM DMA, DMA, sprites and

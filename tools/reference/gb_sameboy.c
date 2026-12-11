@@ -12,6 +12,8 @@
 
 static uint32_t rgb(GB_gameboy_t *gb, uint8_t r, uint8_t g, uint8_t b) { (void)gb; return (uint32_t)r << 16 | g << 8 | b; }
 static void quiet(GB_gameboy_t *gb, const char *s, GB_log_attributes_t a) { (void)gb; (void)s; (void)a; }
+/* the Pocket Camera's sensor: ours's stand-in gradient (systems/gb/runtime/cart.c camera_sensor) */
+static uint8_t sensor(GB_gameboy_t *gb, uint8_t x, uint8_t y) { (void)gb; return (uint8_t)((x * 255 / 127 + y * 255 / 111) / 2); }
 
 int main(int argc, char **argv) {
     if (argc != 6) { fprintf(stderr, "usage: gb_sameboy ROM BOOTDIR dmg|cgb FRAMES OUT\n"); return 2; }
@@ -26,6 +28,7 @@ int main(int argc, char **argv) {
     GB_set_rgb_encode_callback(gb, rgb);
     GB_set_color_correction_mode(gb, GB_COLOR_CORRECTION_DISABLED);  /* ours shows the raw 5-bit colours */
     GB_set_pixels_output(gb, px);
+    GB_set_camera_get_pixel_callback(gb, sensor);
     for (int i = 0; i < 60 * 30 && !gb->boot_rom_finished; i++) GB_run_frame(gb);
     if (!gb->boot_rom_finished) { fprintf(stderr, "boot ROM did not finish\n"); return 1; }
     long last = 0;

@@ -45,7 +45,8 @@ def mapped(ours, theirs):
 
 def build(src):
     exe = os.path.join(src, "gb_sameboy.exe")
-    if not os.path.exists(exe):
+    here = os.path.join(HERE, "gb_sameboy.c")
+    if not os.path.exists(exe) or os.path.getmtime(exe) < os.path.getmtime(here):  # rebuilt when the harness changes
         core = [c for c in glob.glob(os.path.join(src, "Core", "*.c"))
                 if not any(k in c for k in ("debugger", "disassembler", "cheat", "rewind", "symbol_hash"))]
         subprocess.run(["gcc", "-O2", "-std=gnu11", "-D_GNU_SOURCE", "-D_USE_MATH_DEFINES", "-DGB_INTERNAL",

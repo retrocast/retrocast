@@ -39,7 +39,7 @@ int main(void) {
     gb_cart_write(&cart, 0x0000, 0);
     assert(gb_cart_read(&cart, 0xA123) == 0x42);
     gb_cart_write(&cart, 0x4000, 0);
-    assert(gb_cart_read(&cart, 0xA123) == 0);
+    assert(gb_cart_read(&cart, 0xA123) == 0xFF);  /* bank 0, never written: blank RAM */
     gb_cart_free(&cart);
 
     load(0xFE);

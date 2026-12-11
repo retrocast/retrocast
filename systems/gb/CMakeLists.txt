@@ -83,6 +83,8 @@ if(TESTS)
     target_link_libraries(gb_mbc7_tests PRIVATE gbcore gb_recomp_none)
     add_executable(gb_hudson_tests tests/hudson.c)
     target_link_libraries(gb_hudson_tests PRIVATE gbcore gb_recomp_none)
+    add_executable(gb_camera_tests tests/camera.c)
+    target_link_libraries(gb_camera_tests PRIVATE gbcore gb_recomp_none)
 endif()
 
 if(TESTS AND EXISTS ${GB_TEST_ROM})

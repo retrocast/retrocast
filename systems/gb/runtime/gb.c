@@ -181,6 +181,7 @@ static void tick_with_ppu_write(Gb *g, int lcdc_write, int scx_write, int wx_wri
     if (g->double_speed && (g->half ^= 1)) return;
     apu_tick(g);
     gb_cart_tick(&g->cart);
+    if (g->cart.mbc == MBC_CAMERA && !g->cpu.halted && !g->cpu.stopped) gb_cart_camera_tick(&g->cart);  /* clocked by PHI, which halt stops */
 }
 
 static void tick(Gb *g) { tick_with_ppu_write(g, -1, -1, -1, -1); }
@@ -717,7 +718,7 @@ void gb_free(Gb *g) { gb_cart_free(&g->cart); }
 /* ---- save states: a header, then the Gb struct as it is in memory (the
  * same build reads it back; a field-wise format when states must outlive
  * program updates) ---- */
-enum { GB_STATE_VERSION = 2 };  /* raised when what a state holds changes */
+enum { GB_STATE_VERSION = 3 };  /* raised when what a state holds changes */
 uint32_t gb_rom_hash(const Gb *g) {  /* FNV-1a */
     uint32_t h = 2166136261u;
     for (uint32_t i = 0; i < g->cart.rom_size; i++) h = (h ^ g->cart.rom[i]) * 16777619u;
