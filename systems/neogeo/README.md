@@ -84,7 +84,7 @@ The CPS-2 layout: Z, X, S and A are the A, B, C and D buttons, Enter is
 Start, Right Shift inserts a coin. The frontend's reset key resets the 68000,
 as the board's button does.
 
-`neogeo.ini` next to `retrocast`:
+`[neogeo]` in `retrocast.ini`:
 
 | Key | Values |
 |---|---|

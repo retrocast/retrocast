@@ -42,7 +42,7 @@ as on the original Game Boy. No Nintendo boot ROM is used.
 
 The Game Boy pad is A, B, Select, Start and the D-pad ([controls](../../docs/controls.md)).
 
-`gb.ini` (or a recompiled game's own `.ini`):
+`[gb]` in `retrocast.ini` (or a recompiled game's own `.ini`):
 
 | Key | Values |
 |---|---|

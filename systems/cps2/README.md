@@ -59,7 +59,7 @@ The CPS-1 layout ([controls](../cps1/README.md#controls-and-settings)):
 Z, X, S for buttons 1-3, A, Q, W for 4-6 on six-button sets, Right Shift
 inserts a coin, Enter is Start.
 
-`cps2.ini` next to `retrocast`:
+`[cps2]` in `retrocast.ini`:
 
 | Key | Values |
 |---|---|

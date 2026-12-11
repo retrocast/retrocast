@@ -49,7 +49,7 @@ cartridge's input reads select which ports use paddles. Use the controllers
 setting if a cartridge needs a different setup. Each joystick takes one gamepad and each paddle port takes up to two,
 assigned in console port order.
 
-`atari2600.ini`:
+`[atari2600]` in `retrocast.ini`:
 
 | Key | Values |
 |---|---|

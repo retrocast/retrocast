@@ -5,6 +5,33 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-12 · Difficulty, lives and free-play DIP switches
+
+- CPS-1's settings tab offers the difficulty, lives and free-play switches
+  the loaded set exposes. `cps1_gen_games.py` reads their names, masks and
+  settings from MAME 0.289's `cps1.cpp` with the defaults it already read, and
+  writes them into `games.c` (26 layouts, 178 of 214 sets); there is no second
+  table. A first version generated a separate table from `mame -listxml`; for
+  every one of the 214 sets the two give the same switches and choices. Settings survive reset,
+  save states keep the switch bytes, and replay applies live menu changes.
+  [MAME CPS-1 driver](https://github.com/mamedev/mame/blob/mame0289/src/mame/capcom/cps1.cpp)
+- `cps1_tests` checks the two difficulty fields, lives and free play through
+  Final Fight's 68000 input ports. It also checks that a field change preserves
+  the other bits, unsupported choices are rejected, and Board default
+  restores the original bits.
+- The frontend test presses Start without inserting a coin in Final Fight.
+  At frame 1,200 the Free Play run reaches character select and the default
+  run is still in the attract sequence. Restoring Board default reproduces
+  the default picture, and replay of the setting change reproduces the
+  Free Play picture.
+- MSVC Release passed 11 of 15 CPS-1 Python tests and all three CTest
+  checks. The four recompiler tests require a build configured with game ROMs.
+  `cps1_tests` also passed under Clang ASan/UBSan.
+- The READMEs named per-system files (`cps1.ini`, `nes.ini`, ...) from before
+  the settings moved into `retrocast.ini`'s sections; all eleven now say so.
+- Not checked: changing DIP switches by hand in the SDL window, or playing
+  through every supported set with altered switches.
+
 ## 2026-12-09 · The MAME sweep
 - `tools/reference/cps1_mame_sweep.py` runs MAME 0.289 and `cps1_headless` on each set to frames 600 and 1800, 8 at a time, and scores the share of pixels that agree after mapping colours (frame N is the same frame in both, checked on ffight).
 - MAME wants PLD files the ROM folder's sets lack: it was run on a copy in `scratch/` with zero-filled PLDs of the right size (MAME only warns about their CRC). Ours ran on the folder untouched.

@@ -813,6 +813,32 @@ static void test_dip_defaults(void) {
     prog_game.dip[0] = prog_game.dip[1] = prog_game.dip[2] = 0xFF;
 }
 
+static void test_dip_choices(void) {
+    boot_program();
+    const Cps1Game *game = cps1_games;
+    while (game->id && strcmp(game->id, "ffight")) ++game;
+    assert(game->id);
+    memcpy(prog_game.dip, game->dip, sizeof prog_game.dip);
+    cps1_init(&m, &prog_rom);
+    const Cps1Dip *dips = game->dips;
+    assert(dips && strstr(dips[CPS1_DIP_DIFFICULTY].choices, "4=Normal"));
+    assert(cps1_dip_set(&dips[CPS1_DIP_DIFFICULTY], game->dip, m.dip, "8"));
+    assert(cps1_dip_set(&dips[CPS1_DIP_DIFFICULTY_2], game->dip, m.dip, "1"));
+    unsigned bank_b = (game->dip[1] & ~0x1f) | 0x18;
+    assert(m68k_read(&m.cpu, 0x80001c, 5, 3) >> 8 == bank_b);
+
+    assert(cps1_dip_set(&dips[CPS1_DIP_FREE_PLAY], game->dip, m.dip, "on"));
+    assert(cps1_dip_set(&dips[CPS1_DIP_LIVES], game->dip, m.dip, "4"));
+    unsigned bank_c = (game->dip[2] & ~7) | 1;
+    assert(m68k_read(&m.cpu, 0x80001e, 5, 3) >> 8 == bank_c);
+    assert(!cps1_dip_set(&dips[CPS1_DIP_LIVES], game->dip, m.dip, "99") && m.dip[2] == bank_c);
+    assert(cps1_dip_set(&dips[CPS1_DIP_FREE_PLAY], game->dip, m.dip, "default"));
+    assert((m.dip[2] & 7) == ((game->dip[2] & 4) | 1));
+    assert(!cps1_dip_set(&dips[CPS1_DIP_LIVES_2], game->dip, m.dip, "4"));
+    assert(!cps1_dip_set(NULL, game->dip, m.dip, "on"));
+    memset(prog_game.dip, 0xff, sizeof prog_game.dip);
+}
+
 static void test_dial(void) {  /* Forgotten Worlds: R turns player 1's dial 20 steps a frame */
     boot_program();
     prog_game.dial = 1;
@@ -1321,6 +1347,7 @@ int main(void) {
     test_recomp_embedded();
     test_in2_port();
     test_dip_defaults();
+    test_dip_choices();
     test_dial();
     test_clone_parent();
     test_match_order();

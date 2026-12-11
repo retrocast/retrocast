@@ -1,7 +1,7 @@
 /* The game table: where each chip of a game goes, which CPS-B and graphics
  * ROM mapper (PAL) its board has, its 68000's clock, its DIP switch
- * defaults and extra inputs (cps1.h). The layouts, configs, mappers and DIP
- * defaults and CRCs are MAME 0.289's (cps1.cpp, cps1_v.cpp; docs/sources.md):
+ * defaults and menu choices, extra inputs (cps1.h). The layouts, configs,
+ * mappers, DIP switches and CRCs are MAME 0.289's (cps1.cpp, cps1_v.cpp; docs/sources.md):
  * every set it lists on these boards, generated. Keep the layout: the build's
  * detection reads this file (cmake/detect_system.cmake). */
 #include "cps1.h"
@@ -96,6 +96,35 @@
 #define HACK_B_2 {CPS1_NONE, 0xFFFF, 0x0E, 0x0C, 0x0A, 0x08, 0x28, {0x26, 0x24, 0x22, 0x20}, 0x22, {0x20, 0x04, 0x08, 0x12, 0x12}}
 #define HACK_B_4 {CPS1_NONE, 0xFFFF, CPS1_NONE, CPS1_NONE, CPS1_NONE, CPS1_NONE, 0x28, {0x26, 0x24, 0x22, 0x20}, 0x30, {0x40, 0x10, 0x02, 0x00, 0x00}}
 
+/* The difficulty, lives and free-play DIP switches the menu offers: bank, mask,
+ * choices, then each choice's bits (cps1.h). */
+static const Cps1Dip DIPS_0[CPS1_DIP_COUNT] = {[CPS1_DIP_DIFFICULTY] = {1, 0x07, "default=Board default|1=0 (Easiest)|2=1|3=2|4=3 (Normal)|5=4|6=5|7=6|8=7 (Hardest)", {0x07, 0x06, 0x05, 0x04, 0x03, 0x02, 0x01, 0x00}}};
+static const Cps1Dip DIPS_1[CPS1_DIP_COUNT] = {[CPS1_DIP_DIFFICULTY] = {0, 0x07, "default=Board default|1=0 (Easiest)|2=1|3=2|4=3 (Normal)|5=4|6=5|7=6|8=7 (Hardest)", {0x07, 0x06, 0x05, 0x04, 0x03, 0x02, 0x01, 0x00}}};
+static const Cps1Dip DIPS_2[CPS1_DIP_COUNT] = {[CPS1_DIP_LIVES] = {2, 0x03, "default=Board default|3=3|4=4|5=5|6=6", {0x03, 0x02, 0x01, 0x00}}};
+static const Cps1Dip DIPS_3[CPS1_DIP_COUNT] = {[CPS1_DIP_LIVES] = {2, 0x03, "default=Board default|2=2|3=3|4=4|5=5", {0x00, 0x03, 0x02, 0x01}}};
+static const Cps1Dip DIPS_5[CPS1_DIP_COUNT] = {[CPS1_DIP_DIFFICULTY] = {1, 0x07, "default=Board default|1=1 (Easiest)|2=2|3=3|4=4 (Normal)|5=5|6=6|7=7|8=8 (Hardest)", {0x04, 0x05, 0x06, 0x07, 0x03, 0x02, 0x01, 0x00}}, [CPS1_DIP_LIVES] = {2, 0x03, "default=Board default|2=2|3=3|4=4|5=5", {0x00, 0x03, 0x02, 0x01}}, [CPS1_DIP_FREE_PLAY] = {2, 0x08, "default=Board default|off=Off|on=On", {0x08, 0x00}}};
+static const Cps1Dip DIPS_6[CPS1_DIP_COUNT] = {[CPS1_DIP_DIFFICULTY] = {1, 0x07, "default=Board default|1=1 (Easiest)|2=2|3=3|4=4 (Normal)|5=5|6=6|7=7|8=8 (Hardest)", {0x04, 0x05, 0x06, 0x07, 0x03, 0x02, 0x01, 0x00}}, [CPS1_DIP_FREE_PLAY] = {0, 0x80, "default=Board default|off=Off|on=On", {0x80, 0x00}}};
+static const Cps1Dip DIPS_7[CPS1_DIP_COUNT] = {[CPS1_DIP_DIFFICULTY] = {1, 0x07, "default=Board default|1=0 (Easiest)|2=1|3=2|4=3 (Normal)|5=4|6=5|7=6|8=7 (Hardest)", {0x07, 0x06, 0x05, 0x04, 0x03, 0x02, 0x01, 0x00}}, [CPS1_DIP_FREE_PLAY] = {2, 0x04, "default=Board default|off=Off|on=On", {0x04, 0x00}}};
+static const Cps1Dip DIPS_8[CPS1_DIP_COUNT] = {[CPS1_DIP_DIFFICULTY] = {1, 0x07, "default=Board default|1=Easiest|2=Easier|3=Easy|4=Normal|5=Medium|6=Hard|7=Harder|8=Hardest", {0x07, 0x06, 0x05, 0x04, 0x03, 0x02, 0x01, 0x00}}, [CPS1_DIP_DIFFICULTY_2] = {1, 0x18, "default=Board default|1=Easy|2=Normal|3=Hard|4=Hardest", {0x18, 0x10, 0x08, 0x00}}, [CPS1_DIP_LIVES] = {2, 0x03, "default=Board default|1=1|2=2|3=3|4=4", {0x00, 0x03, 0x02, 0x01}}, [CPS1_DIP_FREE_PLAY] = {2, 0x04, "default=Board default|off=Off|on=On", {0x04, 0x00}}};
+static const Cps1Dip DIPS_9[CPS1_DIP_COUNT] = {[CPS1_DIP_DIFFICULTY] = {1, 0x07, "default=Board default|1=0 (Easiest)|2=1|3=2|4=3 (Normal)|5=4|6=5|7=6|8=7 (Hardest)", {0x07, 0x06, 0x05, 0x04, 0x03, 0x02, 0x01, 0x00}}, [CPS1_DIP_LIVES] = {1, 0x38, "default=Board default|1=1|2=2|3=3|4=4", {0x10, 0x18, 0x08, 0x00}}, [CPS1_DIP_FREE_PLAY] = {2, 0x04, "default=Board default|off=Off|on=On", {0x04, 0x00}}};
+static const Cps1Dip DIPS_10[CPS1_DIP_COUNT] = {[CPS1_DIP_FREE_PLAY] = {2, 0x04, "default=Board default|off=Off|on=On", {0x04, 0x00}}};
+static const Cps1Dip DIPS_11[CPS1_DIP_COUNT] = {[CPS1_DIP_DIFFICULTY] = {1, 0x07, "default=Board default|1=1 (Easiest)|2=2|3=3|4=4 (Normal)|5=5|6=6|7=7|8=8 (Hardest)", {0x07, 0x06, 0x05, 0x04, 0x03, 0x02, 0x01, 0x00}}, [CPS1_DIP_DIFFICULTY_2] = {1, 0x18, "default=Board default|1=Easy|2=Normal|3=Hard|4=Hardest", {0x10, 0x18, 0x08, 0x00}}, [CPS1_DIP_FREE_PLAY] = {2, 0x04, "default=Board default|off=Off|on=On", {0x04, 0x00}}};
+static const Cps1Dip DIPS_12[CPS1_DIP_COUNT] = {[CPS1_DIP_DIFFICULTY] = {1, 0x07, "default=Board default|1=0 (Easiest)|2=1|3=2|4=3 (Normal)|5=4|6=5|7=6|8=7 (Hardest)", {0x07, 0x06, 0x05, 0x04, 0x03, 0x02, 0x01, 0x00}}, [CPS1_DIP_LIVES] = {2, 0x03, "default=Board default|1=1|2=2|3=3|4=4", {0x02, 0x03, 0x01, 0x00}}, [CPS1_DIP_FREE_PLAY] = {2, 0x04, "default=Board default|off=Off|on=On", {0x04, 0x00}}};
+static const Cps1Dip DIPS_13[CPS1_DIP_COUNT] = {[CPS1_DIP_DIFFICULTY] = {1, 0x0c, "default=Board default|1=Easy|2=Normal|3=Hard|4=Hardest", {0x0c, 0x08, 0x04, 0x00}}, [CPS1_DIP_DIFFICULTY_2] = {1, 0xc0, "default=Board default|1=Easy|2=Normal|3=Hard|4=Hardest", {0xc0, 0x80, 0x40, 0x00}}, [CPS1_DIP_DIFFICULTY_3] = {2, 0x0c, "default=Board default|1=Easy|2=Normal|3=Hard|4=Hardest", {0x0c, 0x08, 0x04, 0x00}}, [CPS1_DIP_LIVES] = {1, 0x03, "default=Board default|1=1|2=2|3=3|5=5", {0x03, 0x02, 0x01, 0x00}}, [CPS1_DIP_LIVES_2] = {1, 0x30, "default=Board default|1=1|2=2|3=3|5=5", {0x30, 0x20, 0x10, 0x00}}, [CPS1_DIP_LIVES_3] = {2, 0x03, "default=Board default|1=1|2=2|3=3|5=5", {0x03, 0x02, 0x01, 0x00}}};
+static const Cps1Dip DIPS_14[CPS1_DIP_COUNT] = {[CPS1_DIP_DIFFICULTY] = {1, 0x07, "default=Board default|1=0 (Easiest)|2=1|3=2|4=3 (Normal)|5=4|6=5|7=6|8=7 (Hardest)", {0x07, 0x06, 0x05, 0x04, 0x03, 0x02, 0x01, 0x00}}, [CPS1_DIP_LIVES] = {1, 0x38, "default=Board default|1=1|2=2|3=3|4=4|5=5|6=6|7=7|8=8", {0x30, 0x38, 0x28, 0x20, 0x18, 0x10, 0x08, 0x00}}, [CPS1_DIP_FREE_PLAY] = {2, 0x04, "default=Board default|off=Off|on=On", {0x04, 0x00}}};
+static const Cps1Dip DIPS_15[CPS1_DIP_COUNT] = {[CPS1_DIP_DIFFICULTY] = {1, 0x07, "default=Board default|1=1 (Easiest)|2=2|3=3|4=4 (Normal)|5=5|6=6|7=7|8=8 (Hardest)", {0x07, 0x06, 0x05, 0x04, 0x03, 0x02, 0x01, 0x00}}, [CPS1_DIP_DIFFICULTY_2] = {1, 0x18, "default=Board default|1=Easy|2=Normal|3=Hard|4=Hardest", {0x18, 0x10, 0x08, 0x00}}, [CPS1_DIP_LIVES] = {2, 0x03, "default=Board default|1=1|2=2|3=3|4=4", {0x00, 0x03, 0x02, 0x01}}, [CPS1_DIP_FREE_PLAY] = {2, 0x04, "default=Board default|off=Off|on=On", {0x04, 0x00}}};
+static const Cps1Dip DIPS_16[CPS1_DIP_COUNT] = {[CPS1_DIP_LIVES] = {2, 0x03, "default=Board default|1=1|2=2|3=3|4=4", {0x00, 0x03, 0x02, 0x01}}, [CPS1_DIP_FREE_PLAY] = {2, 0x04, "default=Board default|off=Off|on=On", {0x04, 0x00}}};
+static const Cps1Dip DIPS_17[CPS1_DIP_COUNT] = {[CPS1_DIP_DIFFICULTY] = {1, 0x07, "default=Board default|1=0|2=1|3=2|4=3|5=4", {0x06, 0x05, 0x04, 0x03, 0x02}}, [CPS1_DIP_LIVES] = {1, 0xe0, "default=Board default|1=1|2=2|3=3|4=4|5=5", {0x00, 0x80, 0xe0, 0xa0, 0xc0}}, [CPS1_DIP_FREE_PLAY] = {2, 0x04, "default=Board default|off=Off|on=On", {0x04, 0x00}}};
+static const Cps1Dip DIPS_18[CPS1_DIP_COUNT] = {[CPS1_DIP_DIFFICULTY] = {1, 0x07, "default=Board default|1=0 (Easiest)|2=1|3=2|4=3 (Normal)|5=4|6=5|7=6|8=7 (Hardest)", {0x07, 0x06, 0x05, 0x04, 0x03, 0x02, 0x01, 0x00}}, [CPS1_DIP_LIVES] = {2, 0x03, "default=Board default|1=1|2=2|3=3|4=4", {0x02, 0x01, 0x03, 0x00}}, [CPS1_DIP_FREE_PLAY] = {2, 0x04, "default=Board default|off=Off|on=On", {0x04, 0x00}}};
+static const Cps1Dip DIPS_19[CPS1_DIP_COUNT] = {[CPS1_DIP_DIFFICULTY] = {1, 0x07, "default=Board default|1=Easiest|2=Easy|3=Normal|4=Hard|5=Hardest", {0x06, 0x05, 0x04, 0x03, 0x02}}, [CPS1_DIP_LIVES] = {1, 0xe0, "default=Board default|1=1|2=2|3=3|4=4|5=5", {0x60, 0x80, 0xa0, 0xc0, 0xe0}}, [CPS1_DIP_FREE_PLAY] = {2, 0x04, "default=Board default|off=Off|on=On", {0x04, 0x00}}};
+static const Cps1Dip DIPS_20[CPS1_DIP_COUNT] = {[CPS1_DIP_DIFFICULTY] = {1, 0x07, "default=Board default|1=0|2=1|3=2|4=3|5=4", {0x07, 0x06, 0x05, 0x04, 0x03}}, [CPS1_DIP_LIVES] = {1, 0xe0, "default=Board default|1=1|2=2|3=3", {0xa0, 0xc0, 0xe0}}, [CPS1_DIP_FREE_PLAY] = {2, 0x04, "default=Board default|off=Off|on=On", {0x04, 0x00}}};
+static const Cps1Dip DIPS_21[CPS1_DIP_COUNT] = {[CPS1_DIP_DIFFICULTY] = {1, 0x07, "default=Board default|1=Extra Easy|2=Very Easy|3=Easy|4=Normal|5=Hard|6=Very Hard|7=Extra Hard|8=Hardest", {0x07, 0x06, 0x05, 0x04, 0x03, 0x02, 0x01, 0x00}}, [CPS1_DIP_LIVES] = {1, 0x70, "default=Board default|start-4-continue-5=Start 4 Continue 5|start-3-continue-4=Start 3 Continue 4|start-2-continue-3=Start 2 Continue 3|start-1-continue-2=Start 1 Continue 2|start-4-continue-4=Start 4 Continue 4|start-3-continue-3=Start 3 Continue 3|start-2-continue-2=Start 2 Continue 2|start-1-continue-1=Start 1 Continue 1", {0x00, 0x10, 0x20, 0x30, 0x40, 0x50, 0x60, 0x70}}};
+static const Cps1Dip DIPS_22[CPS1_DIP_COUNT] = {[CPS1_DIP_DIFFICULTY] = {1, 0x07, "default=Board default|1=Easiest|2=Easier|3=Easy|4=Normal|5=Medium|6=Hard|7=Harder|8=Hardest", {0x07, 0x06, 0x05, 0x04, 0x03, 0x02, 0x01, 0x00}}, [CPS1_DIP_DIFFICULTY_2] = {1, 0x18, "default=Board default|1=Easy|2=Normal|3=Hard|4=Hardest", {0x18, 0x10, 0x08, 0x00}}, [CPS1_DIP_LIVES] = {2, 0x03, "default=Board default|4=4|3=3|2=2|1=1", {0x00, 0x01, 0x02, 0x03}}, [CPS1_DIP_FREE_PLAY] = {2, 0x04, "default=Board default|off=Off|on=On", {0x04, 0x00}}};
+static const Cps1Dip DIPS_23[CPS1_DIP_COUNT] = {[CPS1_DIP_DIFFICULTY] = {1, 0x07, "default=Board default|1=Extra Easy|2=Very Easy|3=Easy|4=Normal|5=Hard|6=Very Hard|7=Extra Hard|8=Hardest", {0x07, 0x06, 0x05, 0x04, 0x03, 0x02, 0x01, 0x00}}, [CPS1_DIP_LIVES] = {0, 0x30, "default=Board default|1=1|2=2|3=3|4=4", {0x30, 0x20, 0x10, 0x00}}};
+static const Cps1Dip DIPS_24[CPS1_DIP_COUNT] = {[CPS1_DIP_DIFFICULTY] = {1, 0x07, "default=Board default|1=0 (Easiest)|2=1|3=2|4=3 (Normal)|5=4|6=5|7=6|8=7 (Hardest)", {0x07, 0x06, 0x05, 0x04, 0x03, 0x02, 0x01, 0x00}}, [CPS1_DIP_LIVES] = {1, 0xe0, "default=Board default|1=1|2=2|3=3|4=4|5=5", {0x60, 0x80, 0xe0, 0xa0, 0xc0}}, [CPS1_DIP_FREE_PLAY] = {2, 0x04, "default=Board default|off=Off|on=On", {0x04, 0x00}}};
+static const Cps1Dip DIPS_25[CPS1_DIP_COUNT] = {[CPS1_DIP_DIFFICULTY] = {1, 0x03, "default=Board default|1=Easy|2=Normal|3=Hard|4=Hardest", {0x03, 0x02, 0x01, 0x00}}};
+static const Cps1Dip DIPS_26[CPS1_DIP_COUNT] = {[CPS1_DIP_FREE_PLAY] = {1, 0x80, "default=Board default|off=Off|on=On", {0x80, 0x00}}};
+
 const Cps1Game cps1_games[] = {
     /* MAME forgottn (forgottn), CPS_B_01 mapper_LW621 */
     {"forgottn", "Forgotten Worlds (World, newer)", CPS1_PLAIN, {1024 * K, 4096 * K, 64 * K, 256 * K}, CPSB_01, 31, {
@@ -130,7 +159,7 @@ const Cps1Game cps1_games[] = {
         {0x59df2a63, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* lw_37.13c */
         {0x807d051f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* lw-03u.12e */
         {0xe6cd098e, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 0},  /* lw-04u.13e */
-    }, MAPPER_LW621, 10, {0xFF, 0xFC, 0xFF}, CPS1_NONE, CPS1_NONE, NULL, 1, 0x200000, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_LW621, 10, {0xFF, 0xFC, 0xFF}, CPS1_NONE, CPS1_NONE, NULL, 1, 0x200000, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_0},
     /* MAME forgottna (forgottn), CPS_B_01 mapper_LW621 */
     {"forgottna", "Forgotten Worlds (World)", CPS1_PLAIN, {1024 * K, 4096 * K, 64 * K, 256 * K}, CPSB_01, 28, {
         {0x73e920b7, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 1},  /* lw11.12f */
@@ -161,7 +190,7 @@ const Cps1Game cps1_games[] = {
         {0x59df2a63, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* lw_00.13c */
         {0x807d051f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* lw-03u.12e */
         {0xe6cd098e, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* lw-04u.13e */
-    }, MAPPER_LW621, 10, {0xFF, 0xFC, 0xFF}, CPS1_NONE, CPS1_NONE, "forgottn", 1, 0x200000, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_LW621, 10, {0xFF, 0xFC, 0xFF}, CPS1_NONE, CPS1_NONE, "forgottn", 1, 0x200000, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_0},
     /* MAME forgottnu (forgottn), CPS_B_01 mapper_LW621 */
     {"forgottnu", "Forgotten Worlds (USA, B-Board 88621B-2, Rev. C)", CPS1_PLAIN, {1024 * K, 4096 * K, 64 * K, 256 * K}, CPSB_01, 25, {
         {0xe62742b6, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* lw11c.12f */
@@ -189,7 +218,7 @@ const Cps1Game cps1_games[] = {
         {0x59df2a63, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* lw_00.13c */
         {0x807d051f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* lw-03u.12e */
         {0xe6cd098e, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* lw-04u.13e */
-    }, MAPPER_LW621, 10, {0xFF, 0xFC, 0xFF}, CPS1_NONE, CPS1_NONE, "forgottn", 1, 0x200000, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_LW621, 10, {0xFF, 0xFC, 0xFF}, CPS1_NONE, CPS1_NONE, "forgottn", 1, 0x200000, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_0},
     /* MAME forgottnue (forgottn), CPS_B_01 mapper_LWCHR */
     {"forgottnue", "Forgotten Worlds (USA, B-Board 88618B-2, Rev. E)", CPS1_PLAIN, {1024 * K, 4096 * K, 64 * K, 256 * K}, CPSB_01, 16, {
         {0x82656910, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* lw11e.14f */
@@ -208,7 +237,7 @@ const Cps1Game cps1_games[] = {
         {0x59df2a63, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* lw_00.14a */
         {0x807d051f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* lw-03u.14c */
         {0xe6cd098e, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* lw-04u.13c */
-    }, MAPPER_LWCHR, 10, {0xFF, 0xFC, 0xFF}, CPS1_NONE, CPS1_NONE, "forgottn", 1, 0x200000, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_LWCHR, 10, {0xFF, 0xFC, 0xFF}, CPS1_NONE, CPS1_NONE, "forgottn", 1, 0x200000, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_0},
     /* MAME forgottnuc (forgottn), CPS_B_01 mapper_LWCHR */
     {"forgottnuc", "Forgotten Worlds (USA, B-Board 88618B-2, Rev. C)", CPS1_PLAIN, {1024 * K, 4096 * K, 64 * K, 256 * K}, CPSB_01, 16, {
         {0xe62742b6, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* lw11c.14f */
@@ -227,7 +256,7 @@ const Cps1Game cps1_games[] = {
         {0x59df2a63, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* lw_00.14a */
         {0x807d051f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* lw-03u.14c */
         {0xe6cd098e, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* lw-04u.13c */
-    }, MAPPER_LWCHR, 10, {0xFF, 0xFC, 0xFF}, CPS1_NONE, CPS1_NONE, "forgottn", 1, 0x200000, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_LWCHR, 10, {0xFF, 0xFC, 0xFF}, CPS1_NONE, CPS1_NONE, "forgottn", 1, 0x200000, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_0},
     /* MAME forgottnua (forgottn), CPS_B_01 mapper_LWCHR */
     {"forgottnua", "Forgotten Worlds (USA, B-Board 88618B-2, Rev. A)", CPS1_PLAIN, {1024 * K, 4096 * K, 64 * K, 256 * K}, CPSB_01, 16, {
         {0xddf78831, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* lwu_11a.14f */
@@ -246,7 +275,7 @@ const Cps1Game cps1_games[] = {
         {0x59df2a63, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* lwu_00.14a */
         {0x807d051f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* lw-03u.14c */
         {0xe6cd098e, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* lw-04u.13c */
-    }, MAPPER_LWCHR, 10, {0xFF, 0xFC, 0xFF}, CPS1_NONE, CPS1_NONE, "forgottn", 1, 0x200000, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_LWCHR, 10, {0xFF, 0xFC, 0xFF}, CPS1_NONE, CPS1_NONE, "forgottn", 1, 0x200000, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_0},
     /* MAME forgottnuaa (forgottn), CPS_B_01 mapper_LWCHR */
     {"forgottnuaa", "Forgotten Worlds (USA, B-Board 88618B-2, Rev. AA)", CPS1_PLAIN, {1024 * K, 4096 * K, 64 * K, 256 * K}, CPSB_01, 16, {
         {0x73e920b7, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 1},  /* lwu_11aa.14f */
@@ -265,7 +294,7 @@ const Cps1Game cps1_games[] = {
         {0x59df2a63, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* lwu_00.14a */
         {0x807d051f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* lw-03u.14c */
         {0xe6cd098e, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* lw-04u.13c */
-    }, MAPPER_LWCHR, 10, {0xFF, 0xFC, 0xFF}, CPS1_NONE, CPS1_NONE, "forgottn", 1, 0x200000, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_LWCHR, 10, {0xFF, 0xFC, 0xFF}, CPS1_NONE, CPS1_NONE, "forgottn", 1, 0x200000, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_0},
     /* MAME forgottnj (forgottn), CPS_B_01 mapper_LWCHR */
     {"forgottnj", "Forgotten Worlds (Japan) (English prototype)", CPS1_PLAIN, {1024 * K, 4096 * K, 64 * K, 256 * K}, CPSB_01, 16, {
         {0xc9a6b319, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* 11.14f */
@@ -284,7 +313,7 @@ const Cps1Game cps1_games[] = {
         {0x3bc962ea, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* 00.14a */
         {0x807d051f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* lw-03u.14c */
         {0xe6cd098e, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* lw-04u.13c */
-    }, MAPPER_LWCHR, 10, {0xFC, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, "forgottn", 1, 0x200000, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_LWCHR, 10, {0xFC, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, "forgottn", 1, 0x200000, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_1},
     /* MAME lostwrld (forgottn), CPS_B_01 mapper_LWCHR */
     {"lostwrld", "Lost Worlds (Japan)", CPS1_PLAIN, {1024 * K, 4096 * K, 64 * K, 256 * K}, CPSB_01, 16, {
         {0x67e42546, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* lw_11c.14f */
@@ -303,7 +332,7 @@ const Cps1Game cps1_games[] = {
         {0x59df2a63, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* lw_00b.14a */
         {0xce2159e7, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* lw-03.14c */
         {0x39305536, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 0},  /* lw-04.13c */
-    }, MAPPER_LWCHR, 10, {0xFF, 0xFC, 0xFF}, CPS1_NONE, CPS1_NONE, "forgottn", 1, 0x200000, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_LWCHR, 10, {0xFF, 0xFC, 0xFF}, CPS1_NONE, CPS1_NONE, "forgottn", 1, 0x200000, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_0},
     /* MAME lostwrldo (forgottn), CPS_B_01 mapper_LWCHR */
     {"lostwrldo", "Lost Worlds (Japan Old Ver.)", CPS1_PLAIN, {1024 * K, 4096 * K, 64 * K, 256 * K}, CPSB_01, 16, {
         {0x61e2cc56, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* lw_11.14f */
@@ -322,7 +351,7 @@ const Cps1Game cps1_games[] = {
         {0x59df2a63, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* lw_00b.14a */
         {0xce2159e7, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* lw-03.14c */
         {0x39305536, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 0},  /* lw-04.13c */
-    }, MAPPER_LWCHR, 10, {0xFF, 0xFC, 0xFF}, CPS1_NONE, CPS1_NONE, "forgottn", 1, 0x200000, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_LWCHR, 10, {0xFF, 0xFC, 0xFF}, CPS1_NONE, CPS1_NONE, "forgottn", 1, 0x200000, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_0},
     /* MAME ghouls (cps1_10MHz), CPS_B_01 mapper_DM620 */
     {"ghouls", "Ghouls'n Ghosts (World)", CPS1_PLAIN, {1024 * K, 3072 * K, 64 * K, 0 * K}, CPSB_01, 26, {
         {0x166a58a2, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* dme_29.10h */
@@ -351,7 +380,7 @@ const Cps1Game cps1_games[] = {
         {0xf187ba1c, 64 * K, CPS1_R_GFX, CPS1_LOAD_GFX8, 0x280006, 0, 0, 0},  /* 16.4h */
         {0x29f79c78, 64 * K, CPS1_R_GFX, CPS1_LOAD_GFX8, 0x280007, 0, 0, 0},  /* 25.7h */
         {0x3692f6e5, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* 26.10a */
-    }, MAPPER_DM620, 10, {0xFF, 0xFD, 0xFF}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_DM620, 10, {0xFF, 0xFD, 0xFF}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_2},
     /* MAME ghoulsu (cps1_10MHz), CPS_B_01 mapper_DM620 */
     {"ghoulsu", "Ghouls'n Ghosts (USA)", CPS1_PLAIN, {1024 * K, 3072 * K, 64 * K, 0 * K}, CPSB_01, 26, {
         {0x334d85b2, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* dmu_29.10h */
@@ -380,7 +409,7 @@ const Cps1Game cps1_games[] = {
         {0xf187ba1c, 64 * K, CPS1_R_GFX, CPS1_LOAD_GFX8, 0x280006, 0, 0, 1},  /* 16.4h */
         {0x29f79c78, 64 * K, CPS1_R_GFX, CPS1_LOAD_GFX8, 0x280007, 0, 0, 1},  /* 25.7h */
         {0x3692f6e5, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* 26.10a */
-    }, MAPPER_DM620, 10, {0xFF, 0xF7, 0xFF}, CPS1_NONE, CPS1_NONE, "ghouls", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_DM620, 10, {0xFF, 0xF7, 0xFF}, CPS1_NONE, CPS1_NONE, "ghouls", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_3},
     /* MAME daimakai (cps1_10MHz), CPS_B_01 mapper_DM22A */
     {"daimakai", "Daimakaimura (Japan)", CPS1_PLAIN, {1024 * K, 3072 * K, 64 * K, 0 * K}, CPSB_01, 41, {
         {0x82fd1798, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* dmj_38.12f */
@@ -424,7 +453,7 @@ const Cps1Game cps1_games[] = {
         {0xf187ba1c, 64 * K, CPS1_R_GFX, CPS1_LOAD_GFX8, 0x280006, 0, 0, 1},  /* dm_28.11e */
         {0x29f79c78, 64 * K, CPS1_R_GFX, CPS1_LOAD_GFX8, 0x280007, 0, 0, 1},  /* dm_27.11c */
         {0x3692f6e5, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* 37.13c */
-    }, MAPPER_DM22A, 10, {0xFF, 0xFD, 0xFF}, CPS1_NONE, CPS1_NONE, "ghouls", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_DM22A, 10, {0xFF, 0xFD, 0xFF}, CPS1_NONE, CPS1_NONE, "ghouls", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_2},
     /* MAME daimakair (cps1_12MHz), CPS_B_21_DEF mapper_DAM63B */
     {"daimakair", "Daimakaimura (Japan Resale Ver.)", CPS1_PLAIN, {1024 * K, 4096 * K, 128 * K, 0 * K}, CPSB_21_DEF, 11, {
         {0xc3b248ec, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* damj_23.8f */
@@ -438,7 +467,7 @@ const Cps1Game cps1_games[] = {
         {0xec351d78, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x200004, 0, 0, 0},  /* dam_07.9a */
         {0xee2acc1e, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x200006, 0, 0, 0},  /* dam_08.10a */
         {0x0656ff53, 128 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* dam_09.12a */
-    }, MAPPER_DAM63B, 12, {0xFF, 0xFD, 0xFF}, CPS1_NONE, CPS1_NONE, "ghouls", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_DAM63B, 12, {0xFF, 0xFD, 0xFF}, CPS1_NONE, CPS1_NONE, "ghouls", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, NULL},
     /* MAME strider (cps1_10MHz), CPS_B_01 mapper_ST24M1 */
     {"strider", "Strider (USA, B-Board 89624B-2)", CPS1_PLAIN, {1024 * K, 4096 * K, 64 * K, 256 * K}, CPSB_01, 16, {
         {0xda997474, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* 30.11f */
@@ -457,7 +486,7 @@ const Cps1Game cps1_games[] = {
         {0x2ed403bc, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* 09.12b */
         {0x4386bc80, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* 18.11c */
         {0x444536d7, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 0},  /* 19.12c */
-    }, MAPPER_ST24M1, 10, {0xFF, 0x8D, 0xFF}, CPS1_NONE, CPS1_NONE, NULL, 0, 0x000000, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_ST24M1, 10, {0xFF, 0x8D, 0xFF}, CPS1_NONE, CPS1_NONE, NULL, 0, 0x000000, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_5},
     /* MAME striderua (cps1_10MHz), CPS_B_01 mapper_ST24M1 */
     {"striderua", "Strider (USA, B-Board 89624B-3)", CPS1_PLAIN, {1024 * K, 4096 * K, 64 * K, 256 * K}, CPSB_01, 16, {
         {0x66aec273, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* 30.11f */
@@ -476,7 +505,7 @@ const Cps1Game cps1_games[] = {
         {0x08d63519, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* 09.12b */
         {0x4386bc80, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* 18.11c */
         {0x444536d7, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* 19.12c */
-    }, MAPPER_ST24M1, 10, {0xFF, 0x8D, 0xFF}, CPS1_NONE, CPS1_NONE, "strider", 0, 0x000000, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_ST24M1, 10, {0xFF, 0x8D, 0xFF}, CPS1_NONE, CPS1_NONE, "strider", 0, 0x000000, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_5},
     /* MAME strideruc (cps1_10MHz), CPS_B_17 mapper_ST24M1 */
     {"strideruc", "Strider (USA, B-Board 90629B-3, buggy Street Fighter II conversion)", CPS1_PLAIN, {1024 * K, 4096 * K, 64 * K, 256 * K}, CPSB_17, 13, {
         {0xe0fb5657, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* 34.8f */
@@ -492,7 +521,7 @@ const Cps1Game cps1_games[] = {
         {0x08d63519, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* 9.12a */
         {0x4386bc80, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* 18.11c */
         {0x444536d7, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* 19.12c */
-    }, MAPPER_ST24M1, 10, {0xFF, 0x8D, 0xFF}, CPS1_NONE, CPS1_NONE, "strider", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_ST24M1, 10, {0xFF, 0x8D, 0xFF}, CPS1_NONE, CPS1_NONE, "strider", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_5},
     /* MAME striderj (cps1_10MHz), CPS_B_01 mapper_ST22B */
     {"striderj", "Strider Hiryu (Japan)", CPS1_PLAIN, {1024 * K, 4096 * K, 64 * K, 256 * K}, CPSB_01, 43, {
         {0x53c7b006, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* sth_36.12f */
@@ -538,7 +567,7 @@ const Cps1Game cps1_games[] = {
         {0x2ed403bc, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sth_23.13c */
         {0x4386bc80, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sth_30.12e */
         {0x444536d7, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* sth_31.13e */
-    }, MAPPER_ST22B, 10, {0xFF, 0x8D, 0xFF}, CPS1_NONE, CPS1_NONE, "strider", 0, 0x000000, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_ST22B, 10, {0xFF, 0x8D, 0xFF}, CPS1_NONE, CPS1_NONE, "strider", 0, 0x000000, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_5},
     /* MAME striderjr (cps1_12MHz), CPS_B_21_DEF mapper_ST24M1 */
     {"striderjr", "Strider Hiryu (Japan Resale Ver.)", CPS1_PLAIN, {1024 * K, 4096 * K, 64 * K, 256 * K}, CPSB_21_DEF, 13, {
         {0x046e7b12, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* sthj_23.8f */
@@ -554,7 +583,7 @@ const Cps1Game cps1_games[] = {
         {0x08d63519, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* sth_09.12a */
         {0x4386bc80, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sth_18.11c */
         {0x444536d7, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* sth_19.12c */
-    }, MAPPER_ST24M1, 12, {0xFF, 0x8D, 0xFF}, CPS1_NONE, CPS1_NONE, "strider", 0, 0x000000, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_ST24M1, 12, {0xFF, 0x8D, 0xFF}, CPS1_NONE, CPS1_NONE, "strider", 0, 0x000000, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_5},
     /* MAME dynwar (cps1_10MHz), CPS_B_02 mapper_TK24B1 */
     {"dynwar", "Dynasty Wars (USA, B-Board 89624B-?)", CPS1_PLAIN, {1024 * K, 4096 * K, 64 * K, 256 * K}, CPSB_02, 16, {
         {0xf9ec6d68, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* 30.11f */
@@ -573,7 +602,7 @@ const Cps1Game cps1_games[] = {
         {0xb3b79d4f, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* tke_17.12b */
         {0xac6e307d, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* tke_18.11c */
         {0x068741db, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 0},  /* tke_19.12c */
-    }, MAPPER_TK24B1, 10, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_TK24B1, 10, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_6},
     /* MAME dynwara (cps1_10MHz), CPS_B_02 mapper_TK22B */
     {"dynwara", "Dynasty Wars (USA, B-Board 88622B-3)", CPS1_PLAIN, {1024 * K, 4096 * K, 64 * K, 256 * K}, CPSB_02, 43, {
         {0x895991d1, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* tke_36.12f */
@@ -619,7 +648,7 @@ const Cps1Game cps1_games[] = {
         {0xb3b79d4f, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* 23.13c */
         {0xac6e307d, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* tke_30.12e */
         {0x068741db, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* tke_31.13e */
-    }, MAPPER_TK22B, 10, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, "dynwar", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_TK22B, 10, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, "dynwar", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_6},
     /* MAME dynwarj (cps1_10MHz), CPS_B_02 mapper_TK22B */
     {"dynwarj", "Tenchi wo Kurau (Japan)", CPS1_PLAIN, {1024 * K, 4096 * K, 64 * K, 256 * K}, CPSB_02, 43, {
         {0x1a516657, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* 36.12f */
@@ -665,7 +694,7 @@ const Cps1Game cps1_games[] = {
         {0xb3b79d4f, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* 23.13c */
         {0x7e5f6cb4, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* 30.12e */
         {0x4a30c737, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 0},  /* 31.13e */
-    }, MAPPER_TK22B, 10, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, "dynwar", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_TK22B, 10, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, "dynwar", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_6},
     /* MAME dynwarjr (cps1_12MHz), CPS_B_21_DEF mapper_TK22B */
     {"dynwarjr", "Tenchi wo Kurau (Japan Resale Ver.)", CPS1_PLAIN, {1024 * K, 4096 * K, 128 * K, 256 * K}, CPSB_21_DEF, 13, {
         {0x088a3009, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* tk1j_23.8f */
@@ -681,7 +710,7 @@ const Cps1Game cps1_games[] = {
         {0xdb77d899, 128 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* tk1_09.12a */
         {0x7e5f6cb4, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* tk1_18.11c */
         {0x4a30c737, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 0},  /* tk1_19.12c */
-    }, MAPPER_TK22B, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, "dynwar", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_TK22B, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, "dynwar", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_6},
     /* MAME willow (cps1_10MHz), CPS_B_03 mapper_WL24B */
     {"willow", "Willow (World)", CPS1_PLAIN, {1024 * K, 3072 * K, 64 * K, 256 * K}, CPSB_03, 20, {
         {0x15372aa2, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* wle_30.11f */
@@ -704,7 +733,7 @@ const Cps1Game cps1_games[] = {
         {0xf6b3d060, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* wl_09.12b */
         {0xbde23d4d, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* wl_18.11c */
         {0x683898f5, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 0},  /* wl_19.12c */
-    }, MAPPER_WL24B, 10, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_WL24B, 10, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, NULL},
     /* MAME willowu (cps1_10MHz), CPS_B_03 mapper_WL24B */
     {"willowu", "Willow (USA)", CPS1_PLAIN, {1024 * K, 3072 * K, 64 * K, 256 * K}, CPSB_03, 20, {
         {0xd604dbb1, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* wlu_30.11f */
@@ -727,7 +756,7 @@ const Cps1Game cps1_games[] = {
         {0xf6b3d060, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* wl_09.12b */
         {0xbde23d4d, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* wl_18.11c */
         {0x683898f5, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* wl_19.12c */
-    }, MAPPER_WL24B, 10, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, "willow", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_WL24B, 10, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, "willow", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, NULL},
     /* MAME willowuo (cps1_10MHz), CPS_B_03 mapper_WL24B */
     {"willowuo", "Willow (USA Old Ver.)", CPS1_PLAIN, {1024 * K, 3072 * K, 64 * K, 256 * K}, CPSB_03, 20, {
         {0xd604dbb1, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* wlu_30.11f */
@@ -750,7 +779,7 @@ const Cps1Game cps1_games[] = {
         {0xf6b3d060, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* wl_09.12b */
         {0xbde23d4d, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* wl_18.11c */
         {0x683898f5, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* wl_19.12c */
-    }, MAPPER_WL24B, 10, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, "willow", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_WL24B, 10, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, "willow", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, NULL},
     /* MAME willowj (cps1_10MHz), CPS_B_03 mapper_WL22B */
     {"willowj", "Willow (Japan)", CPS1_PLAIN, {1024 * K, 3072 * K, 64 * K, 256 * K}, CPSB_03, 35, {
         {0x2b0d7cbc, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* wl_36.12f */
@@ -788,7 +817,7 @@ const Cps1Game cps1_games[] = {
         {0xf6b3d060, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* wl_23.13c */
         {0xbde23d4d, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* wl_30.12e */
         {0x683898f5, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* wl_31.13e */
-    }, MAPPER_WL22B, 10, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, "willow", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_WL22B, 10, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, "willow", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, NULL},
     /* MAME unsquad (cps1_10MHz), CPS_B_11 mapper_AR24B */
     {"unsquad", "U.N. Squadron (USA)", CPS1_PLAIN, {1024 * K, 2048 * K, 64 * K, 128 * K}, CPSB_11, 11, {
         {0x24d8f88d, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* aru_30.11f */
@@ -802,7 +831,7 @@ const Cps1Game cps1_games[] = {
         {0xac6db17d, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x000006, 0, 0, 0},  /* ar-3m.5a */
         {0xf3dd1367, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* ar_09.12b */
         {0x584b43a9, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* aru_18.11c */
-    }, MAPPER_AR24B, 10, {0xFF, 0xFC, 0x9F}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_AR24B, 10, {0xFF, 0xFC, 0x9F}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_7},
     /* MAME area88 (cps1_10MHz), CPS_B_11 mapper_AR22B */
     {"area88", "Area 88 (Japan)", CPS1_PLAIN, {1024 * K, 2048 * K, 64 * K, 128 * K}, CPSB_11, 26, {
         {0x65030392, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* ar_36.12f */
@@ -831,7 +860,7 @@ const Cps1Game cps1_games[] = {
         {0x3968f4b5, 128 * K, CPS1_R_GFX, CPS1_LOAD_GFX8, 0x100007, 0, 0, 0},  /* ar_33.9f */
         {0xf3dd1367, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* ar_23.13c */
         {0x584b43a9, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* ar_30.12e */
-    }, MAPPER_AR22B, 10, {0xFF, 0xFC, 0x9F}, CPS1_NONE, CPS1_NONE, "unsquad", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_AR22B, 10, {0xFF, 0xFC, 0x9F}, CPS1_NONE, CPS1_NONE, "unsquad", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_7},
     /* MAME area88r (cps1_12MHz), CPS_B_21_DEF mapper_ARA63B */
     {"area88r", "Area 88 (Japan Resale Ver.)", CPS1_PLAIN, {1024 * K, 2048 * K, 128 * K, 128 * K}, CPSB_21_DEF, 8, {
         {0x7045d6cb, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* araj_23.8f */
@@ -842,7 +871,7 @@ const Cps1Game cps1_games[] = {
         {0xac6db17d, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x000006, 0, 0, 1},  /* ara_04.6a */
         {0xaf88359c, 128 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* ara_09.12a */
         {0x584b43a9, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* ara_18.11c */
-    }, MAPPER_ARA63B, 12, {0xFF, 0xFC, 0x9F}, CPS1_NONE, CPS1_NONE, "unsquad", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_ARA63B, 12, {0xFF, 0xFC, 0x9F}, CPS1_NONE, CPS1_NONE, "unsquad", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_7},
     /* MAME ffight (cps1_10MHz), CPS_B_04 mapper_S224B */
     {"ffight", "Final Fight (World, set 1)", CPS1_PLAIN, {1024 * K, 2048 * K, 64 * K, 256 * K}, CPSB_04, 12, {
         {0xf9a5ce83, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* ff_36.11f */
@@ -857,7 +886,7 @@ const Cps1Game cps1_games[] = {
         {0xb8367eb5, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* ff_09.12b */
         {0x375c66e7, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* ff_18.11c */
         {0x1ef137f9, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 0},  /* ff_19.12c */
-    }, MAPPER_S224B, 10, {0xFF, 0xF4, 0x9F}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_S224B, 10, {0xFF, 0xF4, 0x9F}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_8},
     /* MAME ffighta (cps1_10MHz), CPS_B_04 mapper_S224B */
     {"ffighta", "Final Fight (World, set 2)", CPS1_PLAIN, {1024 * K, 2048 * K, 64 * K, 256 * K}, CPSB_04, 12, {
         {0x2347bf51, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* ffe_30.11f */
@@ -872,7 +901,7 @@ const Cps1Game cps1_games[] = {
         {0xb8367eb5, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* ffe_23.12b */
         {0x375c66e7, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* ff_18.11c */
         {0x1ef137f9, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* ff_19.12c */
-    }, MAPPER_S224B, 10, {0xFF, 0xF4, 0x9F}, CPS1_NONE, CPS1_NONE, "ffight", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_S224B, 10, {0xFF, 0xF4, 0x9F}, CPS1_NONE, CPS1_NONE, "ffight", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_8},
     /* MAME ffightu (cps1_10MHz), CPS_B_04 mapper_S224B */
     {"ffightu", "Final Fight (USA, set 1)", CPS1_PLAIN, {1024 * K, 2048 * K, 64 * K, 256 * K}, CPSB_04, 12, {
         {0xf9a5ce83, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 1},  /* ff_36.11f */
@@ -887,7 +916,7 @@ const Cps1Game cps1_games[] = {
         {0xb8367eb5, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* ff_09.12b */
         {0x375c66e7, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* ff_18.11c */
         {0x1ef137f9, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* ff_19.12c */
-    }, MAPPER_S224B, 10, {0xFF, 0xF4, 0x9F}, CPS1_NONE, CPS1_NONE, "ffight", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_S224B, 10, {0xFF, 0xF4, 0x9F}, CPS1_NONE, CPS1_NONE, "ffight", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_8},
     /* MAME ffightu1 (cps1_10MHz), CPS_B_04 mapper_S224B */
     {"ffightu1", "Final Fight (USA, set 2)", CPS1_PLAIN, {1024 * K, 2048 * K, 64 * K, 256 * K}, CPSB_04, 15, {
         {0xf9a5ce83, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 1},  /* ff_36.11f */
@@ -905,7 +934,7 @@ const Cps1Game cps1_games[] = {
         {0xb8367eb5, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* ff_09.12b */
         {0x375c66e7, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* ff_18.11c */
         {0x1ef137f9, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* ff_19.12c */
-    }, MAPPER_S224B, 10, {0xFF, 0xF4, 0x9F}, CPS1_NONE, CPS1_NONE, "ffight", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_S224B, 10, {0xFF, 0xF4, 0x9F}, CPS1_NONE, CPS1_NONE, "ffight", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_8},
     /* MAME ffightua (cps1_10MHz), CPS_B_01 mapper_S224B */
     {"ffightua", "Final Fight (USA 900112)", CPS1_PLAIN, {1024 * K, 2048 * K, 64 * K, 256 * K}, CPSB_01, 12, {
         {0xe2a48af9, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* ffu_36.11f */
@@ -920,7 +949,7 @@ const Cps1Game cps1_games[] = {
         {0xb8367eb5, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* ff_09.12b */
         {0x375c66e7, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* ff_18.11c */
         {0x1ef137f9, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* ff_19.12c */
-    }, MAPPER_S224B, 10, {0xFF, 0xF4, 0x9F}, CPS1_NONE, CPS1_NONE, "ffight", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_S224B, 10, {0xFF, 0xF4, 0x9F}, CPS1_NONE, CPS1_NONE, "ffight", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_8},
     /* MAME ffightub (cps1_10MHz), CPS_B_03 mapper_S224B */
     {"ffightub", "Final Fight (USA 900424)", CPS1_PLAIN, {1024 * K, 2048 * K, 64 * K, 256 * K}, CPSB_03, 12, {
         {0xe619eb30, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* ffu_30_3.11f */
@@ -935,7 +964,7 @@ const Cps1Game cps1_games[] = {
         {0xb8367eb5, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* ff_09.12b */
         {0x375c66e7, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* ff_18.11c */
         {0x1ef137f9, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* ff_19.12c */
-    }, MAPPER_S224B, 10, {0xFF, 0xF4, 0x9F}, CPS1_NONE, CPS1_NONE, "ffight", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_S224B, 10, {0xFF, 0xF4, 0x9F}, CPS1_NONE, CPS1_NONE, "ffight", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_8},
     /* MAME ffightuc (cps1_10MHz), CPS_B_05 mapper_S224B */
     {"ffightuc", "Final Fight (USA 900613)", CPS1_PLAIN, {1024 * K, 2048 * K, 64 * K, 256 * K}, CPSB_05, 12, {
         {0xed988977, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* ffu_30.11f */
@@ -950,7 +979,7 @@ const Cps1Game cps1_games[] = {
         {0xb8367eb5, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* ff_23.12b */
         {0x375c66e7, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* ff_18.11c */
         {0x1ef137f9, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* ff_19.12c */
-    }, MAPPER_S224B, 10, {0xFF, 0xF4, 0x9F}, CPS1_NONE, CPS1_NONE, "ffight", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_S224B, 10, {0xFF, 0xF4, 0x9F}, CPS1_NONE, CPS1_NONE, "ffight", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_8},
     /* MAME ffightj (cps1_10MHz), CPS_B_04 mapper_S222B */
     {"ffightj", "Final Fight (Japan)", CPS1_PLAIN, {1024 * K, 2048 * K, 64 * K, 256 * K}, CPSB_04, 27, {
         {0xf9a5ce83, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 1},  /* ff36.bin */
@@ -980,7 +1009,7 @@ const Cps1Game cps1_games[] = {
         {0xb8367eb5, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* ff_23.bin */
         {0x375c66e7, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* ffj_30.bin */
         {0x1ef137f9, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* ffj_31.bin */
-    }, MAPPER_S222B, 10, {0xFF, 0xF4, 0x9F}, CPS1_NONE, CPS1_NONE, "ffight", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_S222B, 10, {0xFF, 0xF4, 0x9F}, CPS1_NONE, CPS1_NONE, "ffight", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_8},
     /* MAME ffightj1 (cps1_10MHz), CPS_B_01 mapper_S222B */
     {"ffightj1", "Final Fight (Japan 900112)", CPS1_PLAIN, {1024 * K, 2048 * K, 64 * K, 256 * K}, CPSB_01, 27, {
         {0xe2a48af9, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* ffj_36.12f */
@@ -1010,7 +1039,7 @@ const Cps1Game cps1_games[] = {
         {0xb8367eb5, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* ff_23.13b */
         {0x375c66e7, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* ffj_30.12c */
         {0x1ef137f9, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* ffj_31.13c */
-    }, MAPPER_S222B, 10, {0xFF, 0xF4, 0x9F}, CPS1_NONE, CPS1_NONE, "ffight", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_S222B, 10, {0xFF, 0xF4, 0x9F}, CPS1_NONE, CPS1_NONE, "ffight", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_8},
     /* MAME ffightj2 (cps1_10MHz), CPS_B_02 mapper_S222B */
     {"ffightj2", "Final Fight (Japan 900305)", CPS1_PLAIN, {1024 * K, 2048 * K, 64 * K, 256 * K}, CPSB_02, 27, {
         {0x088ed1c9, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* ffj_36a.12f */
@@ -1040,7 +1069,7 @@ const Cps1Game cps1_games[] = {
         {0xb8367eb5, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* ff_23.13c */
         {0x375c66e7, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* ff_30.12e */
         {0x1ef137f9, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* ff_31.13e */
-    }, MAPPER_S222B, 10, {0xFF, 0xF4, 0x9F}, CPS1_NONE, CPS1_NONE, "ffight", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_S222B, 10, {0xFF, 0xF4, 0x9F}, CPS1_NONE, CPS1_NONE, "ffight", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_8},
     /* MAME ffightj3 (cps1_10MHz), CPS_B_03 mapper_S222B */
     {"ffightj3", "Final Fight (Japan 900405)", CPS1_PLAIN, {1024 * K, 2048 * K, 64 * K, 256 * K}, CPSB_03, 27, {
         {0xe619eb30, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* ffj_36.12f */
@@ -1070,7 +1099,7 @@ const Cps1Game cps1_games[] = {
         {0xb8367eb5, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* ff_23.13b */
         {0x375c66e7, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* ffj_30.12e */
         {0x1ef137f9, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* ffj_31.13e */
-    }, MAPPER_S222B, 10, {0xFF, 0xF4, 0x9F}, CPS1_NONE, CPS1_NONE, "ffight", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_S222B, 10, {0xFF, 0xF4, 0x9F}, CPS1_NONE, CPS1_NONE, "ffight", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_8},
     /* MAME ffightj4 (cps1_10MHz), CPS_B_05 mapper_S222B */
     {"ffightj4", "Final Fight (Japan 900613)", CPS1_PLAIN, {1024 * K, 2048 * K, 64 * K, 256 * K}, CPSB_05, 27, {
         {0xed988977, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* ff_36.12f */
@@ -1100,7 +1129,7 @@ const Cps1Game cps1_games[] = {
         {0xb8367eb5, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* ff_23.13b */
         {0x375c66e7, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* ff_30.12c */
         {0x1ef137f9, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* ff_31.13c */
-    }, MAPPER_S222B, 10, {0xFF, 0xF4, 0x9F}, CPS1_NONE, CPS1_NONE, "ffight", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_S222B, 10, {0xFF, 0xF4, 0x9F}, CPS1_NONE, CPS1_NONE, "ffight", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_8},
     /* MAME ffightjh (cps1_10MHz), CPS_B_01 mapper_S224B */
     {"ffightjh", "Street Smart / Final Fight (Japan, hack)", CPS1_PLAIN, {1024 * K, 2048 * K, 64 * K, 256 * K}, CPSB_01, 9, {
         {0xae3dda7f, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* ff_23.8f */
@@ -1112,7 +1141,7 @@ const Cps1Game cps1_games[] = {
         {0xb8367eb5, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* ff_9.12a */
         {0x375c66e7, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* ff_18.11c */
         {0x1ef137f9, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* ff_19.12c */
-    }, MAPPER_S224B, 10, {0xFF, 0xF4, 0x9F}, CPS1_NONE, CPS1_NONE, "ffight", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_S224B, 10, {0xFF, 0xF4, 0x9F}, CPS1_NONE, CPS1_NONE, "ffight", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_8},
     /* MAME ffightae (cps1_12MHz), CPS_B_21_DEF mapper_S224B */
     {"ffightae", "Final Fight 30th Anniversary Edition (World, hack)", CPS1_PLAIN, {1024 * K, 2048 * K, 64 * K, 256 * K}, CPSB_21_DEF, 9, {
         {0x86def74f, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* ff-23m.8h */
@@ -1124,7 +1153,7 @@ const Cps1Game cps1_games[] = {
         {0xb8367eb5, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* ff_09.12b */
         {0x375c66e7, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* ff_18.11c */
         {0x1ef137f9, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* ff_19.12c */
-    }, MAPPER_S224B, 12, {0xFF, 0xF4, 0x9F}, 0x36, CPS1_NONE, "ffight", 0, -1, CPS1_EXTRA_P3, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_S224B, 12, {0xFF, 0xF4, 0x9F}, 0x36, CPS1_NONE, "ffight", 0, -1, CPS1_EXTRA_P3, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_8},
     /* MAME 1941 (cps1_10MHz), CPS_B_05 mapper_YI24B */
     {"1941", "1941: Counter Attack (World 900227)", CPS1_PLAIN, {1024 * K, 2048 * K, 64 * K, 256 * K}, CPSB_05, 12, {
         {0x4249ec61, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* 41em_30.11f */
@@ -1139,7 +1168,7 @@ const Cps1Game cps1_games[] = {
         {0x0f9d8527, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* 41_9.12b */
         {0xd1f15aeb, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* 41_18.11c */
         {0x15aec3a6, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 0},  /* 41_19.12c */
-    }, MAPPER_YI24B, 10, {0xFF, 0xFC, 0x9F}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_NONE, 270, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_YI24B, 10, {0xFF, 0xFC, 0x9F}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_NONE, 270, 0, CPS1_INIT_NONE, 0, 0, DIPS_7},
     /* MAME 1941r1 (cps1_10MHz), CPS_B_05 mapper_YI24B */
     {"1941r1", "1941: Counter Attack (World)", CPS1_PLAIN, {1024 * K, 2048 * K, 64 * K, 256 * K}, CPSB_05, 12, {
         {0x9deb1e75, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* 41e_30.11f */
@@ -1154,7 +1183,7 @@ const Cps1Game cps1_games[] = {
         {0x0f9d8527, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* 41_9.12b */
         {0xd1f15aeb, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* 41_18.11c */
         {0x15aec3a6, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* 41_19.12c */
-    }, MAPPER_YI24B, 10, {0xFF, 0xFC, 0x9F}, CPS1_NONE, CPS1_NONE, "1941", 0, -1, CPS1_EXTRA_NONE, 270, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_YI24B, 10, {0xFF, 0xFC, 0x9F}, CPS1_NONE, CPS1_NONE, "1941", 0, -1, CPS1_EXTRA_NONE, 270, 0, CPS1_INIT_NONE, 0, 0, DIPS_7},
     /* MAME 1941u (cps1_10MHz), CPS_B_05 mapper_YI24B */
     {"1941u", "1941: Counter Attack (USA 900227)", CPS1_PLAIN, {1024 * K, 2048 * K, 64 * K, 256 * K}, CPSB_05, 12, {
         {0xbe5439d0, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* 41u_30.11f */
@@ -1169,7 +1198,7 @@ const Cps1Game cps1_games[] = {
         {0x0f9d8527, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* 41_9.12b */
         {0xd1f15aeb, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* 41e_18.11c */
         {0x15aec3a6, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* 41_19.12c */
-    }, MAPPER_YI24B, 10, {0xFF, 0xFC, 0x9F}, CPS1_NONE, CPS1_NONE, "1941", 0, -1, CPS1_EXTRA_NONE, 270, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_YI24B, 10, {0xFF, 0xFC, 0x9F}, CPS1_NONE, CPS1_NONE, "1941", 0, -1, CPS1_EXTRA_NONE, 270, 0, CPS1_INIT_NONE, 0, 0, DIPS_7},
     /* MAME 1941j (cps1_10MHz), CPS_B_05 mapper_YI22B */
     {"1941j", "1941: Counter Attack (Japan)", CPS1_PLAIN, {1024 * K, 2048 * K, 64 * K, 256 * K}, CPSB_05, 27, {
         {0x7fbd42ab, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* 41_36.12f */
@@ -1199,7 +1228,7 @@ const Cps1Game cps1_games[] = {
         {0x0f9d8527, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* 41_23.13b */
         {0xd1f15aeb, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* 41_30.12c */
         {0x15aec3a6, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* 41_31.13c */
-    }, MAPPER_YI22B, 10, {0xFF, 0xFC, 0x9F}, CPS1_NONE, CPS1_NONE, "1941", 0, -1, CPS1_EXTRA_NONE, 270, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_YI22B, 10, {0xFF, 0xFC, 0x9F}, CPS1_NONE, CPS1_NONE, "1941", 0, -1, CPS1_EXTRA_NONE, 270, 0, CPS1_INIT_NONE, 0, 0, DIPS_7},
     /* MAME mercs (cps1_10MHz), CPS_B_12 mapper_O224B */
     {"mercs", "Mercs (World 900302)", CPS1_PLAIN, {1024 * K, 3072 * K, 64 * K, 256 * K}, CPSB_12, 20, {
         {0xe17f9bf7, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* so2_30e.11f */
@@ -1222,7 +1251,7 @@ const Cps1Game cps1_games[] = {
         {0xd09d7c7a, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* so2_09.12b */
         {0xbbea1643, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* so2_18.11c */
         {0xac58aa71, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 0},  /* so2_19.12c */
-    }, MAPPER_O224B, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_P3, 270, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_O224B, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_P3, 270, 0, CPS1_INIT_NONE, 0, 0, DIPS_0},
     /* MAME mercsu (cps1_10MHz), CPS_B_12 mapper_O224B */
     {"mercsu", "Mercs (USA 900608)", CPS1_PLAIN, {1024 * K, 3072 * K, 64 * K, 256 * K}, CPSB_12, 20, {
         {0xe4e725d7, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* so2_30a.11f */
@@ -1245,7 +1274,7 @@ const Cps1Game cps1_games[] = {
         {0xd09d7c7a, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* so2_09.12b */
         {0xbbea1643, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* so2_18.11c */
         {0xac58aa71, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* so2_19.12c */
-    }, MAPPER_O224B, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "mercs", 0, -1, CPS1_EXTRA_P3, 270, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_O224B, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "mercs", 0, -1, CPS1_EXTRA_P3, 270, 0, CPS1_INIT_NONE, 0, 0, DIPS_0},
     /* MAME mercsur1 (cps1_10MHz), CPS_B_12 mapper_O224B */
     {"mercsur1", "Mercs (USA 900302)", CPS1_PLAIN, {1024 * K, 3072 * K, 64 * K, 256 * K}, CPSB_12, 20, {
         {0xe17f9bf7, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 1},  /* so2_30.11f */
@@ -1268,7 +1297,7 @@ const Cps1Game cps1_games[] = {
         {0xd09d7c7a, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* so2_09.12b */
         {0xbbea1643, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* so2_18.11c */
         {0xac58aa71, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* so2_19.12c */
-    }, MAPPER_O224B, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "mercs", 0, -1, CPS1_EXTRA_P3, 270, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_O224B, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "mercs", 0, -1, CPS1_EXTRA_P3, 270, 0, CPS1_INIT_NONE, 0, 0, DIPS_0},
     /* MAME mercsj (cps1_10MHz), CPS_B_12 mapper_O224B */
     {"mercsj", "Senjou no Ookami II (Japan 900302)", CPS1_PLAIN, {1024 * K, 3072 * K, 64 * K, 256 * K}, CPSB_12, 35, {
         {0xe17f9bf7, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 1},  /* so2_36.12f */
@@ -1306,7 +1335,7 @@ const Cps1Game cps1_games[] = {
         {0xd09d7c7a, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* so2_23.13b */
         {0xbbea1643, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* so2_30.12c */
         {0xac58aa71, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* so2_31.13c */
-    }, MAPPER_O224B, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "mercs", 0, -1, CPS1_EXTRA_P3, 270, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_O224B, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "mercs", 0, -1, CPS1_EXTRA_P3, 270, 0, CPS1_INIT_NONE, 0, 0, DIPS_0},
     /* MAME mtwins (cps1_10MHz), CPS_B_14 mapper_CK24B */
     {"mtwins", "Mega Twins (World 900619)", CPS1_PLAIN, {1024 * K, 2048 * K, 64 * K, 256 * K}, CPSB_14, 12, {
         {0x9a2a2db1, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* che_30.11f */
@@ -1321,7 +1350,7 @@ const Cps1Game cps1_games[] = {
         {0x4d4255b7, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* ch_09.12b */
         {0xf909e8de, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* ch_18.11c */
         {0xfc158cf7, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 0},  /* ch_19.12c */
-    }, MAPPER_CK24B, 10, {0xFF, 0xDC, 0x9F}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_CK24B, 10, {0xFF, 0xDC, 0x9F}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_9},
     /* MAME chikij (cps1_10MHz), CPS_B_14 mapper_CK22B */
     {"chikij", "Chiki Chiki Boys (Japan 900619)", CPS1_PLAIN, {1024 * K, 2048 * K, 64 * K, 256 * K}, CPSB_14, 27, {
         {0xec1328d8, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* chj_36a.12f */
@@ -1351,7 +1380,7 @@ const Cps1Game cps1_games[] = {
         {0x4d4255b7, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* ch_23.13b */
         {0xf909e8de, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* ch_30.12c */
         {0xfc158cf7, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* ch_31.13c */
-    }, MAPPER_CK22B, 10, {0xFF, 0xDC, 0x9F}, CPS1_NONE, CPS1_NONE, "mtwins", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_CK22B, 10, {0xFF, 0xDC, 0x9F}, CPS1_NONE, CPS1_NONE, "mtwins", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_9},
     /* MAME msword (cps1_10MHz), CPS_B_13 mapper_MS24B */
     {"msword", "Magic Sword: Heroic Fantasy (World 900725)", CPS1_PLAIN, {1024 * K, 2048 * K, 64 * K, 256 * K}, CPSB_13, 12, {
         {0x03fc8dbc, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* mse_30.11f */
@@ -1366,7 +1395,7 @@ const Cps1Game cps1_games[] = {
         {0x57b29519, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* ms_09.12b */
         {0xfb64e90d, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* ms_18.11c */
         {0x74f892b9, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 0},  /* ms_19.12c */
-    }, MAPPER_MS24B, 10, {0xFF, 0xBC, 0x9F}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_MS24B, 10, {0xFF, 0xBC, 0x9F}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_10},
     /* MAME mswordr1 (cps1_10MHz), CPS_B_13 mapper_MS24B */
     {"mswordr1", "Magic Sword: Heroic Fantasy (World 900623)", CPS1_PLAIN, {1024 * K, 2048 * K, 64 * K, 256 * K}, CPSB_13, 12, {
         {0x21c1f078, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* ms_30.11f */
@@ -1381,7 +1410,7 @@ const Cps1Game cps1_games[] = {
         {0x57b29519, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* ms_09.12b */
         {0xfb64e90d, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* ms_18.11c */
         {0x74f892b9, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* ms_19.12c */
-    }, MAPPER_MS24B, 10, {0xFF, 0xBC, 0x9F}, CPS1_NONE, CPS1_NONE, "msword", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_MS24B, 10, {0xFF, 0xBC, 0x9F}, CPS1_NONE, CPS1_NONE, "msword", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_10},
     /* MAME mswordu (cps1_10MHz), CPS_B_13 mapper_MS24B */
     {"mswordu", "Magic Sword: Heroic Fantasy (USA 900725)", CPS1_PLAIN, {1024 * K, 2048 * K, 64 * K, 256 * K}, CPSB_13, 12, {
         {0xd963c816, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* msu_30.11f */
@@ -1396,7 +1425,7 @@ const Cps1Game cps1_games[] = {
         {0x57b29519, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* ms_09.12b */
         {0xfb64e90d, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* ms_18.11c */
         {0x74f892b9, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* ms_19.12c */
-    }, MAPPER_MS24B, 10, {0xFF, 0xBC, 0x9F}, CPS1_NONE, CPS1_NONE, "msword", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_MS24B, 10, {0xFF, 0xBC, 0x9F}, CPS1_NONE, CPS1_NONE, "msword", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_10},
     /* MAME mswordj (cps1_10MHz), CPS_B_13 mapper_MS22B */
     {"mswordj", "Magic Sword: Heroic Fantasy (Japan 900623)", CPS1_PLAIN, {1024 * K, 2048 * K, 64 * K, 256 * K}, CPSB_13, 27, {
         {0x04f0ef50, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* msj_36.12f */
@@ -1426,7 +1455,7 @@ const Cps1Game cps1_games[] = {
         {0x57b29519, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* ms_23.13b */
         {0xfb64e90d, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* ms_30.12c */
         {0x74f892b9, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* ms_31.13c */
-    }, MAPPER_MS22B, 10, {0xFF, 0xBC, 0x9F}, CPS1_NONE, CPS1_NONE, "msword", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_MS22B, 10, {0xFF, 0xBC, 0x9F}, CPS1_NONE, CPS1_NONE, "msword", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_10},
     /* MAME cawing (cps1_10MHz), CPS_B_16 mapper_CA24B */
     {"cawing", "Carrier Air Wing (World 901012)", CPS1_PLAIN, {1024 * K, 2048 * K, 64 * K, 256 * K}, CPSB_16, 12, {
         {0x91fceacd, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* cae_30a.11f */
@@ -1441,7 +1470,7 @@ const Cps1Game cps1_games[] = {
         {0x96fe7485, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* ca_9.12b */
         {0x4a613a2c, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* ca_18.11c */
         {0x74584493, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 0},  /* ca_19.12c */
-    }, MAPPER_CA24B, 10, {0xFF, 0xFC, 0x9F}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_CA24B, 10, {0xFF, 0xFC, 0x9F}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_11},
     /* MAME cawingr1 (cps1_10MHz), CPS_B_16 mapper_CA24B */
     {"cawingr1", "Carrier Air Wing (World 901009)", CPS1_PLAIN, {1024 * K, 2048 * K, 64 * K, 256 * K}, CPSB_16, 12, {
         {0x23305cd5, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* cae_30.11f */
@@ -1456,7 +1485,7 @@ const Cps1Game cps1_games[] = {
         {0x96fe7485, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* cae_09.12b */
         {0x4a613a2c, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* cae_18.11c */
         {0x74584493, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* cae_19.12c */
-    }, MAPPER_CA24B, 10, {0xFF, 0xFC, 0x9F}, CPS1_NONE, CPS1_NONE, "cawing", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_CA24B, 10, {0xFF, 0xFC, 0x9F}, CPS1_NONE, CPS1_NONE, "cawing", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_11},
     /* MAME cawingu (cps1_10MHz), CPS_B_05 mapper_CA22B */
     {"cawingu", "Carrier Air Wing (USA 901130)", CPS1_PLAIN, {1024 * K, 2048 * K, 64 * K, 256 * K}, CPSB_05, 27, {
         {0xc2574c0c, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* cau_36.12f */
@@ -1486,7 +1515,7 @@ const Cps1Game cps1_games[] = {
         {0x96fe7485, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* cau_23.13b */
         {0x4a613a2c, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* cau_30.12c */
         {0x74584493, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* cau_31.13c */
-    }, MAPPER_CA22B, 10, {0xFF, 0xFC, 0x9F}, CPS1_NONE, CPS1_NONE, "cawing", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_CA22B, 10, {0xFF, 0xFC, 0x9F}, CPS1_NONE, CPS1_NONE, "cawing", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_11},
     /* MAME cawingur1 (cps1_10MHz), CPS_B_16 mapper_CA24B */
     {"cawingur1", "Carrier Air Wing (USA 901012)", CPS1_PLAIN, {1024 * K, 2048 * K, 64 * K, 256 * K}, CPSB_16, 12, {
         {0x91fceacd, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 1},  /* cau_30a.11f */
@@ -1501,7 +1530,7 @@ const Cps1Game cps1_games[] = {
         {0x96fe7485, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* cau_09.12b */
         {0x4a613a2c, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* cau_18.11c */
         {0x74584493, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* cau_19.12c */
-    }, MAPPER_CA24B, 10, {0xFF, 0xFC, 0x9F}, CPS1_NONE, CPS1_NONE, "cawing", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_CA24B, 10, {0xFF, 0xFC, 0x9F}, CPS1_NONE, CPS1_NONE, "cawing", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_11},
     /* MAME cawingj (cps1_10MHz), CPS_B_16 mapper_CA22B */
     {"cawingj", "U.S. Navy (Japan 901012)", CPS1_PLAIN, {1024 * K, 2048 * K, 64 * K, 256 * K}, CPSB_16, 27, {
         {0x91fceacd, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 1},  /* caj_36a.12f */
@@ -1531,7 +1560,7 @@ const Cps1Game cps1_games[] = {
         {0x96fe7485, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* caj_23.13b */
         {0x4a613a2c, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* caj_30.12c */
         {0x74584493, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* caj_31.13c */
-    }, MAPPER_CA22B, 10, {0xFF, 0xFC, 0x9F}, CPS1_NONE, CPS1_NONE, "cawing", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_CA22B, 10, {0xFF, 0xFC, 0x9F}, CPS1_NONE, CPS1_NONE, "cawing", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_11},
     /* MAME cawingjr (cps1_12MHz), CPS_B_21_DEF mapper_ARA63B */
     {"cawingjr", "U.S. Navy (Japan Resale Ver. 901130)", CPS1_PLAIN, {1024 * K, 2048 * K, 128 * K, 256 * K}, CPSB_21_DEF, 9, {
         {0xbbe45b1e, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* usnj_23.8f */
@@ -1543,7 +1572,7 @@ const Cps1Game cps1_games[] = {
         {0x0eb8a1d4, 128 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* usn_09.12f */
         {0x4a613a2c, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* usn_18.11c */
         {0x74584493, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* usn_19.12c */
-    }, MAPPER_ARA63B, 12, {0xFF, 0xFC, 0x9F}, CPS1_NONE, CPS1_NONE, "cawing", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_ARA63B, 12, {0xFF, 0xFC, 0x9F}, CPS1_NONE, CPS1_NONE, "cawing", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_11},
     /* MAME nemo (cps1_10MHz), CPS_B_15 mapper_NM24B */
     {"nemo", "Nemo (World 901130)", CPS1_PLAIN, {1024 * K, 2048 * K, 64 * K, 256 * K}, CPSB_15, 12, {
         {0xd2c03e56, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* nme_30a.11f */
@@ -1558,7 +1587,7 @@ const Cps1Game cps1_games[] = {
         {0x0f4b0581, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* nme_09.12b */
         {0xbab333d4, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* nme_18.11c */
         {0x2650a0a8, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 0},  /* nme_19.12c */
-    }, MAPPER_NM24B, 10, {0xFF, 0xFC, 0x9F}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_NM24B, 10, {0xFF, 0xFC, 0x9F}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_12},
     /* MAME nemor1 (cps1_10MHz), CPS_B_15 mapper_NM24B */
     {"nemor1", "Nemo (World 901109)", CPS1_PLAIN, {1024 * K, 2048 * K, 64 * K, 256 * K}, CPSB_15, 12, {
         {0x71b333db, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* nme_30.11f */
@@ -1573,7 +1602,7 @@ const Cps1Game cps1_games[] = {
         {0x0f4b0581, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* nme_09.12b */
         {0xbab333d4, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* nme_18.11c */
         {0x2650a0a8, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* nme_19.12c */
-    }, MAPPER_NM24B, 10, {0xFF, 0xFC, 0x9F}, CPS1_NONE, CPS1_NONE, "nemo", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_NM24B, 10, {0xFF, 0xFC, 0x9F}, CPS1_NONE, CPS1_NONE, "nemo", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_12},
     /* MAME nemoj (cps1_10MHz), CPS_B_15 mapper_NM24B */
     {"nemoj", "Nemo (Japan 901120, 88622B-3 ROM board)", CPS1_PLAIN, {1024 * K, 2048 * K, 64 * K, 256 * K}, CPSB_15, 27, {
         {0xdaeceabb, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* nmj_36a.12f */
@@ -1603,7 +1632,7 @@ const Cps1Game cps1_games[] = {
         {0x8d3c5a42, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* nmj_23.13b */
         {0xbab333d4, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* nmj_30.12c */
         {0x2650a0a8, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* nmj_31.13c */
-    }, MAPPER_NM24B, 10, {0xFF, 0xFC, 0x9F}, CPS1_NONE, CPS1_NONE, "nemo", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_NM24B, 10, {0xFF, 0xFC, 0x9F}, CPS1_NONE, CPS1_NONE, "nemo", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_12},
     /* MAME nemoja (cps1_10MHz), CPS_B_15 mapper_NM24B */
     {"nemoja", "Nemo (Japan 901120, 89625B-1 ROM board)", CPS1_PLAIN, {1024 * K, 2048 * K, 64 * K, 256 * K}, CPSB_15, 27, {
         {0xdaeceabb, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* nmj_36a.12f */
@@ -1633,7 +1662,7 @@ const Cps1Game cps1_games[] = {
         {0x8d3c5a42, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* nm_23.13b */
         {0xbab333d4, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* nm_30.12c */
         {0x2650a0a8, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* nm_31.13c */
-    }, MAPPER_NM24B, 10, {0xFF, 0xFC, 0x9F}, CPS1_NONE, CPS1_NONE, "nemo", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_NM24B, 10, {0xFF, 0xFC, 0x9F}, CPS1_NONE, CPS1_NONE, "nemo", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_12},
     /* MAME sf2 (cps1_10MHz), CPS_B_11 mapper_STF29 */
     {"sf2", "Street Fighter II: The World Warrior (World 910522)", CPS1_PLAIN, {1024 * K, 6144 * K, 64 * K, 256 * K}, CPSB_11, 23, {
         {0xfe39ee33, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* sf2e_30g.11e */
@@ -1659,7 +1688,7 @@ const Cps1Game cps1_games[] = {
         {0xa4823a1b, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* sf2_9.12a */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* sf2_18.11c */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 0},  /* sf2_19.12c */
-    }, MAPPER_STF29, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_STF29, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_7},
     /* MAME sf2ea (cps1_10MHz), CPS_B_17 mapper_STF29 */
     {"sf2ea", "Street Fighter II: The World Warrior (World 910204)", CPS1_PLAIN, {1024 * K, 6144 * K, 64 * K, 256 * K}, CPSB_17, 23, {
         {0xbc02c14c, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* sf2e_30a.11e */
@@ -1685,7 +1714,7 @@ const Cps1Game cps1_games[] = {
         {0xa4823a1b, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sf2_9.12a */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sf2_18.11c */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* sf2_19.12c */
-    }, MAPPER_STF29, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_STF29, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_7},
     /* MAME sf2eb (cps1_10MHz), CPS_B_17 mapper_STF29 */
     {"sf2eb", "Street Fighter II: The World Warrior (World 910214)", CPS1_PLAIN, {1024 * K, 6144 * K, 64 * K, 256 * K}, CPSB_17, 23, {
         {0x57bd7051, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* sf2e_30b.11e */
@@ -1711,7 +1740,7 @@ const Cps1Game cps1_games[] = {
         {0xa4823a1b, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sf2_9.12a */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sf2_18.11c */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* sf2_19.12c */
-    }, MAPPER_STF29, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_STF29, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_7},
     /* MAME sf2ed (cps1_10MHz), CPS_B_05 mapper_STF29 */
     {"sf2ed", "Street Fighter II: The World Warrior (World 910318)", CPS1_PLAIN, {1024 * K, 6144 * K, 64 * K, 256 * K}, CPSB_05, 23, {
         {0x4bb2657c, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* sf2e_30d.11e */
@@ -1737,7 +1766,7 @@ const Cps1Game cps1_games[] = {
         {0xa4823a1b, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sf2_9.12a */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sf2_18.11c */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* sf2_19.12c */
-    }, MAPPER_STF29, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_STF29, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_7},
     /* MAME sf2ee (cps1_10MHz), CPS_B_18 mapper_STF29 */
     {"sf2ee", "Street Fighter II: The World Warrior (World 910228)", CPS1_PLAIN, {1024 * K, 6144 * K, 64 * K, 256 * K}, CPSB_18, 23, {
         {0xf37cd088, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* sf2e_30e.11e */
@@ -1763,7 +1792,7 @@ const Cps1Game cps1_games[] = {
         {0xa4823a1b, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sf2_9.12a */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sf2_18.11c */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* sf2_19.12c */
-    }, MAPPER_STF29, 10, {0xFF, 0xFC, 0x9F}, 0x3C, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 1, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_STF29, 10, {0xFF, 0xFC, 0x9F}, 0x3C, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 1, CPS1_INIT_NONE, 0, 0, DIPS_7},
     /* MAME sf2ef (cps1_10MHz), CPS_B_15 mapper_STF29 */
     {"sf2ef", "Street Fighter II: The World Warrior (World 910411)", CPS1_PLAIN, {1024 * K, 6144 * K, 64 * K, 256 * K}, CPSB_15, 23, {
         {0xfe39ee33, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 1},  /* sf2e_30f.11e */
@@ -1789,7 +1818,7 @@ const Cps1Game cps1_games[] = {
         {0xa4823a1b, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sf2_9.12a */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sf2_18.11c */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* sf2_19.12c */
-    }, MAPPER_STF29, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_STF29, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_7},
     /* MAME sf2em (cps1_10MHz), CPS_B_17 mapper_STF29 */
     {"sf2em", "Street Fighter II: The World Warrior (World 910129)", CPS1_PLAIN, {1024 * K, 6144 * K, 64 * K, 256 * K}, CPSB_17, 23, {
         {0x997bdac4, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* sf2e_30.11e */
@@ -1815,7 +1844,7 @@ const Cps1Game cps1_games[] = {
         {0xa4823a1b, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sf2_9.12a */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sf2_18.11c */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* sf2_19.12c */
-    }, MAPPER_STF29, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_STF29, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_7},
     /* MAME sf2en (cps1_10MHz), CPS_B_17 mapper_STF29 */
     {"sf2en", "Street Fighter II: The World Warrior (World 910204, conversion)", CPS1_PLAIN, {1024 * K, 6144 * K, 64 * K, 256 * K}, CPSB_17, 35, {
         {0xbc02c14c, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* epr-b-05.12f */
@@ -1853,7 +1882,7 @@ const Cps1Game cps1_games[] = {
         {0xa4823a1b, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* 27c512.13b */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* epr-b-01.12c */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* epr-b-02.13c */
-    }, MAPPER_STF29, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_STF29, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_7},
     /* MAME sf2ua (cps1_10MHz), CPS_B_17 mapper_STF29 */
     {"sf2ua", "Street Fighter II: The World Warrior (USA 910206)", CPS1_PLAIN, {1024 * K, 6144 * K, 64 * K, 256 * K}, CPSB_17, 23, {
         {0x08beb861, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* sf2u_30a.11e */
@@ -1879,7 +1908,7 @@ const Cps1Game cps1_games[] = {
         {0xa4823a1b, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sf2_9.12a */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sf2_18.11c */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* sf2_19.12c */
-    }, MAPPER_STF29, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_STF29, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_7},
     /* MAME sf2ub (cps1_10MHz), CPS_B_17 mapper_STF29 */
     {"sf2ub", "Street Fighter II: The World Warrior (USA 910214)", CPS1_PLAIN, {1024 * K, 6144 * K, 64 * K, 256 * K}, CPSB_17, 23, {
         {0x57bd7051, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* sf2u_30b.11e */
@@ -1905,7 +1934,7 @@ const Cps1Game cps1_games[] = {
         {0xa4823a1b, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sf2_9.12a */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sf2_18.11c */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* sf2_19.12c */
-    }, MAPPER_STF29, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_STF29, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_7},
     /* MAME sf2uc (cps1_10MHz), CPS_B_12 mapper_STF29 */
     {"sf2uc", "Street Fighter II: The World Warrior (USA 910306)", CPS1_PLAIN, {1024 * K, 6144 * K, 64 * K, 256 * K}, CPSB_12, 23, {
         {0x6cb59385, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* sf2u_30c.11e */
@@ -1931,7 +1960,7 @@ const Cps1Game cps1_games[] = {
         {0xa4823a1b, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sf2_9.12a */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sf2_18.11c */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* sf2_19.12c */
-    }, MAPPER_STF29, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_STF29, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_7},
     /* MAME sf2ud (cps1_10MHz), CPS_B_05 mapper_STF29 */
     {"sf2ud", "Street Fighter II: The World Warrior (USA 910318)", CPS1_PLAIN, {1024 * K, 6144 * K, 64 * K, 256 * K}, CPSB_05, 23, {
         {0x4bb2657c, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* sf2u_30d.11e */
@@ -1957,7 +1986,7 @@ const Cps1Game cps1_games[] = {
         {0xa4823a1b, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sf2_9.12a */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sf2_18.11c */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* sf2_19.12c */
-    }, MAPPER_STF29, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_STF29, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_7},
     /* MAME sf2ue (cps1_10MHz), CPS_B_18 mapper_STF29 */
     {"sf2ue", "Street Fighter II: The World Warrior (USA 910228)", CPS1_PLAIN, {1024 * K, 6144 * K, 64 * K, 256 * K}, CPSB_18, 23, {
         {0xf37cd088, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* sf2u_30e.11e */
@@ -1983,7 +2012,7 @@ const Cps1Game cps1_games[] = {
         {0xa4823a1b, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sf2_9.12a */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sf2_18.11c */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* sf2_19.12c */
-    }, MAPPER_STF29, 10, {0xFF, 0xFC, 0x9F}, 0x3C, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 1, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_STF29, 10, {0xFF, 0xFC, 0x9F}, 0x3C, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 1, CPS1_INIT_NONE, 0, 0, DIPS_7},
     /* MAME sf2uf (cps1_10MHz), CPS_B_15 mapper_STF29 */
     {"sf2uf", "Street Fighter II: The World Warrior (USA 910411)", CPS1_PLAIN, {1024 * K, 6144 * K, 64 * K, 256 * K}, CPSB_15, 23, {
         {0xfe39ee33, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 1},  /* sf2u_30f.11e */
@@ -2009,7 +2038,7 @@ const Cps1Game cps1_games[] = {
         {0xa4823a1b, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sf2_9.12a */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sf2_18.11c */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* sf2_19.12c */
-    }, MAPPER_STF29, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_STF29, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_7},
     /* MAME sf2ug (cps1_10MHz), CPS_B_11 mapper_STF29 */
     {"sf2ug", "Street Fighter II: The World Warrior (USA 910522, Rev. G)", CPS1_PLAIN, {1024 * K, 6144 * K, 64 * K, 256 * K}, CPSB_11, 23, {
         {0xfe39ee33, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 1},  /* sf2u_30g.11e */
@@ -2035,7 +2064,7 @@ const Cps1Game cps1_games[] = {
         {0xa4823a1b, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sf2_9.12a */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sf2_18.11c */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* sf2_19.12c */
-    }, MAPPER_STF29, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_STF29, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_7},
     /* MAME sf2uh (cps1_10MHz), CPS_B_13 mapper_STF29 */
     {"sf2uh", "Street Fighter II: The World Warrior (USA 910522, Rev. H)", CPS1_PLAIN, {1024 * K, 6144 * K, 64 * K, 256 * K}, CPSB_13, 23, {
         {0xfe39ee33, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 1},  /* sf2u_30h.11e */
@@ -2061,7 +2090,7 @@ const Cps1Game cps1_games[] = {
         {0xa4823a1b, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sf2_9.12a */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sf2_18.11c */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* sf2_19.12c */
-    }, MAPPER_STF29, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_STF29, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_7},
     /* MAME sf2ui (cps1_10MHz), CPS_B_14 mapper_STF29 */
     {"sf2ui", "Street Fighter II: The World Warrior (USA 910522, Rev. I)", CPS1_PLAIN, {1024 * K, 6144 * K, 64 * K, 256 * K}, CPSB_14, 23, {
         {0xfe39ee33, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 1},  /* sf2u_30i.11e */
@@ -2087,7 +2116,7 @@ const Cps1Game cps1_games[] = {
         {0xa4823a1b, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sf2_9.12a */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sf2_18.11c */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* sf2_19.12c */
-    }, MAPPER_STF29, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_STF29, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_7},
     /* MAME sf2uk (cps1_10MHz), CPS_B_17 mapper_STF29 */
     {"sf2uk", "Street Fighter II: The World Warrior (USA 911101)", CPS1_PLAIN, {1024 * K, 6144 * K, 64 * K, 256 * K}, CPSB_17, 23, {
         {0x8f66076c, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* sf2u_30k.11e */
@@ -2113,7 +2142,7 @@ const Cps1Game cps1_games[] = {
         {0xa4823a1b, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sf2_09.12a */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sf2_18.11c */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* sf2_19.12c */
-    }, MAPPER_STF29, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_STF29, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_7},
     /* MAME sf2um (cps1_10MHz), CPS_B_17 mapper_STF29 */
     {"sf2um", "Street Fighter II: The World Warrior (USA 920312)", CPS1_PLAIN, {1024 * K, 6144 * K, 64 * K, 256 * K}, CPSB_17, 23, {
         {0x34a1ce02, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* sf-2u_30m.11e */
@@ -2139,7 +2168,7 @@ const Cps1Game cps1_games[] = {
         {0xa4823a1b, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sf2_09.12a */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sf2_18.11c */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* sf2_19.12c */
-    }, MAPPER_STF29, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_STF29, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_7},
     /* MAME sf2j (cps1_10MHz), CPS_B_13 mapper_STF29 */
     {"sf2j", "Street Fighter II: The World Warrior (Japan 911210, CPS-B-13)", CPS1_PLAIN, {1024 * K, 6144 * K, 64 * K, 256 * K}, CPSB_13, 23, {
         {0x79022b31, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* sf2j30.bin */
@@ -2165,7 +2194,7 @@ const Cps1Game cps1_games[] = {
         {0xa4823a1b, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sf2_09.bin */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sf2_18.bin */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* sf2_19.bin */
-    }, MAPPER_STF29, 10, {0xFF, 0xF4, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_STF29, 10, {0xFF, 0xF4, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_7},
     /* MAME sf2j17 (cps1_10MHz), CPS_B_17 mapper_STF29 */
     {"sf2j17", "Street Fighter II: The World Warrior (Japan 911210, CPS-B-17)", CPS1_PLAIN, {1024 * K, 6144 * K, 64 * K, 256 * K}, CPSB_17, 23, {
         {0x79022b31, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* sf2_30l.11e */
@@ -2191,7 +2220,7 @@ const Cps1Game cps1_games[] = {
         {0xa4823a1b, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sf2_09.12a */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sf2_18.11c */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* sf2_19.12c */
-    }, MAPPER_STF29, 10, {0xFF, 0xF4, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_STF29, 10, {0xFF, 0xF4, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_7},
     /* MAME sf2ja (cps1_10MHz), CPS_B_17 mapper_STF29 */
     {"sf2ja", "Street Fighter II: The World Warrior (Japan 910214)", CPS1_PLAIN, {1024 * K, 6144 * K, 64 * K, 256 * K}, CPSB_17, 23, {
         {0x57bd7051, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* sf2j_30a.11e */
@@ -2217,7 +2246,7 @@ const Cps1Game cps1_games[] = {
         {0xa4823a1b, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sf2j_09.12a */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sf2j_18.11c */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* sf2j_19.12c */
-    }, MAPPER_STF29, 10, {0xFF, 0xF4, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_STF29, 10, {0xFF, 0xF4, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_7},
     /* MAME sf2jc (cps1_10MHz), CPS_B_12 mapper_STF29 */
     {"sf2jc", "Street Fighter II: The World Warrior (Japan 910306)", CPS1_PLAIN, {1024 * K, 6144 * K, 64 * K, 256 * K}, CPSB_12, 23, {
         {0x8add35ec, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* sf2j_30c.11e */
@@ -2243,7 +2272,7 @@ const Cps1Game cps1_games[] = {
         {0xa4823a1b, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sf2_09.12a */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sf2j_18.11c */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* sf2j_19.12c */
-    }, MAPPER_STF29, 10, {0xFF, 0xF4, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_STF29, 10, {0xFF, 0xF4, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_7},
     /* MAME sf2jf (cps1_10MHz), CPS_B_15 mapper_STF29 */
     {"sf2jf", "Street Fighter II: The World Warrior (Japan 910411)", CPS1_PLAIN, {1024 * K, 6144 * K, 64 * K, 256 * K}, CPSB_15, 23, {
         {0xfe39ee33, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 1},  /* sf2j_30f.11e */
@@ -2269,7 +2298,7 @@ const Cps1Game cps1_games[] = {
         {0xa4823a1b, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sf2_09.12a */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sf2_18.11c */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* sf2_19.12c */
-    }, MAPPER_STF29, 10, {0xFF, 0xF4, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_STF29, 10, {0xFF, 0xF4, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_7},
     /* MAME sf2jh (cps1_10MHz), CPS_B_13 mapper_STF29 */
     {"sf2jh", "Street Fighter II: The World Warrior (Japan 910522)", CPS1_PLAIN, {1024 * K, 6144 * K, 64 * K, 256 * K}, CPSB_13, 23, {
         {0xfe39ee33, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 1},  /* sf2j_30h.11e */
@@ -2295,7 +2324,7 @@ const Cps1Game cps1_games[] = {
         {0xa4823a1b, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sf2_09.12a */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sf2_18.11c */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* sf2_19.12c */
-    }, MAPPER_STF29, 10, {0xFF, 0xF4, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_STF29, 10, {0xFF, 0xF4, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_7},
     /* MAME sf2jl (cps1_10MHz), CPS_B_17 mapper_STF29 */
     {"sf2jl", "Street Fighter II: The World Warrior (Japan 920312)", CPS1_PLAIN, {1024 * K, 6144 * K, 64 * K, 256 * K}, CPSB_17, 23, {
         {0x34a1ce02, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* sf-2_30l.11e */
@@ -2321,7 +2350,7 @@ const Cps1Game cps1_games[] = {
         {0xa4823a1b, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sf2j_09.12a */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sf2j_18.11c */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* sf2j_19.12c */
-    }, MAPPER_STF29, 10, {0xFF, 0xF4, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_STF29, 10, {0xFF, 0xF4, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_7},
     /* MAME sf2ebbl (cps1_10MHz), CPS_B_17 mapper_STF29 */
     {"sf2ebbl", "Street Fighter II: The World Warrior (TAB Austria, bootleg, set 1)", CPS1_PLAIN, {1024 * K, 6144 * K, 64 * K, 256 * K}, CPSB_17, 27, {
         {0xa258b4d5, 256 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* 12.bin */
@@ -2351,7 +2380,7 @@ const Cps1Game cps1_games[] = {
         {0xa4823a1b, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* 03.bin */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* 02.bin */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* 01.bin */
-    }, MAPPER_STF29, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_SF2HACK, 0, 0x41},
+    }, MAPPER_STF29, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_SF2HACK, 0, 0x41, DIPS_7},
     /* MAME sf2ebbl2 (cps1_10MHz), CPS_B_17 mapper_STF29 */
     {"sf2ebbl2", "Street Fighter II: The World Warrior (TAB Austria, bootleg, set 3)", CPS1_PLAIN, {1024 * K, 6144 * K, 64 * K, 256 * K}, CPSB_17, 23, {
         {0xa258b4d5, 256 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* 27c020.7 */
@@ -2377,7 +2406,7 @@ const Cps1Game cps1_games[] = {
         {0xa4823a1b, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* 27c512.3 */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* 27c010.2 */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* 27c010.1 */
-    }, MAPPER_STF29, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_SF2HACK, 0, 0x41},
+    }, MAPPER_STF29, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_SF2HACK, 0, 0x41, DIPS_7},
     /* MAME sf2ebbl3 (cps1_10MHz), CPS_B_17 mapper_STF29 */
     {"sf2ebbl3", "Street Fighter II: The World Warrior (TAB Austria, bootleg, set 4)", CPS1_PLAIN, {1024 * K, 6144 * K, 64 * K, 256 * K}, CPSB_17, 29, {
         {0x963200d2, 512 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* ce91e-b.bin */
@@ -2409,7 +2438,7 @@ const Cps1Game cps1_games[] = {
         {0xa4823a1b, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* 27512.3 */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* 27010.2 */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* 27010.1 */
-    }, MAPPER_STF29, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_SF2HACK, 0, 0x41},
+    }, MAPPER_STF29, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_SF2HACK, 0, 0x41, DIPS_7},
     /* MAME sf2rk (cps1_10MHz), CPS_B_17 mapper_STF29 */
     {"sf2rk", "Street Fighter II: The World Warrior (RK, bootleg)", CPS1_PLAIN, {1024 * K, 6144 * K, 64 * K, 256 * K}, CPSB_17, 24, {
         {0x49422b6f, 512 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* w6.u222 */
@@ -2436,7 +2465,7 @@ const Cps1Game cps1_games[] = {
         {0x76f9f91f, 128 * K, CPS1_R_GFX, CPS1_LOAD_GFX8, 0x400003, 0x010000, 0x010000, 0},  /* w-4 */
         {0xa4823a1b, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* 1.rk */
         {0x6cfffb11, 256 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* w7.u210 */
-    }, MAPPER_STF29, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_SF2RK, 0, 0x41},
+    }, MAPPER_STF29, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_SF2RK, 0, 0x41, DIPS_7},
     /* MAME sf2qp1 (cps1_10MHz), CPS_B_17 mapper_STF29 */
     {"sf2qp1", "Street Fighter II: The World Warrior (Quicken Pt-I, bootleg)", CPS1_PLAIN, {1024 * K, 6144 * K, 64 * K, 256 * K}, CPSB_17, 19, {
         {0x3a9458ee, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0x040000, 0},  /* stfii-qkn-cps-17.33 */
@@ -2458,7 +2487,7 @@ const Cps1Game cps1_games[] = {
         {0xa4823a1b, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sf2_09.bin */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sf2_18.bin */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* sf2_19.bin */
-    }, MAPPER_STF29, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_STF29, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_7},
     /* MAME sf2qp2 (cps1_10MHz), CPS_B_14 mapper_STF29 */
     {"sf2qp2", "Street Fighter II: The World Warrior (Quicken, bootleg)", CPS1_PLAIN, {1024 * K, 6144 * K, 64 * K, 256 * K}, CPSB_14, 19, {
         {0x43aa343d, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0x040000, 0},  /* qkn.33 */
@@ -2480,7 +2509,7 @@ const Cps1Game cps1_games[] = {
         {0xa4823a1b, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sf2_09.bin */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sf2_18.bin */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* sf2_19.bin */
-    }, MAPPER_STF29, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_STF29, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_7},
     /* MAME sf2thndr (cps1_10MHz), CPS_B_17 mapper_STF29 */
     {"sf2thndr", "Street Fighter II: The World Warrior (Thunder Edition, bootleg, set 1)", CPS1_PLAIN, {1024 * K, 6144 * K, 64 * K, 256 * K}, CPSB_17, 23, {
         {0xd3cd6d18, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* 17_30.11e */
@@ -2506,7 +2535,7 @@ const Cps1Game cps1_games[] = {
         {0xa4823a1b, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sf2_09.bin */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sf2_18.bin */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* sf2_19.bin */
-    }, MAPPER_STF29, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_SF2THNDR, 0, 0},
+    }, MAPPER_STF29, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_SF2THNDR, 0, 0, DIPS_7},
     /* MAME sf2thndr2 (cps1_10MHz), CPS_B_17 mapper_STF29 */
     {"sf2thndr2", "Street Fighter II: The World Warrior (Thunder Edition, bootleg, set 2)", CPS1_PLAIN, {1024 * K, 6144 * K, 64 * K, 256 * K}, CPSB_17, 23, {
         {0xeec8cbe3, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* 31.bin */
@@ -2532,7 +2561,7 @@ const Cps1Game cps1_games[] = {
         {0xa4823a1b, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sf2_09.bin */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sf2_18.bin */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* sf2_19.bin */
-    }, MAPPER_STF29, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_SF2THNDR, 0, 0},
+    }, MAPPER_STF29, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_SF2THNDR, 0, 0, DIPS_7},
     /* MAME sf2rules (cps1_10MHz), HACK_B_1 mapper_S9263B */
     {"sf2rules", "Street Fighter II: The World Warrior (bootleg with rules screen)", CPS1_PLAIN, {1024 * K, 6144 * K, 64 * K, 256 * K}, HACK_B_1, 24, {
         {0xfff85f9b, 512 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* prh2.u222 */
@@ -2559,7 +2588,7 @@ const Cps1Game cps1_games[] = {
         {0x76f9f91f, 128 * K, CPS1_R_GFX, CPS1_LOAD_GFX8, 0x400003, 0x010000, 0x010000, 0},  /* grp4.u28 */
         {0xa4823a1b, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sound.u191 */
         {0x6cfffb11, 256 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* voice.u210 */
-    }, MAPPER_S9263B, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_SF2HACK, 0, 0x41},
+    }, MAPPER_S9263B, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_SF2HACK, 0, 0x41, DIPS_7},
     /* MAME 3wonders (cps1_10MHz), CPS_B_21_BT1 mapper_RT24B */
     {"3wonders", "Three Wonders (World 910520)", CPS1_PLAIN, {1024 * K, 4096 * K, 64 * K, 256 * K}, CPSB_21_BT1, 19, {
         {0xef5b8b33, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* rte_30a.11f */
@@ -2581,7 +2610,7 @@ const Cps1Game cps1_games[] = {
         {0xabfca165, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* rt_9.12b */
         {0x26b211ab, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* rt_18.11c */
         {0xdbe64ad0, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 0},  /* rt_19.12c */
-    }, MAPPER_RT24B, 10, {0xFF, 0x9A, 0x99}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_RT24B, 10, {0xFF, 0x9A, 0x99}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_13},
     /* MAME 3wondersr1 (cps1_10MHz), CPS_B_21_BT1 mapper_RT24B */
     {"3wondersr1", "Three Wonders (World 910513)", CPS1_PLAIN, {1024 * K, 4096 * K, 64 * K, 256 * K}, CPSB_21_BT1, 19, {
         {0x0d541519, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* rte_30.11f */
@@ -2603,7 +2632,7 @@ const Cps1Game cps1_games[] = {
         {0x7d5a77a7, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* rt_9.12b */
         {0xf6dc0d3d, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* rt_18.11c */
         {0xdbe64ad0, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* rt_19.12c */
-    }, MAPPER_RT24B, 10, {0xFF, 0x9A, 0x99}, CPS1_NONE, CPS1_NONE, "3wonders", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_RT24B, 10, {0xFF, 0x9A, 0x99}, CPS1_NONE, CPS1_NONE, "3wonders", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_13},
     /* MAME 3wondersu (cps1_10MHz), CPS_B_21_BT1 mapper_RT24B */
     {"3wondersu", "Three Wonders (USA 910520)", CPS1_PLAIN, {1024 * K, 4096 * K, 64 * K, 256 * K}, CPSB_21_BT1, 19, {
         {0x0b156fd8, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* rtu_30a.11f */
@@ -2625,7 +2654,7 @@ const Cps1Game cps1_games[] = {
         {0xabfca165, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* rt_9.12b */
         {0x26b211ab, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* rt_18.11c */
         {0xdbe64ad0, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* rt_19.12c */
-    }, MAPPER_RT24B, 10, {0xFF, 0x9A, 0x99}, CPS1_NONE, CPS1_NONE, "3wonders", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_RT24B, 10, {0xFF, 0x9A, 0x99}, CPS1_NONE, CPS1_NONE, "3wonders", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_13},
     /* MAME wonder3 (cps1_10MHz), CPS_B_21_BT1 mapper_RT22B */
     {"wonder3", "Wonder 3 (Japan 910520)", CPS1_PLAIN, {1024 * K, 4096 * K, 64 * K, 256 * K}, CPSB_21_BT1, 43, {
         {0xe3741247, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* rtj_36.12f */
@@ -2671,7 +2700,7 @@ const Cps1Game cps1_games[] = {
         {0xabfca165, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* rt_23.13b */
         {0x26b211ab, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* rt_30.12c */
         {0xdbe64ad0, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* rt_31.13c */
-    }, MAPPER_RT22B, 10, {0xFF, 0x9A, 0x99}, CPS1_NONE, CPS1_NONE, "3wonders", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_RT22B, 10, {0xFF, 0x9A, 0x99}, CPS1_NONE, CPS1_NONE, "3wonders", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_13},
     /* MAME 3wondersb (cps1_10MHz), CPS_B_21_BT1 mapper_RT24B */
     {"3wondersb", "Three Wonders (bootleg)", CPS1_PLAIN, {1024 * K, 4096 * K, 64 * K, 256 * K}, CPSB_21_BT1, 12, {
         {0x47887cf3, 512 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* 274001.4 */
@@ -2686,7 +2715,7 @@ const Cps1Game cps1_games[] = {
         {0x3f765ae8, 512 * K, CPS1_R_GFX, CPS1_LOAD_GFX8, 0x000007, 0, 0, 0},  /* 274001.5 */
         {0xabfca165, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* 27512.2 */
         {0x3c4348cf, 256 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* 27020.1 */
-    }, MAPPER_RT24B, 10, {0xFF, 0x9A, 0x99}, 0x36, CPS1_NONE, "3wonders", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0x88},
+    }, MAPPER_RT24B, 10, {0xFF, 0x9A, 0x99}, 0x36, CPS1_NONE, "3wonders", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0x88, DIPS_13},
     /* MAME 3wondersh (cps1_10MHz), HACK_B_2 mapper_RT24B */
     {"3wondersh", "Three Wonders (hack)", CPS1_PLAIN, {1024 * K, 4096 * K, 64 * K, 256 * K}, HACK_B_2, 27, {
         {0xe6071884, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* 22.bin */
@@ -2716,7 +2745,7 @@ const Cps1Game cps1_games[] = {
         {0xabfca165, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* rt_9.12b */
         {0x26b211ab, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* rt_18.11c */
         {0xdbe64ad0, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* rt_19.12c */
-    }, MAPPER_RT24B, 10, {0xFF, 0x9A, 0x99}, CPS1_NONE, CPS1_NONE, "3wonders", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_RT24B, 10, {0xFF, 0x9A, 0x99}, CPS1_NONE, CPS1_NONE, "3wonders", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_13},
     /* MAME kod (cps1_10MHz), CPS_B_21_BT2 mapper_KD29B */
     {"kod", "The King of Dragons (World 910805)", CPS1_PLAIN, {1024 * K, 4096 * K, 64 * K, 256 * K}, CPSB_21_BT2, 19, {
         {0xfcb5efe2, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* kde_30a.11e */
@@ -2738,7 +2767,7 @@ const Cps1Game cps1_games[] = {
         {0xbac6ec26, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* kd_9.12a */
         {0x4c63181d, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* kd_18.11c */
         {0x92941b80, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 0},  /* kd_19.12c */
-    }, MAPPER_KD29B, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_P3, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_KD29B, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_P3, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_14},
     /* MAME kodr1 (cps1_10MHz), CPS_B_21_BT2 mapper_KD29B */
     {"kodr1", "The King of Dragons (World 910711)", CPS1_PLAIN, {1024 * K, 4096 * K, 64 * K, 256 * K}, CPSB_21_BT2, 19, {
         {0xc7414fd4, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* kde_30.11e */
@@ -2760,7 +2789,7 @@ const Cps1Game cps1_games[] = {
         {0xf5514510, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* kd_9.12a */
         {0x69ecb2c8, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* kd_18.11c */
         {0x02d851c1, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 0},  /* kd_19.12c */
-    }, MAPPER_KD29B, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "kod", 0, -1, CPS1_EXTRA_P3, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_KD29B, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "kod", 0, -1, CPS1_EXTRA_P3, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_14},
     /* MAME kodr2 (cps1_10MHz), CPS_B_21_BT2 mapper_KD29B */
     {"kodr2", "The King of Dragons (World 910731)", CPS1_PLAIN, {1024 * K, 4096 * K, 64 * K, 256 * K}, CPSB_21_BT2, 19, {
         {0xf8dc4ce3, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* kde_30.11e */
@@ -2782,7 +2811,7 @@ const Cps1Game cps1_games[] = {
         {0xbac6ec26, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* kd_9.12a */
         {0x4c63181d, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* kd_18.11c */
         {0x92941b80, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* kd_19.12c */
-    }, MAPPER_KD29B, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "kod", 0, -1, CPS1_EXTRA_P3, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_KD29B, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "kod", 0, -1, CPS1_EXTRA_P3, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_14},
     /* MAME kodu (cps1_10MHz), CPS_B_21_BT2 mapper_KD29B */
     {"kodu", "The King of Dragons (USA 910910)", CPS1_PLAIN, {1024 * K, 4096 * K, 64 * K, 256 * K}, CPSB_21_BT2, 19, {
         {0x825817f9, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* kdu_30b.11e */
@@ -2804,7 +2833,7 @@ const Cps1Game cps1_games[] = {
         {0xbac6ec26, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* kd_09.12a */
         {0x4c63181d, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* kd_18.11c */
         {0x92941b80, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* kd_19.12c */
-    }, MAPPER_KD29B, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "kod", 0, -1, CPS1_EXTRA_P3, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_KD29B, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "kod", 0, -1, CPS1_EXTRA_P3, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_14},
     /* MAME kodj (cps1_10MHz), CPS_B_21_BT2 mapper_KD29B */
     {"kodj", "The King of Dragons (Japan 910805, B-Board 90629B-3)", CPS1_PLAIN, {1024 * K, 4096 * K, 64 * K, 256 * K}, CPSB_21_BT2, 16, {
         {0xebc788ad, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* kdj_30a.11e */
@@ -2823,7 +2852,7 @@ const Cps1Game cps1_games[] = {
         {0xbac6ec26, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* kd_09.12a */
         {0x4c63181d, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* kd_18.11c */
         {0x92941b80, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* kd_19.12c */
-    }, MAPPER_KD29B, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "kod", 0, -1, CPS1_EXTRA_P3, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_KD29B, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "kod", 0, -1, CPS1_EXTRA_P3, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_14},
     /* MAME kodja (cps1_10MHz), CPS_B_21_BT2 mapper_KD22B */
     {"kodja", "The King of Dragons (Japan 910805, B-Board 89625B-1)", CPS1_PLAIN, {1024 * K, 4096 * K, 64 * K, 256 * K}, CPSB_21_BT2, 43, {
         {0xebc788ad, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* kdj_36a.12f */
@@ -2869,7 +2898,7 @@ const Cps1Game cps1_games[] = {
         {0xbac6ec26, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* kd_23.13b */
         {0x4c63181d, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* kd_30.12c */
         {0x92941b80, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* kd_31.13c */
-    }, MAPPER_KD22B, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "kod", 0, -1, CPS1_EXTRA_P3, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_KD22B, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "kod", 0, -1, CPS1_EXTRA_P3, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_14},
     /* MAME captcomm (cps1_10MHz), CPS_B_21_BT3 mapper_CC63B */
     {"captcomm", "Captain Commando (World 911202)", CPS1_PLAIN, {1280 * K, 4096 * K, 64 * K, 256 * K}, CPSB_21_BT3, 15, {
         {0x42c814c5, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* cce_23f.8f */
@@ -2887,7 +2916,7 @@ const Cps1Game cps1_games[] = {
         {0x698e8b58, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* cc_09.11a */
         {0x6de2c2db, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* cc_18.11c */
         {0xb99091ae, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 0},  /* cc_19.12c */
-    }, MAPPER_CC63B, 10, {0xFF, 0xF4, 0x9F}, 0x36, 0x38, NULL, 0, -1, CPS1_EXTRA_P4, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_CC63B, 10, {0xFF, 0xF4, 0x9F}, 0x36, 0x38, NULL, 0, -1, CPS1_EXTRA_P4, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_15},
     /* MAME captcommr1 (cps1_10MHz), CPS_B_21_BT3 mapper_CC63B */
     {"captcommr1", "Captain Commando (World 911014)", CPS1_PLAIN, {1280 * K, 4096 * K, 64 * K, 256 * K}, CPSB_21_BT3, 15, {
         {0x19c58ece, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* cce_23d.8f */
@@ -2905,7 +2934,7 @@ const Cps1Game cps1_games[] = {
         {0x698e8b58, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* cc_09.11a */
         {0x6de2c2db, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* cc_18.11c */
         {0xb99091ae, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* cc_19.12c */
-    }, MAPPER_CC63B, 10, {0xFF, 0xF4, 0x9F}, 0x36, 0x38, "captcomm", 0, -1, CPS1_EXTRA_P4, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_CC63B, 10, {0xFF, 0xF4, 0x9F}, 0x36, 0x38, "captcomm", 0, -1, CPS1_EXTRA_P4, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_15},
     /* MAME captcommu (cps1_10MHz), CPS_B_21_BT3 mapper_CC63B */
     {"captcommu", "Captain Commando (USA 910928)", CPS1_PLAIN, {1280 * K, 4096 * K, 64 * K, 256 * K}, CPSB_21_BT3, 15, {
         {0x03da44fd, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* ccu_23b.8f */
@@ -2923,7 +2952,7 @@ const Cps1Game cps1_games[] = {
         {0x698e8b58, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* ccu_09.11a */
         {0x6de2c2db, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* ccu_18.11c */
         {0xb99091ae, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* ccu_19.12c */
-    }, MAPPER_CC63B, 10, {0xFF, 0xF4, 0x9F}, 0x36, 0x38, "captcomm", 0, -1, CPS1_EXTRA_P4, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_CC63B, 10, {0xFF, 0xF4, 0x9F}, 0x36, 0x38, "captcomm", 0, -1, CPS1_EXTRA_P4, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_15},
     /* MAME captcommj (cps1_10MHz), CPS_B_21_BT3 mapper_CC63B */
     {"captcommj", "Captain Commando (Japan 911202)", CPS1_PLAIN, {1280 * K, 4096 * K, 64 * K, 256 * K}, CPSB_21_BT3, 15, {
         {0x5b482b62, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* ccj_23f.8f */
@@ -2941,7 +2970,7 @@ const Cps1Game cps1_games[] = {
         {0x698e8b58, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* ccj_09.12a */
         {0x6de2c2db, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* ccj_18.11c */
         {0xb99091ae, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* ccj_19.12c */
-    }, MAPPER_CC63B, 10, {0xFF, 0xF4, 0x9F}, 0x36, 0x38, "captcomm", 0, -1, CPS1_EXTRA_P4, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_CC63B, 10, {0xFF, 0xF4, 0x9F}, 0x36, 0x38, "captcomm", 0, -1, CPS1_EXTRA_P4, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_15},
     /* MAME captcommjr1 (cps1_10MHz), CPS_B_21_BT3 mapper_CC63B */
     {"captcommjr1", "Captain Commando (Japan 910928)", CPS1_PLAIN, {1280 * K, 4096 * K, 64 * K, 256 * K}, CPSB_21_BT3, 15, {
         {0xe2a2d80e, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* ccj_23b.8f */
@@ -2959,7 +2988,7 @@ const Cps1Game cps1_games[] = {
         {0x698e8b58, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* ccj_09.12a */
         {0x6de2c2db, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* ccj_18.11c */
         {0xb99091ae, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* ccj_19.12c */
-    }, MAPPER_CC63B, 10, {0xFF, 0xF4, 0x9F}, 0x36, 0x38, "captcomm", 0, -1, CPS1_EXTRA_P4, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_CC63B, 10, {0xFF, 0xF4, 0x9F}, 0x36, 0x38, "captcomm", 0, -1, CPS1_EXTRA_P4, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_15},
     /* MAME captcommb (cps1_10MHz), CPS_B_21_BT3 mapper_CC63B */
     {"captcommb", "Captain Commando (bootleg)", CPS1_PLAIN, {1536 * K, 4096 * K, 64 * K, 256 * K}, CPSB_21_BT3, 22, {
         {0xcb71ed7a, 512 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* 25.bin */
@@ -2984,7 +3013,7 @@ const Cps1Game cps1_games[] = {
         {0xb8e1f4cf, 1024 * K, CPS1_R_GFX, CPS1_LOAD_GFX8, 0x200007, 0x0C0000, 0x040000, 0},  /* c91e-04.bin */
         {0x698e8b58, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* l.bin */
         {0x096115fb, 256 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* c91e-05.bin */
-    }, MAPPER_CC63B, 10, {0xFF, 0xF4, 0x9F}, 0x36, 0x38, "captcomm", 0, -1, CPS1_EXTRA_P4, 0, 0, CPS1_INIT_NONE, 0, 0x43},
+    }, MAPPER_CC63B, 10, {0xFF, 0xF4, 0x9F}, 0x36, 0x38, "captcomm", 0, -1, CPS1_EXTRA_P4, 0, 0, CPS1_INIT_NONE, 0, 0x43, DIPS_15},
     /* MAME knights (cps1_10MHz), CPS_B_21_BT4 mapper_KR63B */
     {"knights", "Knights of the Round (World 911127)", CPS1_PLAIN, {1024 * K, 4096 * K, 64 * K, 256 * K}, CPSB_21_BT4, 13, {
         {0x1b3997eb, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* kr_23e.8f */
@@ -3000,7 +3029,7 @@ const Cps1Game cps1_games[] = {
         {0x5e44d9ee, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* kr_09.11a */
         {0xda69d15f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* kr_18.11c */
         {0xbfc654e9, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 0},  /* kr_19.12c */
-    }, MAPPER_KR63B, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_P3, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_KR63B, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_P3, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_16},
     /* MAME knightsu (cps1_10MHz), CPS_B_21_BT4 mapper_KR63B */
     {"knightsu", "Knights of the Round (USA 911127)", CPS1_PLAIN, {1024 * K, 4096 * K, 64 * K, 256 * K}, CPSB_21_BT4, 13, {
         {0x252bc2ba, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* kr_23u.8f */
@@ -3016,7 +3045,7 @@ const Cps1Game cps1_games[] = {
         {0x5e44d9ee, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* kr_09.11a */
         {0xda69d15f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* kr_18.11c */
         {0xbfc654e9, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* kr_19.12c */
-    }, MAPPER_KR63B, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "knights", 0, -1, CPS1_EXTRA_P3, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_KR63B, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "knights", 0, -1, CPS1_EXTRA_P3, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_16},
     /* MAME knightsj (cps1_10MHz), CPS_B_21_BT4 mapper_KR63B */
     {"knightsj", "Knights of the Round (Japan 911127, B-Board 91634B-2)", CPS1_PLAIN, {1024 * K, 4096 * K, 64 * K, 256 * K}, CPSB_21_BT4, 13, {
         {0xeae7417f, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* kr_23j.8f */
@@ -3032,7 +3061,7 @@ const Cps1Game cps1_games[] = {
         {0x5e44d9ee, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* kr_09.12a */
         {0xda69d15f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* kr_18.11c */
         {0xbfc654e9, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* kr_19.12c */
-    }, MAPPER_KR63B, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "knights", 0, -1, CPS1_EXTRA_P3, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_KR63B, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "knights", 0, -1, CPS1_EXTRA_P3, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_16},
     /* MAME knightsja (cps1_10MHz), CPS_B_21_BT4 mapper_KR22B */
     {"knightsja", "Knights of the Round (Japan 911127, B-Board 89625B-1)", CPS1_PLAIN, {1024 * K, 4096 * K, 64 * K, 256 * K}, CPSB_21_BT4, 43, {
         {0xad3d1a8e, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* krj_36.12f */
@@ -3078,7 +3107,7 @@ const Cps1Game cps1_games[] = {
         {0x5e44d9ee, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* kr_23.13b */
         {0xda69d15f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* kr_30.12c */
         {0xbfc654e9, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* kr_31.13c */
-    }, MAPPER_KR22B, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "knights", 0, -1, CPS1_EXTRA_P3, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_KR22B, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "knights", 0, -1, CPS1_EXTRA_P3, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_16},
     /* MAME knightsb2 (cps1_10MHz), HACK_B_4 mapper_KR63B */
     {"knightsb2", "Knights of the Round (bootleg, World 911127)", CPS1_PLAIN, {1024 * K, 4096 * K, 64 * K, 256 * K}, HACK_B_4, 20, {
         {0x95d00a7e, 512 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* left.code.040 */
@@ -3101,7 +3130,7 @@ const Cps1Game cps1_games[] = {
         {0xdb97f56a, 1024 * K, CPS1_R_GFX, CPS1_LOAD_GFX8, 0x200007, 0x0C0000, 0x040000, 0},  /* spe-d.japan9207d.mask3.801 */
         {0x5e44d9ee, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sound.code.512 */
         {0x85f837a0, 256 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* spe-e.japan9208d.snd.mask.020 */
-    }, MAPPER_KR63B, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "knights", 0, -1, CPS1_EXTRA_P3, 0, 0, CPS1_INIT_NONE, 0, 0x40},
+    }, MAPPER_KR63B, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "knights", 0, -1, CPS1_EXTRA_P3, 0, 0, CPS1_INIT_NONE, 0, 0x40, DIPS_16},
     /* MAME sf2ce (cps1_12MHz), CPS_B_21_DEF mapper_S9263B */
     {"sf2ce", "Street Fighter II': Champion Edition (World 920513)", CPS1_PLAIN, {1536 * K, 6144 * K, 64 * K, 256 * K}, CPSB_21_DEF, 18, {
         {0x0aaa1a3a, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* s92e_23b.8f */
@@ -3122,7 +3151,7 @@ const Cps1Game cps1_games[] = {
         {0x08f6b60e, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* s92_09.11a */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* s92_18.11c */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 0},  /* s92_19.12c */
-    }, MAPPER_S9263B, 12, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_S9263B, 12, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_7},
     /* MAME sf2ceea (cps1_12MHz), CPS_B_21_DEF mapper_S9263B */
     {"sf2ceea", "Street Fighter II': Champion Edition (World 920313)", CPS1_PLAIN, {1536 * K, 6144 * K, 64 * K, 256 * K}, CPSB_21_DEF, 18, {
         {0x3f846b74, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* s92e_23a.8f */
@@ -3143,7 +3172,7 @@ const Cps1Game cps1_games[] = {
         {0x08f6b60e, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* s92_09.11a */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* s92_18.11c */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* s92_19.12c */
-    }, MAPPER_S9263B, 12, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_S9263B, 12, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_7},
     /* MAME sf2ceec (cps1_12MHz), CPS_B_21_DEF mapper_S9263B */
     {"sf2ceec", "Street Fighter II': Champion Edition (World 920803)", CPS1_PLAIN, {1536 * K, 6144 * K, 64 * K, 256 * K}, CPSB_21_DEF, 18, {
         {0x994b408d, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* s92e_23c.8f */
@@ -3164,7 +3193,7 @@ const Cps1Game cps1_games[] = {
         {0x08f6b60e, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* s92_09.11a */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* s92_18.11c */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* s92_19.12c */
-    }, MAPPER_S9263B, 12, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_S9263B, 12, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_7},
     /* MAME sf2ceua (cps1_12MHz), CPS_B_21_DEF mapper_S9263B */
     {"sf2ceua", "Street Fighter II': Champion Edition (USA 920313)", CPS1_PLAIN, {1536 * K, 6144 * K, 64 * K, 256 * K}, CPSB_21_DEF, 18, {
         {0xac44415b, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* s92u_23a.8f */
@@ -3185,7 +3214,7 @@ const Cps1Game cps1_games[] = {
         {0x08f6b60e, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* s92_09.11a */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* s92_18.11c */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* s92_19.12c */
-    }, MAPPER_S9263B, 12, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_S9263B, 12, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_7},
     /* MAME sf2ceub (cps1_12MHz), CPS_B_21_DEF mapper_S9263B */
     {"sf2ceub", "Street Fighter II': Champion Edition (USA 920513)", CPS1_PLAIN, {1536 * K, 6144 * K, 64 * K, 256 * K}, CPSB_21_DEF, 18, {
         {0x996a3015, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* s92u_23b.8f */
@@ -3206,7 +3235,7 @@ const Cps1Game cps1_games[] = {
         {0x08f6b60e, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* s92_09.11a */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* s92_18.11c */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* s92_19.12c */
-    }, MAPPER_S9263B, 12, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_S9263B, 12, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_7},
     /* MAME sf2ceuc (cps1_12MHz), CPS_B_21_DEF mapper_S9263B */
     {"sf2ceuc", "Street Fighter II': Champion Edition (USA 920803)", CPS1_PLAIN, {1536 * K, 6144 * K, 64 * K, 256 * K}, CPSB_21_DEF, 18, {
         {0x0a8b6aa2, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* s92u_23c.8f */
@@ -3227,7 +3256,7 @@ const Cps1Game cps1_games[] = {
         {0x08f6b60e, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* s92_09.11a */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* s92_18.11c */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* s92_19.12c */
-    }, MAPPER_S9263B, 12, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_S9263B, 12, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_7},
     /* MAME sf2cet (cps1_12MHz), CPS_B_21_DEF mapper_S9263B */
     {"sf2cet", "Street Fighter II': Champion Edition (Taiwan 920313)", CPS1_PLAIN, {1536 * K, 6144 * K, 64 * K, 256 * K}, CPSB_21_DEF, 18, {
         {0xd7c28ade, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* s92t_23a.8f */
@@ -3248,7 +3277,7 @@ const Cps1Game cps1_games[] = {
         {0x08f6b60e, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* s92_09.11a */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* s92_18.11c */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* s92_19.12c */
-    }, MAPPER_S9263B, 12, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_S9263B, 12, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_7},
     /* MAME sf2ceja (cps1_12MHz), CPS_B_21_DEF mapper_S9263B */
     {"sf2ceja", "Street Fighter II': Champion Edition (Japan 920322)", CPS1_PLAIN, {1536 * K, 6144 * K, 64 * K, 256 * K}, CPSB_21_DEF, 18, {
         {0x4f42bb5a, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* s92j_23a.8f */
@@ -3269,7 +3298,7 @@ const Cps1Game cps1_games[] = {
         {0x08f6b60e, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* s92_09.12a */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* s92_18.11c */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* s92_19.12c */
-    }, MAPPER_S9263B, 12, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_S9263B, 12, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_7},
     /* MAME sf2cejb (cps1_12MHz), CPS_B_21_DEF mapper_S9263B */
     {"sf2cejb", "Street Fighter II': Champion Edition (Japan 920513)", CPS1_PLAIN, {1536 * K, 6144 * K, 64 * K, 256 * K}, CPSB_21_DEF, 18, {
         {0x140876c5, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* s92j_23b.8f */
@@ -3290,7 +3319,7 @@ const Cps1Game cps1_games[] = {
         {0x08f6b60e, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* s92_09.12a */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* s92_18.11c */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* s92_19.12c */
-    }, MAPPER_S9263B, 12, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_S9263B, 12, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_7},
     /* MAME sf2cejc (cps1_12MHz), CPS_B_21_DEF mapper_S9263B */
     {"sf2cejc", "Street Fighter II': Champion Edition (Japan 920803)", CPS1_PLAIN, {1536 * K, 6144 * K, 64 * K, 256 * K}, CPSB_21_DEF, 18, {
         {0xf0120635, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* s92j_23c.8f */
@@ -3311,7 +3340,7 @@ const Cps1Game cps1_games[] = {
         {0x08f6b60e, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* s92_09.12a */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* s92_18.11c */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* s92_19.12c */
-    }, MAPPER_S9263B, 12, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_S9263B, 12, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_7},
     /* MAME sf2bhh (cps1_12MHz), CPS_B_21_DEF mapper_S9263B */
     {"sf2bhh", "Street Fighter II': Champion Edition (Hung Hsi, bootleg)", CPS1_PLAIN, {1536 * K, 6144 * K, 64 * K, 256 * K}, CPSB_21_DEF, 20, {
         {0x5cf63a9e, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0x040000, 0},  /* 23 */
@@ -3334,7 +3363,7 @@ const Cps1Game cps1_games[] = {
         {0x08f6b60e, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* s92_09.11a */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* s92_18.11c */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* s92_19.12c */
-    }, MAPPER_S9263B, 12, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_SF2RB, 0, 0},
+    }, MAPPER_S9263B, 12, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_SF2RB, 0, 0, DIPS_7},
     /* MAME sf2cebltw (cps1_12MHz), CPS_B_21_DEF mapper_S9263B */
     {"sf2cebltw", "Street Fighter II': Champion Edition ('Taiwan' bootleg with PAL)", CPS1_PLAIN, {1536 * K, 6144 * K, 64 * K, 256 * K}, CPSB_21_DEF, 24, {
         {0x035ee5d9, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* 27.12e */
@@ -3361,7 +3390,7 @@ const Cps1Game cps1_games[] = {
         {0x08f6b60e, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* s92_09.bin */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* s92_18.bin */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* s92_19.bin */
-    }, MAPPER_S9263B, 12, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_S9263B, 12, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_7},
     /* MAME sf2rb (cps1_12MHz), CPS_B_21_DEF mapper_S9263B */
     {"sf2rb", "Street Fighter II': Champion Edition (Rainbow, bootleg, set 1)", CPS1_PLAIN, {1536 * K, 6144 * K, 64 * K, 256 * K}, CPSB_21_DEF, 18, {
         {0x450532b0, 512 * K, CPS1_R_MAIN, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* sf2d__23.rom */
@@ -3382,7 +3411,7 @@ const Cps1Game cps1_games[] = {
         {0x08f6b60e, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* s92_09.bin */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* s92_18.bin */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* s92_19.bin */
-    }, MAPPER_S9263B, 12, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_SF2RB, 0, 0},
+    }, MAPPER_S9263B, 12, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_SF2RB, 0, 0, DIPS_7},
     /* MAME sf2rb2 (cps1_12MHz), CPS_B_21_DEF mapper_S9263B */
     {"sf2rb2", "Street Fighter II': Champion Edition (Rainbow, bootleg, set 2)", CPS1_PLAIN, {1536 * K, 6144 * K, 64 * K, 256 * K}, CPSB_21_DEF, 24, {
         {0x40296ecd, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* 27.bin */
@@ -3409,7 +3438,7 @@ const Cps1Game cps1_games[] = {
         {0x08f6b60e, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* s92_09.bin */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* s92_18.bin */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* s92_19.bin */
-    }, MAPPER_S9263B, 12, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_SF2RB2, 0, 0},
+    }, MAPPER_S9263B, 12, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_SF2RB2, 0, 0, DIPS_7},
     /* MAME sf2rb3 (cps1_12MHz), CPS_B_21_DEF mapper_S9263B */
     {"sf2rb3", "Street Fighter II': Champion Edition (Rainbow, bootleg, set 3)", CPS1_PLAIN, {1536 * K, 6144 * K, 64 * K, 256 * K}, CPSB_21_DEF, 18, {
         {0x202f9e50, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* sf2_ce_rb.23 */
@@ -3430,7 +3459,7 @@ const Cps1Game cps1_games[] = {
         {0x08f6b60e, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* s92_09.bin */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* s92_18.bin */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* s92_19.bin */
-    }, MAPPER_S9263B, 12, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_S9263B, 12, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_7},
     /* MAME sf2red (cps1_12MHz), CPS_B_21_DEF mapper_S9263B */
     {"sf2red", "Street Fighter II': Champion Edition (Red Wave, bootleg, set 1)", CPS1_PLAIN, {1536 * K, 6144 * K, 64 * K, 256 * K}, CPSB_21_DEF, 18, {
         {0x40276abb, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* sf2red.23 */
@@ -3451,7 +3480,7 @@ const Cps1Game cps1_games[] = {
         {0x08f6b60e, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* s92_09.bin */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* s92_18.bin */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* s92_19.bin */
-    }, MAPPER_S9263B, 12, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_S9263B, 12, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_7},
     /* MAME sf2reda (cps1_12MHz), CPS_B_21_DEF mapper_S9263B */
     {"sf2reda", "Street Fighter II': Champion Edition (Red Wave, bootleg, set 2)", CPS1_PLAIN, {1536 * K, 6144 * K, 64 * K, 256 * K}, CPSB_21_DEF, 21, {
         {0x04fff17b, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0x040000, 0},  /* stf champ wave rom 21.6f */
@@ -3475,7 +3504,7 @@ const Cps1Game cps1_games[] = {
         {0x08f6b60e, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* s92_09.bin */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* s92_18.bin */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* s92_19.bin */
-    }, MAPPER_S9263B, 12, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_S9263B, 12, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_7},
     /* MAME sf2redp2 (cps1_12MHz), CPS_B_21_DEF mapper_S9263B */
     {"sf2redp2", "Street Fighter II': Champion Edition (Red Wave PtII, bootleg)", CPS1_PLAIN, {1536 * K, 6144 * K, 64 * K, 256 * K}, CPSB_21_DEF, 18, {
         {0x2d3c4f72, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* sf2red.23 */
@@ -3496,7 +3525,7 @@ const Cps1Game cps1_games[] = {
         {0x08f6b60e, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* s92_09.bin */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* s92_18.bin */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* s92_19.bin */
-    }, MAPPER_S9263B, 12, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_S9263B, 12, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_7},
     /* MAME sf2v004 (cps1_12MHz), CPS_B_21_DEF mapper_S9263B */
     {"sf2v004", "Street Fighter II': Champion Edition (V004, bootleg)", CPS1_PLAIN, {1536 * K, 6144 * K, 64 * K, 256 * K}, CPSB_21_DEF, 18, {
         {0x52d19f2c, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* sf2v004.23 */
@@ -3517,7 +3546,7 @@ const Cps1Game cps1_games[] = {
         {0x08f6b60e, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* s92_09.bin */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* s92_18.bin */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* s92_19.bin */
-    }, MAPPER_S9263B, 12, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_S9263B, 12, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_7},
     /* MAME sf2acc (cps1_12MHz), CPS_B_21_DEF mapper_S9263B */
     {"sf2acc", "Street Fighter II': Champion Edition (Accelerator!, bootleg, set 1)", CPS1_PLAIN, {1280 * K, 6144 * K, 64 * K, 256 * K}, CPSB_21_DEF, 18, {
         {0xe7c8c5a6, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* sf2ca_23-c.bin */
@@ -3538,7 +3567,7 @@ const Cps1Game cps1_games[] = {
         {0x08f6b60e, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* s92_09.bin */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* s92_18.bin */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* s92_19.bin */
-    }, MAPPER_S9263B, 12, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_S9263B, 12, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_7},
     /* MAME sf2acca (cps1_12MHz), CPS_B_21_DEF mapper_S9263B */
     {"sf2acca", "Street Fighter II': Champion Edition (Accelerator!, bootleg, set 2)", CPS1_PLAIN, {1536 * K, 6144 * K, 64 * K, 256 * K}, CPSB_21_DEF, 18, {
         {0x35f9517b, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* 23-c.8f */
@@ -3559,7 +3588,7 @@ const Cps1Game cps1_games[] = {
         {0x08f6b60e, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* s92_09.bin */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* s92_18.bin */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* s92_19.bin */
-    }, MAPPER_S9263B, 12, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_S9263B, 12, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_7},
     /* MAME sf2accp2 (cps1_12MHz), CPS_B_21_DEF mapper_S9263B */
     {"sf2accp2", "Street Fighter II': Champion Edition (Accelerator Pt.II, bootleg)", CPS1_PLAIN, {1280 * K, 6144 * K, 64 * K, 256 * K}, CPSB_21_DEF, 18, {
         {0x36c3ba2f, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* sf2ca-23.bin */
@@ -3580,7 +3609,7 @@ const Cps1Game cps1_games[] = {
         {0x08f6b60e, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* s92_09.bin */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* s92_18.bin */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* s92_19.bin */
-    }, MAPPER_S9263B, 12, {0x7F, 0xE4, 0x9D}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_S9263B, 12, {0x7F, 0xE4, 0x9D}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_7},
     /* MAME sf2amf2 (cps1_12MHz), CPS_B_21_DEF mapper_S9263B */
     {"sf2amf2", "Street Fighter II': Champion Edition (L735 Test Rom, bootleg, set 1)", CPS1_PLAIN, {1536 * K, 6144 * K, 64 * K, 256 * K}, CPSB_21_DEF, 26, {
         {0x03991fba, 512 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* m5m27c401.u222 */
@@ -3609,7 +3638,7 @@ const Cps1Game cps1_games[] = {
         {0x76f9f91f, 128 * K, CPS1_R_GFX, CPS1_LOAD_GFX8, 0x400003, 0x010000, 0x010000, 0},  /* grp4.u28 */
         {0xa4823a1b, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* 27512.u191 */
         {0x6cfffb11, 256 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* fun-u210.bin */
-    }, MAPPER_S9263B, 12, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_SF2HACK, 0, 0x41},
+    }, MAPPER_S9263B, 12, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_SF2HACK, 0, 0x41, DIPS_7},
     /* MAME sf2amf3 (cps1_10MHz), CPS_B_21_DEF mapper_S9263B */
     {"sf2amf3", "Street Fighter II': Champion Edition (L735 Test Rom, bootleg, set 2)", CPS1_PLAIN, {1536 * K, 6144 * K, 64 * K, 256 * K}, CPSB_21_DEF, 26, {
         {0x0d305e8b, 512 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* u222.bin */
@@ -3638,7 +3667,7 @@ const Cps1Game cps1_games[] = {
         {0x76f9f91f, 128 * K, CPS1_R_GFX, CPS1_LOAD_GFX8, 0x400003, 0x010000, 0x010000, 0},  /* grp4.u28 */
         {0xa4823a1b, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* 27512.u191 */
         {0x6cfffb11, 256 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* fun-u210.bin */
-    }, MAPPER_S9263B, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_SF2HACK, 0, 0x41},
+    }, MAPPER_S9263B, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_SF2HACK, 0, 0x41, DIPS_7},
     /* MAME sf2dkot2 (cps1_12MHz), CPS_B_21_DEF mapper_S9263B */
     {"sf2dkot2", "Street Fighter II': Champion Edition (Double K.O. Turbo II, bootleg)", CPS1_PLAIN, {3072 * K, 6144 * K, 64 * K, 256 * K}, CPSB_21_DEF, 20, {
         {0x9bbfe420, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0x080000, 0},  /* turboii.23 */
@@ -3661,7 +3690,7 @@ const Cps1Game cps1_games[] = {
         {0x08f6b60e, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* s92_09.bin */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* s92_18.bin */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* s92_19.bin */
-    }, MAPPER_S9263B, 12, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_S9263B, 12, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_7},
     /* MAME sf2ceblp (cps1_10MHz), CPS_B_21_DEF mapper_S9263B */
     {"sf2ceblp", "Street Fighter II': Champion Edition (protected bootleg on non-dash board)", CPS1_PLAIN, {1280 * K, 6144 * K, 64 * K, 256 * K}, CPSB_21_DEF, 35, {
         {0xea78f9b4, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* 1k.31.e13 */
@@ -3699,7 +3728,7 @@ const Cps1Game cps1_games[] = {
         {0x08f6b60e, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* snd.9.b13 */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* 9k.18.c11 */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* lk.19.c13 */
-    }, MAPPER_S9263B, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_SF2CEBLP, 0, 0},
+    }, MAPPER_S9263B, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_SF2CEBLP, 0, 0, DIPS_7},
     /* MAME sf2m2 (cps1_12MHz), CPS_B_21_DEF mapper_S9263B */
     {"sf2m2", "Street Fighter II': Champion Edition (M2, bootleg)", CPS1_PLAIN, {1536 * K, 6144 * K, 64 * K, 256 * K}, CPSB_21_DEF, 18, {
         {0x9e6d058a, 512 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* ch222esp */
@@ -3720,7 +3749,7 @@ const Cps1Game cps1_games[] = {
         {0x08f6b60e, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* s92_09.bin */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* s92_18.bin */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* s92_19.bin */
-    }, MAPPER_S9263B, 12, {0xFF, 0xEC, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_SF2HACK, 0, 0x41},
+    }, MAPPER_S9263B, 12, {0xFF, 0xEC, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_SF2HACK, 0, 0x41, DIPS_7},
     /* MAME sf2m4 (cps1_12MHz), HACK_B_1 mapper_S9263B */
     {"sf2m4", "Street Fighter II': Champion Edition (M4, bootleg)", CPS1_PLAIN, {1536 * K, 6144 * K, 64 * K, 256 * K}, HACK_B_1, 18, {
         {0x7133489e, 512 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* u222ne */
@@ -3741,7 +3770,7 @@ const Cps1Game cps1_games[] = {
         {0x08f6b60e, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* s92_09.bin */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* s92_18.bin */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* s92_19.bin */
-    }, MAPPER_S9263B, 12, {0xFF, 0xF4, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_SF2HACK, 0, 0x41},
+    }, MAPPER_S9263B, 12, {0xFF, 0xF4, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_SF2HACK, 0, 0x41, DIPS_7},
     /* MAME sf2m5 (cps1_12MHz), CPS_B_21_DEF mapper_S9263B */
     {"sf2m5", "Street Fighter II': Champion Edition (M5, bootleg)", CPS1_PLAIN, {1536 * K, 6144 * K, 64 * K, 256 * K}, CPSB_21_DEF, 18, {
         {0x03991fba, 512 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* u222 */
@@ -3762,7 +3791,7 @@ const Cps1Game cps1_games[] = {
         {0x08f6b60e, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* s92_09.bin */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* s92_18.bin */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* s92_19.bin */
-    }, MAPPER_S9263B, 12, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_SF2HACK, 0, 0x41},
+    }, MAPPER_S9263B, 12, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_SF2HACK, 0, 0x41, DIPS_7},
     /* MAME sf2m6 (cps1_12MHz), CPS_B_21_DEF mapper_S9263B */
     {"sf2m6", "Street Fighter II': Champion Edition (M6, bootleg)", CPS1_PLAIN, {1280 * K, 6144 * K, 64 * K, 256 * K}, CPSB_21_DEF, 26, {
         {0x0a3692be, 512 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* 27c040.u222 */
@@ -3791,7 +3820,7 @@ const Cps1Game cps1_games[] = {
         {0x76f9f91f, 128 * K, CPS1_R_GFX, CPS1_LOAD_GFX8, 0x400003, 0x010000, 0x010000, 0},  /* grp4.u28 */
         {0xa4823a1b, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* sound.u191 */
         {0x6cfffb11, 256 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* voice.u210 */
-    }, MAPPER_S9263B, 12, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_SF2HACK, 0, 0x41},
+    }, MAPPER_S9263B, 12, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_SF2HACK, 0, 0x41, DIPS_7},
     /* MAME sf2m7 (cps1_12MHz), CPS_B_21_DEF mapper_S9263B */
     {"sf2m7", "Street Fighter II': Champion Edition (M7, bootleg)", CPS1_PLAIN, {1536 * K, 6144 * K, 64 * K, 256 * K}, CPSB_21_DEF, 20, {
         {0x1ca7adbd, 256 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* u222-2i */
@@ -3814,7 +3843,7 @@ const Cps1Game cps1_games[] = {
         {0x08f6b60e, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* s92_09.bin */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* s92_18.bin */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* s92_19.bin */
-    }, MAPPER_S9263B, 12, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_SF2HACK, 0, 0x41},
+    }, MAPPER_S9263B, 12, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_SF2HACK, 0, 0x41, DIPS_7},
     /* MAME sf2yyc (cps1_12MHz), CPS_B_21_DEF mapper_S9263B */
     {"sf2yyc", "Street Fighter II': Champion Edition (YYC, bootleg)", CPS1_PLAIN, {1536 * K, 6144 * K, 64 * K, 256 * K}, CPSB_21_DEF, 21, {
         {0x8f742fd5, 512 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* b12.rom */
@@ -3838,7 +3867,7 @@ const Cps1Game cps1_games[] = {
         {0x08f6b60e, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* s92_09.bin */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* s92_18.bin */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* s92_19.bin */
-    }, MAPPER_S9263B, 12, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_SF2HACK, 0, 0x41},
+    }, MAPPER_S9263B, 12, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_SF2HACK, 0, 0x41, DIPS_7},
     /* MAME sf2koryu (cps1_12MHz), CPS_B_21_DEF mapper_S9263B */
     {"sf2koryu", "Street Fighter II': Champion Edition (Xiang Long, Chinese bootleg)", CPS1_PLAIN, {1280 * K, 6144 * K, 64 * K, 256 * K}, CPSB_21_DEF, 19, {
         {0x9236a79a, 512 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* u222.rom */
@@ -3860,7 +3889,7 @@ const Cps1Game cps1_games[] = {
         {0x08f6b60e, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* s92_09.bin */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* s92_18.bin */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* s92_19.bin */
-    }, MAPPER_S9263B, 12, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_SF2HACK, 0, 0x41},
+    }, MAPPER_S9263B, 12, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_SF2HACK, 0, 0x41, DIPS_7},
     /* MAME sf2dongb (cps1_12MHz), CPS_B_21_DEF mapper_S9263B */
     {"sf2dongb", "Street Fighter II': Champion Edition (Dongfang Bubai protection, bootleg)", CPS1_PLAIN, {1536 * K, 6144 * K, 64 * K, 256 * K}, CPSB_21_DEF, 18, {
         {0x19fffa37, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* 1.8f */
@@ -3881,7 +3910,7 @@ const Cps1Game cps1_games[] = {
         {0x08f6b60e, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* s92_09.11a */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* s92_18.11c */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* s92_19.12c */
-    }, MAPPER_S9263B, 12, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_SF2DONGB, 0, 0},
+    }, MAPPER_S9263B, 12, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_SF2DONGB, 0, 0, DIPS_7},
     /* MAME sf2mkot (cps1_10MHz), CPS_B_21_DEF mapper_S9263B */
     {"sf2mkot", "Street Fighter II': Magic KO Turbo!! - Nightmare Crack", CPS1_PLAIN, {1280 * K, 6144 * K, 64 * K, 256 * K}, CPSB_21_DEF, 22, {
         {0xb01a94b6, 512 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* u222.bin */
@@ -3906,7 +3935,7 @@ const Cps1Game cps1_games[] = {
         {0x66403570, 256 * K, CPS1_R_GFX, CPS1_LOAD_GFX4, 0x400002, 0x020000, 0x020000, 0},  /* moon-2.c132.u29 */
         {0x08f6b60e, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* conv2.u191 */
         {0x6cfffb11, 256 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* voice.u210 */
-    }, MAPPER_S9263B, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_SF2HACK, 0, 0x41},
+    }, MAPPER_S9263B, 10, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2ce", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_SF2HACK, 0, 0x41, DIPS_7},
     /* MAME cworld2j (cps1_12MHz), CPS_B_21_BT6 mapper_Q522B */
     {"cworld2j", "Adventure Quiz Capcom World 2 (Japan 920611)", CPS1_PLAIN, {1024 * K, 2048 * K, 64 * K, 256 * K}, CPSB_21_BT6, 27, {
         {0x38a08099, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* q5_36.12f */
@@ -3936,7 +3965,7 @@ const Cps1Game cps1_games[] = {
         {0xe14dc524, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* q5_23.13b */
         {0xd10c1b68, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* q5_30.12c */
         {0x7d17e496, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 0},  /* q5_31.13c */
-    }, MAPPER_Q522B, 12, {0xFF, 0xFE, 0xDF}, 0x36, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_Q522B, 12, {0xFF, 0xFE, 0xDF}, 0x36, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_17},
     /* MAME cworld2ja (cps1_12MHz), CPS_B_21_DEF mapper_Q522B */
     {"cworld2ja", "Adventure Quiz Capcom World 2 (Japan 920611, B-Board 90629B-3, no battery)", CPS1_PLAIN, {1024 * K, 2048 * K, 64 * K, 256 * K}, CPSB_21_DEF, 9, {
         {0xde54487f, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* q5 - 34_90629b.8f */
@@ -3948,7 +3977,7 @@ const Cps1Game cps1_games[] = {
         {0xe14dc524, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* q5 - 09_90629b.12a */
         {0xd10c1b68, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* q5 - 18_90629b.11c */
         {0x7d17e496, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* q5 - 19_90629b.12c */
-    }, MAPPER_Q522B, 12, {0xFF, 0xFE, 0xDF}, CPS1_NONE, CPS1_NONE, "cworld2j", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_Q522B, 12, {0xFF, 0xFE, 0xDF}, CPS1_NONE, CPS1_NONE, "cworld2j", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_17},
     /* MAME cworld2jb (cps1_12MHz), CPS_B_21_BT6 mapper_Q522B */
     {"cworld2jb", "Adventure Quiz Capcom World 2 (Japan 920611, B-Board 91634B-2)", CPS1_PLAIN, {1024 * K, 2048 * K, 64 * K, 256 * K}, CPSB_21_BT6, 9, {
         {0x709f577f, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* q5 - 23_91634b.8f */
@@ -3960,7 +3989,7 @@ const Cps1Game cps1_games[] = {
         {0xe14dc524, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* q5 - 09_91634b.12a */
         {0xd10c1b68, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* q5 - 18_91634b.11c */
         {0x7d17e496, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* q5 - 19_91634b.12c */
-    }, MAPPER_Q522B, 12, {0xFF, 0xFE, 0xDF}, 0x36, CPS1_NONE, "cworld2j", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_Q522B, 12, {0xFF, 0xFE, 0xDF}, 0x36, CPS1_NONE, "cworld2j", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_17},
     /* MAME varth (cps1_12MHz), CPS_B_04 mapper_VA24B */
     {"varth", "Varth: Operation Thunderstorm (World 920714)", CPS1_PLAIN, {1024 * K, 2048 * K, 64 * K, 256 * K}, CPSB_04, 15, {
         {0xadb8d391, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* vae_30b.11f */
@@ -3978,7 +4007,7 @@ const Cps1Game cps1_games[] = {
         {0x7a99446e, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* va_09.12b */
         {0xde30510e, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* va_18.11c */
         {0x0610a4ac, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 0},  /* va_19.12c */
-    }, MAPPER_VA24B, 12, {0xFF, 0xF4, 0x9F}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_NONE, 270, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_VA24B, 12, {0xFF, 0xF4, 0x9F}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_NONE, 270, 0, CPS1_INIT_NONE, 0, 0, DIPS_18},
     /* MAME varthr1 (cps1_12MHz), CPS_B_04 mapper_VA24B */
     {"varthr1", "Varth: Operation Thunderstorm (World 920612)", CPS1_PLAIN, {1024 * K, 2048 * K, 64 * K, 256 * K}, CPSB_04, 15, {
         {0x7fcd0091, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* vae_30a.11f */
@@ -3996,7 +4025,7 @@ const Cps1Game cps1_games[] = {
         {0x7a99446e, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* va_09.12b */
         {0xde30510e, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* va_18.11c */
         {0x0610a4ac, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* va_19.12c */
-    }, MAPPER_VA24B, 12, {0xFF, 0xF4, 0x9F}, CPS1_NONE, CPS1_NONE, "varth", 0, -1, CPS1_EXTRA_NONE, 270, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_VA24B, 12, {0xFF, 0xF4, 0x9F}, CPS1_NONE, CPS1_NONE, "varth", 0, -1, CPS1_EXTRA_NONE, 270, 0, CPS1_INIT_NONE, 0, 0, DIPS_18},
     /* MAME varthu (cps1_12MHz), CPS_B_04 mapper_VA63B */
     {"varthu", "Varth: Operation Thunderstorm (USA 920612)", CPS1_PLAIN, {1024 * K, 2048 * K, 64 * K, 256 * K}, CPSB_04, 9, {
         {0xfbe68726, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* vau_23a.8f */
@@ -4008,7 +4037,7 @@ const Cps1Game cps1_games[] = {
         {0x7a99446e, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* va_09.11a */
         {0xde30510e, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* va_18.11c */
         {0x0610a4ac, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* va_19.12c */
-    }, MAPPER_VA63B, 12, {0xFF, 0xF4, 0x9F}, CPS1_NONE, CPS1_NONE, "varth", 0, -1, CPS1_EXTRA_NONE, 270, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_VA63B, 12, {0xFF, 0xF4, 0x9F}, CPS1_NONE, CPS1_NONE, "varth", 0, -1, CPS1_EXTRA_NONE, 270, 0, CPS1_INIT_NONE, 0, 0, DIPS_18},
     /* MAME varthj (cps1_12MHz), CPS_B_21_BT5 mapper_VA22B */
     {"varthj", "Varth: Operation Thunderstorm (Japan 920714)", CPS1_PLAIN, {1024 * K, 2048 * K, 64 * K, 256 * K}, CPSB_21_BT5, 27, {
         {0x1d798d6a, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* vaj_36b.12f */
@@ -4038,7 +4067,7 @@ const Cps1Game cps1_games[] = {
         {0x7a99446e, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* va_23.13c */
         {0xde30510e, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* va_30.12e */
         {0x0610a4ac, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* va_31.13e */
-    }, MAPPER_VA22B, 12, {0xFF, 0xF4, 0x9F}, CPS1_NONE, CPS1_NONE, "varth", 0, -1, CPS1_EXTRA_NONE, 270, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_VA22B, 12, {0xFF, 0xF4, 0x9F}, CPS1_NONE, CPS1_NONE, "varth", 0, -1, CPS1_EXTRA_NONE, 270, 0, CPS1_INIT_NONE, 0, 0, DIPS_18},
     /* MAME varthjr (cps1_12MHz), CPS_B_21_BT5 mapper_VA63B */
     {"varthjr", "Varth: Operation Thunderstorm (Japan Resale Ver. 920714)", CPS1_PLAIN, {1024 * K, 2048 * K, 64 * K, 256 * K}, CPSB_21_BT5, 9, {
         {0xad3d3522, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* vaj_23b.8f */
@@ -4050,7 +4079,7 @@ const Cps1Game cps1_games[] = {
         {0x7a99446e, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* va_09.12a */
         {0xde30510e, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* va_18.11c */
         {0x0610a4ac, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* va_19.12c */
-    }, MAPPER_VA63B, 12, {0xFF, 0xF4, 0x9F}, CPS1_NONE, CPS1_NONE, "varth", 0, -1, CPS1_EXTRA_NONE, 270, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_VA63B, 12, {0xFF, 0xF4, 0x9F}, CPS1_NONE, CPS1_NONE, "varth", 0, -1, CPS1_EXTRA_NONE, 270, 0, CPS1_INIT_NONE, 0, 0, DIPS_18},
     /* MAME qad (cps1_12MHz), CPS_B_21_BT7 mapper_QD22B */
     {"qad", "Quiz & Dragons: Capcom Quiz Game (USA 920701)", CPS1_PLAIN, {512 * K, 1024 * K, 64 * K, 256 * K}, CPSB_21_BT7, 15, {
         {0xde9c24a0, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* qdu_36a.12f */
@@ -4068,7 +4097,7 @@ const Cps1Game cps1_games[] = {
         {0xcfb5264b, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* qd_23.13b */
         {0xf190da84, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* qdu_30.12c */
         {0xb7583f73, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 0},  /* qdu_31.13c */
-    }, MAPPER_QD22B, 12, {0xFF, 0xF4, 0xFF}, 0x36, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_QD22B, 12, {0xFF, 0xF4, 0xFF}, 0x36, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_19},
     /* MAME qadjr (cps1_12MHz), CPS_B_21_DEF mapper_QAD63B */
     {"qadjr", "Quiz & Dragons: Capcom Quiz Game (Japan Resale Ver. 940921)", CPS1_PLAIN, {1024 * K, 2048 * K, 64 * K, 256 * K}, CPSB_21_DEF, 9, {
         {0x4d3553de, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* qad_23a.8f */
@@ -4080,7 +4109,7 @@ const Cps1Game cps1_games[] = {
         {0x733161cc, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* qad_09.12a */
         {0x2bfe6f6a, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* qad_18.11c */
         {0x13d3236b, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 0},  /* qad_19.12c */
-    }, MAPPER_QAD63B, 12, {0xFF, 0xFD, 0xDF}, 0x36, 0x38, "qad", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_QAD63B, 12, {0xFF, 0xFD, 0xDF}, 0x36, 0x38, "qad", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_20},
     /* MAME wof (qsound), CPS_B_21_QS1 mapper_TK263B */
     {"wof", "Warriors of Fate (World 921031)", CPS1_QSOUND, {1024 * K, 4096 * K, 128 * K, 2048 * K}, CPSB_21_QS1, 15, {
         {0x0d708505, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* tk2e_23c.8f */
@@ -4098,7 +4127,7 @@ const Cps1Game cps1_games[] = {
         {0x20f55ca9, 512 * K, CPS1_R_QSOUND, CPS1_LOAD_PLAIN, 0x080000, 0, 0, 0},  /* tk2-q2.2k */
         {0xbfcf6f52, 512 * K, CPS1_R_QSOUND, CPS1_LOAD_PLAIN, 0x100000, 0, 0, 0},  /* tk2-q3.3k */
         {0x36642e88, 512 * K, CPS1_R_QSOUND, CPS1_LOAD_PLAIN, 0x180000, 0, 0, 0},  /* tk2-q4.4k */
-    }, MAPPER_TK263B, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_P3, 0, 0, CPS1_INIT_WOF, 0, 0},
+    }, MAPPER_TK263B, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_P3, 0, 0, CPS1_INIT_WOF, 0, 0, NULL},
     /* MAME wofr1 (qsound), CPS_B_21_DEF mapper_TK263B */
     {"wofr1", "Warriors of Fate (World 921002)", CPS1_QSOUND, {1024 * K, 4096 * K, 128 * K, 2048 * K}, CPSB_21_DEF, 15, {
         {0x11fb2ed1, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* tk2e_23b.8f */
@@ -4116,7 +4145,7 @@ const Cps1Game cps1_games[] = {
         {0x20f55ca9, 512 * K, CPS1_R_QSOUND, CPS1_LOAD_PLAIN, 0x080000, 0, 0, 1},  /* tk2-q2.2k */
         {0xbfcf6f52, 512 * K, CPS1_R_QSOUND, CPS1_LOAD_PLAIN, 0x100000, 0, 0, 1},  /* tk2-q3.3k */
         {0x36642e88, 512 * K, CPS1_R_QSOUND, CPS1_LOAD_PLAIN, 0x180000, 0, 0, 1},  /* tk2-q4.4k */
-    }, MAPPER_TK263B, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, "wof", 0, -1, CPS1_EXTRA_P3, 0, 0, CPS1_INIT_WOF, 0, 0},
+    }, MAPPER_TK263B, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, "wof", 0, -1, CPS1_EXTRA_P3, 0, 0, CPS1_INIT_WOF, 0, 0, NULL},
     /* MAME wofu (qsound), CPS_B_21_QS1 mapper_TK263B */
     {"wofu", "Warriors of Fate (USA 921031)", CPS1_QSOUND, {1024 * K, 4096 * K, 128 * K, 2048 * K}, CPSB_21_QS1, 15, {
         {0x29b89c12, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* tk2u_23c.8f */
@@ -4134,7 +4163,7 @@ const Cps1Game cps1_games[] = {
         {0x20f55ca9, 512 * K, CPS1_R_QSOUND, CPS1_LOAD_PLAIN, 0x080000, 0, 0, 1},  /* tk2-q2.2k */
         {0xbfcf6f52, 512 * K, CPS1_R_QSOUND, CPS1_LOAD_PLAIN, 0x100000, 0, 0, 1},  /* tk2-q3.3k */
         {0x36642e88, 512 * K, CPS1_R_QSOUND, CPS1_LOAD_PLAIN, 0x180000, 0, 0, 1},  /* tk2-q4.4k */
-    }, MAPPER_TK263B, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, "wof", 0, -1, CPS1_EXTRA_P3, 0, 0, CPS1_INIT_WOF, 0, 0},
+    }, MAPPER_TK263B, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, "wof", 0, -1, CPS1_EXTRA_P3, 0, 0, CPS1_INIT_WOF, 0, 0, NULL},
     /* MAME wofa (qsound), CPS_B_21_DEF mapper_TK263B */
     {"wofa", "Sangokushi II (Asia 921005)", CPS1_QSOUND, {1024 * K, 4096 * K, 128 * K, 2048 * K}, CPSB_21_DEF, 15, {
         {0x2e024628, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* tk2a_23c.8f */
@@ -4152,7 +4181,7 @@ const Cps1Game cps1_games[] = {
         {0x20f55ca9, 512 * K, CPS1_R_QSOUND, CPS1_LOAD_PLAIN, 0x080000, 0, 0, 1},  /* tk2-q2.2k */
         {0xbfcf6f52, 512 * K, CPS1_R_QSOUND, CPS1_LOAD_PLAIN, 0x100000, 0, 0, 1},  /* tk2-q3.3k */
         {0x36642e88, 512 * K, CPS1_R_QSOUND, CPS1_LOAD_PLAIN, 0x180000, 0, 0, 1},  /* tk2-q4.4k */
-    }, MAPPER_TK263B, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, "wof", 0, -1, CPS1_EXTRA_P3, 0, 0, CPS1_INIT_WOF, 0, 0},
+    }, MAPPER_TK263B, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, "wof", 0, -1, CPS1_EXTRA_P3, 0, 0, CPS1_INIT_WOF, 0, 0, NULL},
     /* MAME wofj (qsound), CPS_B_21_QS1 mapper_TK263B */
     {"wofj", "Tenchi wo Kurau II: Sekiheki no Tatakai (Japan 921031)", CPS1_QSOUND, {1024 * K, 4096 * K, 128 * K, 2048 * K}, CPSB_21_QS1, 15, {
         {0x9b215a68, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* tk2j_23c.8f */
@@ -4170,7 +4199,7 @@ const Cps1Game cps1_games[] = {
         {0x20f55ca9, 512 * K, CPS1_R_QSOUND, CPS1_LOAD_PLAIN, 0x080000, 0, 0, 1},  /* tk2-q2.2k */
         {0xbfcf6f52, 512 * K, CPS1_R_QSOUND, CPS1_LOAD_PLAIN, 0x100000, 0, 0, 1},  /* tk2-q3.3k */
         {0x36642e88, 512 * K, CPS1_R_QSOUND, CPS1_LOAD_PLAIN, 0x180000, 0, 0, 1},  /* tk2-q4.4k */
-    }, MAPPER_TK263B, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, "wof", 0, -1, CPS1_EXTRA_P3, 0, 0, CPS1_INIT_WOF, 0, 0},
+    }, MAPPER_TK263B, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, "wof", 0, -1, CPS1_EXTRA_P3, 0, 0, CPS1_INIT_WOF, 0, 0, NULL},
     /* MAME wofhfh (wofhfh), CPS_B_21_DEF mapper_TK263B */
     {"wofhfh", "Huo Feng Huang (Chinese bootleg of Sangokushi II)", CPS1_PLAIN, {1024 * K, 4096 * K, 128 * K, 256 * K}, CPSB_21_DEF, 13, {
         {0x6ae4b312, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* 23 */
@@ -4186,7 +4215,7 @@ const Cps1Game cps1_games[] = {
         {0x86fe8a97, 128 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* 9 */
         {0xc04be720, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* 18 */
         {0xfbb8d8c1, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 0},  /* 19 */
-    }, MAPPER_TK263B, 12, {0xFF, 0xEC, 0xFF}, 0x36, CPS1_NONE, "wof", 0, -1, CPS1_EXTRA_P3, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_TK263B, 12, {0xFF, 0xEC, 0xFF}, 0x36, CPS1_NONE, "wof", 0, -1, CPS1_EXTRA_P3, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_21},
     /* MAME sf2hf (cps1_12MHz), CPS_B_21_DEF mapper_S9263B */
     {"sf2hf", "Street Fighter II': Hyper Fighting (World 921209)", CPS1_PLAIN, {1536 * K, 6144 * K, 64 * K, 256 * K}, CPSB_21_DEF, 18, {
         {0x2dd72514, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* s2te_23.8f */
@@ -4207,7 +4236,7 @@ const Cps1Game cps1_games[] = {
         {0x08f6b60e, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* s92_09.11a */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* s92_18.11c */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 0},  /* s92_19.12c */
-    }, MAPPER_S9263B, 12, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_S9263B, 12, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_7},
     /* MAME sf2hfu (cps1_12MHz), CPS_B_21_DEF mapper_S9263B */
     {"sf2hfu", "Street Fighter II': Hyper Fighting (USA 921209)", CPS1_PLAIN, {1536 * K, 6144 * K, 64 * K, 256 * K}, CPSB_21_DEF, 18, {
         {0x89a1fc38, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* s2tu_23.8f */
@@ -4228,7 +4257,7 @@ const Cps1Game cps1_games[] = {
         {0x08f6b60e, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* s92_09.11a */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* s92_18.11c */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* s92_19.12c */
-    }, MAPPER_S9263B, 12, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2hf", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_S9263B, 12, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2hf", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_7},
     /* MAME sf2hfj (cps1_12MHz), CPS_B_21_DEF mapper_S9263B */
     {"sf2hfj", "Street Fighter II' Turbo: Hyper Fighting (Japan 921209)", CPS1_PLAIN, {1536 * K, 6144 * K, 64 * K, 256 * K}, CPSB_21_DEF, 18, {
         {0xea73b4dc, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* s2tj_23.8f */
@@ -4249,7 +4278,7 @@ const Cps1Game cps1_games[] = {
         {0x08f6b60e, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* s92_09.12a */
         {0x7f162009, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* s92_18.11c */
         {0xbeade53f, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* s92_19.12c */
-    }, MAPPER_S9263B, 12, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2hf", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_S9263B, 12, {0xFF, 0xFC, 0x9F}, 0x36, CPS1_NONE, "sf2hf", 0, -1, CPS1_EXTRA_KICKS, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_7},
     /* MAME dino (qsound), CPS_B_21_QS2 mapper_CD63B */
     {"dino", "Cadillacs and Dinosaurs (World 930201)", CPS1_QSOUND, {1536 * K, 4096 * K, 128 * K, 2048 * K}, CPSB_21_QS2, 16, {
         {0x8f4e585e, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* cde_23a.8f */
@@ -4268,7 +4297,7 @@ const Cps1Game cps1_games[] = {
         {0x770f4c47, 512 * K, CPS1_R_QSOUND, CPS1_LOAD_PLAIN, 0x080000, 0, 0, 0},  /* cd-q2.2k */
         {0x2f273ffc, 512 * K, CPS1_R_QSOUND, CPS1_LOAD_PLAIN, 0x100000, 0, 0, 0},  /* cd-q3.3k */
         {0x2c67821d, 512 * K, CPS1_R_QSOUND, CPS1_LOAD_PLAIN, 0x180000, 0, 0, 0},  /* cd-q4.4k */
-    }, MAPPER_CD63B, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_P3, 0, 0, CPS1_INIT_DINO, 0, 0},
+    }, MAPPER_CD63B, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_P3, 0, 0, CPS1_INIT_DINO, 0, 0, NULL},
     /* MAME dinou (qsound), CPS_B_21_QS2 mapper_CD63B */
     {"dinou", "Cadillacs and Dinosaurs (USA 930201)", CPS1_QSOUND, {1536 * K, 4096 * K, 128 * K, 2048 * K}, CPSB_21_QS2, 16, {
         {0x7c2543cd, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* cdu_23a.8f */
@@ -4287,7 +4316,7 @@ const Cps1Game cps1_games[] = {
         {0x770f4c47, 512 * K, CPS1_R_QSOUND, CPS1_LOAD_PLAIN, 0x080000, 0, 0, 1},  /* cd-q2.2k */
         {0x2f273ffc, 512 * K, CPS1_R_QSOUND, CPS1_LOAD_PLAIN, 0x100000, 0, 0, 1},  /* cd-q3.3k */
         {0x2c67821d, 512 * K, CPS1_R_QSOUND, CPS1_LOAD_PLAIN, 0x180000, 0, 0, 1},  /* cd-q4.4k */
-    }, MAPPER_CD63B, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, "dino", 0, -1, CPS1_EXTRA_P3, 0, 0, CPS1_INIT_DINO, 0, 0},
+    }, MAPPER_CD63B, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, "dino", 0, -1, CPS1_EXTRA_P3, 0, 0, CPS1_INIT_DINO, 0, 0, NULL},
     /* MAME dinoa (qsound), CPS_B_21_QS2 mapper_CD63B */
     {"dinoa", "Cadillacs and Dinosaurs (Asia TW 930223)", CPS1_QSOUND, {1536 * K, 4096 * K, 128 * K, 2048 * K}, CPSB_21_QS2, 16, {
         {0xf477f7a0, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* cdt_23.8f */
@@ -4306,7 +4335,7 @@ const Cps1Game cps1_games[] = {
         {0x770f4c47, 512 * K, CPS1_R_QSOUND, CPS1_LOAD_PLAIN, 0x080000, 0, 0, 1},  /* cd-q2.2k */
         {0x2f273ffc, 512 * K, CPS1_R_QSOUND, CPS1_LOAD_PLAIN, 0x100000, 0, 0, 1},  /* cd-q3.3k */
         {0x2c67821d, 512 * K, CPS1_R_QSOUND, CPS1_LOAD_PLAIN, 0x180000, 0, 0, 1},  /* cd-q4.4k */
-    }, MAPPER_CD63B, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, "dino", 0, -1, CPS1_EXTRA_P3, 0, 0, CPS1_INIT_DINO, 0, 0},
+    }, MAPPER_CD63B, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, "dino", 0, -1, CPS1_EXTRA_P3, 0, 0, CPS1_INIT_DINO, 0, 0, NULL},
     /* MAME dinoj (qsound), CPS_B_21_QS2 mapper_CD63B */
     {"dinoj", "Cadillacs: Kyouryuu Shin Seiki (Japan 930201)", CPS1_QSOUND, {1536 * K, 4096 * K, 128 * K, 2048 * K}, CPSB_21_QS2, 16, {
         {0x5f3ece96, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* cdj_23a.8f */
@@ -4325,7 +4354,7 @@ const Cps1Game cps1_games[] = {
         {0x770f4c47, 512 * K, CPS1_R_QSOUND, CPS1_LOAD_PLAIN, 0x080000, 0, 0, 1},  /* cd-q2.2k */
         {0x2f273ffc, 512 * K, CPS1_R_QSOUND, CPS1_LOAD_PLAIN, 0x100000, 0, 0, 1},  /* cd-q3.3k */
         {0x2c67821d, 512 * K, CPS1_R_QSOUND, CPS1_LOAD_PLAIN, 0x180000, 0, 0, 1},  /* cd-q4.4k */
-    }, MAPPER_CD63B, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, "dino", 0, -1, CPS1_EXTRA_P3, 0, 0, CPS1_INIT_DINO, 0, 0},
+    }, MAPPER_CD63B, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, "dino", 0, -1, CPS1_EXTRA_P3, 0, 0, CPS1_INIT_DINO, 0, 0, NULL},
     /* MAME dinohunt (wofhfh), CPS_B_21_DEF mapper_CD63B */
     {"dinohunt", "Dinosaur Hunter (Chinese bootleg of Cadillacs and Dinosaurs)", CPS1_PLAIN, {2048 * K, 4096 * K, 64 * K, 256 * K}, CPSB_21_DEF, 15, {
         {0x8d5ddc5d, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* u23 */
@@ -4343,7 +4372,7 @@ const Cps1Game cps1_games[] = {
         {0x2eb16a83, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* u9 */
         {0x8d2899ba, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* u18 */
         {0xb34a4b42, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 0},  /* u19 */
-    }, MAPPER_CD63B, 12, {0xFF, 0xD4, 0x9E}, CPS1_NONE, CPS1_NONE, "dino", 0, -1, CPS1_EXTRA_P3, 0, 0, CPS1_INIT_DINOHUNT, 0, 0},
+    }, MAPPER_CD63B, 12, {0xFF, 0xD4, 0x9E}, CPS1_NONE, CPS1_NONE, "dino", 0, -1, CPS1_EXTRA_P3, 0, 0, CPS1_INIT_DINOHUNT, 0, 0, DIPS_22},
     /* MAME punisher (qsound), CPS_B_21_QS3 mapper_PS63B */
     {"punisher", "The Punisher (World 930422)", CPS1_QSOUND, {1536 * K, 4096 * K, 128 * K, 2048 * K}, CPSB_21_QS3, 22, {
         {0x389a99d2, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* pse_26.11e */
@@ -4368,7 +4397,7 @@ const Cps1Game cps1_games[] = {
         {0x980a9eef, 512 * K, CPS1_R_QSOUND, CPS1_LOAD_PLAIN, 0x080000, 0, 0, 0},  /* ps-q2.2k */
         {0x0dd44491, 512 * K, CPS1_R_QSOUND, CPS1_LOAD_PLAIN, 0x100000, 0, 0, 0},  /* ps-q3.3k */
         {0xbed42f03, 512 * K, CPS1_R_QSOUND, CPS1_LOAD_PLAIN, 0x180000, 0, 0, 0},  /* ps-q4.4k */
-    }, MAPPER_PS63B, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_PUNISHER, 0, 0},
+    }, MAPPER_PS63B, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_PUNISHER, 0, 0, NULL},
     /* MAME punisheru (qsound), CPS_B_21_QS3 mapper_PS63B */
     {"punisheru", "The Punisher (USA 930422)", CPS1_QSOUND, {1536 * K, 4096 * K, 128 * K, 2048 * K}, CPSB_21_QS3, 22, {
         {0x9236d121, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* psu_26.11e */
@@ -4393,7 +4422,7 @@ const Cps1Game cps1_games[] = {
         {0x980a9eef, 512 * K, CPS1_R_QSOUND, CPS1_LOAD_PLAIN, 0x080000, 0, 0, 1},  /* ps-q2.2k */
         {0x0dd44491, 512 * K, CPS1_R_QSOUND, CPS1_LOAD_PLAIN, 0x100000, 0, 0, 1},  /* ps-q3.3k */
         {0xbed42f03, 512 * K, CPS1_R_QSOUND, CPS1_LOAD_PLAIN, 0x180000, 0, 0, 1},  /* ps-q4.4k */
-    }, MAPPER_PS63B, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, "punisher", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_PUNISHER, 0, 0},
+    }, MAPPER_PS63B, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, "punisher", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_PUNISHER, 0, 0, NULL},
     /* MAME punisherh (qsound), CPS_B_21_QS3 mapper_PS63B */
     {"punisherh", "The Punisher (Hispanic 930422)", CPS1_QSOUND, {1536 * K, 4096 * K, 128 * K, 2048 * K}, CPSB_21_QS3, 22, {
         {0x6ad2bb83, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* psh_26.11e */
@@ -4418,7 +4447,7 @@ const Cps1Game cps1_games[] = {
         {0x980a9eef, 512 * K, CPS1_R_QSOUND, CPS1_LOAD_PLAIN, 0x080000, 0, 0, 1},  /* ps-q2.2k */
         {0x0dd44491, 512 * K, CPS1_R_QSOUND, CPS1_LOAD_PLAIN, 0x100000, 0, 0, 1},  /* ps-q3.3k */
         {0xbed42f03, 512 * K, CPS1_R_QSOUND, CPS1_LOAD_PLAIN, 0x180000, 0, 0, 1},  /* ps-q4.4k */
-    }, MAPPER_PS63B, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, "punisher", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_PUNISHER, 0, 0},
+    }, MAPPER_PS63B, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, "punisher", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_PUNISHER, 0, 0, NULL},
     /* MAME punisherj (qsound), CPS_B_21_QS3 mapper_PS63B */
     {"punisherj", "The Punisher (Japan 930422)", CPS1_QSOUND, {1536 * K, 4096 * K, 128 * K, 2048 * K}, CPSB_21_QS3, 16, {
         {0x6b2fda52, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* psj_23.8f */
@@ -4437,7 +4466,7 @@ const Cps1Game cps1_games[] = {
         {0x980a9eef, 512 * K, CPS1_R_QSOUND, CPS1_LOAD_PLAIN, 0x080000, 0, 0, 1},  /* ps-q2.2k */
         {0x0dd44491, 512 * K, CPS1_R_QSOUND, CPS1_LOAD_PLAIN, 0x100000, 0, 0, 1},  /* ps-q3.3k */
         {0xbed42f03, 512 * K, CPS1_R_QSOUND, CPS1_LOAD_PLAIN, 0x180000, 0, 0, 1},  /* ps-q4.4k */
-    }, MAPPER_PS63B, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, "punisher", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_PUNISHER, 0, 0},
+    }, MAPPER_PS63B, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, "punisher", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_PUNISHER, 0, 0, NULL},
     /* MAME punisherbz (wofhfh), CPS_B_21_DEF mapper_PS63B */
     {"punisherbz", "Biaofeng Zhanjing (Chinese bootleg of The Punisher)", CPS1_PLAIN, {2048 * K, 4096 * K, 64 * K, 256 * K}, CPSB_21_DEF, 15, {
         {0xbfa45d23, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* 23.096 */
@@ -4455,7 +4484,7 @@ const Cps1Game cps1_games[] = {
         {0xb8367eb5, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* 9.512 */
         {0x375c66e7, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* 18.010 */
         {0xeb5ca884, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 0},  /* 19.010 */
-    }, MAPPER_PS63B, 12, {0xEF, 0x94, 0xFF}, CPS1_NONE, CPS1_NONE, "punisher", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_PS63B, 12, {0xEF, 0x94, 0xFF}, CPS1_NONE, CPS1_NONE, "punisher", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_23},
     /* MAME slammast (qsound), CPS_B_21_QS4 mapper_MB63B */
     {"slammast", "Saturday Night Slam Masters (World 930713)", CPS1_QSOUND, {2048 * K, 6144 * K, 128 * K, 4096 * K}, CPSB_21_QS4, 28, {
         {0x5394057a, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* mbe_23e.8f */
@@ -4486,7 +4515,7 @@ const Cps1Game cps1_games[] = {
         {0xecb81b61, 512 * K, CPS1_R_QSOUND, CPS1_LOAD_PLAIN, 0x280000, 0, 0, 0},  /* mb-q6.2m */
         {0x041e49ba, 512 * K, CPS1_R_QSOUND, CPS1_LOAD_PLAIN, 0x300000, 0, 0, 0},  /* mb-q7.3m */
         {0x59fe702a, 512 * K, CPS1_R_QSOUND, CPS1_LOAD_PLAIN, 0x380000, 0, 0, 0},  /* mb-q8.4m */
-    }, MAPPER_MB63B, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_P4, 0, 0, CPS1_INIT_SLAMMAST, 1, 0},
+    }, MAPPER_MB63B, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_P4, 0, 0, CPS1_INIT_SLAMMAST, 1, 0, NULL},
     /* MAME slammastu (qsound), CPS_B_21_QS4 mapper_MB63B */
     {"slammastu", "Saturday Night Slam Masters (USA 930713)", CPS1_QSOUND, {2048 * K, 6144 * K, 128 * K, 4096 * K}, CPSB_21_QS4, 28, {
         {0x224f0062, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* mbu_23e.8f */
@@ -4517,7 +4546,7 @@ const Cps1Game cps1_games[] = {
         {0xecb81b61, 512 * K, CPS1_R_QSOUND, CPS1_LOAD_PLAIN, 0x280000, 0, 0, 1},  /* mb-q6.2m */
         {0x041e49ba, 512 * K, CPS1_R_QSOUND, CPS1_LOAD_PLAIN, 0x300000, 0, 0, 1},  /* mb-q7.3m */
         {0x59fe702a, 512 * K, CPS1_R_QSOUND, CPS1_LOAD_PLAIN, 0x380000, 0, 0, 1},  /* mb-q8.4m */
-    }, MAPPER_MB63B, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, "slammast", 0, -1, CPS1_EXTRA_P4, 0, 0, CPS1_INIT_SLAMMAST, 1, 0},
+    }, MAPPER_MB63B, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, "slammast", 0, -1, CPS1_EXTRA_P4, 0, 0, CPS1_INIT_SLAMMAST, 1, 0, NULL},
     /* MAME mbomberj (qsound), CPS_B_21_QS4 mapper_MB63B */
     {"mbomberj", "Muscle Bomber: The Body Explosion (Japan 930713)", CPS1_QSOUND, {2048 * K, 6144 * K, 128 * K, 4096 * K}, CPSB_21_QS4, 25, {
         {0x0d06036a, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* mbj_23e.8f */
@@ -4545,7 +4574,7 @@ const Cps1Game cps1_games[] = {
         {0xecb81b61, 512 * K, CPS1_R_QSOUND, CPS1_LOAD_PLAIN, 0x280000, 0, 0, 1},  /* mb-q6.2m */
         {0x041e49ba, 512 * K, CPS1_R_QSOUND, CPS1_LOAD_PLAIN, 0x300000, 0, 0, 1},  /* mb-q7.3m */
         {0x59fe702a, 512 * K, CPS1_R_QSOUND, CPS1_LOAD_PLAIN, 0x380000, 0, 0, 1},  /* mb-q8.4m */
-    }, MAPPER_MB63B, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, "slammast", 0, -1, CPS1_EXTRA_P4, 0, 0, CPS1_INIT_SLAMMAST, 1, 0},
+    }, MAPPER_MB63B, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, "slammast", 0, -1, CPS1_EXTRA_P4, 0, 0, CPS1_INIT_SLAMMAST, 1, 0, NULL},
     /* MAME mbombrd (qsound), CPS_B_21_QS5 mapper_MB63B */
     {"mbombrd", "Muscle Bomber Duo: Ultimate Team Battle (World 931206)", CPS1_QSOUND, {2048 * K, 6144 * K, 128 * K, 4096 * K}, CPSB_21_QS5, 31, {
         {0x72b7451c, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* mbde_26.11e */
@@ -4579,7 +4608,7 @@ const Cps1Game cps1_games[] = {
         {0xecb81b61, 512 * K, CPS1_R_QSOUND, CPS1_LOAD_PLAIN, 0x280000, 0, 0, 0},  /* mb-q6.2m */
         {0x041e49ba, 512 * K, CPS1_R_QSOUND, CPS1_LOAD_PLAIN, 0x300000, 0, 0, 0},  /* mb-q7.3m */
         {0x59fe702a, 512 * K, CPS1_R_QSOUND, CPS1_LOAD_PLAIN, 0x380000, 0, 0, 0},  /* mb-q8.4m */
-    }, MAPPER_MB63B, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_P4, 0, 0, CPS1_INIT_SLAMMAST, 0, 0},
+    }, MAPPER_MB63B, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_P4, 0, 0, CPS1_INIT_SLAMMAST, 0, 0, NULL},
     /* MAME mbombrdj (qsound), CPS_B_21_QS5 mapper_MB63B */
     {"mbombrdj", "Muscle Bomber Duo: Heat Up Warriors (Japan 931206)", CPS1_QSOUND, {2048 * K, 6144 * K, 128 * K, 4096 * K}, CPSB_21_QS5, 31, {
         {0x72b7451c, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 1},  /* mbdj_26.11e */
@@ -4613,7 +4642,7 @@ const Cps1Game cps1_games[] = {
         {0xecb81b61, 512 * K, CPS1_R_QSOUND, CPS1_LOAD_PLAIN, 0x280000, 0, 0, 1},  /* mb-q6.2m */
         {0x041e49ba, 512 * K, CPS1_R_QSOUND, CPS1_LOAD_PLAIN, 0x300000, 0, 0, 1},  /* mb-q7.3m */
         {0x59fe702a, 512 * K, CPS1_R_QSOUND, CPS1_LOAD_PLAIN, 0x380000, 0, 0, 1},  /* mb-q8.4m */
-    }, MAPPER_MB63B, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, "mbombrd", 0, -1, CPS1_EXTRA_P4, 0, 0, CPS1_INIT_SLAMMAST, 0, 0},
+    }, MAPPER_MB63B, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, "mbombrd", 0, -1, CPS1_EXTRA_P4, 0, 0, CPS1_INIT_SLAMMAST, 0, 0, NULL},
     /* MAME pnickj (cps1_12MHz), CPS_B_21_DEF mapper_PKB10B */
     {"pnickj", "Pnickies (Japan 940608)", CPS1_PLAIN, {256 * K, 2048 * K, 64 * K, 256 * K}, CPSB_21_DEF, 21, {
         {0x2d4ffb2b, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* pnij_36.12f */
@@ -4637,7 +4666,7 @@ const Cps1Game cps1_games[] = {
         {0xe86f787a, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* pnij_17.13b */
         {0x5092257d, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* pnij_24.12c */
         {0x22109aaa, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 0},  /* pnij_25.13c */
-    }, MAPPER_PKB10B, 12, {0xFF, 0xFC, 0xDF}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_PKB10B, 12, {0xFF, 0xFC, 0xDF}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_0},
     /* MAME qtono2j (cps1_12MHz), CPS_B_21_DEF mapper_TN2292 */
     {"qtono2j", "Quiz Tonosama no Yabou 2: Zenkoku-ban (Japan 950123)", CPS1_PLAIN, {1024 * K, 4096 * K, 64 * K, 256 * K}, CPSB_21_DEF, 19, {
         {0x9226eb5e, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* tn2j_30.11e */
@@ -4659,7 +4688,7 @@ const Cps1Game cps1_games[] = {
         {0xe464b969, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* tn2j_09.12a */
         {0xa40bf9a7, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* tn2j_18.11c */
         {0x5b3b931e, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 0},  /* tn2j_19.12c */
-    }, MAPPER_TN2292, 12, {0xFF, 0xFC, 0xDF}, 0x36, 0x38, NULL, 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_TN2292, 12, {0xFF, 0xFC, 0xDF}, 0x36, 0x38, NULL, 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_24},
     /* MAME megaman (cps1_12MHz), CPS_B_21_DEF mapper_RCM63B */
     {"megaman", "Mega Man: The Power Battle (CPS1, USA 951006)", CPS1_PLAIN, {1536 * K, 8192 * K, 64 * K, 256 * K}, CPSB_21_DEF, 22, {
         {0x1cd33c7a, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* rcmu_23b.8f */
@@ -4684,7 +4713,7 @@ const Cps1Game cps1_games[] = {
         {0x22ac8f5f, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* rcm_09.11a */
         {0x80f1f8aa, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* rcm_18.11c */
         {0xf257dbe1, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 0},  /* rcm_19.12c */
-    }, MAPPER_RCM63B, 12, {0xFF, 0xFE, 0xFF}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_RCM63B, 12, {0xFF, 0xFE, 0xFF}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_25},
     /* MAME megamana (cps1_12MHz), CPS_B_21_DEF mapper_RCM63B */
     {"megamana", "Mega Man: The Power Battle (CPS1, Asia 951006)", CPS1_PLAIN, {1536 * K, 8192 * K, 128 * K, 256 * K}, CPSB_21_DEF, 22, {
         {0x61e4a397, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* rcma_23b.8f */
@@ -4709,7 +4738,7 @@ const Cps1Game cps1_games[] = {
         {0x9632d6ef, 128 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* rcm_09.12a */
         {0x80f1f8aa, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* rcm_18.11c */
         {0xf257dbe1, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* rcm_19.12c */
-    }, MAPPER_RCM63B, 12, {0xFF, 0xFE, 0xFF}, CPS1_NONE, CPS1_NONE, "megaman", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_RCM63B, 12, {0xFF, 0xFE, 0xFF}, CPS1_NONE, CPS1_NONE, "megaman", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_25},
     /* MAME rockmanj (cps1_12MHz), CPS_B_21_DEF mapper_RCM63B */
     {"rockmanj", "Rockman: The Power Battle (CPS1, Japan 950922)", CPS1_PLAIN, {1536 * K, 8192 * K, 128 * K, 256 * K}, CPSB_21_DEF, 22, {
         {0xefd96cb2, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* rcm_23a.8f */
@@ -4734,7 +4763,7 @@ const Cps1Game cps1_games[] = {
         {0x9632d6ef, 128 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* rcm_09.12a */
         {0x80f1f8aa, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* rcm_18.11c */
         {0xf257dbe1, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* rcm_19.12c */
-    }, MAPPER_RCM63B, 12, {0xFF, 0xFE, 0xFF}, CPS1_NONE, CPS1_NONE, "megaman", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_RCM63B, 12, {0xFF, 0xFE, 0xFF}, CPS1_NONE, CPS1_NONE, "megaman", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, DIPS_25},
     /* MAME pokonyan (cps1_10MHz), CPS_B_21_DEF mapper_pokonyan */
     {"pokonyan", "Pokonyan! Balloon (Japan 940322)", CPS1_PLAIN, {512 * K, 2048 * K, 64 * K, 256 * K}, CPSB_21_DEF, 23, {
         {0x196297bf, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* xmqq-12f.bin */
@@ -4760,7 +4789,7 @@ const Cps1Game cps1_games[] = {
         {0x4e8b81a8, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* xmqq-13b.bin */
         {0x71ac69ad, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* xmqq-12c.bin */
         {0x71e29699, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 0},  /* xmqq-13c.bin */
-    }, MAPPER_POKONYAN, 10, {0xBE, 0xFB, 0xFF}, 0x36, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_POKONYAN, 10, {0xBE, 0xFB, 0xFF}, 0x36, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, NULL},
     /* MAME mpumpkin (cps1_10MHz), CPS_B_21_DEF mapper_SFZ63B */
     {"mpumpkin", "Magical Pumpkin: Puroland de Daibouken (Japan 960712)", CPS1_PLAIN, {512 * K, 6144 * K, 64 * K, 256 * K}, CPSB_21_DEF, 16, {
         {0x38b9883a, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* mpa_23.8f */
@@ -4779,7 +4808,7 @@ const Cps1Game cps1_games[] = {
         {0x0b5b1b72, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* mpa_09.12a */
         {0xcef6d39e, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* mpa_18.11c */
         {0x24947f8e, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 0},  /* mpa_19.12c */
-    }, MAPPER_SFZ63B, 10, {0xBE, 0xFB, 0xFF}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_SFZ63B, 10, {0xBE, 0xFB, 0xFF}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, NULL},
     /* MAME pang3 (pang3), CPS_B_21_DEF mapper_CP1B1F */
     {"pang3", "Pang! 3 (Europe 950601)", CPS1_PLAIN, {1024 * K, 4096 * K, 32 * K, 256 * K}, CPSB_21_DEF, 9, {
         {0xa213fa80, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* pa3e_17a.11l */
@@ -4791,7 +4820,7 @@ const Cps1Game cps1_games[] = {
         {0xcb1423a2, 128 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0x008000, 0},  /* pa3_11.11f */
         {0x73a10d5d, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* pa3_05.10d */
         {0xaffa4f82, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 0},  /* pa3_06.11d */
-    }, MAPPER_CP1B1F, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_PANG3, 0, 0},
+    }, MAPPER_CP1B1F, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_PANG3, 0, 0, NULL},
     /* MAME pang3r1 (pang3), CPS_B_21_DEF mapper_CP1B1F */
     {"pang3r1", "Pang! 3 (Europe 950511)", CPS1_PLAIN, {1024 * K, 4096 * K, 32 * K, 256 * K}, CPSB_21_DEF, 9, {
         {0xd7041d32, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* pa3e_17.11l */
@@ -4803,7 +4832,7 @@ const Cps1Game cps1_games[] = {
         {0xcb1423a2, 128 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0x008000, 1},  /* pa3_11.11f */
         {0x73a10d5d, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* pa3_05.10d */
         {0xaffa4f82, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* pa3_06.11d */
-    }, MAPPER_CP1B1F, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, "pang3", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_PANG3, 0, 0},
+    }, MAPPER_CP1B1F, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, "pang3", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_PANG3, 0, 0, NULL},
     /* MAME pang3j (pang3), CPS_B_21_DEF mapper_CP1B1F */
     {"pang3j", "Pang! 3: Kaitou Tachi no Karei na Gogo (Japan 950511)", CPS1_PLAIN, {1024 * K, 4096 * K, 32 * K, 256 * K}, CPSB_21_DEF, 9, {
         {0x21f6e51f, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* pa3j_17.11l */
@@ -4815,7 +4844,7 @@ const Cps1Game cps1_games[] = {
         {0xcb1423a2, 128 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0x008000, 1},  /* pa3_11.11f */
         {0x73a10d5d, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* pa3_05.10d */
         {0xaffa4f82, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* pa3_06.11d */
-    }, MAPPER_CP1B1F, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, "pang3", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_PANG3, 0, 0},
+    }, MAPPER_CP1B1F, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, "pang3", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_PANG3, 0, 0, NULL},
     /* MAME pang3b (pang3), CPS_B_21_DEF mapper_CP1B1F */
     {"pang3b", "Pang! 3 (bootleg, set 1)", CPS1_PLAIN, {1024 * K, 4096 * K, 32 * K, 256 * K}, CPSB_21_DEF, 9, {
         {0x12138234, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* pa3w_17.11l */
@@ -4827,7 +4856,7 @@ const Cps1Game cps1_games[] = {
         {0x90a08c46, 32 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* pa3_11.11f */
         {0x73a10d5d, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* pa3_05.10d */
         {0xaffa4f82, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* pa3_06.11d */
-    }, MAPPER_CP1B1F, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, "pang3", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_PANG3B, 0, 0},
+    }, MAPPER_CP1B1F, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, "pang3", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_PANG3B, 0, 0, NULL},
     /* MAME pang3b2 (pang3), CPS_B_21_DEF mapper_CP1B1F */
     {"pang3b2", "Pang! 3 (bootleg, set 2)", CPS1_PLAIN, {1024 * K, 4096 * K, 32 * K, 256 * K}, CPSB_21_DEF, 15, {
         {0x8d3fd82c, 256 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* 16.u70 */
@@ -4845,7 +4874,7 @@ const Cps1Game cps1_games[] = {
         {0xcb1423a2, 128 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0x008000, 1},  /* 11.u32 */
         {0x73a10d5d, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* 5.u34 */
         {0xaffa4f82, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* 6.u33 */
-    }, MAPPER_CP1B1F, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, "pang3", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_PANG3, 0, 0},
+    }, MAPPER_CP1B1F, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, "pang3", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_PANG3, 0, 0, NULL},
     /* MAME pang3b3 (pang3), CPS_B_17 mapper_CP1B1F */
     {"pang3b3", "Pang! 3 (bootleg, set 3)", CPS1_PLAIN, {1024 * K, 4096 * K, 32 * K, 256 * K}, CPSB_17, 9, {
         {0xdd3b95c0, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* u11l1_17.bin */
@@ -4857,7 +4886,7 @@ const Cps1Game cps1_games[] = {
         {0x278d786c, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0x008000, 0},  /* u11f1.bin */
         {0x73a10d5d, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* pa3_05.10d */
         {0xaffa4f82, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* pa3_06.11d */
-    }, MAPPER_CP1B1F, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, "pang3", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_PANG3, 0, 0},
+    }, MAPPER_CP1B1F, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, "pang3", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_PANG3, 0, 0, NULL},
     /* MAME pang3b4 (cps1_12MHz), CPS_B_21_DEF mapper_pang3b4 */
     {"pang3b4", "Pang! 3 (bootleg, set 4)", CPS1_PLAIN, {1024 * K, 4096 * K, 32 * K, 256 * K}, CPSB_21_DEF, 27, {
         {0xbf3ebe68, 128 * K, CPS1_R_MAIN, CPS1_LOAD_EVEN, 0x000000, 0, 0, 0},  /* 22.u30 */
@@ -4887,7 +4916,7 @@ const Cps1Game cps1_games[] = {
         {0xcb1423a2, 128 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0x008000, 1},  /* pa3_11.11f */
         {0x73a10d5d, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* pa3_05.10d */
         {0xaffa4f82, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* pa3_06.11d */
-    }, MAPPER_PANG3B4, 12, {0xFF, 0xBC, 0xBF}, CPS1_NONE, CPS1_NONE, "pang3", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_PANG3B4, 0, 0},
+    }, MAPPER_PANG3B4, 12, {0xFF, 0xBC, 0xBF}, CPS1_NONE, CPS1_NONE, "pang3", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_PANG3B4, 0, 0, DIPS_26},
     /* MAME pang3b5 (pang3), CPS_B_21_DEF mapper_CP1B1F_boot */
     {"pang3b5", "Pang! 3 (bootleg, set 5)", CPS1_PLAIN, {1024 * K, 4096 * K, 32 * K, 256 * K}, CPSB_21_DEF, 13, {
         {0xd7041d32, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* pa3e_17.11l */
@@ -4903,7 +4932,7 @@ const Cps1Game cps1_games[] = {
         {0xcb1423a2, 128 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0x008000, 1},  /* pa3_11.11f */
         {0x73a10d5d, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* pa3_05.10d */
         {0xaffa4f82, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* pa3_06.11d */
-    }, MAPPER_CP1B1F_BOOT, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, "pang3", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_PANG3, 0, 0},
+    }, MAPPER_CP1B1F_BOOT, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, "pang3", 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_PANG3, 0, 0, NULL},
     /* MAME wofch (qsound), CPS_B_21_DEF mapper_TK263B */
     {"wofch", "Tenchi wo Kurau II: Sekiheki no Tatakai (CPS Changer, Japan 921031)", CPS1_QSOUND, {1024 * K, 4096 * K, 128 * K, 2048 * K}, CPSB_21_DEF, 15, {
         {0x4e0b8dee, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* tk2=ch=_23.8f */
@@ -4921,7 +4950,7 @@ const Cps1Game cps1_games[] = {
         {0x20f55ca9, 512 * K, CPS1_R_QSOUND, CPS1_LOAD_PLAIN, 0x080000, 0, 0, 0},  /* tk2-q2.2k */
         {0xbfcf6f52, 512 * K, CPS1_R_QSOUND, CPS1_LOAD_PLAIN, 0x100000, 0, 0, 0},  /* tk2-q3.3k */
         {0x36642e88, 512 * K, CPS1_R_QSOUND, CPS1_LOAD_PLAIN, 0x180000, 0, 0, 0},  /* tk2-q4.4k */
-    }, MAPPER_TK263B, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_WOF, 0, 0},
+    }, MAPPER_TK263B, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, NULL, 0, -1, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_WOF, 0, 0, NULL},
     /* MAME sfzch (cps1_12MHz), CPS_B_21_DEF mapper_SFZ63B */
     {"sfzch", "Street Fighter Zero (CPS Changer, Japan 951020)", CPS1_PLAIN, {2048 * K, 8192 * K, 64 * K, 256 * K}, CPSB_21_DEF, 23, {
         {0x1140743f, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* sfzch23 */
@@ -4947,7 +4976,7 @@ const Cps1Game cps1_games[] = {
         {0xc772628b, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* sfz_09.12a */
         {0x61022b2d, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 0},  /* sfz_18.11c */
         {0x3b5886d5, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 0},  /* sfz_19.12c */
-    }, MAPPER_SFZ63B, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, NULL, 0, 0x000000, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_SFZ63B, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, NULL, 0, 0x000000, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, NULL},
     /* MAME sfach (cps1_12MHz), CPS_B_21_DEF mapper_SFZ63B */
     {"sfach", "Street Fighter Alpha: Warriors' Dreams (CPS Changer, Publicity USA 950727)", CPS1_PLAIN, {2048 * K, 8192 * K, 64 * K, 256 * K}, CPSB_21_DEF, 23, {
         {0x02a1a853, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* sfach23 */
@@ -4973,7 +5002,7 @@ const Cps1Game cps1_games[] = {
         {0xc772628b, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sfz09 */
         {0x61022b2d, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sfz18 */
         {0x3b5886d5, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* sfz19 */
-    }, MAPPER_SFZ63B, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, "sfzch", 0, 0x000000, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_SFZ63B, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, "sfzch", 0, 0x000000, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, NULL},
     /* MAME sfzbch (cps1_12MHz), CPS_B_21_DEF mapper_SFZ63B */
     {"sfzbch", "Street Fighter Zero (CPS Changer, Brazil 950727)", CPS1_PLAIN, {2048 * K, 8192 * K, 64 * K, 256 * K}, CPSB_21_DEF, 23, {
         {0x53699f68, 512 * K, CPS1_R_MAIN, CPS1_LOAD_SWAP16, 0x000000, 0, 0, 0},  /* sfzbch23 */
@@ -4999,6 +5028,6 @@ const Cps1Game cps1_games[] = {
         {0xc772628b, 64 * K, CPS1_R_SOUND, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sfz_09.12a */
         {0x61022b2d, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x000000, 0, 0, 1},  /* sfz_18.11c */
         {0x3b5886d5, 128 * K, CPS1_R_OKI, CPS1_LOAD_PLAIN, 0x020000, 0, 0, 1},  /* sfz_19.12c */
-    }, MAPPER_SFZ63B, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, "sfzch", 0, 0x000000, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0},
+    }, MAPPER_SFZ63B, 12, {0xFF, 0xFF, 0xFF}, CPS1_NONE, CPS1_NONE, "sfzch", 0, 0x000000, CPS1_EXTRA_NONE, 0, 0, CPS1_INIT_NONE, 0, 0, NULL},
 };
 const int cps1_game_count = (int)(sizeof cps1_games / sizeof cps1_games[0]);

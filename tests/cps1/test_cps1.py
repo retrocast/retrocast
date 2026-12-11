@@ -9,6 +9,7 @@ last 10 seconds of 2,400 frames of play must not be silent.
 from pathlib import Path
 import os
 import re
+import shutil
 import subprocess
 import tempfile
 import array
@@ -45,6 +46,34 @@ class TestHeadless(unittest.TestCase):
             r = subprocess.run([RUNNER, path, "--frames", "1"], capture_output=True, text=True, timeout=60)
             self.assertEqual(r.returncode, 1)
             self.assertIn("not a CPS-1 game", r.stdout + r.stderr)
+
+    @unittest.skipUnless(os.path.exists(os.path.join(SET, "ffight.zip")), "no ffight.zip in " + SET)
+    def test_ffight_free_play_setting(self):
+        frontend = Path(BUILD, "retrocast" + EXE).resolve()
+        if not frontend.is_file():
+            self.skipTest("build the SDL frontend first")
+        with tempfile.TemporaryDirectory() as d:
+            rom, ppm = Path(d, "ffight.zip"), Path(d, "out.ppm")
+            shutil.copyfile(Path(SET, "ffight.zip"), rom)
+            replay = Path(d, "free.rcin")
+            change = b"free_play=on"
+            replay.write_bytes(b"RCIN\x02cps1" + b"\0\0\0\0\x80" + bytes((1, len(change))) +
+                               change + b"\0" * (5 * 1199))
+
+            def picture(*options):
+                r = subprocess.run(
+                    [frontend, "--headless", rom, "--frames", "1200", "--ppm", ppm,
+                     "--press", "540:8", "--press", "850:8", *options],
+                    capture_output=True, text=True, timeout=60,
+                )
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                return ppm.read_bytes()
+
+            default = picture()
+            free = picture("--set", "free_play=on")
+            self.assertNotEqual(free, default)
+            self.assertEqual(picture("--set", "free_play=on", "--set", "free_play=default"), default)
+            self.assertEqual(picture("--replay", replay), free)
 
     @unittest.skipUnless(os.path.exists(os.path.join(SET, "ffight.zip")), "no ffight.zip in " + SET)
     def test_ffight_title(self):

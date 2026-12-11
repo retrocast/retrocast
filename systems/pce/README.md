@@ -42,7 +42,7 @@ The PC Engine pad: I = A (keyboard X), II = B (keyboard Z), Run = Start
 through a multitap. Street Fighter II' gets six-button pads: III, IV, V, VI
 on Y, L, X, R (keyboard A, Q, S, W).
 
-`pce.ini` next to `retrocast`:
+`[pce]` in `retrocast.ini`:
 
 | Key | Values |
 |---|---|

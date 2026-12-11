@@ -347,6 +347,26 @@ uint32_t cps1_code_hash(const Cps1Rom *r) {
     return h;
 }
 
+int cps1_dip_set(const Cps1Dip *dip, const uint8_t defaults[3], uint8_t banks[3], const char *value) {
+    if (!dip || !dip->choices) return 0;
+    uint8_t bits = defaults[dip->bank] & dip->mask;
+    if (strcmp(value, "default")) {
+        const char *choice = strchr(dip->choices, '|');
+        size_t length = strlen(value);
+        unsigned i = 0;
+        for (; choice && i < sizeof dip->bits; ++i) {
+            ++choice;
+            const char *end = strchr(choice, '=');
+            if (end && (size_t)(end - choice) == length && !strncmp(choice, value, length)) break;
+            choice = strchr(choice, '|');
+        }
+        if (!choice || i == sizeof dip->bits) return 0;
+        bits = dip->bits[i];
+    }
+    banks[dip->bank] = (uint8_t)((banks[dip->bank] & ~dip->mask) | bits);
+    return 1;
+}
+
 void cps1_init(Cps1 *s, const Cps1Rom *r) { cps1_init_with(s, r, cps1_recomp_program); }
 
 void cps1_init_with(Cps1 *s, const Cps1Rom *r, const Cps1RecompProgram *p) {
