@@ -70,6 +70,21 @@ class Headless(unittest.TestCase):
         self.assertEqual(self.run_it(self.rom, "--bogus", "1").returncode, 2)
         self.assertEqual(self.run_it().returncode, 2)
 
+    def test_mark_iii_cartridge_as_md(self):  # a Master System game on a Mega Drive cartridge runs in Mark III mode
+        rom = bytearray(0x8000)
+        rom[0:3] = b"\x18\xfe\x00"  # Z80: JR -2
+        rom[0x7FF0:0x7FF8] = b"TMR SEGA"
+        rom[0x7FFF] = 0x4C  # region 4 (export Master System), 32 KB
+        path = os.path.join(os.path.dirname(self.rom), "mark3.md")
+        with open(path, "wb") as f:
+            f.write(rom)
+        if "system=sms" not in self.run_it(path, "--frames", "1").stdout:
+            self.skipTest("this build has no Master System")
+        r = self.run_it(path, "--system", "md", "--frames", "2")
+        if "not a system" in r.stderr:
+            self.skipTest("this build has no Mega Drive")
+        self.assertIn("system=sms", r.stdout)
+
     def test_state_round_trip(self):  # save at 30, load and run 30 more: the picture of 60 straight frames
         with tempfile.TemporaryDirectory() as d:
             st, a, b = (os.path.join(d, n) for n in ("s.state", "a.ppm", "b.ppm"))

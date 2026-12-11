@@ -320,6 +320,11 @@ int md_load(Md *m, const uint8_t *rom, size_t size, char *err, size_t errlen) {
         snprintf(err, errlen, "not a Genesis ROM: %zu bytes", size);
         return -1;
     }
+    if (size >= 0x8000 && memcmp(rom + 0x100, "SEGA", 4) && memcmp(rom + 0x100, " SEGA", 5) && memcmp(rom + 0x100, "ESAG", 4) &&
+        !memcmp(rom + 0x7FF0, "TMR SEGA", 8)) {  /* the console would run it in its Mark III mode */
+        snprintf(err, errlen, "a Master System game (the Mega Drive's Mark III mode): open it in retrocast, or as --system sms");
+        return -1;
+    }
     m->rom_size = (uint32_t)((size + 1) & ~(size_t)1);
     m->rom = calloc(1, m->rom_size);
     if (!m->rom) { snprintf(err, errlen, "out of memory"); return -1; }

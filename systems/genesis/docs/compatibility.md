@@ -796,7 +796,7 @@ Made 2026-12-11 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | PGA Tour Golf II | ✅ boots | 100.0% |  |  |
 | PGA Tour Golf III | ✅ boots | 100.0% |  |  |
 | Phantasy Star - Sennenki no Owari ni | ✅ boots | 100.0% |  |  |
-| Phantasy Star Fukkokuban | ❌ not yet |  |  |  |
+| Phantasy Star Fukkokuban | ✅ boots |  |  |  |
 | Phantasy Star II | ✅ boots | 100.0% |  |  |
 | Phantasy Star II - Amia's Adventure | ✅ boots | 100.0% |  |  |
 | Phantasy Star II - Anne's Adventure | ✅ boots | 100.0% |  |  |

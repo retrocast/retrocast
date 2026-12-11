@@ -5,6 +5,23 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-11 · Phantasy Star Fukkokuban: the Mark III mode
+- **Why it halted**: the file is the Master System Phantasy Star (Z80 code,
+  "TMR SEGA" at $7FF0, nothing at $100); the cartridge puts the Mega Drive
+  in its Mark III mode, and ours ran the Z80 bytes on the 68000.
+- **Fixed**: retrocast already picked the Master System from the file's
+  bytes; `--system md` (the compatibility run passes it) now does too when
+  the file has a Master System header and no Mega Drive one
+  (`system_hardware_mode`, core/frontend/system.h). `genesis_headless`
+  refuses such a file with that reason instead of running it.
+- **Checked**: the game reaches its title screen at frame 600 with `--system
+  genesis`; of the 2,614 files in the Mega Drive set, it is the only one
+  the rule or the refusal touch. Test: `test_mark_iii_cartridge_as_md` in
+  `tests/test_headless.py`.
+- **Not checked**: the Mega Drive's Mark III mode differences from a Master
+  System (no FM, the VDP's Mode 4 only); the Master System core runs it as
+  a Master System.
+
 ## 2026-12-11 · Triple Play 96 and Triple Play Gold
 - **What changed**: a dump whose byte pairs are swapped ("ESAG" at $100: the
   No-Intro dumps of both games) is detected and swapped back on load; on
