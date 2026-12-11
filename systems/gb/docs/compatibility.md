@@ -1,6 +1,6 @@
 # Game Boy / Color compatibility
 
-Made 2026-12-11 by `tools/release/site_data.py`: each game runs 2390 frames left alone, then 7170 with Start and A taps (SameBoy's method).
+Made 2026-12-12 by `tools/release/site_data.py`: each game runs 2390 frames left alone, then 7170 with Start and A taps (SameBoy's method).
 **Automatic**: boots (a picture, the CPU running), partial (runs, blank screen), not yet (fails to load or halts).
 **Match**: the share of the last frame that agrees with SameBoy ea667ad.
 **Status** and **Notes**: from players' reports (the game report issue form); empty until someone reports.
@@ -765,7 +765,7 @@ Made 2026-12-11 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Game Boy Wars Turbo - Famitsu Version | ✅ boots | 100.0% |  |  |
 | Game Conveni 21 | ✅ boots | 100.0% |  |  |
 | Game de Hakken!! Tamagotchi | ✅ boots | 99.6% |  |  |
-| Game de Hakken!! Tamagotchi - Osutchi to Mesutchi | ❌ not yet |  |  |  |
+| Game de Hakken!! Tamagotchi - Osutchi to Mesutchi | ✅ boots | 100.0% |  |  |
 | Game de Hakken!! Tamagotchi 2 | ✅ boots | 100.0% |  |  |
 | Game Genie | ❌ not yet |  |  |  |
 | Game of Harmony, The | ✅ boots | 100.0% |  |  |

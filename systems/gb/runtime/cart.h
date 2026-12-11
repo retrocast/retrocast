@@ -7,7 +7,7 @@
 #include <stdint.h>
 #include "eeprom93c46.h"
 
-enum { MBC_NONE, MBC_1, MBC_2, MBC_3, MBC_5, MBC_7, MBC_HUC1, MBC_HUC3, MBC_CAMERA };
+enum { MBC_NONE, MBC_1, MBC_2, MBC_3, MBC_5, MBC_7, MBC_HUC1, MBC_HUC3, MBC_CAMERA, MBC_TAMA5 };
 
 typedef struct {
     uint8_t *rom;
@@ -31,6 +31,10 @@ typedef struct {
             uint8_t nvram[128];  /* 256 RTC MCU nibbles, low nibble first */
             uint8_t addr, command;
         } huc3;
+        struct {  /* Bandai TAMA5 and its TAMA6 clock (mGBA's tama5.c, read) */
+            uint8_t page[4][16];  /* the clock's nibbles: 0 the time (BCD), 1 alarm and modes, 2-3 free */
+            uint8_t stopped, reg, regs[8];  /* stopped right after page: the battery save holds both */
+        } tama5;
     };
     uint64_t mbc7_cycles;      /* normal-speed M-cycles */
     uint16_t tilt_x, tilt_y;  /* latched accelerometer values */

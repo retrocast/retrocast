@@ -5,6 +5,21 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-12 · The TAMA5 board
+
+- **Before**: Game de Hakken!! Tamagotchi - Osutchi to Mesutchi (type $FD)
+  was refused: "cartridge type $FD not supported yet".
+- **Game**: title screen, continue and new game, setting the clock
+  (1-1 0:00), the clock running, choosing an egg: all work by hand.
+- **SameBoy** (`tools/reference/gb_sameboy.py`, frames 120 and 600):
+  100% of the picture agrees at both.
+- **Tests**: `gb_tama5_tests` (banking, RAM through the registers, the
+  clock's BCD and 12/24-hour modes, stopping, advancing after a long
+  absence). `tests/gb/test_carts.py` now runs it with the HuC, MBC7 and
+  camera tests, which no Python test ran before.
+- **Not checked**: against a real cartridge; the alarm and the other
+  commands the game doesn't use.
+
 ## 2026-12-11 · Pocket Camera; blank battery RAM reads $FF
 - **How**: the board (type $FC) after Pan Docs and SameBoy's camera.c and
   memory.c (MIT): MBC5-like banking with RAM readable while disabled, bank
