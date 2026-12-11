@@ -91,9 +91,12 @@ uint8_t z80_in(Z80 *z, uint16_t port) {
 
 void z80_out(Z80 *z, uint16_t port, uint8_t v) {
     Sms *s = z->bus;
-    /* shortcut: the Game Gear's stereo register ($06) and link port are ignored, the
-     * sound is mono; keep $06 and mix two channels if stereo is wanted */
-    if (s->vdp.gg && (port & 0xFF) < 7) return;
+    if (s->vdp.gg && (port & 0xFF) == 6) {  /* the PSG's stereo register (SMS Power, Game Gear: port $06) */
+        sms_psg_run(&s->psg, z->tstates);
+        s->psg.stereo = v;
+        return;
+    }
+    if (s->vdp.gg && (port & 0xFF) < 6) return;  /* shortcut: the link port is ignored */
     switch (port & 0xC1) {
     case 0x00: s->mem_ctrl = v; break;
     case 0x01: s->io_ctrl = v; break;
@@ -223,8 +226,10 @@ void sms_frame(Sms *s, uint16_t pad0, uint16_t pad1) {
             if (s->vdp.irq_hold || !sms_vdp_irq(&s->vdp) || !z80_interrupt(&s->cpu)) s->vdp.irq_hold = 0, sms_step(s);
         for (uint64_t t; (t = sample_time(s, s->samples_made + 1)) <= end; s->samples_made++) {
             sms_psg_run(&s->psg, t);
-            if (s->n_samples < sizeof s->samples / sizeof s->samples[0])
-                s->samples[s->n_samples++] = sms_psg_take(&s->psg);
+            if (s->n_samples < sizeof s->samples / sizeof s->samples[0]) {
+                s->samples[s->n_samples] = sms_psg_take(&s->psg, &s->samples_r[s->n_samples]);
+                s->n_samples++;
+            }
         }
         s->line_start = end;
     }
@@ -232,7 +237,7 @@ void sms_frame(Sms *s, uint16_t pad0, uint16_t pad1) {
 }
 
 /* ---- save states: the machine without the ROM pointer ---- */
-#define STATE_VERSION 1  /* raised when what a state holds changes */
+#define STATE_VERSION 2  /* raised when what a state holds changes */
 
 static uint32_t game(const Sms *s) { return zip_crc32(s->cart.data, s->cart.size); }
 

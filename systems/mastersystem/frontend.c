@@ -87,7 +87,7 @@ static int open_game(const char *path, const Settings *settings, SysInfo *info, 
     info->fps = (double)(pal ? SMS_CLOCK_PAL : SMS_CLOCK_NTSC) / (sms_lines(&machine) * SMS_LINE_TSTATES);
     info->aspect = 8.0 / 7.0;  /* the NTSC pixel; close enough for PAL's */
     info->sample_rate = SMS_SAMPLE_RATE;
-    info->channels = 1;
+    info->channels = 2;
     return 0;
 }
 
@@ -128,7 +128,7 @@ static int sys_frame(const InputFrame *in, uint32_t *rgb, float *samples, int ma
         }
     }
     int n = (int)machine.n_samples < max ? (int)machine.n_samples : max;
-    memcpy(samples, machine.samples, (size_t)n * sizeof *samples);
+    for (int i = 0; i < n; i++) samples[2 * i] = machine.samples[i], samples[2 * i + 1] = machine.samples_r[i];
     return n;
 }
 

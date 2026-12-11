@@ -9,13 +9,12 @@ In order of importance: the first item is the next one to do.
 | 1 | Games that show a picture after the BIOS but not here: Empire Syndicate, Pac-Attack, Sonic's Edusoft, BreakThru!; CutThroat Island (Game Gear), Ecco (Master System) below 80% of Emulicious | blank or far from the reference |
 | 2 | Public test ROMs: FluBBa's VDP tests, the SMS Test Suite (SMS Power, behind a browser check) | the picture is checked by unit tests and games only |
 | 3 | The FM sound unit | Japanese games have FM music |
-| 4 | Game Gear stereo (port $06) | sound is mono |
-| 5 | The 240-line mode | PAL only; few games |
-| 6 | The light phaser, paddles | their games can't be played |
-| 7 | Text and multicolour TMS9918 modes | not used by known SMS games |
-| 8 | Other Korean mappers, multicart wiring | a few releases |
-| 9 | The exact H counter, the BIOS | not modelled |
-| 10 | A faster renderer | the only way recompiled games get faster |
+| 4 | The 240-line mode | PAL only; few games |
+| 5 | The light phaser, paddles | their games can't be played |
+| 6 | Text and multicolour TMS9918 modes | not used by known SMS games |
+| 7 | Other Korean mappers, multicart wiring | a few releases |
+| 8 | The exact H counter, the BIOS | not modelled |
+| 9 | A faster renderer | the only way recompiled games get faster |
 
 ## Done
 

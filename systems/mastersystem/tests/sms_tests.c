@@ -176,6 +176,23 @@ static void test_gamegear(void) {
 }
 
 /* A 16-colour tile and a sprite, drawn on line 0. */
+/* Game Gear port $06: tone 0 on the right only. */
+static void test_stereo(void) {
+    memset(rom, 0, 0x8000);
+    rom[0] = 0x18, rom[1] = 0xFE;                           /* JR $0000 */
+    for (int gg = 0; gg < 2; gg++) {
+        sms_init(&s, rom, 0x8000, gg, gg);
+        if (gg) z80_out(&s.cpu, 0x06, 0x01);                /* tone 0 right, nothing left */
+        z80_out(&s.cpu, 0x7F, 0x80 | 0x0F), z80_out(&s.cpu, 0x7F, 0x08);  /* tone 0 period $8F */
+        z80_out(&s.cpu, 0x7F, 0x90);                        /* tone 0 loudest */
+        sms_frame(&s, 0, 0);
+        float left = 0, right = 0;
+        for (unsigned i = 0; i < s.n_samples; i++) left += s.samples[i] * s.samples[i], right += s.samples_r[i] * s.samples_r[i];
+        assert(right > 1);
+        assert(gg ? left == 0 : left == right);             /* a Master System has no port $06 */
+    }
+}
+
 static void test_render(void) {
     sms_init(&s, rom, sizeof rom, 0, 0);
     vdp_reg(0, 0x04);                                       /* mode 4 */
@@ -305,6 +322,7 @@ int main(void) {
     test_ports();
     test_vdp_ports();
     test_gamegear();
+    test_stereo();
     test_render();
     test_tms_modes();
     test_timing();

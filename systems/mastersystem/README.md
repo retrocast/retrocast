@@ -11,8 +11,8 @@ turns one into a native program ([recompiling](../../docs/recompiling.md)).
 | CPU (Z80) | ✅ works | the shared Z80; passes every SingleStepTests file |
 | Cartridges | ✅ works | Sega and Codemasters mappers, cartridge RAM, copier headers; Korean $A000 and MSX mappers by CRC |
 | Picture (VDP) | 🟡 partial | mode 4 at 192 and 224 lines, palette changes between lines, TMS9918 Graphics I and II; no text or multicolour modes, no 240-line mode |
-| Sound (PSG) | 🟡 partial | 44,100 Hz mono; no FM sound unit |
-| Game Gear | 🟡 partial | 160x144 LCD, 12-bit palette; mono only |
+| Sound (PSG) | 🟡 partial | 44,100 Hz; no FM sound unit |
+| Game Gear | 🟡 partial | 160x144 LCD, 12-bit palette; stereo (port $06) |
 | Games | 🟡 partial | of every 5th No-Intro game, 124 of 137 reach a title screen or play |
 | Save states | ✅ works | F2, F4; cartridge RAM in `game.sms.sav` |
 | Recompiler | ✅ works | 10 games match the interpreter for 3,000 frames |
@@ -60,7 +60,6 @@ the interpreter: drawing the picture costs far more than the Z80.
 ## Known gaps
 
 - Games using the FM sound unit play its PSG music only.
-- The Game Gear's stereo is mono.
 - The light phaser and paddles aren't there.
 
 The [roadmap](docs/roadmap.md) lists everything left, in order.
