@@ -5,6 +5,24 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-11 · NES-EVENT (105): Nintendo World Championships 1990
+- **How**: the board after nesdev's NES-EVENT page (MMC1 with two 128 KB
+  PRG chips, the first 32 KB until $A000 bit 4 goes 0 then 1, again after
+  Reset; a 30-bit CPU-cycle timer, IRQ at 2^29 + DIP x 2^25, DIP all open:
+  5:00). The game at frames 120, 600 and 1,800: RAM identical to MesenCE
+  2.2.1 (its picture is garbled CHR), picture identical to MAME's. Start on
+  controller 2 (the title polls $F6) starts the round; Super Mario Bros.
+  runs, and the timer ends play on the score screen between frames 18,000
+  and 19,500 (5:00 is ~18,027).
+- **Tests**: `tests/nes/test_mappers.py` `TestNesEvent`: the lock (bit 4
+  set alone doesn't unlock), both chips' banking, the IRQ between frames
+  17,990 and 18,060.
+- **Games**: every `.nes` (4,026) hashed at frames 120 and 600 on main and
+  on this branch: only Nintendo World Championships differs (main refused
+  it). Save state version 2 (the timer and the lock).
+- **Not checked**: the DIP switches other than all open (the tournament
+  closed C, ~6:15; no setting yet); a whole round played by hand.
+
 ## 2026-12-08 · AccuracyCoin 140 → 147 of 147
 - **How**: as below; each test's own comments in `AccuracyCoin.asm`, its
   answer keys and RAM dumps at the frame it finishes (6 of the 7 fail in

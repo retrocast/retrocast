@@ -792,5 +792,42 @@ class TestMoreBoards(unittest.TestCase):
         self.assertAlmostEqual(self.irq_loops(64, rambo, lda_sta(0, 0xE000)), 125, delta=2)
 
 
+def mmc1(addr, value):  # one MMC1 register write: five serial bits, bit 0 first
+    return b"".join(lda_sta(value >> i & 1, addr) for i in range(5))
+
+
+@built(RUNNER, "build the C runtime first (see tests/nes/test_cpu.py)")
+class TestNesEvent(unittest.TestCase):
+    """NES-EVENT (105): two 128 KB chips, PRG locked to the first 32 KB until
+    $A000 bit 4 goes 0 then 1, and a CPU-cycle timer that fires at 5:00."""
+
+    def bank_at_8000(self, writes):
+        code = b"".join(mmc1(a, v) for a, v in writes) + lda_abs(0x8100) + END
+        return peek(banked(105, code, prg_size=0x40000), 0) - 0x40
+
+    def test_locked_until_bit4_low_then_high(self):
+        self.assertEqual(self.bank_at_8000([(0xA000, 0x04)]), 0)       # locked: chip 0, first 32 KB
+        self.assertEqual(self.bank_at_8000([(0xA000, 0x10), (0xA000, 0x04)]), 0)  # 1 alone: still locked
+        self.assertEqual(self.bank_at_8000([(0xA000, 0x00), (0xA000, 0x10), (0xA000, 0x02)]), 4)  # chip 0, 32 KB bank 1
+
+    def test_second_chip_is_mmc1(self):  # $A000 bit 3: chip 1, $E000 = 3 at $8000 (16 KB mode, last fixed)
+        unlock = [(0xA000, 0x00), (0xA000, 0x10)]
+        self.assertEqual(self.bank_at_8000(unlock + [(0xE000, 3), (0xA000, 0x18)]), 16 + 6)
+
+    def test_timer_fires_at_five_minutes(self):  # 2^29 CPU cycles after bit 4 goes 0: frame ~18,027
+        irq = lda_sta(1, 0x0002) + bytes([0x18, 0x90, 0xFE])
+        code = bytes([0x78]) + lda_sta(0x40, 0x4017) + mmc1(0xA000, 0x10) + mmc1(0xA000, 0x00)
+        code += bytes([0x58, 0x18, 0x90, 0xFE])
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "t.nes")
+            with open(path, "wb") as f:
+                f.write(banked(105, code, prg_size=0x40000, irq=irq))
+            def fired(frames):
+                r = subprocess.run([RUNNER, path, "--frames", str(frames), "--peek", "2"],
+                                   capture_output=True, text=True, timeout=300)
+                return int(r.stdout.split("=")[1], 16)
+            self.assertEqual([fired(17990), fired(18060)], [0, 1])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -414,6 +414,8 @@ void nes_reset(Nes *n) {
     n->ppu.ctrl = n->ppu.mask = 0;
     n->ppu.w = 0;
     apu_reset(&n->apu, &n->cart, 0);
+    cart_reset(&n->cart);
+    map_memory(n);
     cpu_reset(&n->cpu);
     plan_next_event(n);
 }
@@ -517,7 +519,7 @@ void nes_step(Nes *n) {
  * shortcut: the struct is stored raw, so a state only loads in builds with
  * the same layout (checked by size and version); write fields one by one
  * when states must survive program updates. */
-enum { STATE_VERSION = 1 };  /* raised when what a state holds changes */
+enum { STATE_VERSION = 2 };  /* raised when what a state holds changes */
 
 /* the game a state belongs to: PRG ROM, or for FDS the disk image */
 static uint32_t game_hash(const Nes *n) {
@@ -559,6 +561,8 @@ static const char *state_bad(const Nes *n, Nes *s) {
     memset((void *)s->cpu.read_map, 0, sizeof s->cpu.read_map);  /* pointers: map_memory sets the ones it maps */
     memset((void *)s->cpu.write_map, 0, sizeof s->cpu.write_map);
     s->ppu.fine_x &= 7;  /* 3 bits */
+    s->cart.event_counter &= 0x3FFFFFFF;  /* NES-EVENT: a 30-bit timer, 0-2 unlock steps */
+    if (s->cart.event_init > 2) s->cart.event_init = 2;
     for (int w = 0; w < 4; w++) {
         uint32_t size = s->cart.prg_ram_window >> w & 1 ? sizeof s->cart.prg_ram : s->cart.prg_size;
         if (size < 0x2000 || s->cart.prg_off[w] > size - 0x2000) return "a PRG bank outside the game";

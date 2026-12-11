@@ -6,7 +6,7 @@ In order of importance: the first item is the next one to do.
 
 | # | What | Why it matters |
 |---|---|---|
-| 1 | The last licensed boards: 96 (Oeka Kids), 105 and 555 (Nintendo World Championships), 547 (VRC5) | the only licensed games that don't load |
+| 1 | The last licensed boards: 96 (Oeka Kids), 555 (Nintendo Campus Challenge 1991), 547 (VRC5) | the only licensed games that don't load |
 | 2 | Kaijuu Monogatari: the title logo is garbled with RAM identical to Mesen2's; the game switches CHR banks mid-frame from the Namco 163 IRQ | the one licensed picture bug found with RAM matching |
 | 3 | NMI a few cycles off Mesen2: stack bytes $1E0-$1FF differ in about half the games (1-16 bytes) | timing; pictures agree |
 | 4 | Tecmo Super Bowl black at frame 600 (148 RAM bytes off); Family BASIC grey; Bionic Commando in Capcom Classics Mini Mix jams (header says mapper 0, 256 KB); Ganbare Goemon Gaiden (Virtual Console, mapper 25) jams at frame 7 | the other licensed games far from Mesen2 |
@@ -16,6 +16,7 @@ In order of importance: the first item is the next one to do.
 | 8 | Marked shortcuts: PAL CPU/PPU phase and OAM refresh, MMC5 PCM read mode, the 5B's compression, VRC6 banking modes other than 0, Namco 163 CHR banks $E0+ from nametable RAM | approximations, noted in the code |
 | 9 | Unlicensed and pirate boards | the long tail: 15% of the whole set |
 | 10 | FDS sound speed | its channel and low-pass every cycle cost the most in FDS games |
+| 11 | NES-EVENT (105) DIP switches: a setting for the timer, fixed at 5:00 (all open); the 1990 tournament closed C (~6:15) | only the length of a Nintendo World Championships round |
 
 ## Done
 

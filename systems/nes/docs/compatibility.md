@@ -1,6 +1,6 @@
 # NES / Famicom compatibility
 
-Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2400 frames left alone, then 7200 of scripted play: Start, then pseudo-random buttons (SameBoy's method in seconds).
+Made 2026-12-11 by `tools/release/site_data.py`: each game runs 2400 frames left alone, then 7200 of scripted play: Start, then pseudo-random buttons (SameBoy's method in seconds).
 **Automatic**: boots (a picture, the CPU running), partial (runs, blank screen), not yet (fails to load or halts).
 **Match**: the share of the last frame that agrees with MesenCE 2.2.1.
 **Status** and **Notes**: from players' reports (the game report issue form); empty until someone reports.
@@ -1375,7 +1375,7 @@ Made 2026-12-10 by `tools/release/site_data.py`: each game runs 2400 frames left
 | Ninja-kun - Majou no Bouken | ✅ boots | 100.0% |  |  |
 | Ninjara Hoi! | ✅ boots | 100.0% |  |  |
 | Nintendo Campus Challenge 1991 | ❌ not yet |  |  |  |
-| Nintendo World Championships 1990 | ❌ not yet |  |  |  |
+| Nintendo World Championships 1990 | ✅ boots |  |  |  |
 | Nintendo World Cup | ✅ boots | 100.0% |  |  |
 | Nishimura Kyoutarou Mystery - Blue Train Satsujin Jiken | ✅ boots | 100.0% |  |  |
 | Nishimura Kyoutarou Mystery - Super Express Satsujin Jiken | ✅ boots | 100.0% |  |  |
