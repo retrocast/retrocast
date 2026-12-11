@@ -1074,6 +1074,9 @@ static void fcg_write(Cart *c, uint16_t a, uint8_t v) {
  * pages named here). Discrete latch boards: one register, written at
  * $8000-$FFFF unless noted (bus conflicts ignored), banks in update_banks:
  *  13 CPROM: 16 KB CHR RAM, bits 0-1 the 4 KB at $1000 ($0000 fixed).
+ *  96 Oeka Kids: bits 0-1 32 KB PRG, bit 2 the 16 KB half of 32 KB CHR RAM;
+ *     its 4 KB at $0000 is PPU A8-A9, latched as the PPU address enters
+ *     $2xxx (cart_ppu_address), $1000 the half's last 4 KB. Vertical.
  *  34 BNROM (submapper 2): 32 KB PRG. NINA-001 (1; without a submapper:
  *     CHR ROM over 8 KB): $7FFD 32 KB PRG, $7FFE/$7FFF 4 KB CHR, RAM at $6000.
  *  41 Caltron 6-in-1: $6000-$67FF address bits 0-2 32 KB PRG, 3-4 CHR bits
@@ -1244,6 +1247,14 @@ static void update_banks(Cart *c) {
         break;
     }
     case 73: set_prg16(c, 0, c->prg_bank[0]); set_prg16(c, 1, n16 - 1); set_chr(c, 0, 8, 0); break;
+    case 96: {
+        uint32_t half = (c->latch & 4u) * 4;
+        set_prg32(c, c->latch & 3u);
+        set_chr(c, 0, 4, half + (c->reg[0] & 3u) * 4);
+        set_chr(c, 4, 4, half + 12);
+        c->mirroring = MIRROR_VERTICAL;
+        break;
+    }
     case 13: set_prg32(c, 0); set_chr(c, 0, 4, 0); set_chr(c, 4, 4, (c->latch & 3u) * 4); break;
     case 34:
         if (c->submapper == 1) {
@@ -1384,7 +1395,7 @@ int cart_load(Cart *c, const uint8_t *d, size_t size, char *err, size_t errlen) 
     }
     static const int SUPPORTED[] = {0, 1, 2, 3, 4, 5, 7, 9, 10, 11, 13, 16, 18, 19, 21, 22, 23, 24, 25, 26, 32,
                                     33, 34, 37, 41, 47, 48, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 75, 76, 77,
-                                    78, 79, 80, 82, 85, 86, 87, 88, 89, 92, 93, 94, 95, 97, 105, 113, 118, 119, 140,
+                                    78, 79, 80, 82, 85, 86, 87, 88, 89, 92, 93, 94, 95, 96, 97, 105, 113, 118, 119, 140,
                                     152, 153, 154, 155, 157, 158, 159, 180, 184, 185, 188, 206, 207, 210, 228, 232};
     int ok = 0;
     for (size_t i = 0; i < sizeof SUPPORTED / sizeof *SUPPORTED; i++) ok |= c->mapper == SUPPORTED[i];
@@ -1395,7 +1406,7 @@ int cart_load(Cart *c, const uint8_t *d, size_t size, char *err, size_t errlen) 
     /* CHR RAM after the CHR ROM: 8 KB without CHR ROM, CPROM's 16 KB, and the
      * 8 KB that boards 77 and 119 have besides their ROM */
     c->chr_rom_size = c->chr_size;
-    uint32_t chr_ram = c->mapper == 13 ? 0x4000 : (c->mapper == 77 || c->mapper == 119 || !c->chr_size) ? 0x2000 : 0;
+    uint32_t chr_ram = c->mapper == 96 ? 0x8000 : c->mapper == 13 ? 0x4000 : (c->mapper == 77 || c->mapper == 119 || !c->chr_size) ? 0x2000 : 0;
     c->chr_ram = chr_ram != 0;
     c->chr_size += chr_ram;
     c->prg = malloc(c->prg_size);
@@ -1631,6 +1642,12 @@ void cart_chr_write(Cart *c, uint16_t a, uint8_t v) {
 }
 
 void cart_ppu_address(Cart *c, uint16_t a, uint64_t dot) {
+    if (c->mapper == 96) {  /* a12 holds A12-A13 here: A8-A9 latch on entering $2xxx */
+        uint8_t dd = (a >> 12) & 3;
+        if (dd == 2 && c->a12 != 2) c->reg[0] = (a >> 8) & 3, update_banks(c);
+        c->a12 = dd;
+        return;
+    }
     if (!cart_is_mmc3(c)) return;
     if (c->irq_due_dot && dot >= c->irq_due_dot) { c->irq_due_dot = 0; c->irq_line = 1; }  /* TC0690 */
     uint8_t a12 = (a >> 12) & 1;

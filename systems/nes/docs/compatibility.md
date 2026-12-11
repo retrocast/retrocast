@@ -1392,8 +1392,8 @@ Made 2026-12-11 by `tools/release/site_data.py`: each game runs 2400 frames left
 | Obake no Q Tarou - Wanwan Panic | ✅ boots | 100.0% |  |  |
 | Obocchama-kun | ✅ boots | 100.0% |  |  |
 | Obuchayushchiy Kartridzh | ✅ boots | 100.0% |  |  |
-| Oeka Kids - Anpanman no Hiragana Daisuki | ❌ not yet |  |  |  |
-| Oeka Kids - Anpanman to Oekaki Shiyou!! | ❌ not yet |  |  |  |
+| Oeka Kids - Anpanman no Hiragana Daisuki | ✅ boots |  |  |  |
+| Oeka Kids - Anpanman to Oekaki Shiyou!! | ✅ boots |  |  |  |
 | Oishinbo - Kyuukyoku no Menu Sanbon Shoubu | ✅ boots | 100.0% |  |  |
 | Okkotoshi Puzzle - Tonjan! | ✅ boots | 100.0% |  |  |
 | Olympic I.Q. | ❌ not yet |  |  |  |

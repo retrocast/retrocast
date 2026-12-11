@@ -5,6 +5,21 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-11 · Board 96: Oeka Kids
+- **How**: after nesdev's "INES Mapper 096": $8000-$FFFF bits 0-1 32 KB
+  PRG, bit 2 the 16 KB half of 32 KB CHR RAM; the 4 KB at $0000 is PPU
+  A8-A9, latched as the PPU address enters $2xxx (every bus address, also
+  from $2006), $1000 the half's last 4 KB; vertical. Both games against
+  MesenCE 2.2.1 at frames 120, 600 and 1,800: pictures 100%. RAM 8 and 30
+  bytes off: stack bytes, and the tablet MesenCE plugs in for these games
+  (we have none yet: roadmap).
+- **Tests**: `TestOekaKids` in `tests/nes/test_mappers.py` (latch from
+  $2006, the half bit); it fails with the latch taken out.
+- **Games**: every `.nes` (4,026) hashed at frames 120 and 600 on main and
+  on this branch: only the two Oeka Kids games differ (main refused them).
+- **Not checked**: bus conflicts on the $8000 writes (ignored, as on the
+  other latch boards); drawing, without a tablet.
+
 ## 2026-12-11 · NES-EVENT (105): Nintendo World Championships 1990
 - **How**: the board after nesdev's NES-EVENT page (MMC1 with two 128 KB
   PRG chips, the first 32 KB until $A000 bit 4 goes 0 then 1, again after

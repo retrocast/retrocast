@@ -829,5 +829,21 @@ class TestNesEvent(unittest.TestCase):
             self.assertEqual([fired(17990), fired(18060)], [0, 1])
 
 
+@built(RUNNER, "build the C runtime first (see tests/nes/test_cpu.py)")
+class TestOekaKids(unittest.TestCase):
+    """96: the 4 KB CHR RAM at $0000 is PPU A8-A9, latched when the address enters $2xxx;
+    $8000 bit 2 the 16 KB half (its last 4 KB at $1000)."""
+
+    def test_chr_latch_and_half(self):
+        code = (WAIT_VBLANK + ppu_write(0x2100, 0) + ppu_write(0x0000, 0x5A)  # inner bank 1
+                + ppu_write(0x1000, 0x33)                                    # half 0's last 4 KB
+                + ppu_write(0x2000, 0) + ppu_read(0x0000) + bytes([0x85, 0x01])  # inner 0: not written
+                + ppu_write(0x2100, 0) + ppu_read(0x0000) + bytes([0x85, 0x02])  # inner 1 again
+                + lda_sta(4, 0x8000) + ppu_read(0x1000) + bytes([0x85, 0x03])    # half 1: not written
+                + lda_sta(0, 0x8000) + ppu_read(0x1000) + END)
+        rom = banked(96, code, prg_size=0x8000)
+        self.assertEqual([peek(rom, a) for a in (1, 2, 3, 0)], [0x00, 0x5A, 0x00, 0x33])
+
+
 if __name__ == "__main__":
     unittest.main()
