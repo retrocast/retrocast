@@ -16,6 +16,7 @@ In order of importance: the first item is the next one to do.
 | 8 | Marked shortcuts: PAL CPU/PPU phase and OAM refresh, MMC5 PCM read mode, the 5B's compression, VRC6 banking modes other than 0, Namco 163 CHR banks $E0+ from nametable RAM | approximations, noted in the code |
 | 9 | Unlicensed and pirate boards | the long tail: 15% of the whole set |
 | 10 | FDS sound speed | its channel and low-pass every cycle cost the most in FDS games |
+| 11 | NES-EVENT (105) DIP switches: a setting for the timer, fixed at 5:00 (all open); the 1990 tournament closed C (~6:15) | only the length of a Nintendo World Championships round |
 
 ## Done
 
