@@ -98,7 +98,7 @@ int headless_main(int argc, char **argv) {
     if (!path) return usage("no game");
     if (frames < 1) return usage("--frames must be positive");
     char err[1024];
-    const System *sys = pick(path, wanted, err, sizeof err);
+    const System *sys = system_hardware_mode(pick(path, wanted, err, sizeof err), path);
     if (!sys) return fprintf(stderr, "%s\n", err), 2;
     if (play && !sys->play) return fprintf(stderr, "--play: %s has no scripted play\n", sys->detector->id), 2;
 

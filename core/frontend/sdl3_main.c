@@ -643,7 +643,7 @@ next_game:
         int opened = 1;
         if (rom_path && rom_path != current) SDL_strlcpy(current, rom_path, sizeof current), rom_path = current;
         int cands[16], ncands;
-        sys = pick_system(rom_path, wanted, err, sizeof err, cands, &ncands);
+        sys = system_hardware_mode(pick_system(rom_path, wanted, err, sizeof err, cands, &ncands), rom_path);
         if (!sys && start && ncands) {  /* the bytes do not tell: ask; Cancel, the start screen again */
             const int k = ask_system(ren, rom_path, cands, ncands);
             if (k < 0) {
