@@ -161,8 +161,8 @@ recompiled and interpreted runs matched in `--diff` ([log](verification-log.md))
   (67, 68), VRC3 (73), Taito X1-017 (82), MMC1A (155) and the unlicensed
   41, 113, 228, 232. CHR RAM beside CHR ROM (77, 119). 99.7%; 118 dumps
   boot; 39 games identical.
-- [ ] Left: 96 (Oeka Kids tablet), 555 (Campus Challenge timer), 547 (VRC5),
-  the Datach barcode reader, and the long tail of
+- [ ] Left: 555 (Campus Challenge timer), 547 (VRC5),
+  the Datach barcode reader, the Oeka Kids tablet (board 96 done), and the long tail of
   unlicensed boards.
 - **Exit:** met.
 

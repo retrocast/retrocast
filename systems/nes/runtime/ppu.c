@@ -35,9 +35,9 @@ static uint8_t pal_index(uint16_t a) {
     return ((i & 0x13) == 0x10) ? (uint8_t)(i & ~0x10) : i;  /* $3F10/14/18/1C mirror $3F00/04/08/0C */
 }
 
-/* Every PPU bus access drives A12 (MMC3 counts its rises, cart.c). */
+/* Every PPU bus access drives A12 (MMC3 counts its rises, cart.c) and A13 (mapper 96). */
 static inline void bus_address(Ppu *p, uint16_t a) {
-    if (cart_is_mmc3(p->cart)) cart_ppu_address(p->cart, a, p->dots);
+    if (cart_is_mmc3(p->cart) || p->cart->mapper == 96) cart_ppu_address(p->cart, a, p->dots);
 }
 
 static uint8_t mem_read(Ppu *p, uint16_t a) {
@@ -459,7 +459,7 @@ static void visible_dots(Ppu *p, int n) {
     int hit = 0;
     /* no mapper watches or changes the PPU's background fetches */
     const Cart *cart = p->cart;
-    const int plain = !cart_is_mmc3(cart) && cart->mapper != 5 && cart->mapper != 9 && cart->mapper != 10 &&
+    const int plain = !cart_is_mmc3(cart) && cart->mapper != 5 && cart->mapper != 9 && cart->mapper != 10 && cart->mapper != 96 &&
                       !cart_custom_nt(cart);
     /* sprite evaluation touches nothing the fetches and pixels use: run it
      * for the whole span first */
