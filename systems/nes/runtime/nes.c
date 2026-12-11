@@ -366,6 +366,10 @@ static void map_memory(Nes *n) {
         const uint8_t *mem = (n->cart.prg_ram_window >> w & 1) ? n->cart.prg_ram : n->cart.prg;
         c->read_map[i] = (uint8_t *)mem + n->cart.prg_off[w] + ((i & 3) * 0x800);
     }
+    if (n->cart.mapper == 547) {  /* VRC5: 4 KB RAM windows and the kanji ports at $DC00/$DD00 (cart.c) */
+        for (int i = 12; i < 16; i++) c->read_map[i] = c->write_map[i] = NULL;
+        c->read_map[27] = NULL;
+    }
     if (n->cart.mapper == 20)  /* FDS: RAM up to $DFFF */
         for (int i = 16; i < 28; i++) c->write_map[i] = (uint8_t *)c->read_map[i];
     c->bus_step = n->clk_cpu;
@@ -519,7 +523,7 @@ void nes_step(Nes *n) {
  * shortcut: the struct is stored raw, so a state only loads in builds with
  * the same layout (checked by size and version); write fields one by one
  * when states must survive program updates. */
-enum { STATE_VERSION = 2 };  /* raised when what a state holds changes */
+enum { STATE_VERSION = 3 };  /* raised when what a state holds changes */
 
 /* the game a state belongs to: PRG ROM, or for FDS the disk image */
 static uint32_t game_hash(const Nes *n) {

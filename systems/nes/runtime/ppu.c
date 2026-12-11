@@ -95,6 +95,7 @@ static void load_shifters(Ppu *p) {
 /* Background pattern bytes: MMC5 banks them apart from sprites (cart.c). */
 static inline uint8_t bg_pattern(Ppu *p, uint16_t a) {
     uint8_t b;
+    if (p->cart->mapper == 547) { mem_read(p, a); return cart_vrc5_bg_read(p->cart, a); }  /* the bus sees a; QTRAM picks the data */
     if (p->cart->mapper != 5) return mem_read(p, a);
     return cart_mmc5_split(p->cart, p->dot, 4, a, &b) ? b : cart_mmc5_bg_read(p->cart, a, p->v);
 }

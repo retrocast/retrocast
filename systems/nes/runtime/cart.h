@@ -80,6 +80,8 @@ typedef struct Cart {
     uint32_t chr_off_bg[8];          /* background CHR pages (set B with 8x16 sprites) */
     /* Namco 163 */
     uint8_t n163_chr[8], n163_nt[4], n163_prg[3];
+    uint8_t qtram[0x800];            /* VRC5 (547): a byte per nametable byte, the bank of its tile */
+    uint8_t qt_byte;                 /* VRC5: the QTRAM byte of the last background nametable fetch */
     uint8_t n163_ram[128], n163_addr; /* sound/data RAM behind $4800, address at $F800 */
     uint16_t n163_counter;           /* 15-bit IRQ counter, counts CPU cycles up to $7FFF */
     uint8_t n163_irq_enable;
@@ -200,7 +202,7 @@ void cart_chr_write(Cart *c, uint16_t a, uint8_t v);
  * = the PPU's nametable RAM). The rest use cart_nt_index. */
 static inline int cart_custom_nt(const Cart *c) {
     switch (c->mapper) {
-    case 5: case 19: case 68: case 95: case 118: case 158: case 207: return 1;
+    case 5: case 19: case 68: case 95: case 118: case 158: case 207: case 547: return 1;
     }
     return 0;
 }
@@ -213,6 +215,8 @@ void cart_nt_write(Cart *c, uint8_t *ciram, uint16_t a, uint8_t v);
  * read: the PPU calls this once it has the byte). */
 void cart_chr_latch(Cart *c, uint16_t a);
 uint8_t cart_mmc5_bg_read(Cart *c, uint16_t a, uint16_t v);
+/* VRC5 (547): a background pattern fetch, from the bank its tile's QTRAM byte names */
+uint8_t cart_vrc5_bg_read(const Cart *c, uint16_t a);
 int cart_mmc5_attr(const Cart *c, uint16_t v, int at_bits);
 /* Vertical split: 1 and *out = the byte for this background fetch (phase 0
  * nametable, 2 attribute bits, 4/6 pattern at a) if dot's tile is in the split. */

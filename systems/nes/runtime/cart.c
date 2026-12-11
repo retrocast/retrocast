@@ -27,6 +27,73 @@ static void set_prg16(Cart *c, int window, uint32_t bank16) {  /* window 0: $800
     c->prg_off[window * 2 + 1] = (off + 0x2000) % c->prg_size;  /* an 8 KB PRG mirrors */
 }
 
+/* ---- VRC5 (547, Konami QTa adapter; nesdev "NES 2.0 Mapper 547", FCEUX
+ * vrc5.cpp for the kanji table). Registers $D000-$DDFF (high byte decoded),
+ * kept in reg[0-13]: $D000/$D100 4 KB RAM at $6000/$7000 (bit 0 A12, bit 3
+ * the adapter's RAM, else the cartridge's battery RAM); $D200-$D400 8 KB PRG
+ * at $8000-$C000 (bit 6 the cartridge's 512 KB, else the adapter's 128 KB,
+ * first in the file); $E000 the last bank. $D500 bit 0 the sprites' 4 KB of
+ * the 8 KB CHR RAM. $D600/$D700 IRQ latch, $D800 acknowledge, $D900 control
+ * (VRC3's 16-bit counter). $DA00 bit 0 nametable writes go to QTRAM, bit 1
+ * horizontal. $DB00-$DD00 a JIS X 0208 character in, read back at $DC00 (the
+ * nametable byte) and $DD00 (the QTRAM byte). The QTRAM byte of a background
+ * tile: bit 6 kanji ROM, its 4 KB bank in bits 0-5, bit 7 the second plane
+ * (all 1s or 0s); else the 4 KB of CHR RAM in bit 0. */
+static void set_chr(Cart *c, int page, int count, uint32_t bank_1k);
+
+static uint32_t vrc5_ram(const Cart *c, uint16_t a) {
+    uint8_t r = c->reg[(a >> 12) & 1];
+    return (uint32_t)((r & 1) | (r >> 2 & 2)) * 0x1000 + (a & 0xFFF);
+}
+
+static uint8_t vrc5_kanji(const Cart *c, int qtram) {
+    static const uint8_t TABLE[4][8] = {
+        {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00},
+        {0x00, 0x00, 0x40, 0x10, 0x28, 0x00, 0x18, 0x30},
+        {0x00, 0x00, 0x48, 0x18, 0x30, 0x08, 0x20, 0x38},
+        {0x00, 0x00, 0x80, 0x20, 0x38, 0x10, 0x28, 0xB0}};
+    uint8_t row = c->reg[13], col = c->reg[12], pos = c->reg[11];
+    if (!qtram) return (uint8_t)((row & 1) << 7 | (col & 0x1F) << 2 | (pos & 3));
+    uint8_t t = TABLE[(col >> 5) & 3][(row & 0x7F) >> 4];
+    uint8_t v = (uint8_t)(0x40 | (t & 0x3F) | ((row >> 1) & 7) | ((pos & 4) << 5));
+    return t & 0x40 ? (uint8_t)(v & ~4) : t & 0x80 ? (uint8_t)(v | 4) : v;
+}
+
+uint8_t cart_vrc5_bg_read(const Cart *c, uint16_t a) {
+    uint8_t q = c->qt_byte;
+    if (!(q & 0x40)) return c->chr[c->chr_rom_size + (q & 1u) * 0x1000 + (a & 0xFFF)];
+    if (!c->chr_rom_size) return 0;  /* a file without the kanji ROM */
+    if (a & 8) return q & 0x80 ? 0xFF : 0x00;
+    uint32_t p = (uint32_t)(q & 0x3F) << 12 | (a & 0xFFF);  /* the 256 KB the PPU sees; the ROM holds 128 KB */
+    return c->chr[(((p & 7) << 1) | ((p & 0x10) >> 4) | ((p & 0x3FFE0) >> 1)) % c->chr_rom_size];
+}
+
+static void vrc5_update(Cart *c) {
+    uint32_t n8 = c->prg_size / 0x2000;
+    for (int w = 0; w < 3; w++) {
+        uint8_t r = c->reg[2 + w];
+        c->prg_off[w] = ((r & 0x40 ? 16u + (r & 0x3Fu) : r & 0x0Fu) % n8) * 0x2000;
+    }
+    c->prg_off[3] = (n8 - 1) * 0x2000;
+    uint32_t ram = c->chr_rom_size / 0x400;
+    set_chr(c, 0, 4, ram + (c->reg[5] & 1u) * 4);
+    set_chr(c, 4, 4, ram + 4);
+    c->mirroring = c->reg[10] & 2 ? MIRROR_HORIZONTAL : MIRROR_VERTICAL;
+}
+
+static void vrc5_write(Cart *c, uint16_t a, uint8_t v) {
+    if ((a & 0xF000) != 0xD000 || ((a >> 8) & 0xF) > 13) return;
+    int r = (a >> 8) & 0xF;
+    c->reg[r] = v;
+    switch (r) {
+    case 6: c->irq_reload16 = (uint16_t)((c->irq_reload16 & 0xFF00) | v); break;
+    case 7: c->irq_reload16 = (uint16_t)((c->irq_reload16 & 0x00FF) | v << 8); break;
+    case 8: c->vrc_irq_ctrl = (uint8_t)((c->vrc_irq_ctrl & 1) | (c->vrc_irq_ctrl & 1) << 1); c->irq_line = 0; break;
+    case 9: c->irq_count16 = c->irq_reload16; c->vrc_irq_ctrl = v & 3; c->irq_line = 0; break;
+    }
+    vrc5_update(c);
+}
+
 static void set_prg32(Cart *c, uint32_t bank32) {
     uint32_t off = (bank32 * 0x8000) % c->prg_size;
     for (int i = 0; i < 4; i++) c->prg_off[i] = (off + i * 0x2000) % c->prg_size;
@@ -340,7 +407,7 @@ static void mmc3_clock(Cart *c, uint64_t dot) {
  * past $FF), reloading; RAMBO-1 (64, 158) in its cycle mode clocks MMC3's
  * counter every 4 cycles. run: n cycles; due: cycles to the IRQ, -1 = none. */
 static int is_cycle_counter(const Cart *c) {
-    return c->mapper == 65 || c->mapper == 67 || c->mapper == 73 || is_rambo(c);
+    return c->mapper == 65 || c->mapper == 67 || c->mapper == 73 || c->mapper == 547 || is_rambo(c);
 }
 
 static void cycle_counter_run(Cart *c, int64_t n) {
@@ -355,7 +422,7 @@ static void cycle_counter_run(Cart *c, int64_t n) {
         if (n > c->irq_count16) { c->irq_count16 = 0xFFFF; c->irq_enabled = 0; c->irq_line = 1; }
         else c->irq_count16 = (uint16_t)(c->irq_count16 - n);
         return;
-    case 73: {
+    case 73: case 547: {  /* VRC5: the 16-bit mode (bit 2 never set) */
         if (!(c->vrc_irq_ctrl & 2)) return;
         int64_t mask = (c->vrc_irq_ctrl & 4) ? 0xFF : 0xFFFF, cur = c->irq_count16 & mask, latch = c->irq_reload16 & mask;
         int64_t v = cur + n;
@@ -376,7 +443,7 @@ static int64_t cycle_counter_due(const Cart *c) {
     switch (c->mapper) {
     case 65: return c->irq_enabled && c->irq_count16 ? c->irq_count16 : -1;
     case 67: return c->irq_enabled ? c->irq_count16 + 1 : -1;
-    case 73: {
+    case 73: case 547: {
         if (!(c->vrc_irq_ctrl & 2)) return -1;
         int64_t mask = (c->vrc_irq_ctrl & 4) ? 0xFF : 0xFFFF;
         return mask - (c->irq_count16 & mask) + 1;
@@ -696,6 +763,11 @@ float cart_n163_level(const Cart *c) {
 
 uint8_t cart_nt_read(Cart *c, const uint8_t *ciram, uint16_t a) {
     int q = (a >> 10) & 3, off = a & 0x3FF;
+    if (c->mapper == 547) {  /* VRC5: QTRAM is read beside CIRAM; a tile's byte names its bank */
+        uint16_t i = cart_nt_index(c, a);
+        if (off < 0x3C0) c->qt_byte = c->qtram[i];
+        return ciram[i];
+    }
     if (c->mapper == 118 || c->mapper == 207 || c->mapper == 95 || c->mapper == 158)
         return ciram[c->txsrom_nt[q] * 0x400 + off];
     if (c->mapper == 68) {  /* Sunsoft-4: CIRAM, or CHR ROM pages */
@@ -717,6 +789,7 @@ uint8_t cart_nt_read(Cart *c, const uint8_t *ciram, uint16_t a) {
 
 void cart_nt_write(Cart *c, uint8_t *ciram, uint16_t a, uint8_t v) {
     int q = (a >> 10) & 3, off = a & 0x3FF;
+    if (c->mapper == 547) { (c->reg[10] & 1 ? c->qtram : ciram)[cart_nt_index(c, a)] = v; return; }
     if (c->mapper == 118 || c->mapper == 207 || c->mapper == 95 || c->mapper == 158) {
         ciram[c->txsrom_nt[q] * 0x400 + off] = v;
         return;
@@ -1237,6 +1310,7 @@ static void update_banks(Cart *c) {
     case 76: case 88: case 95: case 154: mmc3_update(c); break;
     case 155: mmc1_update(c); break;  /* MMC1A */
     case 105: event_update(c); break;
+    case 547: vrc5_update(c); break;
     case 65: banks8_update(c); break;
     case 82: x1017_update(c); break;
     case 67: case 68: {
@@ -1396,7 +1470,7 @@ int cart_load(Cart *c, const uint8_t *d, size_t size, char *err, size_t errlen) 
     static const int SUPPORTED[] = {0, 1, 2, 3, 4, 5, 7, 9, 10, 11, 13, 16, 18, 19, 21, 22, 23, 24, 25, 26, 32,
                                     33, 34, 37, 41, 47, 48, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 75, 76, 77,
                                     78, 79, 80, 82, 85, 86, 87, 88, 89, 92, 93, 94, 95, 96, 97, 105, 113, 118, 119, 140,
-                                    152, 153, 154, 155, 157, 158, 159, 180, 184, 185, 188, 206, 207, 210, 228, 232};
+                                    152, 153, 154, 155, 157, 158, 159, 180, 184, 185, 188, 206, 207, 210, 228, 232, 547};
     int ok = 0;
     for (size_t i = 0; i < sizeof SUPPORTED / sizeof *SUPPORTED; i++) ok |= c->mapper == SUPPORTED[i];
     if (!ok) {
@@ -1406,7 +1480,7 @@ int cart_load(Cart *c, const uint8_t *d, size_t size, char *err, size_t errlen) 
     /* CHR RAM after the CHR ROM: 8 KB without CHR ROM, CPROM's 16 KB, and the
      * 8 KB that boards 77 and 119 have besides their ROM */
     c->chr_rom_size = c->chr_size;
-    uint32_t chr_ram = c->mapper == 96 ? 0x8000 : c->mapper == 13 ? 0x4000 : (c->mapper == 77 || c->mapper == 119 || !c->chr_size) ? 0x2000 : 0;
+    uint32_t chr_ram = c->mapper == 96 ? 0x8000 : c->mapper == 13 ? 0x4000 : (c->mapper == 77 || c->mapper == 119 || c->mapper == 547 || !c->chr_size) ? 0x2000 : 0;
     c->chr_ram = chr_ram != 0;
     c->chr_size += chr_ram;
     c->prg = malloc(c->prg_size);
@@ -1431,6 +1505,7 @@ int cart_load(Cart *c, const uint8_t *d, size_t size, char *err, size_t errlen) 
     c->n163_sound = c->mapper == 19;
     if (is_x1005(c)) c->prg_ram_size = 128;  /* the chip's own RAM (battery-backed on some boards) */
     if (c->mapper == 82) c->prg_ram_size = 0x1400;  /* X1-017: $6000-$73FF */
+    /* VRC5: the cartridge's 8 KB (saved), then the adapter's at prg_ram + $2000 */
     if (c->mapper == 5) {
         /* NES 2.0 byte 10: PRG RAM and NVRAM sizes (64 << shift); else the most a board has */
         uint32_t ram = (d[10] & 15) ? 64u << (d[10] & 15) : 0, nv = (d[10] >> 4) ? 64u << (d[10] >> 4) : 0;
@@ -1469,6 +1544,8 @@ void cart_free(Cart *c) {
 }
 
 uint8_t cart_cpu_read(Cart *c, uint16_t a, uint8_t open_bus) {
+    if (c->mapper == 547 && (a >> 9) == (0xDC00 >> 9)) return vrc5_kanji(c, a >= 0xDD00);
+    if (c->mapper == 547 && a >= 0x6000 && a < 0x8000) return c->prg_ram[vrc5_ram(c, a)];
     if (a >= 0x8000) {
         int w = (a >> 13) & 3;
         return ((c->prg_ram_window >> w & 1) ? c->prg_ram : c->prg)[c->prg_off[w] + (a & 0x1FFF)];
@@ -1574,7 +1651,8 @@ int cart_cpu_write(Cart *c, uint16_t a, uint8_t v, uint64_t cycle) {
     }
     if (a < 0x6000) return 0;
     if (a < 0x8000) {
-        if (c->mapper == 34 || (c->mapper == 82 && x1017_ram_on(c, a))) c->prg_ram[a - 0x6000] = v;
+        if (c->mapper == 547) c->prg_ram[vrc5_ram(c, a)] = v;
+        else if (c->mapper == 34 || (c->mapper == 82 && x1017_ram_on(c, a))) c->prg_ram[a - 0x6000] = v;
         else if (!c->rom_at_6000 && !cart_6000_is_io(c)) c->prg_ram[c->ram_off + (a - 0x6000)] = v;
         else if (is_x1005(c) && a >= 0x7F00 && c->latch == 0xA3) c->prg_ram[a & 0x7F] = v;
         return 0;
@@ -1592,6 +1670,7 @@ int cart_cpu_write(Cart *c, uint16_t a, uint8_t v, uint64_t cycle) {
     case 67: sunsoft3_write(c, a, v); update_banks(c); return 1;
     case 68: sunsoft4_write(c, a, v); update_banks(c); return 1;
     case 73: vrc3_write(c, a, v); update_banks(c); return 1;
+    case 547: vrc5_write(c, a, v); return 1;
     case 34: if (c->submapper == 1) return 0; break;  /* NINA-001: registers at $7FFD-$7FFF */
     case 41: if (!(c->outer & 4)) return 0; break;   /* inner CHR: only in the upper 4 games */
     case 72: case 92:

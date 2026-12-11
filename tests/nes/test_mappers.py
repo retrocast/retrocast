@@ -38,9 +38,9 @@ def lda_abs(addr):
 def ines(mapper, prg, chr_=b"", submapper=None, ram_sizes=None):
     hdr = bytearray(b"NES\x1a" + bytes([len(prg) // 0x4000, len(chr_) // 0x2000,
                                         (mapper & 0x0F) << 4, mapper & 0xF0]) + bytes(8))
-    if submapper is not None or ram_sizes is not None:  # NES 2.0
+    if submapper is not None or ram_sizes is not None or mapper > 255:  # NES 2.0
         hdr[7] |= 0x08
-        hdr[8] = (submapper or 0) << 4
+        hdr[8] = (submapper or 0) << 4 | mapper >> 8
         hdr[10] = ram_sizes or 0  # PRG RAM / NVRAM size shifts
     return bytes(hdr) + bytes(prg) + bytes(chr_)
 
@@ -787,6 +787,8 @@ class TestMoreBoards(unittest.TestCase):
         latch = 0x10000 - n  # counts up, fires on the overflow
         vrc3 = b"".join(lda_sta((latch >> (4 * i)) & 0xF, 0x8000 + 0x1000 * i) for i in range(4)) + lda_sta(2, 0xC000)
         self.assertAlmostEqual(self.irq_loops(73, vrc3, lda_sta(0, 0xC000)), 125, delta=2)
+        vrc5 = lda_sta(latch & 0xFF, 0xD600) + lda_sta(latch >> 8, 0xD700) + lda_sta(2, 0xD900)
+        self.assertAlmostEqual(self.irq_loops(547, vrc5, lda_sta(0, 0xD800)), 125, delta=2)
         # RAMBO-1 cycle mode: a clock every 4 cycles; after a reload latch + 2 clocks
         rambo = lda_sta(248, 0xC000) + lda_sta(1, 0xC001) + lda_sta(0, 0xE001)
         self.assertAlmostEqual(self.irq_loops(64, rambo, lda_sta(0, 0xE000)), 125, delta=2)
@@ -843,6 +845,27 @@ class TestOekaKids(unittest.TestCase):
                 + lda_sta(0, 0x8000) + ppu_read(0x1000) + END)
         rom = banked(96, code, prg_size=0x8000)
         self.assertEqual([peek(rom, a) for a in (1, 2, 3, 0)], [0x00, 0x5A, 0x00, 0x33])
+
+
+@built(RUNNER, "build the C runtime first (see tests/nes/test_cpu.py)")
+class TestVrc5(unittest.TestCase):
+    """547: 8 KB PRG windows from two chips, 4 KB RAM windows, the kanji ports."""
+
+    def test_prg_and_ram_windows(self):
+        # $D200 bit 6: the cartridge's ROM (file bank 16 + n), else the adapter's (bank n)
+        code = (lda_sta(0x41, 0xD200) + lda_abs(0x8100) + bytes([0x85, 0x01])
+                + lda_sta(0x03, 0xD200) + lda_abs(0x8100) + bytes([0x85, 0x02])
+                + lda_sta(0x08, 0xD000) + lda_sta(0x5A, 0x6000)       # $6000: the adapter's RAM
+                + lda_sta(0x00, 0xD100) + lda_sta(0x33, 0x7000)       # $7000: the cartridge's, first 4 KB
+                + lda_sta(0x00, 0xD000) + lda_abs(0x6000) + END)      # $6000 now the same as $7000
+        rom = banked(547, code, prg_size=0xA0000, chr_=bytes(0x2000))
+        self.assertEqual([peek(rom, a) for a in (1, 2, 0)], [0x40 + 17, 0x40 + 3, 0x33])
+
+    def test_kanji_ports(self):  # row $1B, column $54, quarter 1 -> nametable $D1, QTRAM $45
+        code = (lda_sta(0x1B, 0xDD00) + lda_sta(0x54, 0xDC00) + lda_sta(0x01, 0xDB00)
+                + lda_abs(0xDD00) + bytes([0x85, 0x01]) + lda_abs(0xDC00) + END)
+        rom = banked(547, code, prg_size=0xA0000, chr_=bytes(0x2000))
+        self.assertEqual([peek(rom, 1), peek(rom, 0)], [0x45, 0xD1])
 
 
 if __name__ == "__main__":
