@@ -68,6 +68,11 @@ BUS_INLINE uint8_t fetch_k(Cpu *c, uint16_t a, uint8_t k) {
 }
 static inline void push(Cpu *c, uint8_t v) { wr(c, 0x100 | c->s, v); c->s--; }
 static inline uint8_t pull(Cpu *c) { c->s++; return rd(c, 0x100 | c->s); }
+static inline void push_interrupt_status(Cpu *c, uint16_t vector, uint8_t status) {
+    c->irq_vector_latched = vector == 0xfffe;
+    push(c, status);
+    c->irq_vector_latched = 0;
+}
 
 static inline void nz(Cpu *c, uint8_t v) {
     c->p = (uint8_t)((c->p & ~(FLAG_Z | FLAG_N)) | (v ? 0 : FLAG_Z) | (v & FLAG_N));

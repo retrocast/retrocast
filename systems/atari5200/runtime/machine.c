@@ -91,7 +91,8 @@ static void sound(A52Machine *m, unsigned cycles) {
     m->cpu.irq = pokey_irq(&m->pokey) != 0;
 }
 
-enum { DMA_CYCLE = 8, WSYNC_CYCLE = 105, VCOUNT_CYCLE = 111 };
+enum { VSCROL_DLI_CYCLE = 6, NMIST_CYCLE = 8, NMI_CYCLE = 9, WSYNC_CYCLE = 105, VCOUNT_CYCLE = 111 };
+enum { WSYNC_HELD = 1, WSYNC_PENDING };
 
 /* ANTIC's look ahead at the display list: no bank switching. */
 static uint8_t peek(void *bus, uint16_t address) {
@@ -103,11 +104,24 @@ static uint8_t peek(void *bus, uint16_t address) {
 }
 
 /* The line's DMA cycles, at its start. */
-static void plan_line(A52Machine *m) { a52_antic_dma(&m->video, m->line, peek, m, m->steal); }
+static void plan_line(A52Machine *m) {
+    a52_antic_dma(&m->video, m->line, peek, m, m->steal);
+    int first_instruction = m->line == A52_FIRST_LINE || (!m->video.remaining && !m->video.waiting);
+    int display_fetch = (m->video.reg[0] & 32) && first_instruction && m->steal[1];
+    if (m->video.reg[0] & 8) m->phantom_pm = 0;
+    else if (m->steal[0]) m->phantom_pm = 3;
+    else m->phantom_pm = display_fetch ? 4 : 0;
+}
 
-/* The cycles to the next point of the line: its DMA, WSYNC's end, or its own. */
+/* Bound the lazy clock at DMA samples, interrupts and line boundaries. */
 static unsigned to_point(const A52Machine *m) {
-    return (m->cycle < DMA_CYCLE ? DMA_CYCLE : m->cycle < WSYNC_CYCLE ? WSYNC_CYCLE : A52_CYCLES) - m->cycle;
+    if (m->phantom_pm && (m->gtia.reg[0x1d] & 3) && m->cycle < NMIST_CYCLE) return 1;
+    const A52Antic *v = &m->video;
+    if (m->cycle >= WSYNC_CYCLE && v->row_on == 1 && v->row_mode >= 2 && v->row_mode <= 7 && v->row_count &&
+        v->row_fetch + (v->row_count - 1) * v->row_rate >= m->cycle)
+        return 1;
+    return (m->cycle < NMIST_CYCLE ? NMIST_CYCLE : m->cycle < m->nmi_cycle ? m->nmi_cycle :
+            m->cycle < WSYNC_CYCLE ? WSYNC_CYCLE : A52_CYCLES) - m->cycle;
 }
 
 /* The 2 KB pages that are plain memory. */
@@ -127,8 +141,33 @@ static void remap(A52Machine *m) {
     if (m->mapped[0] != m->cart.bank[0] || m->mapped[1] != m->cart.bank[1]) map(m);
 }
 
+/* GTIA still samples its graphics inputs when display-list or missile DMA
+ * starts the P/M sequence with ANTIC's player fetches disabled. */
+static void phantom_graphics(A52Machine *m) {
+    unsigned cycle = m->cycle;
+    unsigned first_player = m->phantom_pm;
+    uint8_t bytes[5] = {0};
+    unsigned mask = 0;
+    if (cycle == 1 && first_player == 4 && (m->gtia.reg[0x1d] & 1)) {
+        bytes[4] = peek(m, m->video.list);
+        mask = 16;
+    } else if (cycle >= first_player && cycle < first_player + 4 && (m->gtia.reg[0x1d] & 2)) {
+        unsigned player = cycle - first_player;
+        uint8_t bus = m->cpu.open_bus;
+        if (cycle == 7 && m->steal[6]) {
+            uint16_t list = m->video.list;
+            list = (uint16_t)((list & 0xfc00) | ((list + 1) & 0x3ff));
+            bus = peek(m, list);
+        }
+        bytes[player] = bus;
+        mask = 1u << player;
+    }
+    if (mask) a52_gtia_latch(&m->gtia, bytes, mask, !(m->line & 1), 15);
+}
+
 static void run(A52Machine *m, unsigned cycles) {
     while (cycles) {
+        if (m->phantom_pm && (m->gtia.reg[0x1d] & 3) && m->cycle < NMIST_CYCLE) phantom_graphics(m);
         unsigned step = to_point(m);
         if (step > cycles) step = cycles;
         sound(m, step);
@@ -136,6 +175,7 @@ static void run(A52Machine *m, unsigned cycles) {
         cycles -= step;
         if (m->cycle == A52_CYCLES) {
             a52_antic_draw(&m->video, &m->gtia, memory, m, A52_WIDTH); /* the rest of the line */
+            a52_antic_end_line(&m->video, m->line);
             m->cycle = 0;
             scan_keys(m);
             if (++m->line == A52_LINES) {
@@ -144,11 +184,26 @@ static void run(A52Machine *m, unsigned cycles) {
             }
             plan_line(m);
         }
-        if (m->cycle == WSYNC_CYCLE && m->wsync) --m->wsync;
+        if (m->cycle == WSYNC_CYCLE && m->wsync == WSYNC_HELD) m->wsync = 0;
         /* The line's fetches and picture; its DMA cycles were planned at its start. */
-        if (m->cycle == DMA_CYCLE) {
-            (void)a52_antic_line(&m->video, &m->gtia, m->line, memory, m, m->triggers, &m->cpu.nmi);
+        if (m->cycle == NMIST_CYCLE) {
+            m->nmi_event = 0;
+            (void)a52_antic_line(&m->video, &m->gtia, m->line, memory, m, m->triggers, &m->nmi_event);
+            if (m->late_vscroll) {
+                a52_antic_vscroll(&m->video, m->late_vscroll, 1);
+                m->late_vscroll = 0;
+            }
+            m->nmi_cycle = (m->video.reg[14] & m->nmi_event) ? NMI_CYCLE : 0;
             remap(m);
+        }
+        if (m->nmi_cycle && m->cycle == m->nmi_cycle) {
+            /* The ANTIC edge is lost if it lands on the IRQ/BRK status push. */
+            if (!m->cpu.irq_vector_latched) {
+                m->cpu.nmi = 1;
+                /* RDY stretches the read, but the CPU can still see the NMI edge. */
+                if (m->wsync == WSYNC_HELD) m->cpu.poll = 1;
+            }
+            m->nmi_cycle = 0;
         }
     }
 }
@@ -161,7 +216,7 @@ static void catch_up(A52Machine *m) {
 /* DMA holds the CPU, WSYNC its reads, and a timer can interrupt between any
  * two cycles (the keyboard only at a line's end). */
 static void set_budget(A52Machine *m) {
-    int held = m->steal[m->cycle] || m->wsync || (m->pokey.irq_enable & 7);
+    int held = m->steal[m->cycle] || m->wsync || (m->pokey.irq_enable & 0x1f);
     if (m->cpu.irq != (pokey_irq(&m->pokey) != 0)) held = 1; /* just raised: the CPU sees it on the next cycle */
     unsigned free = 0, point = to_point(m); /* the cycles before the next point or taken cycle */
     while (free < point && !m->steal[m->cycle + free]) ++free;
@@ -174,14 +229,21 @@ void a52_resume(A52Machine *m) {
     set_budget(m);
 }
 
-/* ANTIC's cycles hold the CPU, WSYNC its reads until 105 (and any of ANTIC's cycles there). */
+/* ANTIC's cycles hold the CPU, WSYNC its reads until horizontal blank (and any of ANTIC's cycles there). */
 static void wait_for_bus(A52Machine *m, int reading) {
     for (;;) {
         unsigned taken = 0;
         while (m->cycle + taken < A52_CYCLES && m->steal[m->cycle + taken]) ++taken;
-        if (taken) run(m, taken);
-        else if (reading && m->wsync) run(m, to_point(m));
-        else return;
+        if (m->wsync == WSYNC_PENDING) {
+            /* RDY arrives a cycle after the write. A CPU read has already
+             * started by then, unless ANTIC took that cycle. */
+            m->wsync = WSYNC_HELD;
+            if (!taken) return;
+        } else if (taken) {
+            run(m, taken);
+        } else if (reading && m->wsync) {
+            run(m, to_point(m));
+        } else return;
     }
 }
 
@@ -209,9 +271,14 @@ uint8_t cpu_read(Cpu *cpu, uint16_t addr) {
     A52Machine *m = cpu->bus;
     catch_up(m);
     wait_for_bus(m, 1);
+    unsigned read_cycle = m->cycle;
     run(m, 1);
     uint8_t value;
-    if ((addr & 0xf000) == 0xc000) value = a52_gtia_read(&m->gtia, addr, m->triggers);
+    if ((addr & 0xf000) == 0xc000) {
+        if ((addr & 31) < 16 && m->cycle > 16)
+            a52_antic_draw(&m->video, &m->gtia, memory, m, 4 * (m->cycle - 16));
+        value = a52_gtia_read(&m->gtia, addr, m->triggers);
+    }
     else if ((addr & 0xff00) == 0xd400) {
         switch (addr & 15) {
         case 11: value = vcount(m); break;
@@ -235,6 +302,7 @@ uint8_t cpu_read(Cpu *cpu, uint16_t addr) {
     else value = memory(m, addr);
     remap(m);
     set_budget(m);
+    if (read_cycle >= A52_DMA_END) a52_antic_virtual_fetch(&m->video, read_cycle, value);
     return cpu->open_bus = value;
 }
 
@@ -243,29 +311,48 @@ void cpu_write(Cpu *cpu, uint16_t addr, uint8_t value) {
     /* ANTIC HALT holds both bus directions. WSYNC asserts RDY for reads. */
     catch_up(m);
     wait_for_bus(m, 0);
+    unsigned write_cycle = m->cycle;
     run(m, 1);
     cpu->open_bus = value;
+    if (write_cycle >= A52_DMA_END) a52_antic_virtual_fetch(&m->video, write_cycle, value);
     if (addr < 0x4000) m->ram[addr] = value;
     else if (addr < 0xc000) a52_cart_select(&m->cart, addr);
     else if ((addr & 0xf000) == 0xc000) {
         /* GTIA takes a write from a colour clock on (the Altirra Hardware
          * Reference Manual, Table 18): colours 2c-1, PRIOR 2c, sprite images
-         * 2c+1, positions and sizes 2c+3; pixel x is (colour clock - $20) * 2.
+         * and sizes 2c+1, positions 2c+3; pixel x is (colour clock - $20) * 2.
          * The line is drawn with the old value up to there. */
         unsigned reg = addr & 31;
-        int late = reg >= 0x12 && reg <= 0x1a ? -1 : reg == 0x1b ? 0 : reg >= 0x0d && reg <= 0x11 ? 1 : reg <= 0x0c ? 3 : -1;
+        int late = reg <= 7 ? 3 : reg <= 0x11 || reg == 0x1e ? 1 : reg == 0x1b ? 0 : -1;
         int x = (2 * (int)m->cycle + late - 0x20) * 2;
-        if (m->cycle > DMA_CYCLE && x > 0) a52_antic_draw(&m->video, &m->gtia, memory, m, (unsigned)x);
+        if (m->cycle > NMIST_CYCLE && x > 0) a52_antic_draw(&m->video, &m->gtia, memory, m, (unsigned)x);
         a52_gtia_write(&m->gtia, addr, value);
     }
     else if ((addr & 0xff00) == 0xd400) {
         unsigned reg = addr & 15;
-        if ((reg == 1 || reg == 9) && m->cycle > DMA_CYCLE) a52_antic_fetch(&m->video, memory, m, m->cycle); /* CHACTL, CHBASE: the font bytes before */
-        /* A cycle-104 write misses the current line's release at 105. */
-        if (reg == 10) m->wsync = m->cycle == 104 ? 2 : 1;
-        else if (reg == 15) m->video.status = 0;
-        else {
+        if ((reg == 1 || reg == 9) && m->cycle > NMIST_CYCLE) a52_antic_fetch(&m->video, memory, m, m->cycle); /* CHACTL, CHBASE: the font bytes before */
+        if (reg == 10) {
+            if (!m->wsync || write_cycle == WSYNC_CYCLE - 1) m->wsync = WSYNC_PENDING;
+        }
+        else if (reg == 15) {
+            if (m->cycle != NMIST_CYCLE || !m->nmi_event) m->video.status = 0;
+        } else if (reg == 5) {
+            /* The DLI decision is made before the rest of the line setup.
+             * A later write can still change the row count for the next line. */
+            if (write_cycle >= VSCROL_DLI_CYCLE && write_cycle < NMIST_CYCLE)
+                m->late_vscroll = (uint8_t)(16 | (value & 15));
+            else
+                a52_antic_vscroll(&m->video, value, write_cycle >= NMIST_CYCLE && write_cycle < 109);
+        } else {
+            /* A late enable can still raise the edge, with one cycle of delay. */
+            if (reg == 14 && m->cycle == NMIST_CYCLE && !m->nmi_cycle && (value & m->nmi_event))
+                m->nmi_cycle = NMI_CYCLE + 1;
+            int retime = (reg == 0 || reg == 4) && m->cycle > NMIST_CYCLE &&
+                         m->video.reg[reg] != value;
+            if (retime && m->cycle > 16)
+                a52_antic_draw(&m->video, &m->gtia, memory, m, 4 * (m->cycle - 16));
             m->video.reg[reg] = value;
+            if (retime) a52_antic_retime(&m->video, memory, m, m->cycle, m->steal);
             if (reg == 2) m->video.list = (uint16_t)((m->video.list & 0xff00) | value);
             if (reg == 3) m->video.list = (uint16_t)((m->video.list & 0x00ff) | ((unsigned)value << 8));
         }

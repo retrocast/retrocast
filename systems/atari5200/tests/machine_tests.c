@@ -32,6 +32,28 @@ static unsigned video_line(unsigned row) { /* the line's fetches, then all of it
     return clocks;
 }
 
+static int player_missile_vdelay(void) {
+    video_setup(0x0e);
+    machine.video.reg[0] = 0x39; /* One-line P/M DMA. */
+    machine.video.reg[7] = 0x20;
+    machine.gtia.reg[0x1d] = 3;
+    machine.gtia.reg[0x1c] = 0x5a; /* Players 0 and 2, missiles 1 and 3. */
+
+    for (unsigned row = 0; row < 3; ++row) {
+        unsigned line = A52_FIRST_LINE + row;
+        uint8_t value = row == 1 ? 0x55 : 0xff;
+        for (unsigned block = 3; block <= 7; ++block)
+            machine.ram[0x2000 + block * 256 + line] = value;
+        video_line(row);
+        for (unsigned player = 0; player < 4; ++player) {
+            uint8_t expected = player & 1 ? value : row ? 0x55 : 0;
+            CHECK(machine.gtia.graphics[player] == expected);
+        }
+        CHECK(machine.gtia.graphics[4] == (row == 0 ? 0x33 : row == 1 ? 0x55 : 0x77));
+    }
+    return 0;
+}
+
 static int mode3_descenders(void) {
     video_setup(3);
     machine.ram[0x300] = 0x60;
@@ -160,6 +182,16 @@ static int dma_cycles(void) {
     a52_antic_dma(&a, 40, mode2, NULL, steal);
     CHECK(steal[105] && steal[106]);
     for (unsigned c = 107; c < A52_CYCLES; ++c) CHECK(!steal[c]);
+
+    /* A wide, scrolled mode E line still advances by 48 bytes and its
+     * virtual stop clears the matching clock phase (Galaxian). */
+    video_setup(0x1e);
+    machine.video.reg[0] = 0x23;
+    machine.video.reg[4] = 14;
+    video_line(0);
+    CHECK(machine.video.screen == 0x330 && machine.video.dma_stop > A52_CYCLES);
+    a52_antic_end_line(&machine.video, A52_FIRST_LINE);
+    CHECK(machine.video.dma_carry == 0);
     return 0;
 }
 
@@ -371,7 +403,7 @@ int main(void) {
     CHECK(blank_rows() == 0);
     CHECK(scrolled_jump() == 0);
     memset(bios, 0, sizeof bios);
-    int regressions = mode3_descenders();
+    int regressions = player_missile_vdelay() || mode3_descenders();
     regressions |= bitmap_dma_replay();
     regressions |= hires_collisions();
     regressions |= special_text_modes();
@@ -433,9 +465,12 @@ int main(void) {
     machine.cycle = 20;
     cpu_write(&machine.cpu, 0xd40a, 0);
     (void)cpu_read(&machine.cpu, 0);
+    CHECK(machine.line == line && machine.cycle == 22); /* first read starts before RDY */
+    (void)cpu_read(&machine.cpu, 0);
     CHECK(machine.line == line && machine.cycle == 106);
-    machine.cycle = 103;
+    machine.cycle = 104;
     cpu_write(&machine.cpu, 0xd40a, 0);
+    (void)cpu_read(&machine.cpu, 0);
     (void)cpu_read(&machine.cpu, 0);
     CHECK(machine.line == line + 1 && machine.cycle == 106);
     cpu_write(&machine.cpu, 0xe8ff, 3);
@@ -449,7 +484,7 @@ int main(void) {
     a52_gtia_latch(&gtia, graphics, 1, 0, 15);
     a52_gtia_latch(&gtia, graphics, 0, 1, 15);
     uint8_t objects[192];
-    a52_gtia_objects(&gtia, objects);
+    a52_gtia_objects(&gtia, 0, 192, objects);
     CHECK(!objects[7] && objects[8] == 1 && !objects[9]);
     CHECK(a52_gtia_pixel(&gtia, objects[8], 1, 0x42, 0) == 0x66);
     a52_gtia_write(&gtia, 0x1b, 4);
