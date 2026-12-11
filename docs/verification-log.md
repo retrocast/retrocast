@@ -24,6 +24,9 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
   serves every system: the Atari 2600's console switches, the 7800's
   difficulty switches, the Game Boy's palette and the rest. Files without
   changes are as before; a file with them is refused by older builds.
+- While a recording plays, the menu refuses live settings ("not during a
+  replay") and writes nothing: the recording alone drives the game. They
+  are taken again after its last frame. `menu_test` checks both.
 - `input_log_test` round-trips two changes on one frame and refuses a
   missing count, a cut-short entry and one without "="; `test_malformed`
   feeds the loader broken recordings. The Atari 2600 test replays changes

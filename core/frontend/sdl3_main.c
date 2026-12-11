@@ -221,7 +221,7 @@ typedef struct {
     uint32_t fb[MAX_W * MAX_H];
     int fb_new;
     char halt[256];           /* why the game stopped (System.halted), or "" */
-    SDL_AtomicInt pads, pads34, reset, quit, done, paused;
+    SDL_AtomicInt pads, pads34, reset, quit, done, paused, replaying;
     SDL_AtomicInt sticks, sticks34;  /* InputFrame.stick: x, y bytes of player 1, 2 (3, 4) */  /* pads: player 1 | player 2 << 16; pads34: players 3 and 4 */
     SDL_AudioStream *audio;
     double fps;
@@ -246,6 +246,7 @@ static int emu_thread(void *arg) {
         }
         InputFrame in;
         int reset = SDL_SetAtomicInt(&u->reset, 0);
+        SDL_SetAtomicInt(&u->replaying, frame + 1 < u->replay->count);  /* the menu refuses live settings until the last frame */
         if (frame < u->replay->count) {
             in = u->replay->frames[frame];
         } else {
@@ -794,6 +795,7 @@ next_game:
             }
             if (menu.listen && e.type != SDL_EVENT_KEY_DOWN && code != SDLK_ESCAPE) code = 0;  /* a key to bind: the keyboard's */
             if (code && (code == SDLK_ESCAPE || menu.open)) {
+                menu.replaying = SDL_GetAtomicInt(&emu.replaying);
                 MenuAction act = code == SDLK_ESCAPE && !menu.listen ? (menu.open ? MENU_RESUME : MENU_NONE) : menu_key(&menu, code);
                 if (code == SDLK_ESCAPE && !menu.open) {  /* open: the game pauses, its sound too */
                     menu_show(&menu);
