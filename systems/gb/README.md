@@ -13,7 +13,7 @@ turns one into a native program ([recompiling](#recompiling)).
 | Picture (PPU) | ✅ works | drawn a dot at a time, with mid-line register writes; some OAM DMA and sprite timing differs from hardware |
 | Sound (APU) | ✅ works | ported from SameBoy; stereo, as the headphone output |
 | Game Boy Color | ✅ works | double speed, HDMA, palettes; compatibility mode for Game Boy games |
-| Cartridges | 🟡 partial | ROM only, MBC1 (and multicarts), MBC2, MBC3 with clock, MBC5, MBC7, HuC1, HuC3; not TAMA5, MBC6 or the Pocket Camera |
+| Cartridges | 🟡 partial | ROM only, MBC1 (and multicarts), MBC2, MBC3 with clock, MBC5, MBC7, HuC1, HuC3, TAMA5, the Pocket Camera (a stand-in picture); not MBC6 |
 | Games | ✅ works | nearly every licensed game runs; the ones that don't use the boards above |
 | Saves | ✅ works | battery RAM, MBC7 EEPROM and the MBC3 clock in `ROM.sav`; save states F2, F4 |
 | Recompiler | ✅ works | matches the interpreter; code in RAM stays interpreted |
@@ -79,7 +79,7 @@ See the [root guide](../../docs/recompiling.md). For the Game Boy:
 - In compatibility mode, the palettes picked by holding buttons at power-on
   aren't there.
 - No link cable, infrared or Super Game Boy features.
-- Tamagotchi (TAMA5), Net de Get (MBC6) and the Game Boy Camera don't load.
+- Net de Get (MBC6) doesn't load; the Pocket Camera shows only a stand-in gradient.
 
 The [roadmap](docs/roadmap.md) lists everything left, in order.
 

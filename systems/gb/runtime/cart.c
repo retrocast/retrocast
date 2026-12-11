@@ -14,7 +14,7 @@ int gb_cart_load(GbCart *c, const uint8_t *d, size_t size, char *err, size_t err
         {0x0F, MBC_3, 1, 1}, {0x10, MBC_3, 1, 1}, {0x11, MBC_3, 0, 0}, {0x12, MBC_3, 0, 0}, {0x13, MBC_3, 1, 0},
         {0x19, MBC_5, 0, 0}, {0x1A, MBC_5, 0, 0}, {0x1B, MBC_5, 1, 0},
         {0x1C, MBC_5, 0, 0}, {0x1D, MBC_5, 0, 0}, {0x1E, MBC_5, 1, 0},  /* rumble: the motor is ignored */
-        {0x22, MBC_7, 1, 0}, {0xFC, MBC_CAMERA, 1, 0}, {0xFE, MBC_HUC3, 1, 1}, {0xFF, MBC_HUC1, 1, 0},
+        {0x22, MBC_7, 1, 0}, {0xFC, MBC_CAMERA, 1, 0}, {0xFD, MBC_TAMA5, 1, 1}, {0xFE, MBC_HUC3, 1, 1}, {0xFF, MBC_HUC1, 1, 0},
     };
     uint8_t type = d[0x147];
     int k = -1;
@@ -43,6 +43,7 @@ int gb_cart_load(GbCart *c, const uint8_t *d, size_t size, char *err, size_t err
     }
     memset(c->ram, 0xFF, c->ram_size);  /* blank battery RAM reads $FF (as SameBoy; a new cartridge's save check sees no save) */
     if (c->mbc == MBC_HUC1 || c->mbc == MBC_HUC3) c->ram_on = 1;
+    if (c->mbc == MBC_TAMA5) c->ram_size = 32, c->tama5.page[1][0xA] = 1;  /* 32 bytes in the MCU; the clock counts 24 hours */
     c->rom_bank = 1;
     /* MBC1 multicart: 8 Mbit, and bank $10 (at $40000) has a header with the logo too */
     c->multicart = c->mbc == MBC_1 && rom == 0x100000 && !memcmp(d + 0x104, d + 0x40104, 0x30);
@@ -68,7 +69,7 @@ static uint32_t rom_bank(const GbCart *c, int high) {
         break;
     }
     case MBC_2: case MBC_3: b = high ? (c->rom_bank ? c->rom_bank : 1) : 0; break;
-    case MBC_5: case MBC_7: case MBC_HUC1: case MBC_HUC3: case MBC_CAMERA: b = high ? c->rom_bank : 0; break;
+    case MBC_5: case MBC_7: case MBC_HUC1: case MBC_HUC3: case MBC_CAMERA: case MBC_TAMA5: b = high ? c->rom_bank : 0; break;
     default: b = (uint32_t)high;
     }
     return b & (c->rom_size / 0x4000 - 1);
@@ -235,6 +236,70 @@ void gb_cart_camera_tick(GbCart *c) {
     c->cam_regs[0] &= (uint8_t)~1;
 }
 
+/* TAMA5: two ports at $A000 (a nibble of data) and $A001 (which register).
+ * Registers 0-1: the ROM bank's low and high nibbles; 4-5 a byte to write;
+ * 6-7 an address and what to do with it (bits 1-3 of 6): 0 write RAM, 1 read
+ * RAM, 2 a clock command, 4 a clock page access. $A when read: ready ($F1);
+ * $C-$D: the result's low and high nibbles. After mGBA's tama5.c (read, not
+ * copied); the clock counts emulated seconds, not the host's. */
+static uint8_t tama5_at(const GbCart *c) { return (uint8_t)((c->tama5.regs[6] << 4 & 0x10) | (c->tama5.regs[7] & 15)); }
+
+static uint8_t tama5_read(const GbCart *c, uint16_t a) {
+    if (a & 1) return 0xFF;
+    unsigned reg = c->tama5.reg;
+    if (reg != 0xC && reg != 0xD) return 0xF1;
+    uint8_t v = 0xF0, at = tama5_at(c);
+    const uint8_t *t = c->tama5.page[0];
+    switch (c->tama5.regs[6] >> 1) {
+    case 1: v = c->ram[at]; break;
+    case 2: v = at == 6 ? (uint8_t)(t[3] << 4 | t[2]) : at == 7 ? (uint8_t)(t[5] << 4 | t[4]) : at; break;  /* minutes, hours */
+    case 4: {
+        if (reg == 0xD) break;
+        unsigned i = c->tama5.regs[4];
+        v = i <= 0xD ? t[i] : 0;  /* every page reads the time page, as mGBA */
+        break;
+    }
+    }
+    return (uint8_t)(0xF0 | (reg == 0xD ? v >> 4 : v));
+}
+
+static void tama5_pages_or(GbCart *c, uint8_t keep, uint8_t set) {
+    for (int p = 0; p < 4; p++) c->tama5.page[p][0xD] = (uint8_t)((c->tama5.page[p][0xD] & keep) | set);
+}
+
+static void tama5_write(GbCart *c, uint16_t a, uint8_t v) {
+    if (a & 1) { c->tama5.reg = v; return; }
+    unsigned reg = c->tama5.reg;
+    if (reg >= 8) return;
+    uint8_t *r = c->tama5.regs;
+    r[reg] = v & 0x0F;
+    if (reg <= 1) { c->rom_bank = (uint16_t)(r[0] | r[1] << 4); return; }
+    if (reg != 7) return;
+    uint8_t at = tama5_at(c), out = (uint8_t)(r[5] << 4 | r[4]), *t = c->tama5.page[0];
+    static const uint8_t MASK[2][16] = {  /* the bits each clock nibble keeps: time page, alarm page */
+        {0xF, 0x7, 0xF, 0x7, 0xF, 0x3, 0x7, 0xF, 0x3, 0xF, 0x1, 0xF, 0xF, 0, 0, 0},
+        {0, 0, 0xF, 0x7, 0xF, 0x3, 0x7, 0xF, 0x3, 0, 0x1, 0x3, 0, 0, 0, 0}};
+    switch (r[6] >> 1) {
+    case 0: c->ram[at] = out; break;
+    case 2:
+        switch (at) {
+        case 0x00: c->tama5.stopped = 1, tama5_pages_or(c, 0x7, 0); break;
+        case 0x01: c->tama5.stopped = 0, t[0] = t[1] = 0, c->rtc_cycles = 0, tama5_pages_or(c, 0xF, 0x8); break;
+        case 0x04: t[2] = out & 0xF, t[3] = out >> 4; break;
+        case 0x05: t[4] = out & 0xF, t[5] = out >> 4; break;
+        case 0x10: tama5_pages_or(c, 0xB, 0); break;
+        case 0x11: tama5_pages_or(c, 0xF, 0x4); break;
+        }
+        break;
+    case 4: {
+        unsigned i = r[4], page = r[7] >> 1;
+        if (i >= 0xD || (r[7] & 1) || page >= 4) break;  /* pages 0, 2, 4, 6 (mGBA); others do nothing */
+        c->tama5.page[page][i] = page < 2 ? (uint8_t)(r[5] & MASK[page][i]) : r[5];
+        break;
+    }
+    }
+}
+
 uint8_t gb_cart_read(const GbCart *c, uint16_t a) {
     if (a < 0x8000) return c->rom[rom_bank(c, a >= 0x4000) * 0x4000 + (a & 0x3FFF)];
     if (c->mbc == MBC_CAMERA && c->cam_mapped) return (a & 0x7F) ? 0 : c->cam_regs[0];
@@ -246,6 +311,7 @@ uint8_t gb_cart_read(const GbCart *c, uint16_t a) {
         static const uint8_t MASK[5] = {0x3F, 0x3F, 0x1F, 0xFF, 0xC1};
         return c->ram_on && bank <= 0x0C ? (uint8_t)(c->rtc_latched[bank - 8] & MASK[bank - 8]) : 0xFF;
     }
+    if (c->mbc == MBC_TAMA5) return tama5_read(c, a);
     if (c->mbc == MBC_HUC1 && c->mode == 0x0E) return 0xC0;  /* no incoming IR */
     if (c->mbc == MBC_HUC3 && !c->ram_on) {
         switch (c->mode) {
@@ -274,6 +340,8 @@ void gb_cart_write(GbCart *c, uint16_t a, uint8_t v) {
                 c->rtc[bank - 8] = v;
                 if (bank == 0x08) c->rtc_cycles = 0;  /* writing the seconds restarts the second */
             }
+        } else if (c->mbc == MBC_TAMA5) {
+            if (a < 0xC000) tama5_write(c, a, v);
         } else if (c->mbc == MBC_HUC3 && c->mode != 0x0A) {
             if (c->mode == 0x0B) c->huc3.command = v & 0x7F;
             else if (c->mode == 0x0D && !(v & 1)) huc3_exec(c);
@@ -332,7 +400,41 @@ void gb_cart_write(GbCart *c, uint16_t a, uint8_t v) {
     }
 }
 
+/* One second of the TAMA6 clock's time page: BCD nibbles, the hours in 24 or 12 (bit 1 of the
+ * tens: PM) by the alarm page's $A, the year's leap phase in its $B (0: a leap year). */
+static void tama5_second(GbCart *c) {
+    uint8_t *t = c->tama5.page[0], *mode = c->tama5.page[1];
+    if (++t[0] < 10) return;
+    t[0] = 0;
+    if (++t[1] < 6) return;
+    t[1] = 0;
+    if (++t[2] < 10) return;
+    t[2] = 0;
+    if (++t[3] < 6) return;
+    t[3] = 0;
+    int h24 = mode[0xA] & 1, pm = !h24 && (t[5] & 2);
+    unsigned hour = t[4] + (h24 ? t[5] : t[5] & 1) * 10 + 1;
+    if (h24 ? hour < 24 : hour < 12) {
+        t[4] = (uint8_t)(hour % 10), t[5] = (uint8_t)(hour / 10 | (pm ? 2 : 0));
+        return;
+    }
+    t[4] = t[5] = 0;
+    if (!h24 && !pm) { t[5] = 2; return; }  /* noon */
+    t[6] = (uint8_t)((t[6] + 1) % 7);
+    static const uint8_t DAYS[13] = {0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+    unsigned day = t[7] + t[8] * 10 + 1, month = t[9] + t[10] * 10, year = t[11] + t[12] * 10;
+    unsigned last = month >= 1 && month <= 12 ? DAYS[month] + (month == 2 && !(mode[0xB] & 3)) : 31;
+    if (day > last) {
+        day = 1;
+        if (++month > 12) month = 1, year = (year + 1) % 100, mode[0xB] = (uint8_t)((mode[0xB] + 1) & 3);
+    }
+    t[7] = (uint8_t)(day % 10), t[8] = (uint8_t)(day / 10);
+    t[9] = (uint8_t)(month % 10), t[10] = (uint8_t)(month / 10);
+    t[11] = (uint8_t)(year % 10), t[12] = (uint8_t)(year / 10);
+}
+
 static void rtc_second(GbCart *c) {
+    if (c->mbc == MBC_TAMA5) { tama5_second(c); return; }
     if (++c->rtc[0] != 60) return;
     c->rtc[0] = 0;
     if (++c->rtc[1] != 60) return;
@@ -351,13 +453,19 @@ static void rtc_second(GbCart *c) {
 
 void gb_cart_tick(GbCart *c) {
     if (c->mbc == MBC_7) c->mbc7_cycles++;
-    if (!c->has_rtc || (c->rtc[4] & 0x40)) return;  /* no clock, or halted */
+    if (!c->has_rtc || (c->mbc == MBC_TAMA5 ? c->tama5.stopped : c->rtc[4] & 0x40)) return;  /* no clock, or halted */
     if (++c->rtc_cycles < 1048576) return;          /* M-cycles per second */
     c->rtc_cycles = 0;
     rtc_second(c);
 }
 
 void gb_cart_rtc_advance(GbCart *c, uint64_t seconds) {
+    if (c->mbc == MBC_TAMA5) {
+        if (c->tama5.stopped) return;
+        if (seconds > 366ull * 86400) seconds = 366ull * 86400;  /* shortcut: a year at most; past it the date is off */
+        while (seconds--) tama5_second(c);
+        return;
+    }
     if (!c->has_rtc || (c->rtc[4] & 0x40)) return;
     if (c->mbc == MBC_HUC3) {
         seconds %= 4096ull * 86400;

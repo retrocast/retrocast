@@ -85,6 +85,8 @@ if(TESTS)
     target_link_libraries(gb_hudson_tests PRIVATE gbcore gb_recomp_none)
     add_executable(gb_camera_tests tests/camera.c)
     target_link_libraries(gb_camera_tests PRIVATE gbcore gb_recomp_none)
+    add_executable(gb_tama5_tests tests/tama5.c)
+    target_link_libraries(gb_tama5_tests PRIVATE gbcore gb_recomp_none)
 endif()
 
 if(TESTS AND EXISTS ${GB_TEST_ROM})

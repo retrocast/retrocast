@@ -1,6 +1,7 @@
 /* The Game Boy for the SDL3 frontend (core/frontend/system.h): loading,
  * battery saves (ROM.sav: the cartridge RAM, then for MBC3 the clock and
- * when it was saved, so it moves on while the program is closed), the
+ * when it was saved, so it moves on while the program is closed; then HuC3's
+ * MCU memory, or TAMA5's clock pages and whether it runs), the
  * screen's palette, the sound. A recompiled game (gb_recompile) plays its
  * embedded ROM when started without one. */
 #include <errno.h>
@@ -51,18 +52,30 @@ static size_t rom_size;
 static char sav_path[1024], misses_path[1024];
 enum { RTC_BYTES = 5 + 5 + 8 };  /* the clock, as latched, the time of saving (seconds, little endian) */
 
+/* After the clock: HuC3's MCU memory, or TAMA5's clock pages and its stopped flag. */
+static uint8_t *extra(GbCart *c, size_t *n) {
+    *n = c->mbc == MBC_HUC3 ? sizeof c->huc3.nvram : c->mbc == MBC_TAMA5 ? sizeof c->tama5.page + 1 : 0;
+    return c->mbc == MBC_HUC3 ? c->huc3.nvram : c->tama5.page[0];
+}
+
 static void load_sav(void) {
     size_t size;
     uint8_t *d = file_read(sav_path, &size);
     GbCart *c = &gb.cart;
-    size_t huc3_bytes = c->mbc == MBC_HUC3 ? sizeof c->huc3.nvram : 0;
-    if (d && (size == c->ram_size || (c->has_rtc && size == c->ram_size + RTC_BYTES + huc3_bytes))) {
+    size_t extra_bytes;
+    uint8_t *more = extra(c, &extra_bytes);
+    if (d && (size == c->ram_size || (c->has_rtc && size == c->ram_size + RTC_BYTES + extra_bytes))) {
         memcpy(c->ram, d, c->ram_size);
         if (size > c->ram_size) {
             const uint8_t *r = d + c->ram_size;
             memcpy(c->rtc, r, 5);
             memcpy(c->rtc_latched, r + 5, 5);
-            if (huc3_bytes) memcpy(c->huc3.nvram, r + RTC_BYTES, huc3_bytes);
+            if (extra_bytes) memcpy(more, r + RTC_BYTES, extra_bytes);
+            if (c->mbc == MBC_TAMA5) {
+                c->tama5.stopped &= 1;
+                for (int p = 0; p < 4; p++)
+                    for (int i = 0; i < 16; i++) c->tama5.page[p][i] &= 15;  /* nibbles: a broken file can't overflow the clock */
+            }
             uint64_t then = 0;
             for (int i = 7; i >= 0; i--) then = then << 8 | r[10 + i];
             uint64_t now = (uint64_t)time(NULL);
@@ -75,7 +88,7 @@ static void load_sav(void) {
 static void save_sav(void) {
     GbCart *c = &gb.cart;
     if (!c->battery || !c->ram_size) return;
-    uint8_t d[sizeof c->ram + RTC_BYTES + sizeof c->huc3.nvram];
+    uint8_t d[sizeof c->ram + RTC_BYTES + sizeof c->huc3.nvram + sizeof c->tama5.page + 1];
     size_t n = c->ram_size;
     memcpy(d, c->ram, n);
     if (c->has_rtc) {
@@ -84,10 +97,10 @@ static void save_sav(void) {
         uint64_t now = (uint64_t)time(NULL);
         for (int i = 0; i < 8; i++) d[n + 10 + i] = (uint8_t)(now >> (8 * i));
         n += RTC_BYTES;
-        if (c->mbc == MBC_HUC3) {
-            memcpy(d + n, c->huc3.nvram, sizeof c->huc3.nvram);
-            n += sizeof c->huc3.nvram;
-        }
+        size_t extra_bytes;
+        const uint8_t *more = extra(c, &extra_bytes);
+        memcpy(d + n, more, extra_bytes);
+        n += extra_bytes;
     }
     if (!file_save(sav_path, d, n)) fprintf(stderr, "%s: %s\n", sav_path, strerror(errno));
 }
