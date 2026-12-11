@@ -7,9 +7,9 @@ In order of importance: the first item is the next one to do.
 | # | What | Why it matters |
 |---|---|---|
 | 1 | Mid-line VDP changes | games that change scroll or colours within a line draw wrong |
-| 2 | Triple Play 96 and Triple Play Gold | their cartridge maps its own ROM; they don't run |
-| 3 | Phantasy Star Fukkokuban | the 68000 halts |
-| 4 | Arcade Legends (black where BlastEm shows the Radica logo), The Lawnmower Man, X-Men, Side Pocket | licensed games far from BlastEm's picture early, or with RAM close to it |
+| 2 | Phantasy Star Fukkokuban | the 68000 halts |
+| 3 | Arcade Legends (black where BlastEm shows the Radica logo), The Lawnmower Man, X-Men, Side Pocket | licensed games far from BlastEm's picture early, or with RAM close to it |
+| 4 | The TNN Bass games stay black with the six-button pad, `retrocast`'s default; they run with `pad=3` | find whether they misread the pad on the console too, or choose the pad per game |
 | 5 | Public test ROMs: the 240p Test Suite, Nemesis' sprite tests, flamewing's 68k-bcd-verifier | more hardware coverage beyond Nemesis' VDP test ROM; licences to check first |
 | 6 | Compare sound with a reference (Genesis Plus GX or a console recording) | FM matches ymfm through the shared core; the whole mix isn't compared |
 | 7 | SSG-EG, CSM, the busy flag, the DAC's ladder effect | games that use them sound off |

@@ -1,6 +1,6 @@
 # Genesis / Mega Drive compatibility
 
-Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 1200 frames and longer while the screen stays blank.
+Made 2026-12-11 by `tools/release/site_data.py`: each game runs up to 1200 frames and longer while the screen stays blank.
 **Automatic**: boots (a picture, the CPU running), partial (runs, blank screen), not yet (fails to load or halts).
 **Match**: the share of the last frame that agrees with BlastEm (libretro nightly, commit unknown).
 **Status** and **Notes**: from players' reports (the game report issue form); empty until someone reports.
@@ -1155,8 +1155,8 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Tiny Toon Adventures - ACME All-Stars | ✅ boots | 100.0% |  |  |
 | Tiny Toon Adventures - Buster's Hidden Treasure | ✅ boots | 100.0% |  |  |
 | Tiny Toon Adventures 3 | 🟡 partial | 75.0% |  |  |
-| TNN Bass Tournament of Champions | ✅ boots | 100.0% |  |  |
-| TNN Outdoors Bass Tournament '96 | ✅ boots | 100.0% |  |  |
+| TNN Bass Tournament of Champions | 🟡 partial | 100.0% |  |  |
+| TNN Outdoors Bass Tournament '96 | 🟡 partial | 100.0% |  |  |
 | Todd's Adventures in Slime World | ✅ boots | 100.0% |  |  |
 | ToeJam & Earl | ✅ boots | 100.0% |  |  |
 | ToeJam & Earl in Panic on Funkotron | ✅ boots | 100.0% |  |  |
@@ -1182,8 +1182,8 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Toys - Let the Toy Wars begin! | ✅ boots | 100.0% |  |  |
 | Trampoline Terror! | ✅ boots | 100.0% |  |  |
 | Traysia | ✅ boots | 100.0% |  |  |
-| Triple Play - Gold Edition | ❌ not yet |  |  |  |
-| Triple Play 96 | 🟡 partial |  |  |  |
+| Triple Play - Gold Edition | ✅ boots |  |  |  |
+| Triple Play 96 | ✅ boots |  |  |  |
 | Trouble Shooter | ✅ boots | 100.0% |  |  |
 | Troy Aikman NFL Football | ✅ boots | 100.0% |  |  |
 | Truco '96 | ✅ boots | 100.0% |  |  |

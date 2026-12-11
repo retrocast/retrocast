@@ -324,6 +324,16 @@ int md_load(Md *m, const uint8_t *rom, size_t size, char *err, size_t errlen) {
     m->rom = calloc(1, m->rom_size);
     if (!m->rom) { snprintf(err, errlen, "out of memory"); return -1; }
     memcpy(m->rom, rom, size);
+    rom = m->rom;
+    if (!memcmp(rom + 0x100, "ESAG", 4))  /* a dump with each byte pair swapped (Triple Play's): to the bus's order */
+        for (uint32_t i = 0; i + 1 < m->rom_size; i += 2) {
+            uint8_t t = m->rom[i];
+            m->rom[i] = m->rom[i + 1], m->rom[i + 1] = t;
+        }
+    /* Triple Play 96 and Gold Edition: 3 MB of ROM, the third megabyte at $300000 (battery RAM
+     * is at $200000); the 4 MB dump has it at $200000 and $FF above */
+    if (m->rom_size == 0x400000 && (!memcmp(rom + 0x183, "T-172026", 8) || !memcmp(rom + 0x183, "T-172116", 8)))
+        memcpy(m->rom + 0x300000, m->rom + 0x200000, 0x100000);
     for (int i = 0; i < 8; i++) m->ssf2[i] = (uint8_t)i;
     /* battery RAM: "RA", type, $20, start, end (odd bytes, even bytes or both; every byte kept) */
     md_eeprom_setup(&m->eeprom, m->rom);  /* a serial EEPROM takes battery RAM's place */
