@@ -2,6 +2,24 @@
 
 What was checked, how, and the result. Newest first.
 
+## 2026-12-11 · Shared POKEY timing
+
+- POKEY timer resets, IRQ status and serial timing changed during the Atari
+  5200 Acid5200 work. The POKEY unit test checks the divider and reset
+  boundaries. The Atari 7800 save-state format version increased.
+- MSVC Release CTest passed all five `atari7800_` suites, including the
+  two-POKEY interrupt test, save/load and interpreter/recompiler lockstep.
+  The same suites passed with Clang 21 ASan/UBSan.
+- The 243 cartridges against A7800, frames 120 and 600, compared with the
+  last sweep from main: the first build jammed Donkey Kong XM (Demo, NTSC)
+  at frame 158. It reads IRQST before setting SKCTL, and the new "serial
+  output complete" bit (bit 3, low while idle) made it read $F7 where A7800
+  gives $FF. The bit now stays high while SKCTL holds the serial logic in
+  reset (a shortcut, in `pokey.c`); Acid5200 still passes all 47, and the
+  sweep is then identical to main's in all 481 rows.
+- Not checked: Atari 7800 audio against A7800 after this change, and what a
+  console's IRQST reads in SKCTL's reset mode.
+
 ## 2026-12-11 · The RIOT at the CPU's clock
 - **Food Fight (Europe)**: its title loop is paced by the RIOT timer (TIM1024T
   = $FF, then wait while INTIM >= $E4) and counts its 16-bit title timer

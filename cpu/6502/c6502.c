@@ -69,7 +69,7 @@ static const char *const SPECIAL[][12] = {
      * instruction always runs (nesdev "CPU interrupts", cpu_interrupts_v2 2). */
     {"BRK", "@F;", "push(c, @P >> 8);", "push(c, @P & 0xFF);",
      "uint16_t vec = c->nmi ? 0xFFFA : 0xFFFE;", "if (vec == 0xFFFA) c->nmi = 0;",
-     "push(c, c->p | FLAG_B | FLAG_U);", "c->p |= FLAG_I;",
+     "push_interrupt_status(c, vec, c->p | FLAG_B | FLAG_U);", "c->p |= FLAG_I;",
      "uint16_t lo = rd(c, vec);", "@J lo | rd(c, vec + 1) << 8;",
      "c->poll_prev = 0;"},
     {"PHA", "@R;", "push(c, c->a);"},

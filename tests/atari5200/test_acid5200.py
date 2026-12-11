@@ -1,12 +1,6 @@
-"""Acid5200 (the 5200 part of Acid800 1.2, Altirra's test suite): each of its
-48 standalone test cartridges run through atari5200_headless, its verdict read
-from screen RAM ("...Pass", "...FAIL." and the reason, "Skipped"). PASSING
-lists the tests ours passes: one of them failing is a regression, and one
-passing that isn't listed should be added. Altirra 4.40 passes all but one.
-
-The real BIOS isn't ours to fetch, so a stand-in (bios()) boots the cartridge
-and passes NMIs and IRQs through the BIOS's RAM vectors; with the real BIOS
-the results are the same.
+"""Run the 48 standalone Acid5200 (Acid800 1.2) cartridges and read their verdicts
+from screen RAM. The stand-in BIOS boots the cartridge and dispatches interrupts
+through the standard RAM vectors.
 """
 import glob
 import os
@@ -20,20 +14,17 @@ from tests.games import ROOT, built
 
 BUILD = os.environ.get("RETROCAST_BUILD", os.path.join(ROOT, "build"))
 RUNNER = os.path.join(BUILD, "atari5200_headless.exe" if os.name == "nt" else "atari5200_headless")
-PASSING = {  # 18 of 47 (cpu_clisei skips: it needs a 65C02)
-    "antic_addresswrap", "antic_addrmirror", "antic_default", "antic_linebuffering",
-    "cpu_bugs", "cpu_decimal", "cpu_flags", "cpu_illegal", "cpu_insn", "cpu_timing",
-    "gtia_addrmirror", "gtia_consol", "gtia_default",
-    "pokey_addrmirror", "pokey_default", "pokey_noise", "pokey_timergranularity", "pokey_timerirq",
-}
+# The stock 5200 VDELAY ROM initializes GTIA at the Atari computer's $D000
+# address. The 5200 maps GTIA at $C000, so it never positions its sprites.
+VDELAY_FAILURE = "No delay 1/4 failed: 00 != $01"
 
 
 def bios():
     """2K at $F800: reset sets the RAM vectors ($0200 IRQ, $0202 VBI, $0204 VBI
     exit, $0206 DLI) and jumps through the cartridge's $BFFE. An NMI goes to the
     DLI or VBI vector with nothing pushed, as the 5200 BIOS (cpu_bugs reads the
-    stack); the default VBI saves A, X, Y, counts the clock at $01-$02 and exits
-    through $0204."""
+    stack). The default VBI saves A, X, Y, reloads the display list from its
+    shadow, counts the clock at $01-$02 and exits through $0204."""
     b = bytearray([0xFF] * 2048)
 
     def put(addr, code):
@@ -42,6 +33,7 @@ def bios():
     put(exit_, [0x68, 0xA8, 0x68, 0xAA, 0x68, 0x40])                     # PLA TAY PLA TAX PLA RTI
     put(rti, [0x40])
     put(vbi, [0x48, 0x8A, 0x48, 0x98, 0x48, 0x8D, 0x0F, 0xD4,             # PHA TXA PHA TYA PHA; STA NMIRES
+              0xA5, 0x05, 0x8D, 0x02, 0xD4, 0xA5, 0x06, 0x8D, 0x03, 0xD4,
               0xE6, 0x02, 0xD0, 0x02, 0xE6, 0x01, 0x6C, 0x04, 0x02])     # INC $02; BNE; INC $01; JMP ($0204)
     put(nmi, [0x2C, 0x0F, 0xD4, 0x10, 0x03, 0x6C, 0x06, 0x02,             # BIT NMIST; BPL; JMP ($0206)
               0x6C, 0x02, 0x02])                                         # JMP ($0202)
@@ -100,12 +92,13 @@ class TestAcid5200(unittest.TestCase):
                 os.makedirs(os.path.join(d, n))
             with ThreadPoolExecutor(os.cpu_count() or 4) as ex:
                 got = dict(zip(names, ex.map(lambda n, r: verdict(r, os.path.join(d, n)), names, roms)))
-        regressed = sorted("%s: %s" % (n, got[n][1][-90:]) for n in PASSING if got[n][0] != "pass")
-        new = sorted(n for n, (kind, _) in got.items() if kind == "pass" and n not in PASSING)
-        silent = sorted(n for n, (kind, _) in got.items() if kind == "none")
-        self.assertEqual(regressed, [], "listed in PASSING but not passing")
-        self.assertEqual(new, [], "passing now: add them to PASSING")
-        self.assertEqual(silent, [], "no verdict on the screen")
+        for name, (kind, result) in got.items():
+            with self.subTest(rom=name):
+                if name == "gtia_vdelay":
+                    self.assertEqual(kind, "fail", result)
+                    self.assertIn(VDELAY_FAILURE, result)
+                else:
+                    self.assertEqual(kind, "pass", result)
 
 
 if __name__ == "__main__":

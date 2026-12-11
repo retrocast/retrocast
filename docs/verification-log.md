@@ -15,6 +15,23 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
 [Atari 7800](../systems/atari7800/docs/verification-log.md),
 [Atari 5200](../systems/atari5200/docs/verification-log.md).
 
+## 2026-12-11 · Shared 6502 interrupt entry and POKEY timing
+
+- The CPU exposes the IRQ/BRK status-push cycle to the bus. The Atari 5200
+  uses it to reproduce a blocked ANTIC NMI, and Acid5200's Blocked NMIs
+  cartridge passes. All 11 standalone Acid5200 POKEY cartridges pass with
+  the updated timer and serial logic.
+- MSVC Release passed the Atari 5200 and Atari 7800 CTest suites and all 16
+  Atari 2600 Python tests. The NES Python suite ran 113 tests with four
+  skips. The new `Cpu` field sits in padding (the struct's size is
+  unchanged) and is 0 between instructions, so other systems' save states
+  keep their layout.
+- POKEY's IRQST bit 3 stays high while SKCTL holds the serial logic in
+  reset: the 7800's Donkey Kong XM jammed otherwise. The A7800 sweep is
+  then identical to main's.
+- See the [Atari 5200](../systems/atari5200/docs/verification-log.md) and
+  [Atari 7800](../systems/atari7800/docs/verification-log.md) logs.
+
 ## 2026-12-10 · Sanitizers in CI; broken files never crash
 - `-DSANITIZE=ON` builds our code (not SDL) with AddressSanitizer and UndefinedBehaviorSanitizer, stopping at the first error; CI's compiler matrix gains `clang-asan`, which runs the same tests on it (leak reports off: memory left at exit is no error). `tests/test_malformed.py`, in every compiler's job, gives `retrocast --headless` broken files for every system (empty, one byte, noise, headers claiming more than the file holds, a cut header, broken ZIPs named as real sets) and a running game broken save states and recordings (empty, noise, cut, flipped bytes, extra bytes): each refused or played, never a crash or a sanitizer report.
 - Found and fixed: an NES 2.0 header in exponent form gave a PRG of 1 byte, read past its end at the reset vector (ASan: heap-buffer-overflow in `cart_cpu_read`); PRG and CHR must now be whole 8 KB and 1 KB banks. `nesrecomp` sorted an empty hint list through a NULL pointer (UBSan; undefined in C). Clang's UBSan, stricter on pointer arithmetic than GCC's, found the Atari 7800's RAM page mapped as `ram + a - 0x1800` (a pointer past the array before the subtraction); now `ram + (a - 0x1800)`.

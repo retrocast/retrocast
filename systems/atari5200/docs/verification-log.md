@@ -2,6 +2,47 @@
 
 What was checked, how, and the result. Newest first.
 
+## 2026-12-11 · Acid5200 timing
+
+- ANTIC now tracks WSYNC, NMIST and NMI timing, display-list replay, VSCROL
+  termination, playfield DMA start and stop edges, and virtual character
+  fetches. GTIA advances P/M shifters through register changes and collision
+  reads, including phantom DMA, overlap, resizing and special-mode
+  transitions. POKEY uses the reset divider phases and models timer IRQ
+  timing, internally clocked serial output and two-tone mode. The Atari
+  5200 and 7800 save-state format versions increased.
+- `python -m unittest discover -s tests/atari5200 -t .` ran all 48 stock
+  standalone cartridges with the test BIOS. The same 47 passed with the
+  original 5200 BIOS. The stock VDELAY test initializes the sprite positions
+  at $D000, the Atari computer's GTIA address, and fails in both Retrocast
+  and Altirra 4.40. A scratch copy with that store redirected to $C000 passed
+  in both. The machine tests exercise the DMA latches on even and odd lines.
+  Altirra 4.40's standalone Blocked NMIs result also failed in a reference
+  run. See the [Altirra Hardware Reference Manual](https://www.atari800xl.eu/docs/reference/altirra-hardware-reference-manual.pdf)
+  for ANTIC, GTIA and POKEY timing.
+- MSVC Release CTest passed all four Atari 5200 and five Atari 7800 suites,
+  including save-state round trips and interpreter/recompiler lockstep.
+  Clang 21 ASan/UBSan passed the same CTest suites and the Acid5200 Python
+  suite with `ASAN_OPTIONS=detect_leaks=0`.
+- The 181 No-Intro cartridges at frames 120 and 600 were compared against
+  the saved Altirra 4.40 RAM and pictures using the reference harness's
+  image alignment. The number with identical RAM rose from 17 to 170 at
+  frame 120 and from 44 to 123 at frame 600. At frame 600, picture agreement
+  reached 99.9% or better for 163 cartridges, up from 142. Both Galaxian
+  dumps match the reference picture at frame 600. Their wide, scrolled
+  mode E uses a virtual stop that must still clear its DMA clock phase.
+  The machine tests check the 48-byte stride and the cleared phase.
+- A second sweep, after IRQST bit 3 was kept high in SKCTL's reset mode
+  (for the 7800's Donkey Kong XM): our RAM and pictures identical to the
+  first in all 181 cartridges. Against the last sweep from main: 259 rows
+  better, 16 worse, all by a few RAM bytes except Zone Ranger at frame 600
+  (97.9% to 97.6%). compatibility.md regenerated: Bounty Bob Strikes Back!
+  goes from boots to partial. It ran in neither build nor in Altirra (a black
+  screen there, 10,000+ RAM bytes off); main's "boots" was a screen of
+  stray dots, the branch's a single line.
+- Not checked: retail play with controller input, audio by ear, and
+  externally clocked serial peripherals.
+
 ## 2026-12-11 · KBCODE at power-on
 - H.E.R.O.'s power bar was all red where Altirra's is yellow with a red end.
   The bar is drawn right: its cells are $1E (yellow) for each 4 units of power

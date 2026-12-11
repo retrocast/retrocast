@@ -22,7 +22,7 @@ typedef struct {
     uint8_t ram[0x4000];
     unsigned cycle, line, frames;
     uint8_t steal[A52_CYCLES]; /* this line's cycles ANTIC takes (a52_antic_dma) */
-    uint8_t wsync, triggers;
+    uint8_t wsync, triggers, nmi_event, nmi_cycle, phantom_pm, late_vscroll;
     uint8_t mapped[2]; /* the banks the CPU's page map shows */
     uint8_t scanned_fire2;              /* the upper button at the last scan (the break interrupt) */
     uint8_t pot_count;                  /* POKEY's pot scan counter: up a line from POTGO, 228 when done */

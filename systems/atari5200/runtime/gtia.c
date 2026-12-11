@@ -38,19 +38,32 @@ void a52_gtia_latch(A52Gtia *g, const uint8_t *dma, unsigned mask, int even, uin
     }
 }
 
-static void draw(uint8_t objects[192], unsigned position, unsigned size, unsigned graphics, unsigned bits, uint8_t object) {
-    static const unsigned scale[] = {1, 2, 1, 4};
-    unsigned wide = scale[size & 3];
-    for (unsigned i = 0; i < bits * wide; ++i)
-        if (graphics & (1u << (bits - 1 - i / wide)) && position + i >= 32 && position + i < 32 + 192)
-            objects[position + i - 32] |= object;
+static void shift_sprite(A52Sprite *sprite, unsigned start, unsigned end, unsigned position,
+                         unsigned size, unsigned graphics, uint8_t bit, uint8_t objects[192]) {
+    if (!sprite->data && (!graphics || position < start || position >= end)) return;
+    if (!sprite->data && position > start) start = position;
+    for (unsigned clock = start; clock < end; ++clock) {
+        if (clock == position) {
+            /* The comparator adds the latch to any bits still in flight. */
+            if (sprite->phase) sprite->data <<= 1;
+            sprite->data |= (uint8_t)graphics;
+            sprite->phase = 0;
+        }
+        if (clock >= 32 && (sprite->data & 0x80)) objects[clock - 32] |= bit;
+        sprite->phase = (uint8_t)((sprite->phase + 1) & size);
+        if (!sprite->phase) sprite->data <<= 1;
+        if (!sprite->data && clock >= position) break;
+    }
 }
 
-void a52_gtia_objects(const A52Gtia *g, uint8_t objects[192]) {
-    memset(objects, 0, 192);
+void a52_gtia_objects(A52Gtia *g, unsigned first, unsigned end, uint8_t objects[192]) {
+    memset(objects + first, 0, end - first);
+    unsigned start = first ? first + 32 : 0;
     for (unsigned n = 0; n < 4; ++n) {
-        draw(objects, g->reg[n], g->reg[8 + n], g->graphics[n], 8, (uint8_t)(1u << n));
-        draw(objects, g->reg[4 + n], g->reg[12] >> (2 * n), g->graphics[4] >> (2 * n) & 3, 2, (uint8_t)(16u << n));
+        shift_sprite(&g->sprites[n], start, end + 32, g->reg[n], g->reg[8 + n] & 3,
+                     g->graphics[n], (uint8_t)(1u << n), objects);
+        shift_sprite(&g->sprites[n + 4], start, end + 32, g->reg[4 + n], g->reg[12] >> (2 * n) & 3,
+                     (g->graphics[4] >> (2 * n) & 3) << 6, (uint8_t)(16u << n), objects);
     }
 }
 

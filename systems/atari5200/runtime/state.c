@@ -6,7 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define VERSION 1  /* raised when what a state holds changes */
+#define VERSION 2  /* raised when what a state holds changes */
 
 static uint32_t game(const A52Machine *m) {
     return cpu6502_rom_hash(m->cart.rom, m->cart.size) ^ cpu6502_rom_hash(m->bios, 2048);
@@ -27,7 +27,7 @@ static int sane(const A52Machine *s, const A52Machine *m) {
     return s->cart.size == m->cart.size && s->cart.type == m->cart.type &&
            s->cart.bank[0] < a52_code_banks(&m->cart) && s->cart.bank[1] < a52_code_banks(&m->cart) &&
            !s->cpu.bus_pending && s->cycle < A52_CYCLES && s->line < A52_LINES && s->wsync <= 2 && s->scan < 64 && s->key_state <= 3 && s->pot_count <= 228 && s->key_compare < 64 && s->triggers <= 15 &&
-           v->row <= 15 && v->remaining <= 16 && v->drawn <= A52_WIDTH && v->row_y < A52_HEIGHT && v->row_count <= 48 && v->row_glyphs <= v->row_count && v->row_rate <= 8 && s->sample_count <= A52_AUDIO_MAX &&
+           v->row <= 15 && v->row_mode <= 15 && v->row_on <= 2 && v->remaining <= 16 && v->drawn <= A52_WIDTH && v->row_y < A52_HEIGHT && v->row_count <= 48 && v->row_glyphs <= v->row_count && v->row_rate <= 8 && s->sample_count <= A52_AUDIO_MAX &&
            s->sample_phase < A52_CLOCK && s->sample_clocks <= A52_CLOCK / A52_RATE + 1;
 }
 
