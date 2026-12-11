@@ -5,6 +5,20 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-11 · Triple Play 96 and Triple Play Gold
+- **What changed**: a dump whose byte pairs are swapped ("ESAG" at $100: the
+  No-Intro dumps of both games) is detected and swapped back on load; on
+  their board (T-172026, T-172116) the third megabyte of ROM is also at
+  $300000, with battery RAM at $200000 as the header says.
+- **How**: both games, swapped back and with the third megabyte copied to
+  $300000, in BlastEm and ours (`tools/reference/genesis_blastem.py`, frames
+  300, 900, 1800): Triple Play 96 100%, 99.2%, 92.7% of the picture; Gold
+  100%, 99.2%, 91.5%, both title screens a few frames apart by 1800 (RAM as
+  far as other games'). Unchanged, BlastEm and ours both stayed black. The
+  original dumps run in `retrocast` to the same title screens. `md_tests`:
+  a swapped 4 MB ROM reads "SE" at $100 and its third megabyte at $300000.
+- **Result**: both games run.
+
 ## 2026-12-09 · HINT and the V counter at the line change
 - **What changed**: the line counter counts on the moves into lines 0 to 224
   (BlastEm's `vdp_advance_line`), not at the ends of lines 0 to 224, so HINT

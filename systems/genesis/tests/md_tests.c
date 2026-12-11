@@ -11,6 +11,7 @@
  * exit code 0 when all pass. */
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "input_log.h"
@@ -180,6 +181,26 @@ static void load_eeprom(const char *code, int flag) {
     if (flag) memcpy(rom + 0x1B0, "RA\xE8\x40\x00\x20\x00\x01\x00\x20\x00\x01", 12);
     if (md_load(&m, rom, sizeof rom, err, sizeof err)) { printf("load: %s\n", err); failed++; }
     latch[0] = latch[1] = 0xFF;
+}
+
+/* Triple Play 96 / Gold: a dump with its byte pairs swapped, and the third megabyte at $300000 */
+static void triple_play(void) {
+    char err[64];
+    uint8_t *big = calloc(1, 0x400000);
+    if (!big) { printf("out of memory\n"); failed++; return; }
+    memcpy(big + 0x100, "SEGA GENESIS    ", 16);
+    memcpy(big + 0x180, "GM T-172026-04", 14);
+    memcpy(big + 0x1B0, "RA\xF8\x20\x00\x20\x00\x01\x00\x20\xFF\xFF", 12);
+    big[0x100000] = 0x12, big[0x100001] = 0x34;
+    big[0x200000] = 0xAB, big[0x200001] = 0xCD;
+    for (uint32_t i = 0; i < 0x400000; i += 2) { uint8_t t = big[i]; big[i] = big[i + 1], big[i + 1] = t; }
+    md_free(&m);
+    if (md_load(&m, big, 0x400000, err, sizeof err)) { printf("load: %s\n", err); failed++; }
+    free(big);
+    CHECK(r16(0x000100) == 0x5345, "swapped dump: \"SE\" at $100, $%04X", r16(0x100));
+    CHECK(r16(0x100000) == 0x1234, "second megabyte $%04X", r16(0x100000));
+    CHECK(r16(0x300000) == 0xABCD, "third megabyte at $300000: $%04X", r16(0x300000));
+    CHECK(m.sram && m.sram_start == 0x200000, "battery RAM at $200000");
 }
 
 static void eeprom(void) {
@@ -433,6 +454,7 @@ int main(int argc, char **argv) {
     z80();
     pads();
     sram();
+    triple_play();
     eeprom();
     tmss();
     vdp();
