@@ -5,6 +5,31 @@ reproducible check is not "verified".
 
 Checks of shared parts (the TMS9918A, the AY-3-8910): [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-13 · P8: release
+- **What**: `msx` in the default `SYSTEMS`; `msxrecomp` in the release, its
+  notes and `dist/README.txt`; the kit check recompiles an MSX cartridge on
+  a stand-in BIOS; the site's list (`site_data.py`, the BIOS from
+  `MSX_BIOS`). The TMS9918A's MSVC fix ([the SG-1000's log](../../sg1000/docs/verification-log.md)) holds here too.
+- **How**: `site_data.py` on the No-Intro set with C-BIOS 0.29. Its first
+  run copied the BIOS beside each game before picking the game from the
+  archive, and C-BIOS (48 KB) outweighed most games: the BIOS is now put
+  there after.
+- **Result**: 500 of 575 titles boot, 75 partial (a blank or two-colour
+  screen at every try), none fail to load.
+- **The picture against openMSX**: `msx_openmsx.py` now runs openMSX's
+  Windows release (22.0, `.tools/openmsx`; its C-BIOS in share/machines)
+  in place of the unpacked Debian packages, and compares a raw screenshot
+  too: openMSX draws only while throttled, so the script turns the throttle
+  on a tenth of a second before each dump. The share is our picture's,
+  frames g-2 to g+2, after mapping our colours to openMSX's
+  (`pixels_mapped`, also in the sweep's csv). Gradius: 100% at frame 300,
+  99.97% at 1200. The whole set: 893 of 949 at 99.9%+ at frame 300, 780
+  at 1200 (937 and 899 at 95%+); VRAM equal for 857 and 727, as with
+  openMSX 21.0 on Linux. The compatibility page's Match column is frame
+  1200's.
+- **Not checked**: the partial ones one by one; the games below 95% one by
+  one; a release build end to end.
+
 ## 2026-12-12 · P7: the build contract
 - **What**: `-DROMS` takes MSX games (`cmake/detect_system.cmake`);
   `msx_recompile` builds the window program with `FRONTEND`, which keeps

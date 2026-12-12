@@ -67,11 +67,12 @@ for t in threads:
 rows = []
 for name in names:
     if name in failed:
-        rows.append([name, "error", "", "", failed[name], "", "", ""])
+        rows.append([name, "error", "", "", failed[name], "", "", "", "", ""])
         continue
     for row in list(csv.reader(open(os.path.join(folder(name), "compare.csv"))))[1:]:
         rows.append([name] + row)
 with open(os.path.join(out, "sweep.csv"), "w", newline="") as fh:
     w = csv.writer(fh)
-    w.writerow(["game", "openmsx_frame", "our_frame", "ram_differ", "first_addresses", "vram_differ", "vdp_regs", "openmsx_mapper"])
+    w.writerow(["game", "openmsx_frame", "our_frame", "ram_differ", "first_addresses", "vram_differ", "vdp_regs", "openmsx_mapper",
+                "pixels_mapped", "our_picture"])
     w.writerows(rows)

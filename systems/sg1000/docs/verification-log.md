@@ -6,6 +6,34 @@ reproducible check is not "verified".
 Checks of shared parts (the TMS9918A, the SN76489): [docs/verification-log.md](../../../docs/verification-log.md).
 The MSX1 was a mode of this system until it moved to [systems/msx](../../msx/docs/verification-log.md).
 
+## 2026-12-13 · P8: release
+- **What**: `sg1000` in the default `SYSTEMS`; `sgrecomp` in the release
+  (`NAMES`), its notes and `dist/README.txt`; the kit check recompiles an
+  SG-1000 and a ColecoVision cartridge (`tiny_z80_roms`); the site's
+  SG-1000 and ColecoVision lists (`site_data.py`: the BIOS found by CRC,
+  `--system sg|col`). The sweeps showed a TMS9918A bug on Windows: MSVC
+  19.51 `/O2` drew pixel 7 of a pattern row set when it was clear (a
+  stroke beside every letter), so most pictures differed by 1-3% while RAM
+  matched; gcc, clang and `/Od` drew it right. The pattern loops now read
+  each bit by its place instead of shifting (`core/devices/tms9918.c`), and
+  `sg_tests` checks a whole row.
+- **How**: the Emulicious and Gearcoleco sweeps again (Gearcoleco's core
+  from the libretro nightly, in `.tools/gearcoleco`), on the No-Intro sets.
+  Donkey Kong's picture against WSL gcc's `sg_headless`; `sg_tests` against
+  the old loop. The kit check's new steps by hand (`tiny_z80_roms`, a build
+  with those `ROMS`, each `--diff` and `retrocast --headless`).
+  `site_data.py` on both sets for the compatibility pages.
+- **Result**: SG-1000 213 of 240 at 99.9%+ at frame 120 and 212 at frame
+  600; ColecoVision 194 of 199 at frame 900 and 188 at frame 1800 (before
+  the fix: 21 and 16). Donkey Kong's picture equals gcc's; `sg_tests`
+  fails on the old loop and passes now; the kit steps pass. The lists: 95
+  SG-1000 titles of 100 boot (the SF-7000 disks don't load), 157
+  ColecoVision titles of 171 (the 14 partial show two colours, 13 of them
+  100% Gearcoleco's picture).
+- **Not checked**: a release build (`make_release.py`) end to end; the site's
+  pictures (uploading them is the maintainer's step); why P1's sweep gave
+  216 at frame 120 and 195 at 900 (perhaps another Gearcoleco build).
+
 ## 2026-12-12 · P7: the build contract
 - **What**: `cmake/detect_system.cmake` reads SG-1000, ColecoVision and
   MSX files as their C detectors do; the `ROMS` loop sends both machines to

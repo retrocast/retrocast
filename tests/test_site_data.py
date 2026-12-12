@@ -75,7 +75,8 @@ class Group(unittest.TestCase):
         self.assertEqual(site_data.input_variants("nes"), [["--play", "1"]])
 
     def test_command(self):  # every system through retrocast --headless, the same arguments
-        for system, named in (("pce", "pce"), ("atari5200", "atari5200"), ("nes", "nes"), ("gamegear", "gg")):
+        for system, named in (("pce", "pce"), ("atari5200", "atari5200"), ("nes", "nes"), ("gamegear", "gg"),
+                              ("sg1000", "sg"), ("colecovision", "col"), ("msx", "msx")):
             cmd = site_data.command(system, "g", 300, "f.ppm")  # the system named: no guess from the bytes
             self.assertTrue(os.path.basename(cmd[0]).startswith("retrocast"), system)
             self.assertEqual(cmd[1:], ["--headless", "g", "--system", named, "--frames", "300", "--ppm", "f.ppm"], system)

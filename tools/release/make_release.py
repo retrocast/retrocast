@@ -34,7 +34,7 @@ def released_systems():
 
 
 SYSTEMS = released_systems()
-NAMES = {"mastersystem": "sms"}  # a program's name, where it is not the system's
+NAMES = {"mastersystem": "sms", "sg1000": "sg"}  # a program's name, where it is not the system's
 # The archive holds PROGRAMS at its top and each system's recompiler, NAMErecomp, in
 # RECOMPILERS_DIR (the kit builds its own; these are for running by hand); the systems'
 # NAME_headless programs are for development only. dist/README.txt and
@@ -187,6 +187,22 @@ def tiny_a52_rom(path, bios):
         f.write(boot)
 
 
+def tiny_z80_roms(work):
+    """An SG-1000, a ColecoVision and an MSX cartridge that loop, and the stand-in BIOSes the last two
+    run on, named as retrocast looks for them beside a game. Returns (sg, col, msx, msx_bios)."""
+    paths = [os.path.join(work, n) for n in ("kit_check_sg.sg", "kit_check_col.col", "kit_check_msx.rom",
+                                             "coleco.rom", "msx.rom")]
+    col = bytearray(0x2000)
+    col[:2], col[10:12], col[0x24:0x26] = b"\x55\xaa", b"\x24\x80", b"\x18\xfe"  # its start at $8024: JR -2
+    msx = bytearray(0x4000)
+    msx[:4], msx[16:18] = b"AB\x10\x40", b"\x18\xfe"  # INIT at $4010: JR -2
+    for path, data in zip(paths, (b"\xf3\x18\xfe" + bytes(0x2000 - 3), col, msx,  # the SG-1000's at 0: DI; JR -2
+                                  b"\xf3\x18\xfe" + bytes(0x2000 - 3), b"\xf3\x18\xfe" + bytes(0x8000 - 3))):
+        with open(path, "wb") as f:
+            f.write(data)
+    return paths[0], paths[1], paths[2], paths[4]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--name", required=True, help="archive and folder name")
@@ -260,7 +276,9 @@ def main():
     with open(neogeo_code, "wb") as f:
         f.write(bytes.fromhex("0010f30000000100").ljust(0x100, bytes(1)) + bytes.fromhex("702a60fe").ljust(0x100, bytes(1)))
     run(os.path.join(recompilers, "neogeorecomp" + EXE), neogeo_code, os.path.join(work, "kit_check_neogeo.c"))
-    cmake_build(kit, kit_build, "-DROMS=" + ";".join((rom, gb_rom, md_rom, atari_rom, sms_rom, gg_rom, pce_rom, a78_rom, a52_rom)))
+    sg_rom, col_rom, msx_rom, msx_bios = tiny_z80_roms(work)
+    cmake_build(kit, kit_build, "-DROMS=" + ";".join((rom, gb_rom, md_rom, atari_rom, sms_rom, gg_rom, pce_rom, a78_rom, a52_rom,
+                                                     sg_rom, col_rom, msx_rom)), "-DMSX_BIOS=" + msx_bios)
     run(os.path.join(kit_build, "kit_check_headless" + EXE), "--frames", "30")
     retrocast = os.path.join(stage, "retrocast" + EXE)  # the staged program plays each tiny ROM too, headless
     run(retrocast, "--headless", rom, "--frames", "30")
@@ -279,6 +297,12 @@ def main():
     run(os.path.join(kit_build, "kit_check_a78_headless" + EXE), "--embedded", "--frames", "30", "--diff")
     run(retrocast, "--headless", a78_rom, "--frames", "30")
     run(os.path.join(kit_build, "kit_check_a52_headless" + EXE), "--embedded", a52_bios, "30", "--diff")
+    run(os.path.join(kit_build, "kit_check_sg_headless" + EXE), sg_rom, "--frames", "30", "--diff")
+    run(retrocast, "--headless", sg_rom, "--frames", "30")
+    run(os.path.join(kit_build, "kit_check_col_headless" + EXE), col_rom, "--bios", os.path.join(work, "coleco.rom"), "--frames", "30", "--diff")
+    run(retrocast, "--headless", col_rom, "--frames", "30")  # its BIOS beside it
+    run(os.path.join(kit_build, "kit_check_msx_headless" + EXE), msx_rom, "--bios", msx_bios, "--frames", "30", "--diff")
+    run(retrocast, "--headless", msx_rom, "--frames", "30")
 
     # 5. archive
     os.makedirs(a.out, exist_ok=True)

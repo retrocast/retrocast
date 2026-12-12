@@ -69,6 +69,9 @@ static void test_modes(void) {
     vdp_fill(0x3F00, 208, 1);                               /* no sprites */
     tms9918_line(&s.vdp, 0);
     assert(px(0, 0) == 4 && px(4, 0) == 14 && px(8, 0) == 14);
+    vdp_fill(0x0809, 0xF8, 1);                              /* every pixel of row 1 (MSVC 19.51 /O2 once set the last one) */
+    tms9918_line(&s.vdp, 1);
+    for (unsigned x = 0; x < 8; x++) assert(px(x, 1) == (x < 5 ? 4 : 14));
     vdp_fill(0x2000, 0x40, 1);                              /* bg 0: the backdrop */
     tms9918_line(&s.vdp, 0);
     assert(px(4, 0) == 5);
