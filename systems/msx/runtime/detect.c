@@ -2,7 +2,6 @@
  * its start, or at 16 KB for a 48 KB plain ROM whose first page is empty
  * (the BIOS looks for it in each page). */
 #include "detect.h"
-#include "msx.h"
 
 static int score(const uint8_t *d, size_t n) {
     if (n > 0x400000) return 0;

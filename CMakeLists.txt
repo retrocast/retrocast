@@ -255,8 +255,8 @@ if(TESTS)
     set(DETECTOR_pce pce_detector pcecore)
     set(DETECTOR_atari7800 a78_detector atari7800_core)
     set(DETECTOR_atari5200 a52_detector atari5200_core)
-    set(DETECTOR_sg1000 sg_detector sg_recomp_none)  # sgcore and the no-recompiled-code pointer it needs
-    set(DETECTOR_msx msx_detector msx_recomp_none)
+    set(DETECTOR_sg1000 sg_detector sg_detect)
+    set(DETECTOR_msx msx_detector msx_detect)
     set(text "#include \"detect.h\"
     ")
     set(items "")

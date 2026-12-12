@@ -12,6 +12,7 @@
 
 #include "file.h"
 #include "input_log.h"
+#include "recomp_rt.h"
 #include "sg1000.h"
 #include "system.h"
 
@@ -56,9 +57,17 @@ static void sys_close(void) {
 }
 
 static int open_game(const char *path, SysInfo *info, char *err, size_t errlen, int coleco) {
-    if (!path) return snprintf(err, errlen, "usage: %s game.%s", APP_NAME, coleco ? "col" : "sg"), 2;
     size_t size = 0, bios_size = 0;
-    uint8_t *new_rom = file_read(path, &size), *new_bios = NULL;
+    uint8_t *new_rom = NULL, *new_bios = NULL;
+    if (!path && sg_recomp_program && sg_recomp_program->rom) {  /* a recompiled game's own ROM */
+        size = sg_recomp_program->rom_size;
+        if ((new_rom = malloc(size))) memcpy(new_rom, sg_recomp_program->rom, size);
+        path = sg_recomp_program->rom_name;
+    } else if (path) {
+        new_rom = file_read(path, &size);
+    } else {
+        return snprintf(err, errlen, "usage: %s game.%s", APP_NAME, coleco ? "col" : "sg"), 2;
+    }
     if (!new_rom) return snprintf(err, errlen, "%s: %s", path, strerror(errno)), 1;
     int pal = region < 0 ? strstr(path, "(Europe") != NULL : region, failed;
     /* the inits check before they touch the machine: on failure the last game plays on */

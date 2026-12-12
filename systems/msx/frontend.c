@@ -12,6 +12,7 @@
 #include "file.h"
 #include "input_log.h"
 #include "msx.h"
+#include "recomp_rt.h"
 #include "system.h"
 
 #ifndef APP_NAME
@@ -51,9 +52,17 @@ static void sys_close(void) {
 
 static int sys_open(const char *path, const Settings *settings, SysInfo *info, char *err, size_t errlen) {
     (void)settings;
-    if (!path) return snprintf(err, errlen, "usage: %s game.rom", APP_NAME), 2;
     size_t size = 0, bios_size = 0;
-    uint8_t *new_rom = file_read(path, &size), *new_bios = NULL;
+    uint8_t *new_rom = NULL, *new_bios = NULL;
+    if (!path && msx_recomp_program && msx_recomp_program->rom) {  /* a recompiled game's own ROM */
+        size = msx_recomp_program->rom_size;
+        if ((new_rom = malloc(size))) memcpy(new_rom, msx_recomp_program->rom, size);
+        path = msx_recomp_program->rom_name;
+    } else if (path) {
+        new_rom = file_read(path, &size);
+    } else {
+        return snprintf(err, errlen, "usage: %s game.rom", APP_NAME), 2;
+    }
     if (!new_rom) return snprintf(err, errlen, "%s: %s", path, strerror(errno)), 1;
     int pal = region < 0 ? strstr(path, "(Europe") != NULL : region;
     /* msx_init checks before it touches the machine: on failure the last game plays on */
