@@ -1,0 +1,67 @@
+/* The Sega SG-1000 (and SG-1000 II, SC-3000): a Z80 at 3.58 MHz, 1 KB of
+ * work RAM at $C000 (mirrored to $FFFF), the cartridge's ROM at $0000-$BFFF,
+ * the TMS9918A (ports $BE/$BF) and the SN76489 (port $7F), two pads ($DC,
+ * $DD) and the Pause button on the NMI. No BIOS: the Z80 starts the
+ * cartridge at $0000. A frame is run a line at a time, 228 T-states each
+ * (the VDP's 342 pixel clocks); the VDP's interrupt is checked before every
+ * instruction. Sources: SMS Power (Development: SG-1000 and SC-3000 port
+ * map, ROM and RAM layouts); Genesis Plus GX's cartridge table for the
+ * cartridges with RAM of their own. */
+#ifndef SG1000_H
+#define SG1000_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+#include "sn76489.h"
+#include "tms9918.h"
+#include "z80_cpu.h"
+
+#define SG_LINE_TSTATES 228
+#define SG_LINES_NTSC 262
+#define SG_LINES_PAL 313
+#define SG_CLOCK_NTSC 3579545
+#define SG_CLOCK_PAL 3546893
+#define SG_SAMPLE_RATE 44100
+
+/* RAM beyond the console's 1 KB, by the cartridge's CRC (sg_cart_ram) */
+enum {
+    SG_RAM_NONE,
+    SG_RAM_2K,        /* the SG-1000 II's 2 KB at $C000 (Korean and Taiwanese cartridges made for it) */
+    SG_RAM_8K,        /* the 8 KB RAM adapter (type B): 8 KB at $C000 */
+    SG_RAM_8K_2000,   /* the 8 KB RAM adapter (type A): 8 KB at $2000-$3FFF, over the ROM */
+    SG_RAM_8K_8000,   /* The Castle: 8 KB at $8000-$BFFF */
+    SG_RAM_2K_8000,   /* Othello: 2 KB at $8000-$BFFF */
+};
+
+typedef struct Sg {
+    Z80 cpu;
+    Tms9918 vdp;
+    Sn76489 psg;
+    const uint8_t *rom;
+    size_t size;
+    uint8_t ram[0x2000];
+    uint8_t cart_ram[0x2000];
+    uint16_t ram_mask;              /* $C000-$FFFF: 1, 2 or 8 KB, mirrored */
+    uint8_t cart_kind;              /* SG_RAM_* */
+    uint16_t pad[2];                /* PAD_* bits (core/input_log.h) */
+    uint8_t pause;                  /* the Pause button, held last frame */
+    int pal;
+    unsigned line;                  /* the line being run, 0 the first active one */
+    uint64_t line_start;            /* its first T-state */
+    uint32_t frames;
+    uint64_t samples_made;          /* samples since power-on: their T-states follow from the clock */
+    float samples[1024];            /* this frame's */
+    unsigned n_samples;
+} Sg;
+
+/* The ROM is borrowed: keep it alive while the machine runs. Returns 0 on success. */
+int sg_init(Sg *s, const uint8_t *rom, size_t size, int pal);
+void sg_reset(Sg *s);
+/* One frame (262 NTSC / 313 PAL lines) with the pads' PAD_* bits; Start on
+ * either pad is the console's Pause button. */
+void sg_frame(Sg *s, uint16_t pad0, uint16_t pad1);
+unsigned sg_lines(const Sg *s);
+unsigned sg_cart_ram(const uint8_t *rom, size_t size);  /* SG_RAM_* */
+
+#endif

@@ -16,6 +16,7 @@
 #include <stdint.h>
 #include <stdio.h>
 
+#include "sn76489.h"
 #include "z80_cpu.h"
 
 #define SMS_WIDTH 256
@@ -70,25 +71,11 @@ typedef struct {
     uint16_t line_cram[SMS_MAX_HEIGHT][32];     /* CRAM as each line was drawn: raster palette changes */
 } SmsVdp;
 
-typedef struct {
-    uint16_t period[3];             /* 10-bit tone periods */
-    uint8_t noise;                  /* bit 2: white, bits 1-0: rate (3 = tone 2's) */
-    uint8_t vol[4];                 /* 4-bit attenuation */
-    uint16_t count[4];
-    uint8_t out[4];
-    uint16_t lfsr;
-    uint8_t latch;
-    uint64_t next;                  /* T-state of the next counter step */
-    uint8_t stereo;                 /* Game Gear port $06: bit n channel n on the right, bit n+4 on the left */
-    float acc[2], level[2];         /* left, right */
-    unsigned steps;
-} SmsPsg;
-
 typedef struct Sms {
     Z80 cpu;
     SmsCart cart;
     SmsVdp vdp;
-    SmsPsg psg;
+    Sn76489 psg;
     uint8_t ram[0x2000];
     uint8_t mem_ctrl, io_ctrl;      /* ports $3E and $3F */
     uint16_t pad[2];                /* PAD_* bits (core/input_log.h) */
@@ -157,11 +144,5 @@ uint8_t sms_vdp_hcount(const Sms *s);
 static inline int sms_vdp_irq(const SmsVdp *v) {
     return ((v->status & 0x80) && (v->reg[1] & 0x20)) || (v->line_flag && (v->reg[0] & 0x10));
 }
-
-/* psg.c */
-void sms_psg_reset(SmsPsg *p);
-void sms_psg_run(SmsPsg *p, uint64_t tstates);
-void sms_psg_write(SmsPsg *p, uint8_t v);
-float sms_psg_take(SmsPsg *p, float *right);
 
 #endif

@@ -13,7 +13,20 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
 [Neo Geo](../systems/neogeo/docs/verification-log.md),
 [PC Engine](../systems/pce/docs/verification-log.md),
 [Atari 7800](../systems/atari7800/docs/verification-log.md),
-[Atari 5200](../systems/atari5200/docs/verification-log.md).
+[Atari 5200](../systems/atari5200/docs/verification-log.md),
+[SG-1000](../systems/sg1000/docs/verification-log.md).
+
+## 2026-12-12 · The SN76489 and the TMS9918A in core/
+- The Master System's SN76489 moved from `systems/mastersystem/runtime/psg.c`
+  to `core/audio/sn76489.c` (`Sn76489`, `sn76489_*`), unchanged, for the
+  SG-1000 and later the ColecoVision; the TMS9918A is new in
+  `core/devices/tms9918.c` (the SG-1000's log has its checks).
+- How: `sms_tests` and `tests/mastersystem`; `sms_headless` from `main` and
+  from this change on Flicky, Girl's Garden and Champion Boxing (SG-1000
+  cartridges run as `.sms`), 900 frames with `--play`: the WAV and the
+  picture are the same bytes.
+- Not checked: the Master System's own games (no set here); the state file's
+  layout is the same struct, its version is kept.
 
 ## 2026-12-11 · Live settings in recordings
 

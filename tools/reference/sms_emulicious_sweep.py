@@ -1,4 +1,4 @@
-"""Every .sms and .gg of a folder through sms_emulicious.py, at frames 120 and 600.
+"""Every .sms, .gg, .sg and .sc of a folder through sms_emulicious.py, at frames 120 and 600.
 
     python tools/reference/sms_emulicious_sweep.py ROMS OUT --headless PATH [--emulicious DIR] [--jobs N]
 
@@ -26,7 +26,7 @@ ap.add_argument("--jobs", type=int, default=min(8, os.cpu_count() or 1))  # game
 a = ap.parse_args()
 out = os.path.abspath(a.out)
 os.makedirs(out, exist_ok=True)
-names = sorted(n for n in os.listdir(a.roms) if n.lower().endswith((".sms", ".gg")))
+names = sorted(n for n in os.listdir(a.roms) if n.lower().endswith((".sms", ".gg", ".sg", ".sc")))
 stem = lambda name: re.sub(r"[^A-Za-z0-9]+", "_", os.path.splitext(name)[0]).strip("_")
 folder = lambda name: os.path.join(out, stem(name) + "_" + os.path.splitext(name)[1][1:].lower())
 failed = {}
