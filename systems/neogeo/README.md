@@ -9,13 +9,14 @@ program ([recompiling](#recompiling)).
 
 | Part | State | Notes |
 |---|---|---|
-| Games | ✅ works | 289 sets from MAME 0.289's `neogeo.cpp`; 278 of 282 games boot, 269 match MAME's picture at frame 1800 at 99.9%+ ([compatibility](docs/compatibility.md)) |
+| Games | ✅ works | 289 sets from MAME 0.289's `neogeo.cpp`; 278 of 282 games boot, 270 match MAME's picture at frame 1800 at 99.9%+ ([compatibility](docs/compatibility.md)) |
 | Protected cartridges | ✅ works | all 93 protected and encrypted sets (CMC42/50, NEO-PCM2, SMA, PVC, the bootlegs) reach their title |
 | Special inputs | ❌ missing | `vliner`, `irrmaze`, `kizuna4p` and the mahjong sets |
 | CPUs | ✅ works | the 12 MHz 68000 and 4 MHz Z80 |
 | Picture | ✅ works | 320×224, the LSPC line by line: sprites with shrink, chaining and auto animation, the fix layer |
 | Sound | ✅ works | the YM2610 (FM, SSG, ADPCM-A and B) sample for sample with MAME's ymfm, stereo at 55,555.6 Hz |
 | AES | ✅ works | the AES BIOS and the memory card; 265 of 270 comparable sets match MAME's `aes` at frame 1800 at 99.9%+ ([AES compatibility](docs/compatibility-aes.md)) |
+| Settings | ✅ works | the MVS's DIP switches by MAME's names (free play, freeze, setting mode for the BIOS's menu and each game's soft DIPs); the BIOS, the console, the 68000's speed |
 | Saves | ✅ works | backup RAM in `SET.nv`; save states F2, F4 in `SET.state.png` (`SET.aes.state.png` on the AES) |
 | Recompiler | 🟡 partial | the fixed P ROM as C, 61-89% of 68000 clocks, lockstep clean on 12 sets; no faster than the interpreter |
 
@@ -84,12 +85,19 @@ The CPS-2 layout: Z, X, S and A are the A, B, C and D buttons, Enter is
 Start, Right Shift inserts a coin. The frontend's reset key resets the 68000,
 as the board's button does.
 
+The **Neo Geo** tab in the pause menu has the BIOS, the console and the CPU
+speed, then, on the MVS, the board's **DIP switches** by MAME's names. **Setting
+Mode** on, then a reset, opens the BIOS's menu: there each game's own settings
+(difficulty, lives, time: its soft DIPs) are changed and kept in `SET.nv`.
+**Free Play** and **Freeze** take effect at once. The AES has no switches.
+
 `[neogeo]` in `retrocast.ini`:
 
 | Key | Values |
 |---|---|
 | `bios` | `default` (MAME's, `euro`), or a set's BIOS option such as `unibios40`; a wrong name lists the options |
 | `mode` | `mvs`, or `aes` for the home console |
+| a switch's name in lower case, `_` between words (`setting_mode`, `free_play`, `freeze`, `cabinet`, `controller`, ...) | `default`, or a choice in lower case, `-` between words (`on`, `vs-mode`, `mahjong-panel`) |
 | `cpu_speed` | 100 to 400 percent: the 68000 faster, against slowdown (Metal Slug's bosses); a game timed to the CPU may run wrong, and frames no longer match MAME's (`NEOGEO_CPU_SPEED` for `neogeo_headless`) |
 
 ## Recompiling

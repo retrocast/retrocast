@@ -1,6 +1,6 @@
 # Neo Geo MVS / AES compatibility
 
-Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 1184 frames and longer while the screen stays blank.
+Made 2026-12-12 by `tools/release/site_data.py`: each game runs up to 1184 frames and longer while the screen stays blank.
 **Automatic**: boots (a picture, the CPU running), partial (runs, blank screen), not yet (fails to load or halts).
 **Match**: the share of the last frame that agrees with MAME 0.289.
 **Status** and **Notes**: from players' reports (the game report issue form); empty until someone reports.
@@ -77,7 +77,7 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 1184 frame
 | Goal! Goal! Goal! (goalx3) | ✅ boots | 100.0% |  |  |
 | Gururin (gururin) | ✅ boots | 100.0% |  |  |
 | Idol Mahjong Final Romance 2 (Neo-Geo, bootleg of CD version) (froman2b) | ✅ boots | 100.0% |  |  |
-| Janshin Densetsu - Quest of Jongmaster (janshin) | ✅ boots | 93.4% |  |  |
+| Janshin Densetsu - Quest of Jongmaster (janshin) | ✅ boots | 67.8% |  |  |
 | Jockey Grand Prix (set 1) (jockeygp) | ✅ boots | 100.0% |  |  |
 | Jockey Grand Prix (set 2) (jockeygpa) | ✅ boots | 100.0% |  |  |
 | Karnov's Revenge / Fighter's History Dynamite (karnovr) | ✅ boots | 100.0% |  |  |
@@ -88,7 +88,7 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 1184 frame
 | King of the Monsters 2 - The Next Thing (older) (kotm2a) | ✅ boots | 100.0% |  |  |
 | King of the Monsters 2 - The Next Thing (prototype) (kotm2p) | ✅ boots | 100.0% |  |  |
 | Kizuna Encounter - Super Tag Battle / Fu'un Super Tag Battle (kizuna) | ✅ boots | 100.0% |  |  |
-| Kizuna Encounter - Super Tag Battle 4 Way Battle Version / Fu'un Super Tag Battle Special Version (kizuna4p) | ✅ boots | 99.5% |  |  |
+| Kizuna Encounter - Super Tag Battle 4 Way Battle Version / Fu'un Super Tag Battle Special Version (kizuna4p) | ✅ boots | 100.0% |  |  |
 | Lansquenet 2004 (bootleg of Shock Troopers - 2nd Squad) (lans2004) | ✅ boots | 100.0% |  |  |
 | Last Hope (bootleg AES to MVS conversion, no coin support) (lasthope) | ✅ boots | 100.0% |  |  |
 | Last Resort (lresort) | ✅ boots | 100.0% |  |  |

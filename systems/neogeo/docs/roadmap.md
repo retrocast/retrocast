@@ -20,6 +20,7 @@ In order of importance: the first item is the next one to do.
 | P2 | Video and the machine: an MV-1 board; 184 of 186 plain cartridges reach their title |
 | P3 | The YM2610, sample for sample with MAME's ymfm |
 | P4 | The protected and encrypted sets: all 93 reach their title |
+| DIP switches | The MVS's switches by MAME's names, per set, in the pause menu and `retrocast.ini` |
 | P5 | The boot test and compatibility list; 278 of 282 boot, 269 match MAME's frame |
 | P6 | The recompiler, lockstep on 12 sets |
 | P7 | The window and detection |

@@ -2,6 +2,33 @@
 
 What was checked, how, and the result. Newest first.
 
+## 2026-12-12 · DIP switches
+- `tools/arcade/mame_table.py` (the Neo Geo's and the CPS-2's table generator) reads each
+  `INPUT_PORTS` block's DIP switches from MAME 0.289's driver, `PORT_INCLUDE` and
+  `PORT_MODIFY` applied, and writes them into `games.c` as `RomGame.dips`: 3 layouts
+  (284 sets the standard 8 switches; the mahjong sets' controller on Mahjong Panel;
+  `kizuna4p`'s 4 players), none for the AES. CPS-2's are development-board switches
+  under a `PORT_CONDITION` that fails at the defaults: it gets none (`games.c` gains
+  only `NULL`s). Apart from the new field both tables are unchanged.
+- The switches are a setting kept beside the machine (`neogeo_dsw`), not in it, so
+  save states keep their layout and load with the player's switches.
+- Metal Slug, `--set` and Start pressed twice without a coin, frame 1,200: by default
+  the attract mode; `free_play=on` the game's how-to-play screen; `setting_mode=on`
+  the BIOS's menu (hardware test, hard and soft DIPs, bookkeeping, calendar).
+  `free_play=bogus` is refused with the choices.
+- With the controller on Mahjong Panel, P1 reads as MAME's arcade panel with no key
+  down (`neogeo_mj_ac`: `0xff`). The four sets whose defaults changed, against MAME
+  (`neogeo_mame_sweep.py`), frames 600 and 1800: `bakatono`, `minasan` 100% and 100%;
+  `kizuna4p` 100%, 100% (was 99.5%); `janshin` 100%, 67.8% (was 93.4%, already on the
+  roadmap as another attract scene by frame 1800; with `controller=joystick`, the old
+  byte, 92.2%). The other 284 sets read the same byte as before (`0xff`).
+- `romset_test` checks `rom_dip_set` (a choice's bits, the others kept, default, bad
+  names); `neogeo_machine_test`, `neogeo_cart_test`, `cps2_machine_test`, `menu_test`,
+  `settings_test`, `tests/neogeo`, `tests/cps2`, `test_docs_facts`, `test_malformed`
+  pass.
+- Not checked: the switches by hand in the window; the BIOS menu's soft DIPs kept
+  across a restart; the mahjong panel's keys (roadmap 1).
+
 ## 2026-12-09 · The MAME sweep
 - `tools/reference/neogeo_mame_sweep.py` (the CPS-1 sweep with the Neo Geo runner) runs MAME 0.289 and `neogeo_headless` (MVS, default BIOS) on every game of `neogeo.cpp` to frames 600 and 1800, 8 at a time, our calendar started where MAME's was (`rtc.txt`, now kept by the shared sweep).
 - The folder tidied: `mslug.state`, and `mosyougi.zip` and `tws96.zip` (old MAME names of `moshougi` and `twsoc96`, both present) moved out; `kizuna4p` added, verified by MAME.

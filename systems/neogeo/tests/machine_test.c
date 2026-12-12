@@ -60,7 +60,7 @@ int main(int argc, char **argv)
         {"fixedbios", sizeof fix, 0, NULL, 0},
         {"spritegen:zoomy", sizeof zoom, 0, NULL, 0},
     };
-    const RomGame game = {"test", NULL, NULL, NULL, NULL, NULL, "Test", regions, 3, NULL, 0, 0};
+    const RomGame game = {"test", NULL, NULL, NULL, NULL, NULL, "Test", regions, 3, NULL, 0, 0, NULL};
     uint8_t *data[] = {bios, fix, zoom};
     RomSet rom = {&game, data};
     NeoMachine *machine = malloc(sizeof(*machine));
@@ -132,7 +132,7 @@ int main(int argc, char **argv)
         {"mainbios", sizeof bios, 0, NULL, 0},
         {"spritegen:zoomy", sizeof zoom, 0, NULL, 0},
     };
-    const RomGame aes_game = {"aestest", NULL, NULL, NULL, NULL, NULL, "AES", aes_regions, 2, NULL, 0, 0};
+    const RomGame aes_game = {"aestest", NULL, NULL, NULL, NULL, NULL, "AES", aes_regions, 2, NULL, 0, 0, NULL};
     uint8_t *aes_data[] = {bios, zoom};
     RomSet aes_rom = {&aes_game, aes_data};
     if (neogeo_machine_init(machine, &aes_rom) || !machine->aes) {
