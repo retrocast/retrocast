@@ -5,6 +5,56 @@ reproducible check is not "verified".
 
 Checks of shared parts (the TMS9918A, the SN76489): [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-12 · P2: the ColecoVision
+- **What**: the ColecoVision on the SG-1000's machine (`sg_init_coleco`),
+  from MAME's `coleco.cpp`: the 8 KB BIOS at $0000, nothing at
+  $2000-$5FFF, 1 KB of RAM mirrored over $6000-$7FFF, the cartridge at
+  $8000 (up to 32 KB, $FF past its end); I/O decoded by A7-A5: $80 and $C0
+  pick the controllers' keypad or joystick half, $A0 the TMS9918A, $E0 the
+  SN76489 (writes) and the controllers (reads, A1 the pad); the VDP's
+  interrupt on the NMI, taken on its rise; one wait state on every M1. Lord
+  of the Dungeon's 2 KB of cartridge RAM, written at $E000-$E7FF and read at
+  $E800-$EFFF, picked by CRC (the two in Gearcoleco's table). `sg_headless`
+  gains `--bios` and `--ram`.
+- **How**: `sg_tests` (the memory map and its mirrors, the refusals, the
+  VDP and PSG ports, both controller halves and two keys together, the M1
+  wait, one NMI a frame and none while the line stays up, Lord of the
+  Dungeon's RAM). The No-Intro ColecoVision set (199 cartridges; the BIOS
+  left out, and the Monitor Test, which Gearcoleco refuses for its missing
+  header; ours runs it) through `tools/reference/coleco_gearcoleco_sweep.py`
+  against Gearcoleco 1.8.2-11-gc6412a6 (its libretro core, the same BIOS),
+  from power-on with no input, at frames 900 and 1800 (the BIOS screen
+  lasts to about frame 770): RAM pairs the frames, then the picture is
+  compared. `libretro_dump.c` now builds on Linux too (dlopen).
+- **Result**: frame 900, 195 of 199 at 99.9%+ of Gearcoleco's picture (197
+  at 99%+); frame 1800, 188 of 199 (193 at 99%+). RAM is equal in 60
+  games at frame 900 and differs in 8 bytes or fewer in 153.
+- **What the comparison needed**: Gearcoleco fills RAM with bytes of its
+  own at power-on, and some games seed their random numbers from it
+  (Artillery Duel sums all of RAM at $8071 while clearing it); ours now
+  starts from Gearcoleco's RAM after its first frame (`--ram`): Steamroller,
+  The Heist and Berenstain Bears then match. Gearcoleco runs NTSC whatever
+  the name says (its timing option is not set): ours runs NTSC in the
+  harness too, and with it Tank Wars (Europe) matches byte for byte to
+  frame 700. Gearcoleco's frames seem to end at another line than ours
+  (its RAM after frame 1 holds nothing the cartridge wrote, ours does):
+  the few bytes that differ in most games are on the stack ($6380-$63FF).
+- **Found and fixed**: Lord of the Dungeon drew code bytes in place of its
+  logo: it writes its names at $E021 and reads them back at $E821, its
+  cartridge's RAM; Gearcoleco's table flags it. Now 100%.
+- **The differences, looked at**: Artillery Duel (81-83%), random terrain
+  (its seed, the RAM sum, still differs: the RAM loaded is one partial frame
+  in); Slurpy and Fraction Fever, the same screen with things elsewhere,
+  their RAM apart from frames 15 and 21; Beamrider and Sector Alpha (92%
+  at frame 1800), another moment of the same animation; Chuck Norris, the
+  bottom line switching between two texts at another moment. None was
+  traced further. Not looked at: Meteoric Shower, Jukebox, Video Hustler,
+  Threshold and Alcazar (98-99.9%, frame 1800 only).
+- **Not checked**: openMSX (the issue's reference for the ColecoVision; not
+  installed); PAL against any reference; the sound; keypad keys 5 to 0
+  (no button gives them yet); `libretro_dump.c` on Windows after the change
+  (no compiler for it here); against a console.
+
 ## 2026-12-12 · P1: the SG-1000
 - **What**: the SG-1000 and SC-3000 with a cartridge (`systems/sg1000/runtime`):
   the Z80 at 3.58 MHz, 1 KB of RAM mirrored over $C000-$FFFF, ROM up to

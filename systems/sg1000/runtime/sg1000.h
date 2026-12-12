@@ -6,7 +6,14 @@
  * (the VDP's 342 pixel clocks); the VDP's interrupt is checked before every
  * instruction. Sources: SMS Power (Development: SG-1000 and SC-3000 port
  * map, ROM and RAM layouts); Genesis Plus GX's cartridge table for the
- * cartridges with RAM of their own. */
+ * cartridges with RAM of their own.
+ * The ColecoVision is a mode of the same machine: the same Z80 (with a wait
+ * state on every M1), VDP and PSG; its 8 KB BIOS at $0000, 1 KB of RAM at
+ * $6000 (mirrored to $7FFF), the cartridge at $8000-$FFFF; the VDP's
+ * interrupt drives the NMI. Ports by A7-A5: $80 and $C0 (written) pick the
+ * controllers' keypad or joystick half, $A0 the VDP, $E0 the PSG (written)
+ * and the controllers (read, A1 the pad). Sources: MAME's coleco.cpp and
+ * its cartridge slot (the map, the controllers, the M1 wait). */
 #ifndef SG1000_H
 #define SG1000_H
 
@@ -32,7 +39,10 @@ enum {
     SG_RAM_8K_2000,   /* the 8 KB RAM adapter (type A): 8 KB at $2000-$3FFF, over the ROM */
     SG_RAM_8K_8000,   /* The Castle: 8 KB at $8000-$BFFF */
     SG_RAM_2K_8000,   /* Othello: 2 KB at $8000-$BFFF */
+    SG_RAM_CV_E000,   /* ColecoVision, Lord of the Dungeon: 2 KB written at $E000-$E7FF, read at $E800-$EFFF */
 };
+
+enum { SG_MACHINE_SG1000, SG_MACHINE_COLECO };
 
 typedef struct Sg {
     Z80 cpu;
@@ -44,6 +54,10 @@ typedef struct Sg {
     uint8_t cart_ram[0x2000];
     uint16_t ram_mask;              /* $C000-$FFFF: 1, 2 or 8 KB, mirrored */
     uint8_t cart_kind;              /* SG_RAM_* */
+    uint8_t machine;                /* SG_MACHINE_* */
+    const uint8_t *bios;            /* ColecoVision: the 8 KB BIOS (borrowed) */
+    uint8_t keypad;                 /* ColecoVision: the controllers' keypad half is read (port $80), else the joystick ($C0) */
+    uint8_t nmi_line;               /* ColecoVision: the VDP's interrupt line as last seen (the NMI is on its rise) */
     uint16_t pad[2];                /* PAD_* bits (core/input_log.h) */
     uint8_t pause;                  /* the Pause button, held last frame */
     int pal;
@@ -57,9 +71,15 @@ typedef struct Sg {
 
 /* The ROM is borrowed: keep it alive while the machine runs. Returns 0 on success. */
 int sg_init(Sg *s, const uint8_t *rom, size_t size, int pal);
+/* The ColecoVision with a cartridge (up to 32 KB) and its BIOS (8 KB, borrowed). */
+int sg_init_coleco(Sg *s, const uint8_t *rom, size_t size, const uint8_t *bios, size_t bios_size, int pal);
+/* A ColecoVision cartridge: its header ($AA55 or $55AA) or a .col name. */
+int sg_is_coleco(const uint8_t *rom, size_t size, const char *path);
 void sg_reset(Sg *s);
-/* One frame (262 NTSC / 313 PAL lines) with the pads' PAD_* bits; Start on
- * either pad is the console's Pause button. */
+/* One frame (262 NTSC / 313 PAL lines) with the pads' PAD_* bits. SG-1000:
+ * Start on either pad is the console's Pause button. ColecoVision: B and A
+ * are the left and right buttons; Start, Select, X, Y, L and R are the
+ * keypad's 1, 2, 3, 4, * and #. */
 void sg_frame(Sg *s, uint16_t pad0, uint16_t pad1);
 unsigned sg_lines(const Sg *s);
 unsigned sg_cart_ram(const uint8_t *rom, size_t size);  /* SG_RAM_* */

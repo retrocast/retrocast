@@ -19,6 +19,7 @@ unsigned sg_cart_ram(const uint8_t *rom, size_t size) {
         return SG_RAM_8K_2000;  /* Taiwanese MSX conversions: King's Valley, Knightmare, Zanac, ... */
     case 0x092F29D6: return SG_RAM_8K_8000;  /* The Castle (J) */
     case 0xAF4F14BC: case 0x1D1A0CA3: return SG_RAM_2K_8000;  /* Othello (J, TW) */
+    case 0xFEE15196: case 0x1053F610: return SG_RAM_CV_E000;  /* Lord of the Dungeon (Gearcoleco's table) */
     default: return SG_RAM_NONE;
     }
 }
@@ -35,7 +36,17 @@ static uint8_t *cart_ram(Sg *s, uint16_t a) {
 
 /* ROM below 32 KB repeats through $0000-$7FFF; $8000-$BFFF holds what is
  * past 32 KB (repeated), or nothing. */
+/* ColecoVision: the BIOS, nothing at $2000-$5FFF (the expansion port), RAM, the cartridge. */
+static uint8_t cv_read(const Sg *s, uint16_t a) {
+    if (a < 0x2000) return s->bios[a];
+    if (a < 0x6000) return 0xFF;
+    if (a < 0x8000) return s->ram[a & 0x03FF];
+    if (s->cart_kind == SG_RAM_CV_E000 && a >= 0xE800 && a < 0xF000) return s->cart_ram[a & 0x07FF];
+    return (size_t)(a - 0x8000) < s->size ? s->rom[a - 0x8000] : 0xFF;
+}
+
 static uint8_t read_mem(Sg *s, uint16_t a) {
+    if (s->machine == SG_MACHINE_COLECO) return cv_read(s, a);
     if (a >= 0xC000) return s->ram[a & s->ram_mask];
     uint8_t *ram = cart_ram(s, a);
     if (ram) return *ram;
@@ -44,14 +55,21 @@ static uint8_t read_mem(Sg *s, uint16_t a) {
 }
 
 static void write_mem(Sg *s, uint16_t a, uint8_t v) {
-    if (a >= 0xC000) s->ram[a & s->ram_mask] = v;
+    if (s->machine == SG_MACHINE_COLECO) {
+        if (a >= 0x6000 && a < 0x8000) s->ram[a & 0x03FF] = v;
+        else if (s->cart_kind == SG_RAM_CV_E000 && a >= 0xE000 && a < 0xE800) s->cart_ram[a & 0x07FF] = v;
+    } else if (a >= 0xC000) s->ram[a & s->ram_mask] = v;
     else {
         uint8_t *ram = cart_ram(s, a);
         if (ram) *ram = v;
     }
 }
 
-uint8_t z80_fetch(Z80 *z, uint16_t pc) { return read_mem(z->bus, pc); }
+uint8_t z80_fetch(Z80 *z, uint16_t pc) {
+    Sg *s = z->bus;
+    if (s->machine == SG_MACHINE_COLECO) z->tstates++;  /* the ColecoVision's wait state on every M1 */
+    return read_mem(s, pc);
+}
 uint8_t z80_read(Z80 *z, uint16_t a) { return read_mem(z->bus, a); }
 void z80_write(Z80 *z, uint16_t a, uint8_t v) { write_mem(z->bus, a, v); }
 void z80_idle(Z80 *z, uint16_t a, unsigned n) { (void)z, (void)a, (void)n; }
@@ -65,8 +83,45 @@ static unsigned pad_bits(uint16_t p) {
            (p & PAD_RIGHT ? 8 : 0) | (p & PAD_B ? 16 : 0) | (p & PAD_A ? 32 : 0);
 }
 
+/* A ColecoVision controller (MAME's coleco_paddle_read): the keypad half
+ * reads the key's 4-bit code (two keys AND together, as on the console) and
+ * the right button in bit 6; the joystick half up, right, down, left in bits
+ * 0-3 and the left button in bit 6. 0 = pressed; bit 7 is the spinner's, 0. */
+static uint8_t cv_pad(const Sg *s, unsigned n) {
+    uint16_t p = s->pad[n];
+    if (s->keypad) {
+        static const struct { uint16_t bit; uint8_t code; } keys[] = {
+            {PAD_START, 0x0D}, {PAD_SELECT, 0x07}, {PAD_X, 0x0C}, {PAD_Y, 0x02}, {PAD_L, 0x09}, {PAD_R, 0x06}};  /* 1 2 3 4 * # */
+        uint8_t code = 0x0F;
+        for (unsigned i = 0; i < sizeof keys / sizeof keys[0]; i++)
+            if (p & keys[i].bit) code &= keys[i].code;
+        return (uint8_t)((p & PAD_A ? 0 : 0x40) | 0x30 | code);
+    }
+    return (uint8_t)(0x7F & ~((p & PAD_UP ? 1 : 0) | (p & PAD_RIGHT ? 2 : 0) | (p & PAD_DOWN ? 4 : 0) |
+                              (p & PAD_LEFT ? 8 : 0) | (p & PAD_B ? 0x40 : 0)));
+}
+
+static uint8_t cv_in(Sg *s, uint16_t port) {
+    switch (port & 0xE0) {
+    case 0xA0: return port & 1 ? tms9918_read_status(&s->vdp) : tms9918_read_data(&s->vdp);
+    case 0xE0: return cv_pad(s, port >> 1 & 1);
+    default: return 0xFF;
+    }
+}
+
+static void cv_out(Sg *s, Z80 *z, uint16_t port, uint8_t v) {
+    switch (port & 0xE0) {
+    case 0x80: s->keypad = 1; break;
+    case 0xC0: s->keypad = 0; break;
+    case 0xA0: if (port & 1) tms9918_write_ctrl(&s->vdp, v); else tms9918_write_data(&s->vdp, v); break;
+    case 0xE0: sn76489_run(&s->psg, z->tstates); sn76489_write(&s->psg, v); break;  /* shortcut: no READY wait after a write */
+    default: break;
+    }
+}
+
 uint8_t z80_in(Z80 *z, uint16_t port) {
     Sg *s = z->bus;
+    if (s->machine == SG_MACHINE_COLECO) return cv_in(s, port);
     switch (port & 0xC1) {
     case 0x80: return tms9918_read_data(&s->vdp);
     case 0x81: return tms9918_read_status(&s->vdp);
@@ -78,6 +133,7 @@ uint8_t z80_in(Z80 *z, uint16_t port) {
 
 void z80_out(Z80 *z, uint16_t port, uint8_t v) {
     Sg *s = z->bus;
+    if (s->machine == SG_MACHINE_COLECO) { cv_out(s, z, port, v); return; }
     switch (port & 0xC1) {
     /* shortcut: Sega's PSG (16-bit noise register, taps 0 and 3); the SG-1000's TI chip has 15 bits, a noise of another tone */
     case 0x40: case 0x41: sn76489_run(&s->psg, z->tstates); sn76489_write(&s->psg, v); break;
@@ -99,6 +155,8 @@ void sg_reset(Sg *s) {
     tms9918_reset(&s->vdp);
     sn76489_reset(&s->psg);
     s->pause = 0;
+    s->keypad = 0;
+    s->nmi_line = 0;
     s->line = 0;
     s->line_start = 0;
     s->frames = 0;
@@ -118,6 +176,27 @@ int sg_init(Sg *s, const uint8_t *rom, size_t size, int pal) {
     return 0;
 }
 
+int sg_is_coleco(const uint8_t *rom, size_t size, const char *path) {
+    size_t n = path ? strlen(path) : 0;
+    if (n >= 4 && path[n - 4] == '.' && (path[n - 3] | 32) == 'c' && (path[n - 2] | 32) == 'o' && (path[n - 1] | 32) == 'l') return 1;
+    return size >= 2 && ((rom[0] == 0xAA && rom[1] == 0x55) || (rom[0] == 0x55 && rom[1] == 0xAA));
+}
+
+int sg_init_coleco(Sg *s, const uint8_t *rom, size_t size, const uint8_t *bios, size_t bios_size, int pal) {
+    /* shortcut: no MegaCart (bank switching past 32 KB); no cartridge of the No-Intro set is over 32 KB */
+    if (!rom || !size || size > 0x8000 || !bios || bios_size != 0x2000) return 1;
+    memset(s, 0, sizeof *s);
+    s->machine = SG_MACHINE_COLECO;
+    s->rom = rom;
+    s->size = size;
+    s->bios = bios;
+    s->pal = pal;
+    s->cart_kind = sg_cart_ram(rom, size) == SG_RAM_CV_E000 ? SG_RAM_CV_E000 : SG_RAM_NONE;
+    s->ram_mask = 0x03FF;
+    sg_reset(s);
+    return 0;
+}
+
 static uint64_t sample_time(const Sg *s, uint64_t n) {
     return n * (uint64_t)(s->pal ? SG_CLOCK_PAL : SG_CLOCK_NTSC) / SG_SAMPLE_RATE;
 }
@@ -125,15 +204,23 @@ static uint64_t sample_time(const Sg *s, uint64_t n) {
 void sg_frame(Sg *s, uint16_t pad0, uint16_t pad1) {
     s->pad[0] = pad0, s->pad[1] = pad1;
     int pause = ((pad0 | pad1) & PAD_START) != 0;
-    if (pause && !s->pause) z80_nmi(&s->cpu);  /* Pause is the Z80's NMI, on the press */
+    if (pause && !s->pause && s->machine == SG_MACHINE_SG1000) z80_nmi(&s->cpu);  /* Pause is the Z80's NMI, on the press */
     s->pause = (uint8_t)pause;
     s->n_samples = 0;
     for (unsigned line = 0, lines = sg_lines(s); line < lines; line++) {
         s->line = line;
         tms9918_line(&s->vdp, line);
         uint64_t end = s->line_start + SG_LINE_TSTATES;
-        while (s->cpu.tstates < end)
-            if (!tms9918_irq(&s->vdp) || !z80_interrupt(&s->cpu)) z80_step(&s->cpu);
+        if (s->machine == SG_MACHINE_COLECO)
+            while (s->cpu.tstates < end) {
+                int irq = tms9918_irq(&s->vdp);
+                if (irq && !s->nmi_line) z80_nmi(&s->cpu);  /* the VDP's line drives the NMI: taken on its rise */
+                s->nmi_line = (uint8_t)irq;
+                z80_step(&s->cpu);
+            }
+        else
+            while (s->cpu.tstates < end)
+                if (!tms9918_irq(&s->vdp) || !z80_interrupt(&s->cpu)) z80_step(&s->cpu);
         for (uint64_t t; (t = sample_time(s, s->samples_made + 1)) <= end; s->samples_made++) {
             sn76489_run(&s->psg, t);
             float right;

@@ -1,8 +1,11 @@
-/* Runs an SG-1000 cartridge without a window, for tests and scripts:
+/* Runs an SG-1000 or ColecoVision cartridge without a window, for tests and scripts:
  * --frames N, --play (button 1 and Pause taps to get past title screens,
  * then walking right), --ppm FILE (the last frame), --wav FILE, --pal/--ntsc
- * (PAL when the name has "(Europe"). SG_RAM=FILE logs the 8 KB RAM buffer
- * after every frame (tools/reference/sms_emulicious.py). */
+ * (PAL when the name has "(Europe"), --bios FILE (the ColecoVision's, needed
+ * for its cartridges: sg_is_coleco), --ram FILE (the RAM's bytes at power-on,
+ * in place of zeros: a reference's, as tools/reference/coleco_gearcoleco.py
+ * gives). SG_RAM=FILE logs the 8 KB RAM buffer after every frame
+ * (tools/reference/sms_emulicious.py). */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -12,9 +15,11 @@
 #include "input_log.h"
 #include "sg1000.h"
 
+/* button 1 taps, and from frame 600 (past the ColecoVision's BIOS screen) keypad 1 taps */
 static uint16_t scripted(long frame) {
     long k = frame % 60;
     uint16_t pad = frame >= 60 && k < 4 ? PAD_B : 0;
+    if (frame >= 600 && frame < 900 && k >= 30 && k < 34) pad |= PAD_START;
     if (frame > 600 && k >= 20) pad |= PAD_RIGHT;
     if (frame > 600 && k >= 40 && k < 44) pad |= PAD_A;
     return pad;
@@ -22,10 +27,10 @@ static uint16_t scripted(long frame) {
 
 int main(int argc, char **argv) {
     if (argc < 2 || argv[1][0] == '-') {
-        fprintf(stderr, "usage: sg_headless ROM [--frames N] [--play] [--ppm FILE] [--wav FILE] [--pal|--ntsc]\n");
+        fprintf(stderr, "usage: sg_headless ROM [--frames N] [--play] [--ppm FILE] [--wav FILE] [--pal|--ntsc] [--bios FILE] [--ram FILE]\n");
         return 2;
     }
-    const char *path = argv[1], *ppm = NULL, *wav = NULL;
+    const char *path = argv[1], *ppm = NULL, *wav = NULL, *bios_path = NULL, *ram_path = NULL;
     long frames = 600;
     int play = 0, pal = strstr(path, "(Europe") != NULL;
     for (int i = 2; i < argc; i++) {
@@ -35,13 +40,31 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[i], "--ntsc")) pal = 0;
         else if (!strcmp(argv[i], "--ppm") && i + 1 < argc) ppm = argv[++i];
         else if (!strcmp(argv[i], "--wav") && i + 1 < argc) wav = argv[++i];
+        else if (!strcmp(argv[i], "--bios") && i + 1 < argc) bios_path = argv[++i];
+        else if (!strcmp(argv[i], "--ram") && i + 1 < argc) ram_path = argv[++i];
         else { fprintf(stderr, "sg_headless: unknown option %s\n", argv[i]); return 2; }
     }
     size_t size;
     uint8_t *rom = file_read(path, &size);
     if (!rom) { perror(path); return 2; }
     static Sg s;
-    if (sg_init(&s, rom, size, pal)) { fprintf(stderr, "%s: not an SG-1000 cartridge (size)\n", path); return 2; }
+    uint8_t *bios = NULL;
+    if (sg_is_coleco(rom, size, path)) {
+        size_t bios_size = 0;
+        if (!bios_path) { fprintf(stderr, "%s: a ColecoVision cartridge needs --bios FILE\n", path); return 2; }
+        if (!(bios = file_read(bios_path, &bios_size))) { perror(bios_path); return 2; }
+        if (sg_init_coleco(&s, rom, size, bios, bios_size, pal)) {
+            fprintf(stderr, "%s: needs a cartridge up to 32 KB and an 8 KB BIOS\n", path);
+            return 2;
+        }
+    } else if (sg_init(&s, rom, size, pal)) { fprintf(stderr, "%s: not an SG-1000 cartridge (size)\n", path); return 2; }
+    if (ram_path) {
+        size_t n;
+        uint8_t *ram = file_read(ram_path, &n);
+        if (!ram) { perror(ram_path); return 2; }
+        memcpy(s.ram, ram, n < sizeof s.ram ? n : sizeof s.ram);
+        free(ram);
+    }
     FILE *w = wav ? capture_wav_open(wav) : NULL;
     if (wav && !w) { perror(wav); return 2; }
     FILE *ram_log = getenv("SG_RAM") ? fopen(getenv("SG_RAM"), "wb") : NULL;
@@ -66,6 +89,7 @@ int main(int argc, char **argv) {
     }
     printf("frames=%u pc=%04X colours=%u\n", s.frames, s.cpu.pc, colours);
     if (ppm && capture_ppm(ppm, rgb, TMS9918_WIDTH, TMS9918_HEIGHT, TMS9918_WIDTH)) { perror(ppm); return 2; }
+    free(bios);
     free(rom);
     return 0;
 }
