@@ -88,6 +88,10 @@ unsigned msx_lines(const Msx *m);
  * BIOS, RAM, nothing, or the SCC): recompiled code is keyed by both. */
 int msx_code_bank(const Msx *m, uint16_t pc);
 uint32_t msx_rom_hash(const uint8_t *rom, size_t size);
+/* A save state of the machine; the game must be the one it was saved with.
+ * Load returns 0, or 1 with the reason in err. */
+int msx_save(const Msx *m, const char *path);
+int msx_load(Msx *m, const char *path, char *err, size_t errlen);
 size_t msx_miss_slots(const Msx *m);  /* the cartridge's banks x 64 KB */
 /* The misses as "MISS $PC bank B" lines, for msxrecomp --misses. */
 void msx_misses_write(const Msx *m, FILE *f);

@@ -5,6 +5,23 @@ reproducible check is not "verified".
 
 Checks of shared parts (the TMS9918A, the AY-3-8910): [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-12 · P6: save states
+- **What**: `msx_save`/`msx_load` (`runtime/msx.c`), as the SG-1000's:
+  the machine's struct, the SCC's state included; on loading, the mapper,
+  plain base and BIOS size taken from the game, the TMS9918A's and the
+  AY-3-8910's registers (`ay8910_fix`, new) and the SCC's cut to their bits,
+  its counters bounded, the clocks checked (the SCC's only on its board,
+  where it runs). `fuzz_state_msx` on a made-up game and stand-in BIOS
+  (`tests/fuzz`); `tests/state_hashes.py` has it.
+- **How**: `scratch/rt/all.py` (not committed) on the No-Intro set with
+  C-BIOS: 600 frames, then 300 saved and 300 loaded, the last pictures and
+  the joined sound compared byte for byte. A Gradius state loaded into
+  Becky. 120 s of `fuzz_state_msx` under ASan and UBSan (WSL, clang).
+- **Result**: 944 of 944 equal (the five others aren't detected: R-Type's
+  three, Jisyo Data, The Sword of Ianna); the other game's state refused;
+  47,686 fuzz runs, no crash.
+- **Not checked**: states with `--play` input; a real MSX BIOS.
+
 ## 2026-12-12 · P5: the window
 - **What**: `systems/msx/frontend.c`: `msx_system` in `retrocast`
   (settings in `[msx]`), a detector (`runtime/detect.c`: "AB" at the start,

@@ -6,21 +6,21 @@ In order of importance: the first item is the next one to do.
 
 | # | What | Why it matters |
 |---|---|---|
-| 1 | P6: save states | |
-| 2 | P7: the build contract (`ROMS`, `AUTO_HINTS`, `EMBED_ROM`, `FRONTEND`) | |
-| 3 | P8: release: the default `SYSTEMS`, CI, the release kit, the docs and the site | |
-| 4 | The whole keyboard: Shift, Ctrl, Graph, the symbols, keys held together, and typed keys in recordings | letters, digits, Space, Return, Esc and Backspace type one at a time, not recorded |
-| 5 | Special mappers (R-Type, Cross Blaim, Harry Fox, Game Master 2, Koei, MSX-Write, Synthesizer, Playball) and the ASCII boards' SRAM | 17 cartridges of the No-Intro set |
-| 6 | VRAM in the TMS9918's 4K mode: openMSX moves the bytes a game wrote in 16K mode | 6 games' VRAM differs from openMSX's (Ninjakun, Juno First, Mil Caras, ...) |
-| 7 | Interrupt timing within the frame | C-BIOS's stack bytes and games seeding from timing drift from openMSX (Fa Tetris, Mr. Do, Thunder Ball after frame 140-230) |
-| 8 | Key click, cassette, SCC deformation register, PAL MSX, a real MSX BIOS | none checked |
-| 9 | MSX2: the V9938, memory mappers, the sub-ROM | the MSX2 set doesn't run |
-| 10 | Recompile the BIOS too, when the player's matches | C-BIOS's routines run in the interpreter: 49-90% of most games' time is recompiled |
+| 1 | P7: the build contract (`ROMS`, `AUTO_HINTS`, `EMBED_ROM`, `FRONTEND`) | |
+| 2 | P8: release: the default `SYSTEMS`, CI, the release kit, the docs and the site | |
+| 3 | The whole keyboard: Shift, Ctrl, Graph, the symbols, keys held together, and typed keys in recordings | letters, digits, Space, Return, Esc and Backspace type one at a time, not recorded |
+| 4 | Special mappers (R-Type, Cross Blaim, Harry Fox, Game Master 2, Koei, MSX-Write, Synthesizer, Playball) and the ASCII boards' SRAM | 17 cartridges of the No-Intro set |
+| 5 | VRAM in the TMS9918's 4K mode: openMSX moves the bytes a game wrote in 16K mode | 6 games' VRAM differs from openMSX's (Ninjakun, Juno First, Mil Caras, ...) |
+| 6 | Interrupt timing within the frame | C-BIOS's stack bytes and games seeding from timing drift from openMSX (Fa Tetris, Mr. Do, Thunder Ball after frame 140-230) |
+| 7 | Key click, cassette, SCC deformation register, PAL MSX, a real MSX BIOS | none checked |
+| 8 | MSX2: the V9938, memory mappers, the sub-ROM | the MSX2 set doesn't run |
+| 9 | Recompile the BIOS too, when the player's matches | C-BIOS's routines run in the interpreter: 49-90% of most games' time is recompiled |
 
 ## Done
 
 | Milestone | Content | Exit test |
 |---|---|---|
+| P6 · save states | `msx_save`/`msx_load`: the machine's struct (the SCC's included), refused for another game, its registers cut to their bits and its clocks checked; `fuzz_state_msx` | saved at frame 300, loaded and run on: the picture and sound of 600 straight frames, for every cartridge `retrocast` opens; `tests/msx/test_msx.py` |
 | P5 · window | `retrocast` plays it: a detector (the "AB" header), the window, sound, two joysticks, keys typed from the keyboard, the BIOS by the `bios` setting | `retrocast --headless` gives the same picture as `msx_headless` (Gradius); `tests/test_malformed.py` |
 | P4 · recompiler | `msxrecomp`: the cartridge's code in C blocks keyed by address and 8 KB bank, checked against the bank after every instruction; entry points from the header and `--misses` traces; `msx_recompile()`; `msx_headless --misses`, `--diff`, `--coverage` | `tests/msx/test_recomp.py` (a random-instruction ROM, 600 frames in lockstep, 99.99% recompiled); 15 games over the five mappers in lockstep for 1800 frames |
 | Its own system | moved out of `systems/sg1000`: its own machine, Z80 copy, `msx_headless`, `msx_tests`, `tests/msx` | 15 cartridges byte-identical before and after |

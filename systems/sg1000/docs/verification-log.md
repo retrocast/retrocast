@@ -6,6 +6,29 @@ reproducible check is not "verified".
 Checks of shared parts (the TMS9918A, the SN76489): [docs/verification-log.md](../../../docs/verification-log.md).
 The MSX1 was a mode of this system until it moved to [systems/msx](../../msx/docs/verification-log.md).
 
+## 2026-12-12 · P6: save states
+- **What**: `sg_save`/`sg_load` (`runtime/sg1000.c`), as the Master
+  System's: the machine's struct with its pointers cleared; the game's CRC
+  with the machine (a ColecoVision state is refused on an SG-1000 and the
+  reverse); on loading, what the game fixes taken from it, the TMS9918A's
+  registers (`tms9918_fix`, new) and the SN76489's cut to their bits, the
+  clocks checked. `fuzz_state_sg1000` on a made-up game (`tests/fuzz`);
+  `tests/state_hashes.py` has it. The detector: a `.sg` file with the MSX's
+  "AB" header at 0 or 16 KB scores 45, over the MSX's 60 with the extension
+  and under it without (the 16 Taiwanese MSX conversions went to the MSX).
+- **How**: `scratch/rt/all.py` (not committed): every cartridge of the
+  No-Intro sets through `retrocast --headless`: 600 frames, then 300 saved
+  and 300 loaded; the last pictures and the joined sound compared byte for
+  byte. A state of another game and of another system loaded. A
+  libFuzzer run of `fuzz_state_sg1000`, 120 s under ASan and UBSan (WSL,
+  clang). `state_hashes.py` twice.
+- **Result**: 239 of 239 SG-1000 / SC-3000 cartridges and 199 of 199
+  ColecoVision ones equal (the SF-7000 disks and the Monitor Test aren't
+  opened); both wrong states refused with their reason; 68,825 fuzz runs,
+  no crash; the same hash.
+- **Not checked**: states with `--play` input (the sweep ran without
+  input); loading in the window by hand.
+
 ## 2026-12-12 · P5: the window
 - **What**: `systems/sg1000/frontend.c`: `sg1000_system` and
   `colecovision_system` in `retrocast` (settings in `[sg1000]` and

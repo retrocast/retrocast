@@ -5,7 +5,8 @@
 #include "input_log.h"
 #include "recomp_rt.h"
 #include "sg1000.h"
-#include "zip.h"  /* zip_crc32: cartridges with RAM */
+#include "state_file.h"
+#include "zip.h"  /* zip_crc32: cartridges with RAM, the game a state belongs to */
 
 /* ---- the cartridge ---- */
 unsigned sg_cart_ram(const uint8_t *rom, size_t size) {
@@ -266,4 +267,57 @@ void sg_frame(Sg *s, uint16_t pad0, uint16_t pad1) {
         s->line_start = end;
     }
     s->frames++;
+}
+
+/* ---- save states ---- */
+#define STATE_VERSION 1  /* raised when what a state holds changes */
+
+static uint32_t game(const Sg *s) { return zip_crc32(s->rom, s->size) ^ s->machine; }
+
+int sg_save(const Sg *s, const char *path) {
+    Sg copy = *s;
+    copy.rom = NULL, copy.bios = NULL, copy.cpu.bus = NULL, copy.misses = NULL;
+    return state_file_save(path, "SG", STATE_VERSION, game(s), &(StatePart){&copy, sizeof copy}, 1) != 0;
+}
+
+/* Why the loaded state l cannot run on s's game, or NULL. A state is the
+ * machine's struct as saved, so a crafted file can hold any value: what the
+ * game fixes is taken from s, registers are cut to their bits, and the clocks
+ * the machine catches up one step at a time are checked (tests/fuzz:
+ * fuzz_state_sg1000). */
+static const char *state_bad(const Sg *s, Sg *l) {
+    l->machine = s->machine, l->cart_kind = s->cart_kind, l->ram_mask = s->ram_mask, l->pal = s->pal;
+    l->keypad &= 1, l->nmi_line &= 1, l->pause &= 1;
+    tms9918_fix(&l->vdp);
+    Sn76489 *p = &l->psg;
+    for (int i = 0; i < 4; i++) p->vol[i] &= 15, p->out[i] &= 1;
+    for (int i = 0; i < 3; i++) p->period[i] &= 0x3FF;
+    p->noise &= 7, p->latch &= 7;
+    if (l->n_samples > sizeof l->samples / sizeof l->samples[0]) return "the sound buffer out of range";
+    if (l->line >= sg_lines(l)) return "the line out of range";
+    /* between frames: the CPU at the frame's end, the sound within a frame of it */
+    uint64_t start = l->line_start, frame = (uint64_t)SG_LINE_TSTATES * SG_LINES_PAL;
+    if (start >= 1ull << 56 || l->samples_made >= UINT64_MAX / SG_CLOCK_NTSC - 1 || p->next >= 1ull << 56)  /* centuries: no sum below overflows */
+        return "the clocks out of range";
+    if (l->cpu.tstates < start || l->cpu.tstates > start + SG_LINE_TSTATES || p->next + frame < start ||
+        p->next > start + frame || sample_time(l, l->samples_made) > start || sample_time(l, l->samples_made + 1) + frame < start)
+        return "the clocks out of step";
+    return NULL;
+}
+
+int sg_load(Sg *s, const char *path, char *err, size_t errlen) {
+    static Sg loaded;
+    if (state_file_load(path, "SG", STATE_VERSION, game(s), &(StatePart){&loaded, sizeof loaded}, 1, err, errlen)) return 1;
+    const char *bad = state_bad(s, &loaded);
+    if (bad) { snprintf(err, errlen, "damaged: %s", bad); return 1; }
+    const uint8_t *rom = s->rom, *bios = s->bios;
+    size_t size = s->size;
+    uint8_t *misses = s->misses;
+    int recomp_on = s->recomp_on;
+    *s = loaded;
+    s->rom = rom, s->size = size, s->bios = bios;
+    s->misses = misses;
+    s->recomp_on = recomp_on;
+    s->cpu.bus = s;
+    return 0;
 }

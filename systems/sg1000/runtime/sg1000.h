@@ -94,6 +94,10 @@ int sg_code_at(const Sg *s, uint16_t a);
 uint32_t sg_rom_hash(const uint8_t *rom, size_t size);
 /* The misses as "MISS $PC" lines, for sgrecomp --misses. */
 void sg_misses_write(const Sg *s, FILE *f);
+/* A save state of the machine; the game must be the one it was saved with.
+ * Load returns 0, or 1 with the reason in err. */
+int sg_save(const Sg *s, const char *path);
+int sg_load(Sg *s, const char *path, char *err, size_t errlen);
 unsigned sg_cart_ram(const uint8_t *rom, size_t size);  /* SG_RAM_* */
 
 #endif

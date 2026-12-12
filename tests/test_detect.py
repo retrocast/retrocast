@@ -174,6 +174,20 @@ class TestDetect(unittest.TestCase):
                 else:
                     self.assertEqual((r.returncode, r.stdout.strip()), (0, want), r.stderr)
 
+    def test_sg1000_and_msx(self):  # not in CASES: cmake/detect_system.cmake doesn't know them yet (P7 of #70)
+        built_ids = subprocess.run([RUNNER, "--systems"], capture_output=True, text=True).stdout.split()
+        if not {"sg", "col", "msx"}.issubset(built_ids):
+            self.skipTest("needs SYSTEMS=sg1000;msx")
+        ab = b"AB\x10\x40" + bytes(0x8000 - 4)
+        for i, (name, data, want) in enumerate([("game.sg", bytes(0x8000), "sg"), ("game.bin", bytes(0x8000), None),
+                                                ("taiwan.sg", ab, "sg"),  # an MSX port keeping its header
+                                                ("tank.sg", bytes(0x4000) + ab[:0x4000], "sg"),  # its header at 16 KB
+                                                ("game.rom", ab, "msx"), ("game.bin", ab, "msx"),
+                                                ("game.col", b"\x55\xaa" + bytes(0x4000 - 2), "col")]):
+            with self.subTest(file=name, want=want):
+                r = subprocess.run([RUNNER, self.write("sgmsx%d" % i, name, data)], capture_output=True, text=True)
+                self.assertEqual((r.returncode, r.stdout.strip()), (1, "") if want is None else (0, want), r.stderr)
+
     def test_cps2_program_chip(self):
         built_ids = subprocess.run([RUNNER, "--systems"], capture_output=True, text=True).stdout.split()
         if "cps2" not in built_ids:

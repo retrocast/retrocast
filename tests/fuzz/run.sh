@@ -24,6 +24,8 @@ game_for() {
         mastersystem) echo "$seeds/games/game.sms" ;;
         gamegear) echo "$seeds/games/game.gg" ;;
         pce) echo "$seeds/games/game.pce" ;;
+        sg1000) echo "$seeds/games/game.sg" ;;
+        msx) echo "$seeds/games/game.rom" ;;
     esac
 }
 seeds=$(mktemp -d)

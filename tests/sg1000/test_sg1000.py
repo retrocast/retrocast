@@ -23,6 +23,7 @@ BUILD = os.environ.get("RETROCAST_BUILD", os.path.join(ROOT, "build"))
 EXE = ".exe" if os.name == "nt" else ""
 TESTS = os.path.join(BUILD, "sg_tests" + EXE)
 RUNNER = os.path.join(BUILD, "sg_headless" + EXE)
+RETROCAST = os.path.join(BUILD, "retrocast" + EXE)
 SET = os.environ.get("SG1000_ROMS_DIR", os.path.join(ROOT, "roms", "Sega - SG-1000"))
 SAMPLE = (
     "Flicky (Japan) (Rev 1).zip",
@@ -48,6 +49,17 @@ def colours(test, cmd):
     return int(m.group(1))
 
 
+def round_trip(test, game):
+    """Save at 300, load and run 300 more: the picture of 600 straight frames (retrocast)."""
+    d = os.path.dirname(game)
+    st, a, b = (os.path.join(d, n) for n in ("s.state.png", "a.ppm", "b.ppm"))
+    for args in (("--frames", "300", "--save", st), ("--frames", "300", "--load", st, "--ppm", a), ("--frames", "600", "--ppm", b)):
+        r = subprocess.run([RETROCAST, "--headless", game, *args], capture_output=True, text=True, timeout=120)
+        test.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+    with open(a, "rb") as fa, open(b, "rb") as fb:
+        test.assertEqual(fa.read(), fb.read())
+
+
 @built(TESTS, "build with SYSTEMS=sg1000 and TESTS=ON first")
 class TestMachine(unittest.TestCase):
     def test_machine(self):
@@ -66,6 +78,11 @@ class TestBoot(unittest.TestCase):
                     continue  # another revision of the set
                 with self.subTest(game=name):
                     self.assertGreaterEqual(colours(self, [RUNNER, extract(path, d), "--frames", "900", "--play"]), 4)
+
+    @built(RETROCAST, "retrocast (a FRONTEND build)")
+    def test_state_round_trip(self):
+        with tempfile.TemporaryDirectory() as d:
+            round_trip(self, extract(os.path.join(SET, SAMPLE[0]), d))
 
 
 @built(RUNNER, "build the SG-1000 headless program first")
@@ -87,6 +104,12 @@ class TestColecoBoot(unittest.TestCase):
                     self.assertNotEqual(pictures[0], pictures[1], "still on the BIOS screen")
                     r = subprocess.run([RUNNER, rom], capture_output=True, text=True)
                     self.assertNotEqual(r.returncode, 0, "ran without its BIOS")
+
+    @built(RETROCAST, "retrocast (a FRONTEND build)")
+    def test_state_round_trip(self):
+        with tempfile.TemporaryDirectory() as d:
+            os.replace(extract(os.path.join(COLECO_SET, COLECO_BIOS), d), os.path.join(d, "coleco.rom"))  # the name retrocast looks for
+            round_trip(self, extract(os.path.join(COLECO_SET, COLECO_SAMPLE[0]), d))
 
 
 if __name__ == "__main__":

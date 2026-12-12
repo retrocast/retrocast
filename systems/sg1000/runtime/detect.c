@@ -6,8 +6,9 @@
 #include "detect.h"
 
 static int sg_score(const uint8_t *d, size_t n) {
-    (void)d;
-    return n && n % 0x2000 == 0 && n <= 0xC000 ? 15 : 0;
+    if (!n || n % 0x2000 || n > 0xC000) return 0;
+    /* Taiwanese MSX conversions keep the MSX's "AB" header (at 0 or 16 KB): with .sg they beat the MSX's 60, with .rom they lose */
+    return (d[0] == 'A' && d[1] == 'B') || (n > 0x4001 && d[0x4000] == 'A' && d[0x4001] == 'B') ? 45 : 15;
 }
 
 const SystemDetector sg_detector = {"sg", "SG-1000 / SC-3000", ".sg .sc", sg_score};
