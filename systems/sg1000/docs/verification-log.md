@@ -100,3 +100,40 @@ Checks of shared parts (the TMS9918A, the SN76489): [docs/verification-log.md](.
   120, 3 fewer at 600). Both stay as the TMS9918A does it in MAME.
 - **Not checked**: the sound against a reference; PAL timing (no reference
   run); the SC-3000's keyboard and the SF-7000; against a console.
+
+## P3: MSX1 (2026-12-12)
+
+- **What**: the MSX1 as a third machine of this system. Slot 0 the BIOS,
+  slot 1 the cartridge, slot 3 64 KB of RAM, chosen through the PPI's port A
+  ($A8); the keyboard rows through port C ($AA, $AB) and $A9; the VDP on
+  $98/$99 with its interrupt on IM 1; the AY-3-8910 (new in
+  `core/audio/ay8910.c`) on $A0-$A2 with the joysticks on its port A; one M1
+  wait state. Cartridges: plain (placed by their header, as openMSX does),
+  Konami, Konami SCC (with the SCC), ASCII 8 and ASCII 16, guessed by
+  openMSX's rule, seven by CRC. `sg_headless --cpm` runs a CP/M program.
+- **How**: `sg_tests` (slots, RAM, plain placement, the guess, each mapper's
+  banks, the SCC's registers, keyboard rows, the PPI's bit set, joysticks,
+  AY envelopes). `tests/sg1000/test_sg1000.py`: Road Fighter, Gradius and
+  Nemesis 2 with `--play` on C-BIOS; ZEXDOC and ZEXALL. The No-Intro MSX set
+  (949 .rom files) through `tools/reference/msx_openmsx_sweep.py` against
+  openMSX 21.0 on its C-BIOS_MSX1 machine, both from all-$FF RAM, no input:
+  VRAM, VDP registers and RAM at frames 300 and 1200. openMSX's frame is cut
+  at the start of its vsync, ours 42 lines later; the dump times match that.
+- **Result**: ZEXDOC and ZEXALL 67 of 67 each. Frame 300: VRAM equal for
+  857 of 949, within 64 bytes for 919, VDP registers equal for 942. Frame
+  1200: 727, 839 and 932. Work RAM is equal for only 13: the differences
+  are mostly C-BIOS's stack bytes ($F2C0-$F2FF), where the interrupt lands
+  within an instruction.
+- **The differences, looked at**: 35 page-2 games first ran mirrored: a
+  cartridge starting at $8000 is now there only. Mapper ties now follow
+  openMSX's order; seven games openMSX knows by its database are by CRC
+  here. Six games using the 4K VRAM mode differ: openMSX moves bytes the game
+  wrote in 16K mode; a remap tried here fixed some and broke others, so it
+  was left out (roadmap 14). Fa Tetris, Mr. Do, Thunder Ball and Rise Out
+  from Dungeons part from openMSX's RAM at frames 143-231: not traced,
+  likely interrupt timing (roadmap 15). 17 cartridges use mappers not built
+  (roadmap 13).
+- **Not checked**: a real MSX BIOS; sound against a reference; pictures
+  (openMSX's offscreen screenshots come out blank, so VRAM stands in); PAL;
+  the keyboard beyond the pad's keys; the mapper guess re-counted against
+  openMSX after the CRC table.

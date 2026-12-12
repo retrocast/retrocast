@@ -2,7 +2,10 @@
  * memory map and the cartridges' RAM, the VDP's ports and registers, each
  * mode's drawing, sprites (the fifth-sprite flag and number, collisions),
  * the frame interrupt, Pause and the pads; the ColecoVision's memory map,
- * ports, controllers, its NMI and its wait state, on a BIOS made here. */
+ * ports, controllers, its NMI and its wait state, on a BIOS made here; the
+ * MSX's slots, cartridge placement, mapper guess and banks, the SCC's
+ * registers, the keyboard, the PPI, the PSG's joystick port and the AY's
+ * envelope. */
 #ifdef NDEBUG
 #undef NDEBUG
 #endif
@@ -191,6 +194,102 @@ static void test_coleco(void) {
     assert(s.ram[0] == 4);                                  /* the line stays up, with no new rise */
 }
 
+static uint8_t msx_bios[0x8000];
+static uint8_t big[0x20000];
+
+static void psg_set(unsigned r, uint8_t v) { z80_out(&s.cpu, 0xA0, (uint8_t)r), z80_out(&s.cpu, 0xA1, v); }
+
+static void test_msx(void) {
+    /* a 16 KB plain cartridge with its start in page 1: repeated through the slot */
+    memset(rom, 0, 0x4000);
+    rom[0] = 'A', rom[1] = 'B', rom[2] = 0x10, rom[3] = 0x40, rom[0x10] = 0x77;
+    assert(sg_init_msx(&s, rom, 0x4000, msx_bios, 0x1000, 0) && sg_init_msx(&s, rom, 0x4000, NULL, 0x8000, 0));
+    assert(!sg_init_msx(&s, rom, 0x4000, msx_bios, sizeof msx_bios, 0) && s.msx.mapper == MSX_PLAIN);
+    msx_bios[0x1234] = 0x99;
+    assert(z80_read(&s.cpu, 0x1234) == 0x99 && z80_read(&s.cpu, 0xC000) == 0xFF);  /* slot 0 in every page at reset */
+    z80_out(&s.cpu, 0xA8, 0x55);                            /* slot 1 everywhere */
+    assert(z80_in(&s.cpu, 0xA8) == 0x55);
+    assert(z80_read(&s.cpu, 0x4010) == 0x77 && z80_read(&s.cpu, 0x8010) == 0x77 && z80_read(&s.cpu, 0x0010) == 0x77);
+    z80_out(&s.cpu, 0xA8, 0xFF);                            /* slot 3: RAM */
+    z80_write(&s.cpu, 0x0001, 0x12), z80_write(&s.cpu, 0xFFFF, 0x34);
+    assert(z80_read(&s.cpu, 0x0001) == 0x12 && s.msx.ram[0xFFFF] == 0x34);
+    z80_out(&s.cpu, 0xA8, 0xAA);                            /* slot 2: nothing */
+    assert(z80_read(&s.cpu, 0x0001) == 0xFF);
+    rom[3] = 0x80;                                          /* its start in page 2: there only */
+    sg_init_msx(&s, rom, 0x4000, msx_bios, sizeof msx_bios, 0);
+    z80_out(&s.cpu, 0xA8, 0x55);
+    assert(z80_read(&s.cpu, 0x8010) == 0x77 && z80_read(&s.cpu, 0x4010) == 0xFF);
+
+    /* the guess: the most LD (nnnn),A to a mapper's registers; ties to the later of openMSX's list */
+    unsigned at = 0;
+    memset(big, 0, sizeof big);
+    for (int i = 0; i < 3; i++) big[at++] = 0x32, big[at++] = 0x00, big[at++] = 0x90;
+    assert(sg_msx_mapper(big, sizeof big) == MSX_KONAMI_SCC);
+    for (int i = 0; i < 4; i++) big[at++] = 0x32, big[at++] = 0x00, big[at++] = 0xA0;
+    assert(sg_msx_mapper(big, sizeof big) == MSX_KONAMI);
+    memset(big, 0, sizeof big), at = 0;
+    for (int i = 0; i < 3; i++) big[at++] = 0x32, big[at++] = 0x00, big[at++] = 0x70;
+    assert(sg_msx_mapper(big, sizeof big) == MSX_ASCII16);  /* $7000: SCC, ASCII 8 and 16 alike */
+    for (int i = 0; i < 3; i++) big[at++] = 0x32, big[at++] = 0x00, big[at++] = 0x68;
+    assert(sg_msx_mapper(big, sizeof big) == MSX_ASCII8);
+    assert(sg_msx_mapper(big, 0x8000) == MSX_PLAIN);       /* up to 32 KB, always plain */
+
+    /* banks: each 8 KB of the ROM holds its number */
+    for (unsigned i = 0; i < sizeof big; i++) big[i] = (uint8_t)(i >> 13);
+    s.msx.mapper = MSX_KONAMI_SCC;  /* by hand from here: the ROM has no stores */
+    sg_init_msx(&s, big, sizeof big, msx_bios, sizeof msx_bios, 0);
+    s.msx.mapper = MSX_KONAMI_SCC, sg_reset(&s);
+    z80_out(&s.cpu, 0xA8, 0x55);
+    assert(z80_read(&s.cpu, 0x4000) == 0 && z80_read(&s.cpu, 0x6000) == 1 && z80_read(&s.cpu, 0x8000) == 2 && z80_read(&s.cpu, 0xA000) == 3);
+    z80_write(&s.cpu, 0xB000, 5), z80_write(&s.cpu, 0x5000, 17);
+    assert(z80_read(&s.cpu, 0xA000) == 5 && z80_read(&s.cpu, 0x4000) == 1);  /* 16 banks: 17 is 1 */
+    z80_write(&s.cpu, 0x9800, 0x42);
+    assert(z80_read(&s.cpu, 0x9800) == 2);                  /* no SCC yet: ROM */
+    z80_write(&s.cpu, 0x9000, 0x3F);
+    z80_write(&s.cpu, 0x9800, 0x42), z80_write(&s.cpu, 0x9861, 0x43), z80_write(&s.cpu, 0x988A, 0x1F), z80_write(&s.cpu, 0x988F, 0x11);
+    assert(z80_read(&s.cpu, 0x9800) == 0x42 && z80_read(&s.cpu, 0x98A1) == 0x43);  /* channel 5 reads channel 4's wave */
+    assert(s.msx.scc.vol[0] == 15 && s.msx.scc.enable == 0x11);
+    s.msx.mapper = MSX_ASCII8, sg_reset(&s);
+    z80_out(&s.cpu, 0xA8, 0x55);
+    z80_write(&s.cpu, 0x6800, 7), z80_write(&s.cpu, 0x7800, 9);
+    assert(z80_read(&s.cpu, 0x6000) == 7 && z80_read(&s.cpu, 0xA000) == 9 && z80_read(&s.cpu, 0x4000) == 0);
+    s.msx.mapper = MSX_ASCII16, sg_reset(&s);
+    z80_out(&s.cpu, 0xA8, 0x55);
+    z80_write(&s.cpu, 0x7000, 3);
+    assert(z80_read(&s.cpu, 0x8000) == 6 && z80_read(&s.cpu, 0xA000) == 7);  /* 16 KB bank 3: 8 KB banks 6 and 7 */
+
+    /* the keyboard (rows through the PPI's port C), the PPI's bit set, the joysticks through the PSG */
+    s.pad[0] = PAD_B | PAD_UP | PAD_START, s.pad[1] = PAD_A | PAD_RIGHT;
+    z80_out(&s.cpu, 0xAA, 8);
+    assert(z80_in(&s.cpu, 0xA9) == (uint8_t)~(0x01 | 0x20));  /* Space and up */
+    z80_out(&s.cpu, 0xAB, 0x0C);                            /* clear bit 6 of port C... */
+    z80_out(&s.cpu, 0xAB, 0x01);                            /* ...set bit 0: row 9 */
+    assert(s.msx.ppi_c == 9 && z80_in(&s.cpu, 0xA9) == 0xFF);
+    z80_out(&s.cpu, 0xAA, 6);
+    assert(z80_in(&s.cpu, 0xA9) == (uint8_t)~0x20);         /* F1 */
+    psg_set(15, 0x00), z80_out(&s.cpu, 0xA0, 14);
+    assert(z80_in(&s.cpu, 0xA2) == (uint8_t)~(0x01 | 0x10));  /* port 1: up, trigger A */
+    psg_set(15, 0x40), z80_out(&s.cpu, 0xA0, 14);
+    assert(z80_in(&s.cpu, 0xA2) == (uint8_t)~(0x08 | 0x20));  /* port 2: right, trigger B */
+    psg_set(1, 0xFF), z80_out(&s.cpu, 0xA0, 1);
+    assert(z80_in(&s.cpu, 0xA2) == 0x0F);                   /* the register's 4 bits */
+
+    /* the AY's envelope: shape 13 rises once and holds at the top; shape 0 falls and stays silent */
+    Ay8910 ay;
+    ay8910_reset(&ay);
+    ay8910_address(&ay, 11), ay8910_write(&ay, 1), ay8910_address(&ay, 12), ay8910_write(&ay, 0);
+    ay8910_address(&ay, 13), ay8910_write(&ay, 13);
+    assert(ay.env_level == 0);
+    ay8910_run(&ay, 16 * 2 * 8);
+    assert(ay.env_level == 8);                              /* a step every 2 x period ticks */
+    ay8910_run(&ay, 16 * 2 * 40);
+    assert(ay.env_level == 15 && ay.env_hold);
+    ay8910_address(&ay, 13), ay8910_write(&ay, 0);
+    assert(ay.env_level == 15);
+    ay8910_run(&ay, ay.next + 16 * 2 * 40);
+    assert(ay.env_level == 0 && ay.env_hold);
+}
+
 int main(void) {
     test_memory();
     test_vdp_ports();
@@ -198,6 +297,7 @@ int main(void) {
     test_sprites();
     test_interrupts_and_pads();
     test_coleco();
+    test_msx();
     puts("sg_tests: ok");
     return 0;
 }

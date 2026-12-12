@@ -8,7 +8,10 @@ end on a picture of several colours: The Castle has 8 KB of RAM at $8000,
 King's Valley (Taiwan) 8 KB at $2000. The ColecoVision's needs its set in
 roms/Coleco - ColecoVision or $COLECO_ROMS_DIR, its BIOS included; each game
 runs through the BIOS screen
-to one of its own.
+to one of its own. The MSX's needs a BIOS in $MSX_BIOS (C-BIOS's main ROM, or
+main and logo joined) and its set in roms/Microsoft - MSX or $MSX_ROMS_DIR.
+ZEXDOC and ZEXALL run as CP/M programs from $ZEXALL_DIR (zexdoc.com,
+zexall.com): every one of their 67 tests must pass. It takes about a minute.
 """
 import os
 import re
@@ -32,6 +35,10 @@ SAMPLE = (
 )
 COLECO_SET = os.environ.get("COLECO_ROMS_DIR", os.path.join(ROOT, "roms", "Coleco - ColecoVision"))
 COLECO_BIOS = "[BIOS] ColecoVision (USA, Europe).zip"
+MSX_SET = os.environ.get("MSX_ROMS_DIR", os.path.join(ROOT, "roms", "Microsoft - MSX"))
+MSX_BIOS = os.environ.get("MSX_BIOS", "")
+MSX_SAMPLE = ("Road Fighter (Japan) (Alt).zip", "Gradius (Japan) (Wii U Virtual Console).zip", "Nemesis 2 (Japan, Europe) (En) (Alt).zip")
+ZEXALL = os.environ.get("ZEXALL_DIR", "")
 COLECO_SAMPLE = ("Donkey Kong (USA).zip", "Venture (USA, Europe).zip", "Zaxxon (USA, Europe).zip")
 
 
@@ -87,6 +94,32 @@ class TestColecoBoot(unittest.TestCase):
                     self.assertNotEqual(pictures[0], pictures[1], "still on the BIOS screen")
                     r = subprocess.run([RUNNER, rom], capture_output=True, text=True)
                     self.assertNotEqual(r.returncode, 0, "ran without its BIOS")
+
+
+@built(RUNNER, "build the SG-1000 headless program first")
+@unittest.skipUnless(os.path.isfile(MSX_BIOS) and os.path.isdir(MSX_SET), "set $MSX_BIOS and the MSX set first")
+class TestMsxBoot(unittest.TestCase):
+    def test_sample_shows_a_picture(self):
+        with tempfile.TemporaryDirectory() as d:
+            for name in MSX_SAMPLE:
+                path = os.path.join(MSX_SET, name)
+                if not os.path.exists(path):
+                    continue
+                with self.subTest(game=name):
+                    rom = extract(path, d)
+                    self.assertGreaterEqual(colours(self, [RUNNER, rom, "--bios", MSX_BIOS, "--frames", "900", "--play"]), 4)
+
+
+@built(RUNNER, "build the SG-1000 headless program first")
+@unittest.skipUnless(os.path.isfile(os.path.join(ZEXALL, "zexall.com")), "set $ZEXALL_DIR first")
+class TestZexall(unittest.TestCase):
+    def test_every_instruction_test_passes(self):
+        for name in ("zexdoc.com", "zexall.com"):
+            with self.subTest(program=name):
+                r = subprocess.run([RUNNER, os.path.join(ZEXALL, name), "--cpm"], capture_output=True, text=True, timeout=600)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertEqual(r.stdout.count("OK"), 67, r.stdout)
+                self.assertNotIn("ERROR", r.stdout)
 
 
 if __name__ == "__main__":
