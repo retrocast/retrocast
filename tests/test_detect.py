@@ -17,7 +17,8 @@ from tests.games import ROOT, built
 BUILD = os.environ.get("RETROCAST_BUILD", os.path.join(ROOT, "build"))
 EXE = ".exe" if os.name == "nt" else ""
 RUNNER = os.path.join(BUILD, "system_detect" + EXE)
-CMAKE_ID = {"nes": "nes", "gb": "gb", "genesis": "md", "atari2600": "a26", "mastersystem": "sms", "gamegear": "gg", "cps1": "cps1", "pce": "pce", "atari7800": "a78", "atari5200": "a52"}
+CMAKE_ID = {"nes": "nes", "gb": "gb", "genesis": "md", "atari2600": "a26", "mastersystem": "sms", "gamegear": "gg", "cps1": "cps1", "pce": "pce", "atari7800": "a78", "atari5200": "a52",
+            "sg1000": "sg", "colecovision": "col", "msx": "msx"}
 LOGO = bytes.fromhex("ceed6666cc0d000b03730083000c000d0008111f8889000edccc6ee6ddddd999"
                      "bbbb67636e0eecccdddc999fbbb9333e")
 
@@ -142,6 +143,18 @@ CASES = [  # file name, bytes, expected id (None: refused)
     ("tiny.nes", b"NES", None),
 ]
 
+AB = b"AB\x10\x40" + bytes(0x8000 - 4)
+SG_MSX_CASES = [
+    ("game.sg", bytes(0x8000), "sg"),
+    ("game.bin", bytes(0x8000), None),
+    ("taiwan.sg", AB, "sg"),  # an MSX port keeping its header
+    ("tank.sg", bytes(0x4000) + AB[:0x4000], "sg"),  # its header at 16 KB
+    ("game.rom", AB, "msx"),
+    ("game.bin", AB, "msx"),
+    ("big.rom", AB + bytes(0x18000), "msx"),  # 128 KB: no SG-1000 cartridge
+    ("game.col", b"\x55\xaa" + bytes(0x4000 - 2), "col"),
+]
+
 
 @built(RUNNER, "build system_detect first")
 class TestDetect(unittest.TestCase):
@@ -174,16 +187,11 @@ class TestDetect(unittest.TestCase):
                 else:
                     self.assertEqual((r.returncode, r.stdout.strip()), (0, want), r.stderr)
 
-    def test_sg1000_and_msx(self):  # not in CASES: cmake/detect_system.cmake doesn't know them yet (P7 of #70)
+    def test_sg1000_and_msx(self):  # not in CASES: opt-in systems, absent from most builds
         built_ids = subprocess.run([RUNNER, "--systems"], capture_output=True, text=True).stdout.split()
         if not {"sg", "col", "msx"}.issubset(built_ids):
             self.skipTest("needs SYSTEMS=sg1000;msx")
-        ab = b"AB\x10\x40" + bytes(0x8000 - 4)
-        for i, (name, data, want) in enumerate([("game.sg", bytes(0x8000), "sg"), ("game.bin", bytes(0x8000), None),
-                                                ("taiwan.sg", ab, "sg"),  # an MSX port keeping its header
-                                                ("tank.sg", bytes(0x4000) + ab[:0x4000], "sg"),  # its header at 16 KB
-                                                ("game.rom", ab, "msx"), ("game.bin", ab, "msx"),
-                                                ("game.col", b"\x55\xaa" + bytes(0x4000 - 2), "col")]):
+        for i, (name, data, want) in enumerate(SG_MSX_CASES):
             with self.subTest(file=name, want=want):
                 r = subprocess.run([RUNNER, self.write("sgmsx%d" % i, name, data)], capture_output=True, text=True)
                 self.assertEqual((r.returncode, r.stdout.strip()), (1, "") if want is None else (0, want), r.stderr)
@@ -242,7 +250,7 @@ class TestDetect(unittest.TestCase):
     @unittest.skipUnless(shutil.which("cmake"), "no cmake")
     def test_cmake_rules_agree(self):
         script = os.path.join(ROOT, "cmake", "detect_system.cmake")
-        for i, (name, data, want) in enumerate(CASES):
+        for i, (name, data, want) in enumerate(CASES + SG_MSX_CASES):
             with self.subTest(file=name, want=want):
                 r = subprocess.run(["cmake", "-DFILE=" + self.write(i, name, data), "-P", script],
                                    capture_output=True, text=True)

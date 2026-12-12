@@ -178,6 +178,21 @@ void sg_misses_write(const Sg *s, FILE *f) {
         if (s->misses[i]) fprintf(f, "MISS $%04X\n", i);
 }
 
+int sg_misses_save(Sg *s, const char *path) {
+    FILE *f = fopen(path, "r");
+    char line[128];
+    unsigned pc;
+    int fresh = 0;
+    while (f && fgets(line, sizeof line, f))
+        if (sscanf(line, "MISS $%x", &pc) == 1 && pc < 0x10000) s->misses[pc] = 2;
+    if (f) fclose(f);
+    for (unsigned i = 0; i < 0x10000; i++) fresh |= s->misses[i] == 1;
+    if (!fresh) return 0;
+    if (!(f = fopen(path, "w"))) return -1;
+    sg_misses_write(s, f);
+    return fclose(f) ? -1 : 0;
+}
+
 /* ---- the machine ---- */
 unsigned sg_lines(const Sg *s) { return s->pal ? SG_LINES_PAL : SG_LINES_NTSC; }
 

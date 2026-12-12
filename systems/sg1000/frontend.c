@@ -4,7 +4,9 @@
  * [colecovision]): its BIOS by the bios setting (a file name beside the
  * program or the game, or a full path), the left and right buttons on B and
  * A, the keypad's 1, 2, 3, 4, * and # on Start, Select, X, Y, L and R, and
- * every digit on the keyboard's. No cartridge keeps a save of its own. */
+ * every digit on the keyboard's. No cartridge keeps a save of its own. A
+ * recompiled game plays its embedded ROM when started without one, and notes
+ * the ROM code it had to interpret in NAME.misses for the next build. */
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -18,6 +20,9 @@
 
 #ifndef APP_NAME
 #define APP_NAME "sg1000"
+#endif
+#ifndef CV_APP  /* retrocast.ini's [colecovision]; a recompiled ColecoVision game's own NAME.ini (CV_APP=APP_NAME) */
+#define CV_APP "colecovision"
 #endif
 
 static const SettingOption SG_SETTINGS[] = {
@@ -51,15 +56,25 @@ static int sys_setting(const char *key, const char *value) {
     return 1;
 }
 
+static char misses_path[1024];
+
+/* a recompiled game: the ROM code it had to interpret, kept for the next build */
+static void misses_flush(void) {
+    if (machine.misses && sg_misses_save(&machine, misses_path)) fprintf(stderr, "%s: cannot write\n", misses_path);
+    free(machine.misses), machine.misses = NULL;
+}
+
 static void sys_close(void) {
+    misses_flush();
     free(rom), rom = NULL;
     free(bios), bios = NULL;
 }
 
-static int open_game(const char *path, SysInfo *info, char *err, size_t errlen, int coleco) {
+static int open_game(const char *path, int record_misses, SysInfo *info, char *err, size_t errlen, int coleco) {
     size_t size = 0, bios_size = 0;
     uint8_t *new_rom = NULL, *new_bios = NULL;
-    if (!path && sg_recomp_program && sg_recomp_program->rom) {  /* a recompiled game's own ROM */
+    const int embedded = !path && sg_recomp_program && sg_recomp_program->rom;
+    if (embedded) {  /* a recompiled game's own ROM */
         size = sg_recomp_program->rom_size;
         if ((new_rom = malloc(size))) memcpy(new_rom, sg_recomp_program->rom, size);
         path = sg_recomp_program->rom_name;
@@ -70,6 +85,7 @@ static int open_game(const char *path, SysInfo *info, char *err, size_t errlen, 
     }
     if (!new_rom) return snprintf(err, errlen, "%s: %s", path, strerror(errno)), 1;
     int pal = region < 0 ? strstr(path, "(Europe") != NULL : region, failed;
+    misses_flush();  /* the inits clear the machine; shortcut: a failed open leaves the last game playing unrecorded */
     /* the inits check before they touch the machine: on failure the last game plays on */
     if (coleco) {
         new_bios = file_read_beside(bios_name, path, &bios_size);
@@ -95,7 +111,10 @@ static int open_game(const char *path, SysInfo *info, char *err, size_t errlen, 
         if (*p == '/' || *p == '\\') name = p + 1;
     snprintf(info->name, sizeof info->name, "%s", name);
     snprintf(info->tag, sizeof info->tag, "%s", pal ? "PAL" : "NTSC");
-    snprintf(info->state_path, sizeof info->state_path, "%s.state.png", path);
+    /* a recompiled game's own ROM: its states next to the program */
+    snprintf(info->state_path, sizeof info->state_path, "%s%s.state.png", embedded ? file_program_dir() : "", path);
+    snprintf(misses_path, sizeof misses_path, "%s%s.misses", file_program_dir(), APP_NAME);
+    if (machine.recomp_on && record_misses && (machine.misses = calloc(0x10000, 1)) == NULL) fprintf(stderr, "out of memory: no misses kept\n");
     info->width = info->cols = TMS9918_WIDTH;
     info->height = info->lines = TMS9918_HEIGHT;
     info->fps = (double)(pal ? SG_CLOCK_PAL : SG_CLOCK_NTSC) / (sg_lines(&machine) * SG_LINE_TSTATES);
@@ -106,12 +125,10 @@ static int open_game(const char *path, SysInfo *info, char *err, size_t errlen, 
 }
 
 static int sg_open(const char *path, const Settings *settings, SysInfo *info, char *err, size_t errlen) {
-    (void)settings;
-    return open_game(path, info, err, errlen, 0);
+    return open_game(path, settings->record_misses, info, err, errlen, 0);
 }
 static int cv_open(const char *path, const Settings *settings, SysInfo *info, char *err, size_t errlen) {
-    (void)settings;
-    return open_game(path, info, err, errlen, 1);
+    return open_game(path, settings->record_misses, info, err, errlen, 1);
 }
 
 static void sys_reset(void) { sg_reset(&machine); }
@@ -164,5 +181,5 @@ static const PadShape CV_PAD[] = {{0, 0, 0, 100, 64, 6}, PAD_STICK(24, 22, 30, 1
     {PAD_Y, 57.5, 18.5, 9, 7, 1.5f}, {0, 70.5, 18.5, 9, 7, 1.5f}, {0, 83.5, 18.5, 9, 7, 1.5f},
     {0, 57.5, 28.5, 9, 7, 1.5f}, {0, 70.5, 28.5, 9, 7, 1.5f}, {0, 83.5, 28.5, 9, 7, 1.5f},
     {PAD_L, 57.5, 38.5, 9, 7, 1.5f}, {0, 70.5, 38.5, 9, 7, 1.5f}, {PAD_R, 83.5, 38.5, 9, 7, 1.5f}, {0}};
-const System colecovision_system = {&coleco_detector, "colecovision", CV_SETTINGS, sys_setting, cv_open, sys_reset, sys_frame,
+const System colecovision_system = {&coleco_detector, CV_APP, CV_SETTINGS, sys_setting, cv_open, sys_reset, sys_frame,
                                     sys_halted, sys_state_save, sys_state_load, cv_key, sys_close, NULL, CV_BUTTONS, CV_PAD, sys_play};

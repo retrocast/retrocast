@@ -21,7 +21,7 @@ add_executable(msx_headless tests/msx_headless.c)
 target_link_libraries(msx_headless PRIVATE msxcore msx_recomp_none)
 
 # msx_recompile(NAME ROM): generates ${GEN_DIR}/NAME.c with msxrecomp and
-# builds NAME_headless. AUTO_HINTS traces the ROM in the interpreter first
+# builds NAME_headless, and with FRONTEND the program NAME. AUTO_HINTS traces the ROM in the interpreter first
 # (MSX_BIOS: the BIOS it runs on); a NAME.misses file next to the program is
 # always read.
 function(msx_recompile name rom)
@@ -57,6 +57,10 @@ function(msx_recompile name rom)
     target_link_libraries(${name}_code PUBLIC msxcore)
     add_executable(${name}_headless ${CMAKE_SOURCE_DIR}/systems/msx/tests/msx_headless.c)
     target_link_libraries(${name}_headless PRIVATE msxcore ${name}_code)
+    if(FRONTEND)
+        frontend(${name} msx)
+        target_link_libraries(${name} PRIVATE msxcore ${name}_code)
+    endif()
 endfunction()
 
 if(TESTS)

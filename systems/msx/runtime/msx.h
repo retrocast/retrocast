@@ -95,5 +95,8 @@ int msx_load(Msx *m, const char *path, char *err, size_t errlen);
 size_t msx_miss_slots(const Msx *m);  /* the cartridge's banks x 64 KB */
 /* The misses as "MISS $PC bank B" lines, for msxrecomp --misses. */
 void msx_misses_write(const Msx *m, FILE *f);
+/* Writes them to path with what the file already lists; only when there is
+ * more than that (a recompiled game's NAME.misses). 0, or -1. */
+int msx_misses_save(Msx *m, const char *path);
 
 #endif

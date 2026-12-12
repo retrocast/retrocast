@@ -2,7 +2,8 @@
 # and systems/*/runtime/detect.c, here for the build's ROMS list, so the
 # build and retrocast agree (tests/test_detect.py runs both on the same
 # files). detect_system(FILE VAR) sets VAR to nes, gb, genesis, atari2600,
-# mastersystem, gamegear, cps1, cps2, neogeo, pce, atari7800 or atari5200, or stops with a message.
+# mastersystem, gamegear, cps1, cps2, neogeo, pce, atari7800, atari5200,
+# sg1000, colecovision or msx, or stops with a message.
 #   cmake -DFILE=game.bin -P cmake/detect_system.cmake   prints it
 # The CPS-1 game table (systems/cps1/runtime/games.c, or GAMES_C): each
 # game's "CRC:size" list in cps1_files_<id>, its ids in cps1_games. A game
@@ -138,6 +139,9 @@ function(detect_system file out)
     set(pce 0)
     set(a78 0)
     set(a52 0)
+    set(sg 0)
+    set(col 0)
+    set(msx 0)
     cps1_table()  # read every time: a table the rule cannot read stops the build
     # CPS-1: a zip holding every file of a game in the table, by CRC and size
     if(ext STREQUAL ".zip" AND size GREATER_EQUAL 22)
@@ -300,6 +304,34 @@ function(detect_system file out)
     elseif(size EQUAL 4096 OR size EQUAL 8192 OR size EQUAL 16384 OR size EQUAL 32768 OR size EQUAL 40960)
         set(a52 10)
     endif()
+    # SG-1000: no header, a size up to 48 KB in 8 KB steps (weak: .sg or .sc
+    # decides); 45 with an MSX "AB" header (Taiwanese conversions). MSX: "AB"
+    # at 0 (60) or at 16 KB (50). ColecoVision: $AA55 or $55AA, up to 32 KB.
+    set(ab_at_16k OFF)
+    if(size GREATER 16385)
+        file(READ "${file}" ab OFFSET 16384 LIMIT 2 HEX)
+        if(ab STREQUAL "4142")
+            set(ab_at_16k ON)
+        endif()
+    endif()
+    math(EXPR rest "${size} % 8192")
+    if(size GREATER 0 AND rest EQUAL 0 AND size LESS_EQUAL 49152)
+        if(head MATCHES "^4142" OR ab_at_16k)
+            set(sg 45)
+        else()
+            set(sg 15)
+        endif()
+    endif()
+    if(size LESS_EQUAL 4194304)
+        if(size GREATER_EQUAL 2 AND head MATCHES "^4142")
+            set(msx 60)
+        elseif(ab_at_16k)
+            set(msx 50)
+        endif()
+    endif()
+    if(size GREATER_EQUAL 2 AND size LESS_EQUAL 32768 AND head MATCHES "^(aa55|55aa)")
+        set(col 80)
+    endif()
     # the extension breaks ties (DETECT_EXT_BONUS)
     set(exts_nes ".nes;.fds")
     set(exts_gb ".gb;.gbc")
@@ -313,10 +345,13 @@ function(detect_system file out)
     set(exts_pce ".pce")
     set(exts_a78 ".a78")
     set(exts_a52 ".a52;.5200;.car")
+    set(exts_sg ".sg;.sc")
+    set(exts_col ".col")
+    set(exts_msx ".rom;.mx1;.mx2")
     set(best "")
     set(best_score 0)
     set(tie "")
-    foreach(id nes gb md a26 sms gg cps1 cps2 neogeo pce a78 a52)
+    foreach(id nes gb md a26 sms gg cps1 cps2 neogeo pce a78 a52 sg col msx)
         set(s ${${id}})
         if(s GREATER 0 AND ext IN_LIST exts_${id})
             math(EXPR s "${s} + 20")
@@ -347,6 +382,9 @@ function(detect_system file out)
     set(system_pce pce)
     set(system_a78 atari7800)
     set(system_a52 atari5200)
+    set(system_sg sg1000)
+    set(system_col colecovision)
+    set(system_msx msx)
     set(${out} ${system_${best}} PARENT_SCOPE)
 endfunction()
 

@@ -54,13 +54,17 @@ Esc, Backspace, `-`, `,` and `.` type on the MSX's, one key at a time.
 
 ## Recompiling
 
-`msxrecomp game.rom -o game.c [--misses trace]` turns the cartridge's
-code into C; `msx_headless game.rom --bios BIOS --frames 1800 --play
---misses trace` gives it the code a play reached, by address and bank.
-CMake's `msx_recompile(NAME ROM)` does both (the trace with `MSX_BIOS`)
-and builds `NAME_headless`; `NAME_headless game.rom --bios BIOS --diff
---coverage` runs it beside the interpreter, comparing after every frame.
-(`-DROMS` doesn't take MSX games yet: P7.)
+See the [root guide](../../docs/recompiling.md). For the MSX:
+
+- The trace of scripted play needs a BIOS, `-DMSX_BIOS=path/to/msx.rom`;
+  without it the build recompiles from the header and the window's
+  `NAME.misses` alone. The program finds the BIOS as `retrocast` does:
+  `msx.rom` next to it, or `bios` in its `NAME.ini`.
+- Code is recompiled by address and 8 KB bank; the BIOS, instructions
+  crossing an 8 KB window, and DD CB / FD CB instructions stay interpreted.
+- `NAME_headless game.rom --bios BIOS --diff --coverage` compares the whole
+  machine with the interpreter after every frame, and prints how much of
+  the time recompiled code ran.
 
 ## Known gaps
 

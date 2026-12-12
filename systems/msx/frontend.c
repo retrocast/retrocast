@@ -3,7 +3,9 @@
  * KB, or C-BIOS's main and logo ROMs joined), the pads as the two joysticks
  * (pad 1 also the cursor keys, Space, M, Return, Esc, F1 and F5), and the
  * keyboard's letters, digits, Space, Return, Esc and Backspace typed on the
- * MSX's. No cartridge this version plays keeps a save of its own. */
+ * MSX's. No cartridge this version plays keeps a save of its own. A
+ * recompiled game plays its embedded ROM when started without one, and notes
+ * the ROM code it had to interpret in NAME.misses for the next build. */
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -45,16 +47,26 @@ static int sys_setting(const char *key, const char *value) {
     return 1;
 }
 
+static char misses_path[1024];
+
+/* a recompiled game: the ROM code it had to interpret, kept for the next build */
+static void misses_flush(void) {
+    if (machine.misses && msx_misses_save(&machine, misses_path)) fprintf(stderr, "%s: cannot write\n", misses_path);
+    free(machine.misses), machine.misses = NULL;
+}
+
 static void sys_close(void) {
+    misses_flush();
     free(rom), rom = NULL;
     free(bios), bios = NULL;
 }
 
 static int sys_open(const char *path, const Settings *settings, SysInfo *info, char *err, size_t errlen) {
-    (void)settings;
+    const int record_misses = settings->record_misses;
     size_t size = 0, bios_size = 0;
     uint8_t *new_rom = NULL, *new_bios = NULL;
-    if (!path && msx_recomp_program && msx_recomp_program->rom) {  /* a recompiled game's own ROM */
+    const int embedded = !path && msx_recomp_program && msx_recomp_program->rom;
+    if (embedded) {  /* a recompiled game's own ROM */
         size = msx_recomp_program->rom_size;
         if ((new_rom = malloc(size))) memcpy(new_rom, msx_recomp_program->rom, size);
         path = msx_recomp_program->rom_name;
@@ -65,6 +77,7 @@ static int sys_open(const char *path, const Settings *settings, SysInfo *info, c
     }
     if (!new_rom) return snprintf(err, errlen, "%s: %s", path, strerror(errno)), 1;
     int pal = region < 0 ? strstr(path, "(Europe") != NULL : region;
+    misses_flush();  /* msx_init clears the machine; shortcut: a failed open leaves the last game playing unrecorded */
     /* msx_init checks before it touches the machine: on failure the last game plays on */
     if (!(new_bios = file_read_beside(bios_name, path, &bios_size)) || (bios_size != 0x8000 && bios_size != 0xC000)) {
         free(new_rom), free(new_bios);
@@ -83,7 +96,10 @@ static int sys_open(const char *path, const Settings *settings, SysInfo *info, c
         if (*p == '/' || *p == '\\') name = p + 1;
     snprintf(info->name, sizeof info->name, "%s", name);
     snprintf(info->tag, sizeof info->tag, "%s", pal ? "PAL" : "NTSC");
-    snprintf(info->state_path, sizeof info->state_path, "%s.state.png", path);
+    /* a recompiled game's own ROM: its states next to the program */
+    snprintf(info->state_path, sizeof info->state_path, "%s%s.state.png", embedded ? file_program_dir() : "", path);
+    snprintf(misses_path, sizeof misses_path, "%s%s.misses", file_program_dir(), APP_NAME);
+    if (machine.recomp_on && record_misses && (machine.misses = calloc(msx_miss_slots(&machine), 1)) == NULL) fprintf(stderr, "out of memory: no misses kept\n");
     info->width = info->cols = TMS9918_WIDTH;
     info->height = info->lines = TMS9918_HEIGHT;
     info->fps = (double)(pal ? MSX_CLOCK_PAL : MSX_CLOCK_NTSC) / (msx_lines(&machine) * MSX_LINE_TSTATES);
