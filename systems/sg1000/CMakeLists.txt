@@ -1,9 +1,10 @@
 # The SG-1000 and the ColecoVision, built a phase at a time (#70): so far the
-# machine (runtime/), its headless program and the recompiler (recomp/).
+# machine (runtime/), its headless program, the recompiler (recomp/) and
+# the window (frontend.c).
 # The TMS9918A (core/devices) and the SN76489 (core/audio) are shared; the
 # Z80 is its own copy, as for every system.
 z80_library(sg_z80 sg_)
-add_library(sgcore STATIC runtime/sg1000.c)
+add_library(sgcore STATIC runtime/sg1000.c runtime/detect.c)
 target_include_directories(sgcore PUBLIC runtime)
 target_link_libraries(sgcore PUBLIC sg_z80 core)
 
@@ -72,3 +73,8 @@ if(TESTS)
     set(AUTO_HINTS OFF)  # a synthetic ROM has no play trace
     sg_recompile(sgtest_random ${random})
 endif()
+
+frontend_system(sg1000 sgcore sg_recomp_none)
+# the ColecoVision: colecovision_system is in the same frontend.c
+set_property(GLOBAL APPEND PROPERTY RETROCAST_SYSTEMS colecovision)
+add_library(colecovision_window INTERFACE)

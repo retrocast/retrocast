@@ -58,6 +58,7 @@ typedef struct Msx {
     uint8_t scc_on;                 /* Konami SCC: bank 2 set to $3F maps the SCC at $9800-$9FFF */
     uint32_t base;                  /* plain cartridges: the address their first byte is at */
     uint16_t pad[2];                /* PAD_* bits (core/input_log.h) */
+    uint8_t typed[11];              /* keyboard matrix keys held beyond the pad's, a row each (1 = pressed) */
     int pal;
     unsigned line;                  /* the line being run, 0 the first active one */
     uint64_t line_start;            /* its first T-state */

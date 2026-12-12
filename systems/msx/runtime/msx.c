@@ -157,7 +157,7 @@ static uint8_t key_row(const Msx *m, unsigned row) {
                              (p & PAD_DOWN ? 0x40 : 0) | (p & PAD_RIGHT ? 0x80 : 0)); break;
     default: break;
     }
-    return (uint8_t)~down;
+    return (uint8_t)~(down | (row < sizeof m->typed ? m->typed[row] : 0));
 }
 
 /* The PSG's port A: the joystick port B's bit 6 picks: up, down, left,

@@ -61,6 +61,7 @@ typedef struct Sg {
     uint8_t keypad;                 /* ColecoVision: the controllers' keypad half is read (port $80), else the joystick ($C0) */
     uint8_t nmi_line;               /* ColecoVision: the VDP's interrupt line as last seen (the NMI is on its rise) */
     uint16_t pad[2];                /* PAD_* bits (core/input_log.h) */
+    uint8_t keypad_held;            /* ColecoVision: a keypad key held on controller 1 beyond the pad's six (its code, 0 = none) */
     uint8_t pause;                  /* the Pause button, held last frame */
     int pal;
     unsigned line;                  /* the line being run, 0 the first active one */

@@ -1,9 +1,10 @@
 # The MSX1, built a phase at a time (#70): so far the machine (runtime/),
-# its headless program and the recompiler (recomp/). The TMS9918A
+# its headless program, the recompiler (recomp/) and the window
+# (frontend.c). The TMS9918A
 # (core/devices) and the AY-3-8910 (core/audio) are shared; the Z80 is its
 # own copy, as for every system.
 z80_library(msx_z80 msx_)
-add_library(msxcore STATIC runtime/msx.c)
+add_library(msxcore STATIC runtime/msx.c runtime/detect.c)
 target_include_directories(msxcore PUBLIC runtime)
 target_link_libraries(msxcore PUBLIC msx_z80 core)
 
@@ -76,3 +77,5 @@ if(TESTS)
     set(AUTO_HINTS OFF)  # a synthetic ROM has no play trace
     msx_recompile(msxtest_random ${random})
 endif()
+
+frontend_system(msx msxcore msx_recomp_none)

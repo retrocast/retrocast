@@ -96,6 +96,7 @@ static uint8_t cv_pad(const Sg *s, unsigned n) {
         uint8_t code = 0x0F;
         for (unsigned i = 0; i < sizeof keys / sizeof keys[0]; i++)
             if (p & keys[i].bit) code &= keys[i].code;
+        if (n == 0 && s->keypad_held) code &= s->keypad_held;
         return (uint8_t)((p & PAD_A ? 0 : 0x40) | 0x30 | code);
     }
     return (uint8_t)(0x7F & ~((p & PAD_UP ? 1 : 0) | (p & PAD_RIGHT ? 2 : 0) | (p & PAD_DOWN ? 4 : 0) |
