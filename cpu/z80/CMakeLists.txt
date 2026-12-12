@@ -29,7 +29,8 @@ function(z80_library name prefix)
     add_library(${name} STATIC ${Z80_DIR}/z80_cpu.c ${GEN_DIR}/z80_switch.inc)
     target_include_directories(${name} PUBLIC ${Z80_DIR} PRIVATE ${GEN_DIR})
     if(prefix)
-        target_compile_definitions(${name} PUBLIC Z80_PREFIX=${prefix})
+        # not for a program of several systems (retrocast), which would get several, as cpu/6502 does
+        target_compile_definitions(${name} PUBLIC $<$<NOT:$<BOOL:$<TARGET_PROPERTY:SEVERAL_SYSTEMS>>>:Z80_PREFIX=${prefix}>)
         add_dependencies(${name} z80)  # the switch's rule belongs to this folder's target
     endif()
 endfunction()

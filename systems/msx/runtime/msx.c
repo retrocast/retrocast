@@ -46,6 +46,7 @@ unsigned msx_mapper(const uint8_t *rom, size_t size) {
 static uint32_t plain_base(const uint8_t *rom, size_t size) {
     if (size > 0xC000) return 0;
     if (size > 0x8000) return rom[0x4000] == 'A' && rom[0x4001] == 'B' && !(rom[0] == 'A' && rom[1] == 'B') ? 0 : 0x4000;
+    if (size < 4) return 0x4000;  /* too short for a header's INIT address */
     unsigned init = (unsigned)(rom[2] | rom[3] << 8), basic = size > 9 ? (unsigned)(rom[8] | rom[9] << 8) : 0;
     if (size <= 0x4000 && rom[0] == 'A' && rom[1] == 'B' && ((init & 0xC000) == 0x8000 || (!init && (basic & 0xC000) == 0x8000)))
         return 0x8000;
@@ -157,7 +158,7 @@ static uint8_t key_row(const Msx *m, unsigned row) {
                              (p & PAD_DOWN ? 0x40 : 0) | (p & PAD_RIGHT ? 0x80 : 0)); break;
     default: break;
     }
-    return (uint8_t)~down;
+    return (uint8_t)~(down | (row < sizeof m->typed ? m->typed[row] : 0));
 }
 
 /* The PSG's port A: the joystick port B's bit 6 picks: up, down, left,

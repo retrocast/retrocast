@@ -1,10 +1,10 @@
 # MSX1
 
-`msx_headless game.rom --bios msx.rom` runs an MSX1 cartridge without a
-window, for tests and scripts. The system is built a phase at a time
-([#70](https://github.com/retrocast/retrocast/issues/70)): there is no
-window program or save state yet, and it is not in the default
-`SYSTEMS`.
+`retrocast game.rom` plays an MSX1 cartridge; `msx_headless game.rom
+--bios msx.rom` runs one without a window, for tests and scripts. The
+system is built a phase at a time
+([#70](https://github.com/retrocast/retrocast/issues/70)): there are no
+save states yet, and it is not in the default `SYSTEMS`.
 
 ## Status
 
@@ -20,7 +20,8 @@ window program or save state yet, and it is not in the default
 | Special mappers, cartridge SRAM | ❌ missing | R-Type, Cross Blaim, Game Master 2, Koei and the ASCII boards' battery RAM |
 | MSX2 | ❌ missing | |
 | Recompiler | ✅ works | `msxrecomp`: the cartridge's code to C, by address and bank, checked in lockstep with the interpreter; the BIOS stays interpreted |
-| Window, save states | ❌ missing | P5-P6 |
+| Window | ✅ works | in `retrocast`: the picture, sound, two joysticks, keys typed from the keyboard |
+| Save states | ❌ missing | P6 |
 
 The MSX needs a BIOS of 32 KB, or C-BIOS (free: its main ROM, or main and
 logo joined to 48 KB). retrocast includes none.
@@ -30,8 +31,13 @@ logo joined to 48 KB). retrocast includes none.
 ```
 cmake -S . -B build -DSYSTEMS=msx
 cmake --build build --config Release
+build/retrocast path/to/game.rom
 build/msx_headless path/to/game.rom --bios cbios.rom --frames 600 --ppm out.ppm
 ```
+
+`retrocast` finds the BIOS by the `bios` setting in `[msx]` in
+`retrocast.ini`: a file name next to the program or the game (`msx.rom`
+unless set), or a full path. `region` is `auto`, `ntsc` or `pal`.
 
 `msx_headless` takes `--bios FILE`, `--frames N`, `--play` (scripted
 button presses), `--ppm FILE` (the last frame), `--wav FILE`, `--pal` /
@@ -43,7 +49,8 @@ MSX cartridge.
 
 The pad is joystick 1 and also the cursor keys; B is Space and trigger A,
 A is M and trigger B, Start F1, Select F5, X Return, Y Esc. Pad 2 is
-joystick 2.
+joystick 2. In `retrocast`, the keyboard's letters, digits, Space, Return,
+Esc, Backspace, `-`, `,` and `.` type on the MSX's, one key at a time.
 
 ## Recompiling
 
@@ -57,7 +64,8 @@ and builds `NAME_headless`; `NAME_headless game.rom --bios BIOS --diff
 
 ## Known gaps
 
-- Games that use the keyboard beyond these keys can't be played yet (P5).
+- Shift, Ctrl, Graph and the other symbols can't be typed yet, nor two keys
+  together; typed keys aren't kept in recordings (`--record`).
 
 The [roadmap](docs/roadmap.md) lists everything left, in order.
 

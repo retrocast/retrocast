@@ -1,12 +1,11 @@
 # Sega SG-1000 and ColecoVision
 
-`sg_headless game.sg` runs an SG-1000 or SC-3000 cartridge without a
-window, for tests and scripts; `sg_headless game.col --bios coleco.rom` a
-ColecoVision cartridge. The MSX1 is its own system:
+`retrocast game.sg` plays an SG-1000 or SC-3000 cartridge, `retrocast
+game.col` a ColecoVision one; `sg_headless` runs them without a window, for
+tests and scripts. The MSX1 is its own system:
 [systems/msx](../msx/README.md). The system is built a phase at a time
-([#70](https://github.com/retrocast/retrocast/issues/70)): there is no
-window program or save state yet, and it is not in the default
-`SYSTEMS`.
+([#70](https://github.com/retrocast/retrocast/issues/70)): there are no
+save states yet, and it is not in the default `SYSTEMS`.
 
 ## Status
 
@@ -21,7 +20,8 @@ window program or save state yet, and it is not in the default
 | SC-3000 keyboard, Terebi Oekaki tablet | ❌ missing | |
 | ColecoVision MegaCart (over 32 KB), Super Game Module | ❌ missing | no cartridge of the No-Intro set needs them |
 | Recompiler | ✅ works | `sgrecomp`: the cartridge's code to C, checked in lockstep with the interpreter; the ColecoVision's BIOS stays interpreted |
-| Window, save states | ❌ missing | P5-P6 |
+| Window | ✅ works | in `retrocast`: the picture, sound, both pads, the ColecoVision's keypad |
+| Save states | ❌ missing | P6 |
 
 The SG-1000 needs no BIOS. The ColecoVision needs its own (8 KB);
 retrocast doesn't include it.
@@ -31,8 +31,14 @@ retrocast doesn't include it.
 ```
 cmake -S . -B build -DSYSTEMS=sg1000
 cmake --build build --config Release
+build/retrocast path/to/game.sg
 build/sg_headless path/to/game.sg --frames 600 --ppm out.ppm
 ```
+
+`retrocast` finds a ColecoVision's BIOS by the `bios` setting in
+`[colecovision]` in `retrocast.ini`: a file name next to the program or the
+game (`coleco.rom` unless set), or a full path. `region` (in `[sg1000]` and
+`[colecovision]`) is `auto`, `ntsc` or `pal`.
 
 `sg_headless` takes `--frames N`, `--play` (scripted button presses),
 `--ppm FILE` (the last frame), `--wav FILE`, `--pal` / `--ntsc` (PAL
@@ -41,8 +47,10 @@ when the file name has "(Europe"), `--bios FILE` (the ColecoVision's) and
 (VRAM and the VDP's registers at the end). A `.col` file, or one starting
 with $AA55 or $55AA, runs as a ColecoVision cartridge.
 
+On the SG-1000, B and A are buttons 1 and 2, Start the console's Pause.
 On the ColecoVision, the pad's B and A are the controller's left and right
-buttons; Start, Select, X, Y, L and R are the keypad's 1, 2, 3, 4, * and #.
+buttons; Start, Select, X, Y, L and R are the keypad's 1, 2, 3, 4, * and #,
+and the keyboard's digits are all ten of its digit keys.
 
 ## Recompiling
 
@@ -60,8 +68,7 @@ P7.)
   not there.
 - A game that writes VRAM faster than the chip allows draws cleanly here;
   on a console the bytes are lost (Arno Dash v1.00).
-- The ColecoVision's keypad keys 5 to 0 have no button yet (P5 brings the
-  window and its input).
+- A digit typed on the keyboard isn't kept in recordings (`--record`).
 
 The [roadmap](docs/roadmap.md) lists everything left, in order.
 

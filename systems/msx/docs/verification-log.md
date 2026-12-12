@@ -5,6 +5,19 @@ reproducible check is not "verified".
 
 Checks of shared parts (the TMS9918A, the AY-3-8910): [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-12 · P5: the window
+- **What**: `systems/msx/frontend.c`: `msx_system` in `retrocast`
+  (settings in `[msx]`), a detector (`runtime/detect.c`: "AB" at the start,
+  or at 16 KB), the BIOS by the `bios` setting, keys typed from the
+  keyboard onto the matrix (letters, digits, Space, Return, Esc, Backspace,
+  `-`, `,`, `.`; held 6 frames), `--play` as `msx_headless`'s. A failed
+  open leaves the last game playing.
+- **How**: `retrocast --headless` against the earlier `msx_headless`
+  baseline: Gradius, 900 frames with `--play` on C-BIOS, the last picture
+  compared byte for byte. `tests/test_malformed.py` with the MSX added.
+- **Result**: identical; no broken file crashes.
+- **Not checked**: the window by hand; typing in a game that asks for keys.
+
 ## 2026-12-12 · P4: the recompiler
 - **What**: `msxrecomp` (`systems/msx/recomp`): the cartridge's code into C
   blocks keyed by address and the 8 KB ROM bank under it

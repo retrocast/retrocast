@@ -24,6 +24,11 @@ int text_casecmp(const char *a, const char *b);
 /* The program's folder with a separator at its end ("" when unknown). */
 const char *file_program_dir(void);
 
+/* A support file (a BIOS) by its setting's value: `name` as a full path,
+ * else beside the program, else beside the file `beside` (may be NULL);
+ * file_read's result, or NULL when none of them can be read. */
+uint8_t *file_read_beside(const char *name, const char *beside, size_t *size);
+
 /* The names of the regular files in dir (malloc'd array of malloc'd
  * strings, *n of them; file_list_free frees it); NULL when it can't be read. */
 char **file_list(const char *dir, int *n);
