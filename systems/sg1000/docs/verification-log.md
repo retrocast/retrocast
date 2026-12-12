@@ -6,6 +6,31 @@ reproducible check is not "verified".
 Checks of shared parts (the TMS9918A, the SN76489): [docs/verification-log.md](../../../docs/verification-log.md).
 The MSX1 was a mode of this system until it moved to [systems/msx](../../msx/docs/verification-log.md).
 
+## 2026-12-12 · P4: the recompiler
+- **What**: `sgrecomp` (`systems/sg1000/recomp`), smsrecomp without pages:
+  the cartridge's code into C blocks keyed by address, only where its ROM
+  always gives the byte (`sg_code_at`: not cartridge RAM, the ColecoVision's
+  BIOS or open bus). A block returns at `SG_STOP`: the line's end, HALT, an
+  interrupt the SG-1000's Z80 would take, or a change of the ColecoVision's
+  NMI line. Entry points: the vectors, the ColecoVision header's start
+  address and RST/NMI jumps, `sg_headless --misses` traces. The program
+  records the ROM's hash and the machine; it runs only on both matching.
+- **How**: `tests/sg1000/test_recomp.py`: the Master System's
+  random-instruction ROM as an SG-1000 cartridge, 600 frames under
+  `--diff` (CPU, RAM, VRAM, VDP, PSG, the picture and the frame position
+  compared after every frame). Ten games traced for 1800 frames with
+  `--play`, recompiled from the trace, then 1800 frames under `--diff`:
+  Flicky, Girl's Garden, Champion Baseball, The Castle (RAM at $8000),
+  King's Valley (Taiwan, RAM at $2000), Othello (RAM at $8000), Donkey Kong,
+  Venture, Zaxxon, Lord of the Dungeon (RAM at $E000), on the ColecoVision
+  BIOS. Champion Baseball's picture with no recompiled code linked is the
+  same as before.
+- **Result**: no difference in any. Recompiled share of the T-states: the
+  random ROM 100%; SG-1000 games 79-100%; ColecoVision games 26-93% (the
+  BIOS's routines run in the interpreter: roadmap 12).
+- **Not checked**: a game recompiled through `-DROMS` (P7); speed against
+  the interpreter; MSVC (built with Clang only).
+
 ## 2026-12-12 · P2: the ColecoVision
 - **What**: the ColecoVision on the SG-1000's machine (`sg_init_coleco`),
   from MAME's `coleco.cpp`: the 8 KB BIOS at $0000, nothing at

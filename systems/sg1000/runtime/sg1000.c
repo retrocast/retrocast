@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "input_log.h"
+#include "recomp_rt.h"
 #include "sg1000.h"
 #include "zip.h"  /* zip_crc32: cartridges with RAM */
 
@@ -143,6 +144,38 @@ void z80_out(Z80 *z, uint16_t port, uint8_t v) {
     }
 }
 
+/* ---- recompiled code ---- */
+uint32_t sg_rom_hash(const uint8_t *rom, size_t size) {
+    uint32_t h = 2166136261u;
+    for (size_t i = 0; i < size; i++) h = (h ^ rom[i]) * 16777619u;
+    return h;
+}
+
+int sg_code_at(const Sg *s, uint16_t a) {
+    if (s->machine == SG_MACHINE_COLECO)
+        return a >= 0x8000 && (size_t)(a - 0x8000) < s->size && !(s->cart_kind == SG_RAM_CV_E000 && a >= 0xE800 && a < 0xF000);
+    if (a >= 0xC000 || cart_ram((Sg *)s, a)) return 0;  /* cart_ram only computes the address */
+    return a < 0x8000 || s->size > 0x8000;
+}
+
+static void step(Sg *s) {
+    uint64_t before = s->cpu.tstates;
+    SgRecompFn f = s->recomp_on && !s->cpu.halted && sg_code_at(s, s->cpu.pc) ? sg_recomp_program->lookup(s->cpu.pc) : NULL;
+    if (f) {
+        f(&s->cpu);
+        s->cycles_native += s->cpu.tstates - before;
+    } else {
+        if (s->misses && !s->cpu.halted && sg_code_at(s, s->cpu.pc)) s->misses[s->cpu.pc] = 1;
+        z80_step(&s->cpu);
+        s->cycles_interp += s->cpu.tstates - before;
+    }
+}
+
+void sg_misses_write(const Sg *s, FILE *f) {
+    for (unsigned i = 0; i < 0x10000; i++)
+        if (s->misses[i]) fprintf(f, "MISS $%04X\n", i);
+}
+
 /* ---- the machine ---- */
 unsigned sg_lines(const Sg *s) { return s->pal ? SG_LINES_PAL : SG_LINES_NTSC; }
 
@@ -172,6 +205,7 @@ int sg_init(Sg *s, const uint8_t *rom, size_t size, int pal) {
     s->pal = pal;
     s->cart_kind = (uint8_t)sg_cart_ram(rom, size);
     s->ram_mask = s->cart_kind == SG_RAM_8K ? 0x1FFF : s->cart_kind == SG_RAM_2K ? 0x07FF : 0x03FF;
+    s->recomp_on = sg_recomp_program && sg_recomp_program->machine == s->machine && sg_recomp_program->rom_hash == sg_rom_hash(rom, size);
     sg_reset(s);
     return 0;
 }
@@ -193,6 +227,7 @@ int sg_init_coleco(Sg *s, const uint8_t *rom, size_t size, const uint8_t *bios, 
     s->pal = pal;
     s->cart_kind = sg_cart_ram(rom, size) == SG_RAM_CV_E000 ? SG_RAM_CV_E000 : SG_RAM_NONE;
     s->ram_mask = 0x03FF;
+    s->recomp_on = sg_recomp_program && sg_recomp_program->machine == s->machine && sg_recomp_program->rom_hash == sg_rom_hash(rom, size);
     sg_reset(s);
     return 0;
 }
@@ -216,11 +251,11 @@ void sg_frame(Sg *s, uint16_t pad0, uint16_t pad1) {
                 int irq = tms9918_irq(&s->vdp);
                 if (irq && !s->nmi_line) z80_nmi(&s->cpu);  /* the VDP's line drives the NMI: taken on its rise */
                 s->nmi_line = (uint8_t)irq;
-                z80_step(&s->cpu);
+                step(s);
             }
         else
             while (s->cpu.tstates < end)
-                if (!tms9918_irq(&s->vdp) || !z80_interrupt(&s->cpu)) z80_step(&s->cpu);
+                if (!tms9918_irq(&s->vdp) || !z80_interrupt(&s->cpu)) step(s);
         for (uint64_t t; (t = sample_time(s, s->samples_made + 1)) <= end; s->samples_made++) {
             float right;
             sn76489_run(&s->psg, t);
