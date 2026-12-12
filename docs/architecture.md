@@ -15,7 +15,7 @@ Non-goals for now: netplay.
 ## Layout
 ```
 retrocast/
-  CMakeLists.txt     build defaults, SDL3, retrocast, frontend(), ROMS / FDS_BIOS / AUTO_HINTS / EMBED_ROM
+  CMakeLists.txt     build defaults, SDL3, retrocast, frontend(), ROMS / FDS_BIOS / COLECO_BIOS / MSX_BIOS / AUTO_HINTS / EMBED_ROM
   cmake/             SDL3 build options; detect_system.cmake: the system of a ROM, for ROMS
   core/              shared by every system
     input_log.c      input recordings, pad bits

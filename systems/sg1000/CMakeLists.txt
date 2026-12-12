@@ -20,16 +20,26 @@ target_link_libraries(sgrecomp PRIVATE sgcore sg_recomp_none z80_templates)
 add_executable(sg_headless tests/sg_headless.c)
 target_link_libraries(sg_headless PRIVATE sgcore sg_recomp_none)
 
-# sg_recompile(NAME ROM): generates ${GEN_DIR}/NAME.c with sgrecomp and
-# builds NAME_headless. AUTO_HINTS traces the ROM in the interpreter first;
-# a NAME.misses file next to the program is always read.
+# sg_recompile(NAME ROM [MACHINE]): generates ${GEN_DIR}/NAME.c with sgrecomp
+# and builds NAME_headless, and with FRONTEND the program NAME. MACHINE is
+# sg1000 (the default) or colecovision. AUTO_HINTS traces the ROM in the
+# interpreter first (a ColecoVision game only with COLECO_BIOS, the BIOS it
+# runs on); a NAME.misses file next to the program is always read.
 function(sg_recompile name rom)
+    set(machine sg1000)
+    if(ARGC GREATER 2)
+        set(machine ${ARGV2})
+    endif()
     set(args "")
     set(deps "${rom}" sgrecomp)
-    if(AUTO_HINTS)
+    set(bios "")
+    if(machine STREQUAL "colecovision")
+        set(bios --bios "${COLECO_BIOS}")
+    endif()
+    if(AUTO_HINTS AND (machine STREQUAL "sg1000" OR COLECO_BIOS))
         set(trace ${GEN_DIR}/${name}.trace)
         add_custom_command(OUTPUT ${trace}
-            COMMAND sg_headless "${rom}" --frames ${AUTO_HINTS_FRAMES} --play --misses ${trace}
+            COMMAND sg_headless "${rom}" ${bios} --frames ${AUTO_HINTS_FRAMES} --play --misses ${trace}
             DEPENDS "${rom}" sg_headless
             WORKING_DIRECTORY ${CMAKE_BINARY_DIR} VERBATIM
             COMMENT "Tracing ${name} in the interpreter")
@@ -56,6 +66,12 @@ function(sg_recompile name rom)
     target_link_libraries(${name}_code PUBLIC sgcore)
     add_executable(${name}_headless ${CMAKE_SOURCE_DIR}/systems/sg1000/tests/sg_headless.c)
     target_link_libraries(${name}_headless PRIVATE sgcore ${name}_code)
+    if(FRONTEND)
+        frontend_window(${name} ${machine})  # the one system its ROM opens in
+        target_sources(${name} PRIVATE ${CMAKE_SOURCE_DIR}/systems/sg1000/frontend.c)
+        target_compile_definitions(${name} PRIVATE CV_APP=APP_NAME)
+        target_link_libraries(${name} PRIVATE sgcore ${name}_code)
+    endif()
 endfunction()
 
 if(TESTS)

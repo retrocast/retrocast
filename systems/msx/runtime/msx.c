@@ -277,6 +277,23 @@ void msx_misses_write(const Msx *m, FILE *f) {
         if (m->misses[i]) fprintf(f, "MISS $%04X bank %u\n", (unsigned)(i & 0xFFFF), (unsigned)(i >> 16));
 }
 
+int msx_misses_save(Msx *m, const char *path) {
+    size_t n = msx_miss_slots(m);
+    FILE *f = fopen(path, "r");
+    char line[128];
+    unsigned pc, bank;
+    int fresh = 0;
+    while (f && fgets(line, sizeof line, f))
+        if (sscanf(line, "MISS $%x bank %u", &pc, &bank) == 2 && pc < 0x10000 && ((size_t)bank << 16) < n)
+            m->misses[(size_t)bank << 16 | pc] = 2;
+    if (f) fclose(f);
+    for (size_t i = 0; i < n; i++) fresh |= m->misses[i] == 1;
+    if (!fresh) return 0;
+    if (!(f = fopen(path, "w"))) return -1;
+    msx_misses_write(m, f);
+    return fclose(f) ? -1 : 0;
+}
+
 static void step(Msx *m) {
     uint64_t before = m->cpu.tstates;
     int bank = (m->recomp_on || m->misses) && !m->cpu.halted ? msx_code_bank(m, m->cpu.pc) : -1;

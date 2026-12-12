@@ -54,13 +54,21 @@ and the keyboard's digits are all ten of its digit keys.
 
 ## Recompiling
 
-`sgrecomp game.sg -o game.c [--misses trace]` turns the cartridge's code
-into C; `sg_headless game.sg --frames 1800 --play --misses trace` gives it
-the addresses a play reached. CMake's `sg_recompile(NAME ROM)` does both
-and builds `NAME_headless`; `NAME_headless game.sg --diff --coverage` runs
-it beside the interpreter, comparing after every frame, and prints how much
-of the time recompiled code ran. (`-DROMS` doesn't take SG-1000 games yet:
-P7.)
+See the [root guide](../../docs/recompiling.md). For the SG-1000 and the
+ColecoVision:
+
+- `-DROMS="Game.sg;Other Game.col"` takes both. A ColecoVision game's
+  trace of scripted play needs its BIOS, `-DCOLECO_BIOS=path/to/coleco.rom`;
+  without it the build recompiles from the header and the window's
+  `NAME.misses` alone. The program finds the BIOS as `retrocast` does:
+  `coleco.rom` next to it, or `bios` in its `NAME.ini`.
+- The build recompiles the code the trace reached, and the code in the
+  window's `NAME.misses`.
+- The ColecoVision's BIOS, and DD CB / FD CB instructions, stay
+  interpreted.
+- `NAME_headless game.sg --diff --coverage` compares the whole machine with
+  the interpreter after every frame, and prints how much of the time
+  recompiled code ran.
 
 ## Known gaps
 

@@ -6,6 +6,29 @@ reproducible check is not "verified".
 Checks of shared parts (the TMS9918A, the SN76489): [docs/verification-log.md](../../../docs/verification-log.md).
 The MSX1 was a mode of this system until it moved to [systems/msx](../../msx/docs/verification-log.md).
 
+## 2026-12-12 · P7: the build contract
+- **What**: `cmake/detect_system.cmake` reads SG-1000, ColecoVision and
+  MSX files as their C detectors do; the `ROMS` loop sends both machines to
+  `sg_recompile(NAME ROM MACHINE)`, which with `FRONTEND` builds the window
+  program (`colecovision_system` for a ColecoVision game, its settings in
+  `NAME.ini`: `CV_APP`). `COLECO_BIOS` gives its trace the BIOS. The
+  window keeps the ROM code it interpreted in `NAME.misses`
+  (`sg_misses_save`, merged as the PC Engine's); a recompiled game's own
+  ROM keeps its states next to the program.
+- **How**: `tests/test_detect.py`'s CMake comparison with eight SG-1000,
+  ColecoVision and MSX files. A build (MSVC) with `-DROMS` of Champion
+  Baseball, Donkey Kong (ColecoVision) and Nemesis 2: each program against
+  `retrocast` with `--play` at frame 1800, pictures compared byte for
+  byte. Each window program 600 frames under SDL's dummy video driver, then
+  a rebuild; with `AUTO_HINTS=OFF`, Champion Baseball's coverage before and
+  after. The same `ROMS` built with gcc and `-DWERROR=ON` in WSL (GNU ld's
+  one-pass link order).
+- **Result**: the rules agree; gcc links all three programs; all three pictures identical; Champion
+  Baseball wrote 143 misses and went from 96.8% to 99.3% recompiled. With
+  `AUTO_HINTS` on, the misses written were DD CB / FD CB instructions only,
+  which stay interpreted.
+- **Not checked**: running the gcc-built programs; `EMBED_ROM=OFF`.
+
 ## 2026-12-12 · P6: save states
 - **What**: `sg_save`/`sg_load` (`runtime/sg1000.c`), as the Master
   System's: the machine's struct with its pointers cleared; the game's CRC

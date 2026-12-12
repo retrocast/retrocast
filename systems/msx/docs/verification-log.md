@@ -5,6 +5,20 @@ reproducible check is not "verified".
 
 Checks of shared parts (the TMS9918A, the AY-3-8910): [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-12 · P7: the build contract
+- **What**: `-DROMS` takes MSX games (`cmake/detect_system.cmake`);
+  `msx_recompile` builds the window program with `FRONTEND`, which keeps
+  `NAME.misses` (`msx_misses_save`) and a recompiled game's states next to
+  it.
+- **How**: as the SG-1000's ([its log](../../sg1000/docs/verification-log.md)):
+  Nemesis 2 built with `MSX_BIOS` (C-BIOS), its program against `retrocast`
+  with `--play` at frame 1800; the window program 600 frames under SDL's
+  dummy video driver.
+- **Result**: identical pictures; 32 misses written, all DD CB
+  instructions (left to the interpreter), so the rebuild's coverage stays
+  84.3%.
+- **Not checked**: running the gcc-built program; `EMBED_ROM=OFF`.
+
 ## 2026-12-12 · P6: save states
 - **What**: `msx_save`/`msx_load` (`runtime/msx.c`), as the SG-1000's:
   the machine's struct, the SCC's state included; on loading, the mapper,
