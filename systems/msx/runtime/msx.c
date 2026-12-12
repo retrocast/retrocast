@@ -4,6 +4,7 @@
 
 #include "input_log.h"
 #include "msx.h"
+#include "recomp_rt.h"
 #include "zip.h"  /* zip_crc32 */
 
 /* ---- the cartridge ---- */
@@ -51,32 +52,42 @@ static uint32_t plain_base(const uint8_t *rom, size_t size) {
     return 0x4000;
 }
 
-static uint8_t bank_byte(const Msx *m, unsigned bank, unsigned size_shift, uint16_t a) {
+static long bank_offset(const Msx *m, unsigned bank, unsigned size_shift, uint16_t a) {
     size_t banks = (m->size + ((size_t)1 << size_shift) - 1) >> size_shift, at;
     at = ((size_t)bank % banks << size_shift) | (a & ((1u << size_shift) - 1));
-    return at < m->size ? m->rom[at] : 0xFF;
+    return at < m->size ? (long)at : -1;
 }
 
-static uint8_t cart_read(Msx *m, uint16_t a) {
+/* The ROM offset the cartridge's slot gives at a, or -1 (nothing: $FF). */
+static long cart_offset(const Msx *m, uint16_t a) {
     if (m->mapper == MSX_PLAIN) {
         size_t off = (uint16_t)(a - m->base);
-        if (m->base == 0x8000) return off < 0x4000 && off < m->size ? m->rom[off] : 0xFF;  /* page 2 only (openMSX's Page2) */
+        if (m->base == 0x8000) return off < 0x4000 && off < m->size ? (long)off : -1;  /* page 2 only (openMSX's Page2) */
         if (m->size <= 0x8000) {  /* repeated through the slot, as openMSX's mirrored plain ROMs */
             size_t span = 0x2000;
             while (span < m->size) span <<= 1;
             off %= span;
         }
-        return off < m->size ? m->rom[off] : 0xFF;
+        return off < m->size ? (long)off : -1;
     }
-    if (a < 0x4000 || a >= 0xC000) return 0xFF;  /* shortcut: nothing outside $4000-$BFFF; some boards repeat their banks there */
-    if (m->mapper == MSX_KONAMI_SCC && m->scc_on && a >= 0x9800 && a < 0xA000) {
+    if (a < 0x4000 || a >= 0xC000) return -1;  /* shortcut: nothing outside $4000-$BFFF; some boards repeat their banks there */
+    if (m->mapper == MSX_ASCII16) return bank_offset(m, m->bank[(a - 0x4000) >> 13 & 2], 14, a);
+    return bank_offset(m, m->bank[(a - 0x4000) >> 13], 13, a);
+}
+
+static int scc_at(const Msx *m, uint16_t a) {
+    return m->mapper == MSX_KONAMI_SCC && m->scc_on && a >= 0x9800 && a < 0xA000;
+}
+
+static uint8_t cart_read(Msx *m, uint16_t a) {
+    if (scc_at(m, a)) {
         unsigned off = a & 0xFF;
         if (off < 0x80) return (uint8_t)m->scc.wave[off >> 5][off & 31];
         if (off >= 0xA0 && off < 0xC0) return (uint8_t)m->scc.wave[3][off & 31];
         return 0xFF;
     }
-    if (m->mapper == MSX_ASCII16) return bank_byte(m, m->bank[(a - 0x4000) >> 13 & 2], 14, a);
-    return bank_byte(m, m->bank[(a - 0x4000) >> 13], 13, a);
+    long off = cart_offset(m, a);
+    return off < 0 ? 0xFF : m->rom[off];
 }
 
 static void scc_write(Scc *c, unsigned off, uint8_t v) {
@@ -244,6 +255,40 @@ uint8_t z80_irq_ack(Z80 *z) { (void)z; return 0xFF; }  /* IM 1: RST $38 */
 uint8_t z80_in(Z80 *z, uint16_t port) { return msx_in(z->bus, port); }
 void z80_out(Z80 *z, uint16_t port, uint8_t v) { msx_out(z->bus, port, v); }
 
+/* ---- recompiled code ---- */
+uint32_t msx_rom_hash(const uint8_t *rom, size_t size) {
+    uint32_t h = 2166136261u;
+    for (size_t i = 0; i < size; i++) h = (h ^ rom[i]) * 16777619u;
+    return h;
+}
+
+int msx_code_bank(const Msx *m, uint16_t pc) {
+    if (slot_of(m, pc) != 1 || scc_at(m, pc)) return -1;
+    long off = cart_offset(m, pc);
+    return off < 0 ? -1 : (int)(off >> 13);
+}
+
+size_t msx_miss_slots(const Msx *m) { return ((m->size + 0x1FFF) >> 13) * (size_t)0x10000; }
+
+void msx_misses_write(const Msx *m, FILE *f) {
+    for (size_t i = 0, n = msx_miss_slots(m); i < n; i++)
+        if (m->misses[i]) fprintf(f, "MISS $%04X bank %u\n", (unsigned)(i & 0xFFFF), (unsigned)(i >> 16));
+}
+
+static void step(Msx *m) {
+    uint64_t before = m->cpu.tstates;
+    int bank = (m->recomp_on || m->misses) && !m->cpu.halted ? msx_code_bank(m, m->cpu.pc) : -1;
+    MsxRecompFn f = m->recomp_on && bank >= 0 ? msx_recomp_program->lookup(m->cpu.pc, (unsigned)bank) : NULL;
+    if (f) {
+        f(&m->cpu);
+        m->cycles_native += m->cpu.tstates - before;
+    } else {
+        if (m->misses && bank >= 0) m->misses[(size_t)bank << 16 | m->cpu.pc] = 1;
+        z80_step(&m->cpu);
+        m->cycles_interp += m->cpu.tstates - before;
+    }
+}
+
 /* ---- the machine ---- */
 unsigned msx_lines(const Msx *m) { return m->pal ? MSX_LINES_PAL : MSX_LINES_NTSC; }
 
@@ -264,6 +309,7 @@ int msx_init(Msx *m, const uint8_t *rom, size_t size, const uint8_t *bios, size_
     m->pal = pal;
     m->mapper = (uint8_t)msx_mapper(rom, size);
     m->base = plain_base(rom, size);
+    m->recomp_on = msx_recomp_program && msx_recomp_program->rom_hash == msx_rom_hash(rom, size);
     msx_reset(m);
     return 0;
 }
@@ -280,7 +326,7 @@ void msx_frame(Msx *m, uint16_t pad0, uint16_t pad1) {
         tms9918_line(&m->vdp, line);
         uint64_t end = m->line_start + MSX_LINE_TSTATES;
         while (m->cpu.tstates < end)
-            if (!tms9918_irq(&m->vdp) || !z80_interrupt(&m->cpu)) z80_step(&m->cpu);
+            if (!tms9918_irq(&m->vdp) || !z80_interrupt(&m->cpu)) step(m);
         for (uint64_t t; (t = sample_time(m, m->samples_made + 1)) <= end; m->samples_made++) {
             msx_audio(m, t);
             float v = msx_take(m);

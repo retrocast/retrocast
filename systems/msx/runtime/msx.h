@@ -14,6 +14,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <stdio.h>
 
 #include "ay8910.h"
 #include "tms9918.h"
@@ -64,6 +65,9 @@ typedef struct Msx {
     uint64_t samples_made;          /* samples since power-on: their T-states follow from the clock */
     float samples[1024];            /* this frame's */
     unsigned n_samples;
+    int recomp_on;                  /* recompiled code for this ROM is linked (recomp_rt.h) */
+    uint8_t *misses;                /* msx_miss_slots bytes, or NULL: 1 where the interpreter ran cartridge code */
+    uint64_t cycles_native, cycles_interp;
 } Msx;
 
 /* A cartridge (up to 4 MB) and the BIOS (32 KB, or C-BIOS's 32 KB and its
@@ -79,5 +83,12 @@ void msx_reset(Msx *m);
  * Return, Y Esc, Start F1, Select F5 (the keyboard's other keys: P5). */
 void msx_frame(Msx *m, uint16_t pad0, uint16_t pad1);
 unsigned msx_lines(const Msx *m);
+/* The 8 KB ROM bank the cartridge gives under the code at pc, or -1 (the
+ * BIOS, RAM, nothing, or the SCC): recompiled code is keyed by both. */
+int msx_code_bank(const Msx *m, uint16_t pc);
+uint32_t msx_rom_hash(const uint8_t *rom, size_t size);
+size_t msx_miss_slots(const Msx *m);  /* the cartridge's banks x 64 KB */
+/* The misses as "MISS $PC bank B" lines, for msxrecomp --misses. */
+void msx_misses_write(const Msx *m, FILE *f);
 
 #endif

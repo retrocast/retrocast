@@ -5,6 +5,32 @@ reproducible check is not "verified".
 
 Checks of shared parts (the TMS9918A, the AY-3-8910): [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-12 · P4: the recompiler
+- **What**: `msxrecomp` (`systems/msx/recomp`): the cartridge's code into C
+  blocks keyed by address and the 8 KB ROM bank under it
+  (`msx_code_bank`: slot 1 only, not the SCC's window), so a bank switch or
+  a slot change never runs the wrong code; after every instruction the
+  block checks the bank under the next one. An instruction across two 8 KB
+  windows stays interpreted, and the search goes on after it. Entry points:
+  the header's INIT address and `msx_headless --misses` traces; a target in
+  another window is taken in the bank mapped there at power-on. The
+  cartridge's reads now go through one `cart_offset` (no change: 15 games'
+  picture, sound and state identical to before).
+- **How**: `tests/msx/test_recomp.py`: the Master System's
+  random-instruction ROM as a plain cartridge, started at $0100 by a
+  stand-in BIOS (`tests/boot_bios.c`), 600 frames under `--diff` (CPU, RAM,
+  slots, banks, VRAM, VDP, PSG, SCC, the picture and the frame position
+  compared after every frame). 15 games, the five mappers among them,
+  traced for 1800 frames with `--play` on C-BIOS 0.29, recompiled from the
+  trace, then 1800 frames under `--diff`.
+- **Result**: no difference in any. Recompiled share of the T-states: the
+  random ROM 99.99%; most games 49-90% (C-BIOS's routines are
+  interpreted: roadmap 10); MSX Derby 0% (its code runs from the BIOS's
+  side, not the cartridge's), Spy vs Spy II and Toobin under 1% (by the
+  look of it, they run from RAM; not traced further).
+- **Not checked**: a game recompiled through `-DROMS` (P7); speed against
+  the interpreter; MSVC (built with Clang only).
+
 ## 2026-12-12 · Its own system
 - **What**: the MSX1 moved out of `systems/sg1000` into `systems/msx`: its
   own machine (`Msx`, `msx_init`, `msx_frame`), its own Z80 copy, bus and

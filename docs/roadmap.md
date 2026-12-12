@@ -21,7 +21,7 @@ test; it is "done" only when that test passes in CI.
 | Window menu | [P1–P5](https://github.com/retrocast/retrocast/issues/128) | P1–P5 done: Esc or Select+Start pauses the game; states, reset, quit and every system's settings in tabs, written to the `.ini` at once, in `retrocast` and recompiled games. |
 | Atari 7800 and 5200 | [P1–P8](https://github.com/retrocast/retrocast/issues/71) | P1–P8 done: MARIA, ANTIC and GTIA, POKEY, the cartridge boards (121 of 124 7800 cartridges and 180 of 181 5200 ones show a picture), the recompiler (every cartridge in lockstep with the interpreter without a difference), the window, save states, the build contract; in the default `SYSTEMS`, the release kit and the site. |
 | SG-1000 / ColecoVision | [P1–P8](../systems/sg1000/docs/roadmap.md) | P1, P2 and P4 done: the SG-1000 with its cartridges' RAM, the TMS9918A and the SN76489 shared in `core/`, checked against Emulicious; the ColecoVision with its BIOS, checked against Gearcoleco; the recompiler, checked in lockstep with the interpreter. Not yet in the default `SYSTEMS`. |
-| MSX1 | [P3–P8](../systems/msx/docs/roadmap.md) | P3 done: C-BIOS, the AY-3-8910 and five mappers, checked against openMSX, and ZEXALL passing; its own system since. Not yet in the default `SYSTEMS`. |
+| MSX1 | [P3–P8](../systems/msx/docs/roadmap.md) | P3 and P4 done: C-BIOS, the AY-3-8910 and five mappers, checked against openMSX, and ZEXALL passing; the recompiler, checked in lockstep with the interpreter. Not yet in the default `SYSTEMS`. |
 | Next systems | [Systems roadmap](https://github.com/retrocast/retrocast/issues/76) | Super Nintendo after the SG-1000 / ColecoVision and MSX1 |
 
 A new system follows the same steps: CPU templates and interpreter
