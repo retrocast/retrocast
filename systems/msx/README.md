@@ -3,7 +3,7 @@
 `msx_headless game.rom --bios msx.rom` runs an MSX1 cartridge without a
 window, for tests and scripts. The system is built a phase at a time
 ([#70](https://github.com/retrocast/retrocast/issues/70)): there is no
-window program, recompiler or save state yet, and it is not in the default
+window program or save state yet, and it is not in the default
 `SYSTEMS`.
 
 ## Status
@@ -19,7 +19,8 @@ window program, recompiler or save state yet, and it is not in the default
 | Games | 🟡 partial | checked against openMSX: [tests.md](docs/tests.md) |
 | Special mappers, cartridge SRAM | ❌ missing | R-Type, Cross Blaim, Game Master 2, Koei and the ASCII boards' battery RAM |
 | MSX2 | ❌ missing | |
-| Window, save states, recompiler | ❌ missing | P4-P6 |
+| Recompiler | ✅ works | `msxrecomp`: the cartridge's code to C, by address and bank, checked in lockstep with the interpreter; the BIOS stays interpreted |
+| Window, save states | ❌ missing | P5-P6 |
 
 The MSX needs a BIOS of 32 KB, or C-BIOS (free: its main ROM, or main and
 logo joined to 48 KB). retrocast includes none.
@@ -43,6 +44,16 @@ MSX cartridge.
 The pad is joystick 1 and also the cursor keys; B is Space and trigger A,
 A is M and trigger B, Start F1, Select F5, X Return, Y Esc. Pad 2 is
 joystick 2.
+
+## Recompiling
+
+`msxrecomp game.rom -o game.c [--misses trace]` turns the cartridge's
+code into C; `msx_headless game.rom --bios BIOS --frames 1800 --play
+--misses trace` gives it the code a play reached, by address and bank.
+CMake's `msx_recompile(NAME ROM)` does both (the trace with `MSX_BIOS`)
+and builds `NAME_headless`; `NAME_headless game.rom --bios BIOS --diff
+--coverage` runs it beside the interpreter, comparing after every frame.
+(`-DROMS` doesn't take MSX games yet: P7.)
 
 ## Known gaps
 
