@@ -34,7 +34,8 @@ def build(core):
     exe = os.path.join(os.path.dirname(core), "libretro_dump.exe")
     src = os.path.join(HERE, "libretro_dump.c")
     if not os.path.exists(exe) or os.path.getmtime(exe) < os.path.getmtime(src):
-        subprocess.run(["gcc", "-O2", "-w", os.path.join(HERE, "libretro_dump.c"), "-o", exe], check=True)
+        subprocess.run(["gcc", "-O2", "-w", os.path.join(HERE, "libretro_dump.c"), "-o", exe] + ([] if os.name == "nt" else ["-ldl"]),
+                       check=True)
     return exe
 
 

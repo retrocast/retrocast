@@ -1,4 +1,4 @@
-# SG-1000 test suites
+# SG-1000 and ColecoVision test suites
 
 The latest totals; how each was reached is in the [verification log](verification-log.md).
 
@@ -7,5 +7,8 @@ The latest totals; how each was reached is in the [verification log](verificatio
 | SingleStepTests z80 (the shared Z80) | commit ebe1875 | 1,604 of 1,604 files | its own expected states and bus cycles | 2026-11-22 | [Genesis: Z80 (C1)](../../genesis/docs/verification-log.md) |
 | Game sweep, frame 120 | 213 .sg and 27 .sc dumps | 216 of 240 at 99.9%+ of Emulicious's picture | Emulicious (build of 2026-03-27) | 2026-12-12 | P1: the SG-1000 |
 | Game sweep, frame 600 | same | 212 of 240 at 99.9%+ | same | 2026-12-12 | same |
+| ColecoVision sweep, frame 900 | 199 .col dumps (the BIOS and the Monitor Test left out) | 195 of 199 at 99.9%+ of Gearcoleco's picture | Gearcoleco 1.8.2-11-gc6412a6 (libretro) | 2026-12-12 | P2: the ColecoVision |
+| ColecoVision sweep, frame 1800 | same | 188 of 199 at 99.9%+ | same | 2026-12-12 | same |
 
-The sweep: `tools/reference/sms_emulicious_sweep.py ROMS OUT --headless build/sg_headless`.
+The sweeps: `tools/reference/sms_emulicious_sweep.py ROMS OUT --headless build/sg_headless`;
+`tools/reference/coleco_gearcoleco_sweep.py ROMS OUT --bios BIOS --headless build/sg_headless`.

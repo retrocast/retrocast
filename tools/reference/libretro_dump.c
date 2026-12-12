@@ -5,13 +5,24 @@
  * OUT/NNNNN.ppm (the frame the core last showed) at the given frames; --press F
  * holds Start on pad 1 for 6 frames from frame F (as genesis_headless --press).
  *   libretro_dump CORE.dll ROM FRAMES(a,b,...) OUT [--swap16] [--press F]...
- * Built with gcc by the harness; libretro.h's few definitions are below. */
+ * Built with gcc by the harness (a .dll on Windows, a .so elsewhere);
+ * libretro.h's few definitions are below. */
 #include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef _WIN32
 #include <windows.h>
+#define OPEN(path) LoadLibraryA(path)
+#define FIND(lib, name) (void *)GetProcAddress(lib, name)
+typedef HMODULE Lib;
+#else
+#include <dlfcn.h>
+#define OPEN(path) dlopen(path, RTLD_NOW)
+#define FIND(lib, name) dlsym(lib, name)
+typedef void *Lib;
+#endif
 
 struct game_info { const char *path; const void *data; size_t size; const char *meta; };
 enum { ENV_GET_CAN_DUPE = 3, ENV_SET_PIXEL_FORMAT = 10, ENV_GET_SYSTEM_DIRECTORY = 9, ENV_GET_SAVE_DIRECTORY = 31,
@@ -61,7 +72,7 @@ static int16_t input(unsigned port, unsigned dev, unsigned idx, unsigned id) {
     return 0;
 }
 
-#define SYM(T, name) __typeof__(T) name = (T)(void *)GetProcAddress(core, #name); if (!name) { fprintf(stderr, "no %s\n", #name); return 2; }
+#define SYM(T, name) __typeof__(T) name = (T)FIND(core, #name); if (!name) { fprintf(stderr, "no %s\n", #name); return 2; }
 
 int main(int argc, char **argv) {
     if (argc < 5) { fprintf(stderr, "usage: libretro_dump CORE ROM FRAMES OUT [--swap16]\n"); return 2; }
@@ -70,7 +81,7 @@ int main(int argc, char **argv) {
         if (!strcmp(argv[i], "--swap16")) swap = 1;
         else if (!strcmp(argv[i], "--press") && i + 1 < argc && npress < 64) press[npress++] = strtol(argv[++i], NULL, 10);
     dir = argv[4];
-    HMODULE core = LoadLibraryA(argv[1]);
+    Lib core = OPEN(argv[1]);
     if (!core) { fprintf(stderr, "cannot load %s\n", argv[1]); return 2; }
     SYM(void (*)(int (*)(unsigned, void *)), retro_set_environment)
     SYM(void (*)(void (*)(const void *, unsigned, unsigned, size_t)), retro_set_video_refresh)

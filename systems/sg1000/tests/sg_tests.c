@@ -1,7 +1,8 @@
 /* SG-1000 self-checks on a cartridge made here (CI has no games): the
  * memory map and the cartridges' RAM, the VDP's ports and registers, each
  * mode's drawing, sprites (the fifth-sprite flag and number, collisions),
- * the frame interrupt, Pause and the pads. */
+ * the frame interrupt, Pause and the pads; the ColecoVision's memory map,
+ * ports, controllers, its NMI and its wait state, on a BIOS made here. */
 #ifdef NDEBUG
 #undef NDEBUG
 #endif
@@ -143,12 +144,60 @@ static void test_interrupts_and_pads(void) {
     assert(s.cpu.tstates >= (uint64_t)SG_LINES_PAL * SG_LINE_TSTATES);
 }
 
+/* A BIOS that turns the VDP's interrupt on and waits; its NMI handler counts
+ * at $6000 and reads the status (clearing the line) only when $6001 is 0. */
+static void test_coleco(void) {
+    static uint8_t bios[0x2000];
+    static const uint8_t prog[] = {0x31, 0x00, 0x64, 0x3E, 0x20, 0xD3, 0xBF, 0x3E, 0x81, 0xD3, 0xBF, 0x18, 0xFE};
+    static const uint8_t nmi[] = {0x21, 0x00, 0x60, 0x34, 0x3A, 0x01, 0x60, 0xB7, 0x20, 0x02, 0xDB, 0xBF, 0xED, 0x45};
+    memset(bios, 0, sizeof bios);
+    memcpy(bios, prog, sizeof prog), memcpy(bios + 0x66, nmi, sizeof nmi);
+    for (unsigned i = 0; i < 0x4000; i++) rom[i] = (uint8_t)(i >> 8 | 0x80);
+    rom[0] = 0xAA, rom[1] = 0x55;
+    assert(sg_is_coleco(rom, 0x4000, "game.bin") && sg_is_coleco(rom + 2, 2, "GAME.COL") && !sg_is_coleco(rom + 2, 2, "game.sg"));
+    assert(sg_init_coleco(&s, rom, 0x8001, bios, sizeof bios, 0) && sg_init_coleco(&s, rom, 0x4000, bios, 0x1000, 0));
+    assert(!sg_init_coleco(&s, rom, 0x4000, bios, sizeof bios, 0));
+    assert(z80_read(&s.cpu, 0x0000) == 0x31 && z80_read(&s.cpu, 0x3000) == 0xFF);  /* the BIOS, then nothing */
+    assert(z80_read(&s.cpu, 0x8100) == 0x81 && z80_read(&s.cpu, 0xC100) == 0xFF);  /* 16 KB, then nothing */
+    z80_write(&s.cpu, 0x6010, 0x5A), z80_write(&s.cpu, 0x0010, 0x11), z80_write(&s.cpu, 0x8010, 0x22);
+    assert(z80_read(&s.cpu, 0x7C10) == 0x5A && z80_read(&s.cpu, 0x0010) == 0 && z80_read(&s.cpu, 0x8010) == 0x80);
+    z80_out(&s.cpu, 0xBF, 0x07), z80_out(&s.cpu, 0xBF, 0x87);  /* the VDP at $A0-$BF */
+    assert(s.vdp.reg[7] == 0x07);
+    z80_out(&s.cpu, 0xBF, 0x00), z80_out(&s.cpu, 0xBF, 0x40), z80_out(&s.cpu, 0xBE, 0x99);
+    assert(s.vdp.vram[0] == 0x99);
+    z80_out(&s.cpu, 0xFF, 0x9A);                            /* the PSG at $E0-$FF */
+    assert(s.psg.vol[0] == 10);
+    s.pad[0] = PAD_UP | PAD_LEFT | PAD_B, s.pad[1] = PAD_START | PAD_A;
+    z80_out(&s.cpu, 0xC0, 0);                               /* joysticks */
+    assert(z80_in(&s.cpu, 0xFC) == (uint8_t)(0x7F & ~(0x01 | 0x08 | 0x40)) && z80_in(&s.cpu, 0xFF) == 0x7F);
+    z80_out(&s.cpu, 0x80, 0);                               /* keypads: 1 and the right button on pad 2 */
+    assert(z80_in(&s.cpu, 0xFC) == 0x7F && z80_in(&s.cpu, 0xFF) == 0x3D);
+    s.pad[1] = PAD_X | PAD_Y;                               /* 3 and 4 together: their codes ANDed */
+    assert(z80_in(&s.cpu, 0xE2) == (0x70 | (0x0C & 0x02)));
+    s.cart_kind = SG_RAM_CV_E000;                           /* Lord of the Dungeon's RAM: */
+    z80_write(&s.cpu, 0xE012, 0x44), z80_write(&s.cpu, 0xE813, 0x45);
+    assert(z80_read(&s.cpu, 0xE812) == 0x44 && z80_read(&s.cpu, 0xE012) == 0xFF);  /* written low, read high */
+    assert(z80_read(&s.cpu, 0xE813) == 0x00);
+    s.cart_kind = SG_RAM_NONE;
+    uint64_t t = s.cpu.tstates;
+    z80_step(&s.cpu);                                       /* LD SP,nn: 10 T-states and a wait on its M1 */
+    assert(s.cpu.tstates - t == 11);
+
+    sg_reset(&s);
+    for (int i = 0; i < 3; i++) sg_frame(&s, 0, 0);
+    assert(s.ram[0] == 3);                                  /* one NMI a frame */
+    s.ram[1] = 1;                                           /* the handler stops reading the status: */
+    for (int i = 0; i < 3; i++) sg_frame(&s, 0, 0);
+    assert(s.ram[0] == 4);                                  /* the line stays up, with no new rise */
+}
+
 int main(void) {
     test_memory();
     test_vdp_ports();
     test_modes();
     test_sprites();
     test_interrupts_and_pads();
+    test_coleco();
     puts("sg_tests: ok");
     return 0;
 }
