@@ -1,0 +1,60 @@
+# MSX1 verification log
+
+What was checked, how, and the result. Newest first. A claim without a
+reproducible check is not "verified".
+
+Checks of shared parts (the TMS9918A, the AY-3-8910): [docs/verification-log.md](../../../docs/verification-log.md).
+
+## 2026-12-12 · Its own system
+- **What**: the MSX1 moved out of `systems/sg1000` into `systems/msx`: its
+  own machine (`Msx`, `msx_init`, `msx_frame`), its own Z80 copy, bus and
+  frame loop, `msx_headless` (with `--cpm`; `MSX_RAM` logs the RAM),
+  `msx_tests` and `tests/msx`. The SG-1000's `Sg` holds the SG-1000 and
+  the ColecoVision only. No behaviour change intended.
+- **How**: 15 MSX cartridges covering all five mappers (plain, Konami,
+  Konami SCC, ASCII 8, ASCII 16), C-BIOS 0.29 (main and logo), 900 frames
+  with `--play`: the last picture, the WAV and the printed state from
+  `sg_headless` before the move and `msx_headless` after, compared byte for
+  byte. `msx_tests`, `sg_tests`; an SG-1000 and a ColecoVision game before
+  and after.
+- **Result**: all 15 identical in picture, sound and state; the SG-1000
+  game's picture identical; the ColecoVision game boots.
+- **Not checked**: the openMSX sweep rerun (the machine's code moved
+  unchanged; the tool now runs `msx_headless`); ZEXDOC and ZEXALL rerun.
+
+## 2026-12-12 · P3: MSX1
+
+- **What**: the MSX1, then a third machine of the SG-1000 system. Slot 0 the BIOS,
+  slot 1 the cartridge, slot 3 64 KB of RAM, chosen through the PPI's port A
+  ($A8); the keyboard rows through port C ($AA, $AB) and $A9; the VDP on
+  $98/$99 with its interrupt on IM 1; the AY-3-8910 (new in
+  `core/audio/ay8910.c`) on $A0-$A2 with the joysticks on its port A; one M1
+  wait state. Cartridges: plain (placed by their header, as openMSX does),
+  Konami, Konami SCC (with the SCC), ASCII 8 and ASCII 16, guessed by
+  openMSX's rule, seven by CRC. `sg_headless --cpm` (now `msx_headless --cpm`) runs a CP/M program.
+- **How**: `sg_tests` (now `msx_tests`: slots, RAM, plain placement, the guess, each mapper's
+  banks, the SCC's registers, keyboard rows, the PPI's bit set, joysticks,
+  AY envelopes). `tests/sg1000/test_sg1000.py` (now `tests/msx`): Road Fighter, Gradius and
+  Nemesis 2 with `--play` on C-BIOS; ZEXDOC and ZEXALL. The No-Intro MSX set
+  (949 .rom files) through `tools/reference/msx_openmsx_sweep.py` against
+  openMSX 21.0 on its C-BIOS_MSX1 machine, both from all-$FF RAM, no input:
+  VRAM, VDP registers and RAM at frames 300 and 1200. openMSX's frame is cut
+  at the start of its vsync, ours 42 lines later; the dump times match that.
+- **Result**: ZEXDOC and ZEXALL 67 of 67 each. Frame 300: VRAM equal for
+  857 of 949, within 64 bytes for 919, VDP registers equal for 942. Frame
+  1200: 727, 839 and 932. Work RAM is equal for only 13: the differences
+  are mostly C-BIOS's stack bytes ($F2C0-$F2FF), where the interrupt lands
+  within an instruction.
+- **The differences, looked at**: 35 page-2 games first ran mirrored: a
+  cartridge starting at $8000 is now there only. Mapper ties now follow
+  openMSX's order; seven games openMSX knows by its database are by CRC
+  here. Six games using the 4K VRAM mode differ: openMSX moves bytes the game
+  wrote in 16K mode; a remap tried here fixed some and broke others, so it
+  was left out (roadmap 14). Fa Tetris, Mr. Do, Thunder Ball and Rise Out
+  from Dungeons part from openMSX's RAM at frames 143-231: not traced,
+  likely interrupt timing (roadmap 15). 17 cartridges use mappers not built
+  (roadmap 13).
+- **Not checked**: a real MSX BIOS; sound against a reference; pictures
+  (openMSX's offscreen screenshots come out blank, so VRAM stands in); PAL;
+  the keyboard beyond the pad's keys; the mapper guess re-counted against
+  openMSX after the CRC table.

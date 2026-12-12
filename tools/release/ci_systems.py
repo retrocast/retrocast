@@ -16,10 +16,10 @@ import json
 import subprocess
 import sys
 
-SYSTEMS = ["nes", "gb", "genesis", "atari2600", "atari7800", "atari5200", "mastersystem", "cps1", "cps2", "neogeo", "pce", "sg1000"]
-CPUS = {"6502": ["nes", "atari2600", "atari7800", "atari5200"], "sm83": ["gb"], "m68k": ["genesis", "cps1", "cps2", "neogeo"], "z80": ["genesis", "mastersystem", "cps1", "cps2", "neogeo", "sg1000"], "huc6280": ["pce"]}  # cpu/<name>/ -> systems (CMakeLists.txt CPU_<system>)
+SYSTEMS = ["nes", "gb", "genesis", "atari2600", "atari7800", "atari5200", "mastersystem", "cps1", "cps2", "neogeo", "pce", "sg1000", "msx"]
+CPUS = {"6502": ["nes", "atari2600", "atari7800", "atari5200"], "sm83": ["gb"], "m68k": ["genesis", "cps1", "cps2", "neogeo"], "z80": ["genesis", "mastersystem", "cps1", "cps2", "neogeo", "sg1000", "msx"], "huc6280": ["pce"]}  # cpu/<name>/ -> systems (CMakeLists.txt CPU_<system>)
 REFERENCE = {"a2600": "atari2600", "a5200": "atari5200", "a7800": "atari7800", "nes": "nes", "gb": "gb",
-             "genesis": "genesis", "sms": "mastersystem", "pce": "pce", "coleco": "sg1000", "msx": "sg1000"}  # tools/reference/ name prefix -> system
+             "genesis": "genesis", "sms": "mastersystem", "pce": "pce", "coleco": "sg1000", "msx": "msx"}  # tools/reference/ name prefix -> system
 DOCS = ("docs/", "dist/", ".github/release-notes.md", ".github/workflows/release.yml", "tools/release/make_release.py",
         "site/", "tools/release/site_", "tests/test_site_", ".github/workflows/pages.yml")  # the site: its tests run in the changes job
 

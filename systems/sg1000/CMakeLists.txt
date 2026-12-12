@@ -1,8 +1,8 @@
-# The SG-1000, built a phase at a time (#70): so far the machine (runtime/)
+# The SG-1000 and the ColecoVision, built a phase at a time (#70): so far the machine (runtime/)
 # and its headless program. The TMS9918A (core/devices) and the SN76489
 # (core/audio) are shared; the Z80 is its own copy, as for every system.
 z80_library(sg_z80 sg_)
-add_library(sgcore STATIC runtime/sg1000.c runtime/msx.c)
+add_library(sgcore STATIC runtime/sg1000.c)
 target_include_directories(sgcore PUBLIC runtime)
 target_link_libraries(sgcore PUBLIC sg_z80 core)
 
