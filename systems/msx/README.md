@@ -1,10 +1,8 @@
 # MSX1
 
 `retrocast game.rom` plays an MSX1 cartridge; `msx_headless game.rom
---bios msx.rom` runs one without a window, for tests and scripts. The
-system is built a phase at a time
-([#70](https://github.com/retrocast/retrocast/issues/70)): it is not in
-the default `SYSTEMS` yet.
+--bios msx.rom` runs one without a window, for tests and scripts. Every
+game tested: [compatibility](docs/compatibility.md).
 
 ## Status
 

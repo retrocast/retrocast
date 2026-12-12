@@ -34,6 +34,9 @@ SYSTEMS = {
     "pce": ((".pce",), 1200, False),
     "atari7800": ((".a78", ".bin"), 900, True),
     "atari5200": ((".a52", ".bin", ".car"), 900, True),
+    "sg1000": ((".sg", ".sc"), 600, True),
+    "colecovision": ((".col",), 900, True),  # systems/sg1000's, its own list on the site
+    "msx": ((".rom", ".mx1", ".mx2"), 900, True),
 }
 # SameBoy's automation (sameboy.github.io/automation): 40 seconds left alone, then
 # 120 seconds of Start and A taps; the first that shows a picture counts.
@@ -132,6 +135,36 @@ SHOWCASE = {
                   "Montezuma's Revenge - Featuring Panama Joe",
                   "Space Dungeon",
                   "Star Wars - The Arcade Game"],
+    "sg1000": ["Flicky",
+               "Congo Bongo",
+               "Wonder Boy",
+               "Zaxxon",
+               "Choplifter",
+               "Ninja Princess",
+               "Star Force",
+               "Bomb Jack",
+               "Elevator Action",
+               "Girl's Garden"],
+    "colecovision": ["Donkey Kong",
+                     "Zaxxon",
+                     "Venture",
+                     "Lady Bug",
+                     "Mr. Do!",
+                     "BurgerTime",
+                     "Pitfall II - Lost Caverns",
+                     "Frogger",
+                     "Q-bert",
+                     "Cosmic Avenger"],
+    "msx": ["Gradius",
+            "Nemesis 2",
+            "Knightmare - Majou Densetsu",
+            "King's Valley",
+            "Knightmare II - The Maze of Galious",
+            "Antarctic Adventure",
+            "Hyper Olympic 1",
+            "Road Fighter",
+            "Penguin Adventure",
+            "Yie Ar Kung-Fu"],
     "cps1": ["Street Fighter II': Champion Edition",
              "Final Fight",
              "Street Fighter II': Hyper Fighting",
@@ -275,11 +308,21 @@ def pick_rom(folder, exts):
     return max(found, key=os.path.getsize) if found else None
 
 
-A52_BIOS = {"path": None}  # set by make()
+# the BIOS a system's games need: the name retrocast looks for beside the game, its size and CRC (found
+# in the game folders); the MSX's is $MSX_BIOS (C-BIOS: no dump of it sits in a set)
+BIOSES = {"atari5200": ("bios.bin", 2048, 0x4248D3E3), "colecovision": ("coleco.rom", 8192, 0x3AA93EF3),
+          "msx": ("msx.rom", None, None)}
+BIOS = {"path": None}  # set by make()
 
 
-def find_a52_bios(folders, tmp):
-    """The Atari 5200's BIOS in folders, by its CRC, also inside a .7z or .zip named as one."""
+def find_bios(system, folders, tmp):
+    """The system's BIOS in folders, by its CRC, also inside a .7z or .zip named as one; the MSX's from $MSX_BIOS."""
+    name, size, crc = BIOSES[system]
+    if size is None:
+        path = os.environ.get("MSX_BIOS", "")
+        if not os.path.isfile(path):
+            raise FileNotFoundError("set MSX_BIOS to an MSX BIOS (C-BIOS's cbios_msx1.rom, or 32 KB)")
+        return path
     for folder in folders:
         for f in sorted(os.listdir(folder)):
             path = os.path.join(folder, f)
@@ -290,26 +333,33 @@ def find_a52_bios(folders, tmp):
             else:
                 candidates = [path] if os.path.isfile(path) else []
             for c in candidates:
-                if os.path.getsize(c) == 2048:
+                if os.path.getsize(c) == size:
                     with open(c, "rb") as fh:
-                        if zlib.crc32(fh.read()) == 0x4248D3E3:
+                        if zlib.crc32(fh.read()) == crc:
                             return c
-    raise FileNotFoundError("the Atari 5200's BIOS (2 KB, CRC 4248d3e3) is not in " + ", ".join(folders))
+    raise FileNotFoundError("%s's BIOS (%d bytes, CRC %08x) is not in %s" % (system, size, crc, ", ".join(folders)))
+
+
+DETECTOR_ID = {"gamegear": "gg", "sg1000": "sg", "colecovision": "col"}  # --system takes the detector's id
 
 
 def command(system, rom, frames, ppm):
     # the system named: its detector gives up on some unlicensed carts (Sachen, ...) the folder says are its
-    return [os.path.join(BUILD, "retrocast" + EXE), "--headless", rom, "--system", "gg" if system == "gamegear" else system,
+    return [os.path.join(BUILD, "retrocast" + EXE), "--headless", rom, "--system", DETECTOR_ID.get(system, system),
             "--frames", str(frames), "--ppm", ppm]
 
 
 def unpack(system, path, work):
-    """The ROM to run: the file, or the one picked from its archive (None if none). An Atari 5200 game
-    goes into work with the BIOS beside it, where retrocast looks (the ROM folder is not written)."""
-    if system == "atari5200":
-        shutil.copy(A52_BIOS["path"], os.path.join(work, "bios.bin"))
-        if not path.lower().endswith((".7z", ".zip")):
-            return shutil.copy(path, work)
+    """The ROM to run: the file, or the one picked from its archive (None if none). A game that needs a
+    BIOS goes into work with it beside, where retrocast looks (the ROM folder is not written)."""
+    if system in BIOSES:
+        if path.lower().endswith((".7z", ".zip")):
+            subprocess.run([SEVENZIP, "e", "-y", "-o" + work, path], capture_output=True)
+            rom = pick_rom(work, SYSTEMS[system][0])  # before the BIOS is beside it: C-BIOS (.rom) outweighs most games
+        else:
+            rom = shutil.copy(path, work)
+        shutil.copy(BIOS["path"], os.path.join(work, BIOSES[system][0]))
+        return rom
     if system in ARCADE or not path.lower().endswith((".7z", ".zip")):  # MAME sets: the zip itself
         return path
     subprocess.run([SEVENZIP, "e", "-y", "-o" + work, path], capture_output=True)
@@ -563,8 +613,8 @@ def make(system, folders, frames=None, match=None, reference="", aes=None):
         groups = group(list(games))
     result = {}
     with tempfile.TemporaryDirectory() as tmp, concurrent.futures.ThreadPoolExecutor(os.cpu_count()) as ex:
-        if system == "atari5200":
-            A52_BIOS["path"] = find_a52_bios(folders, tmp)
+        if system in BIOSES:
+            BIOS["path"] = find_bios(system, folders, tmp)
 
         def job(gid):
             return gid, run_one(system, games[gid], frames, tmp)[0], None
@@ -625,8 +675,8 @@ def pictures(system, folders, images, frames=None):
         cands = lambda t: groups.get(t, [])
     os.makedirs(os.path.join(images, system), exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
-        if system == "atari5200":
-            A52_BIOS["path"] = find_a52_bios(folders, tmp)
+        if system in BIOSES:
+            BIOS["path"] = find_bios(system, folders, tmp)
 
         def one(t):
             out = os.path.join(images, system, image_name(t) + ".webp")

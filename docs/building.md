@@ -50,7 +50,8 @@ build/retrocast path/to/game
 | `WERROR` | `OFF` | warnings as errors |
 
 The systems' short names: `nes`, `gb`, `genesis`, `atari2600`,
-`mastersystem`, `cps1`, `cps2`, `neogeo`, `pce`, `atari7800`, `atari5200`.
+`mastersystem`, `cps1`, `cps2`, `neogeo`, `pce`, `atari7800`, `atari5200`,
+`sg1000` (with the ColecoVision), `msx`.
 
 ## How `retrocast` knows the system
 
@@ -66,7 +67,10 @@ From the file's bytes, not its name:
 | PC Engine | its size and reset vector, with `.pce` |
 | Atari 7800 | the A78 header, `.a78`, or the BIOS's check bytes |
 | Atari 5200 | the CART header or `.a52` |
+| SG-1000 | its size, with `.sg` or `.sc` |
+| ColecoVision | $AA55 or $55AA at its start |
+| MSX | "AB" at its start or at 16 KB |
 | Arcade (CPS-1, CPS-2, Neo Geo) | the chips inside the ZIP |
 
-When a file is unclear it says so; `--system nes|gb|md|a26|sms|gg|pce|a78|a52`
+When a file is unclear it says so; `--system nes|gb|md|a26|sms|gg|pce|a78|a52|sg|col|msx`
 picks one.

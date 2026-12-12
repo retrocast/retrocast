@@ -10,5 +10,8 @@
   {"id": "neogeo", "name": "Neo Geo MVS / AES", "cpu": "Arcade and home · 68000 + Z80 · YM2610", "list": "systems/neogeo/docs/compatibility.md", "also": "systems/neogeo/docs/compatibility-aes.md"},
   {"id": "pce", "name": "PC Engine / TurboGrafx-16", "cpu": "HuC6280 · HuCards · six-channel PSG", "list": "systems/pce/docs/compatibility.md"},
   {"id": "atari7800", "name": "Atari 7800", "cpu": "6502 · MARIA · POKEY", "list": "systems/atari7800/docs/compatibility.md"},
-  {"id": "atari5200", "name": "Atari 5200", "cpu": "6502 · ANTIC and GTIA · POKEY", "list": "systems/atari5200/docs/compatibility.md"}
+  {"id": "atari5200", "name": "Atari 5200", "cpu": "6502 · ANTIC and GTIA · POKEY", "list": "systems/atari5200/docs/compatibility.md"},
+  {"id": "sg1000", "name": "SG-1000 / SC-3000", "cpu": "Z80 · TMS9918A · SN76489", "list": "systems/sg1000/docs/compatibility.md"},
+  {"id": "colecovision", "name": "ColecoVision", "cpu": "Z80 · the SG-1000's chips · keypads", "list": "systems/sg1000/docs/compatibility-coleco.md"},
+  {"id": "msx", "name": "MSX", "cpu": "Z80 · TMS9918A · AY-3-8910 and SCC", "list": "systems/msx/docs/compatibility.md"}
 ]

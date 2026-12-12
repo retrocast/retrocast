@@ -63,7 +63,7 @@ uint32_t tms9918_rgb(unsigned colour) {
 /* Two colours from a colour byte: the high nibble for set bits, the low for clear; 0 shows the backdrop. */
 static void pattern8(uint8_t *out, uint8_t bits, uint8_t colour, unsigned backdrop) {
     unsigned fg = colour >> 4 ? colour >> 4 : backdrop, bg = colour & 15 ? colour & 15 : backdrop;
-    for (unsigned i = 0; i < 8; i++, bits <<= 1) out[i] = (uint8_t)(bits & 0x80 ? fg : bg);
+    for (unsigned i = 0; i < 8; i++) out[i] = (uint8_t)(bits >> (7 - i) & 1 ? fg : bg);  /* not bits <<= 1: MSVC 19.51 /O2 got that loop wrong */
 }
 
 /* The background of one line in the mode set by M1 (reg 1 bit 4), M2 (reg 1
@@ -81,7 +81,7 @@ static void background(Tms9918 *v, uint8_t *out, unsigned y) {
         for (unsigned c = 0; c < 40; c++) {
             unsigned n = mode == 3 ? (names[c] + third) & pmask : names[c];
             uint8_t bits = mode & 4 ? 0xF0 : v->vram[(pattern + n * 8 + (y & 7)) & 0x3FFF];  /* M1 with M2: stripes */
-            for (unsigned i = 0; i < 6; i++, bits <<= 1) out[6 + c * 6 + i] = (uint8_t)(bits & 0x80 ? fg : backdrop);
+            for (unsigned i = 0; i < 6; i++) out[6 + c * 6 + i] = (uint8_t)(bits >> (7 - i) & 1 ? fg : backdrop);  /* as pattern8 */
         }
         return;
     }

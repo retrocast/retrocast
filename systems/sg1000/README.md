@@ -3,9 +3,8 @@
 `retrocast game.sg` plays an SG-1000 or SC-3000 cartridge, `retrocast
 game.col` a ColecoVision one; `sg_headless` runs them without a window, for
 tests and scripts. The MSX1 is its own system:
-[systems/msx](../msx/README.md). The system is built a phase at a time
-([#70](https://github.com/retrocast/retrocast/issues/70)): it is not in
-the default `SYSTEMS` yet.
+[systems/msx](../msx/README.md). Every game tested:
+[SG-1000](docs/compatibility.md), [ColecoVision](docs/compatibility-coleco.md).
 
 ## Status
 
