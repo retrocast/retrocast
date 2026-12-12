@@ -6,6 +6,28 @@ reproducible check is not "verified".
 Checks of shared parts (the TMS9918A, the SN76489): [docs/verification-log.md](../../../docs/verification-log.md).
 The MSX1 was a mode of this system until it moved to [systems/msx](../../msx/docs/verification-log.md).
 
+## 2026-12-12 · P5: the window
+- **What**: `systems/sg1000/frontend.c`: `sg1000_system` and
+  `colecovision_system` in `retrocast` (settings in `[sg1000]` and
+  `[colecovision]`), detectors (`runtime/detect.c`: `.sg`/`.sc` and a size
+  up to 48 KB, scoring under a headerless Master System ROM; the
+  ColecoVision's $AA55/$55AA), the ColecoVision BIOS by the `bios` setting
+  (`file_read_beside`, new in `core/file.c`), the keypad's other digits from
+  the keyboard (held 6 frames), `--play` as `sg_headless`'s. A failed open
+  leaves the last game playing. The Z80's `Z80_PREFIX` now skips programs
+  of several systems, as `CPU6502_PREFIX` does (two Z80 copies in one
+  `retrocast` redefined it).
+- **How**: `retrocast --headless` against `sg_headless`, 600 frames of
+  Champion Baseball and 900 of Donkey Kong with `--play`: the last
+  pictures compared byte for byte. A ColecoVision game without its BIOS.
+  `tests/test_malformed.py` with the SG-1000 and the ColecoVision added
+  (noise BIOS files beside the broken games).
+- **Result**: both pictures identical; the missing BIOS is refused with its
+  message; no broken file crashes.
+- **Not checked**: the window itself (picture, sound, keys) by hand; the
+  menu's Controls tab drawing of the two pads; `test_detect`'s C cases with
+  every system built.
+
 ## 2026-12-12 · P4: the recompiler
 - **What**: `sgrecomp` (`systems/sg1000/recomp`), smsrecomp without pages:
   the cartridge's code into C blocks keyed by address, only where its ROM

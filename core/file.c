@@ -124,3 +124,16 @@ void file_list_free(char **names, int n) {
     for (int i = 0; i < n; i++) free(names[i]);
     free(names);
 }
+
+uint8_t *file_read_beside(const char *name, const char *beside, size_t *size) {
+    if (!*name) return NULL;
+    if (name[0] == '/' || name[0] == '\\' || name[1] == ':') return file_read(name, size);
+    char path[2048];
+    snprintf(path, sizeof path, "%s%s", file_program_dir(), name);
+    uint8_t *data = file_read(path, size);
+    if (data || !beside) return data;
+    const char *slash = strrchr(beside, '/'), *back = strrchr(beside, '\\');
+    if (back > slash) slash = back;
+    snprintf(path, sizeof path, "%.*s%s", slash ? (int)(slash - beside + 1) : 0, beside, name);
+    return file_read(path, size);
+}

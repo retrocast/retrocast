@@ -255,6 +255,8 @@ if(TESTS)
     set(DETECTOR_pce pce_detector pcecore)
     set(DETECTOR_atari7800 a78_detector atari7800_core)
     set(DETECTOR_atari5200 a52_detector atari5200_core)
+    set(DETECTOR_sg1000 sg_detector sg_recomp_none)  # sgcore and the no-recompiled-code pointer it needs
+    set(DETECTOR_msx msx_detector msx_recomp_none)
     set(text "#include \"detect.h\"
     ")
     set(items "")
@@ -276,6 +278,12 @@ if(TESTS)
         string(APPEND text "extern const SystemDetector gg_detector;
     ")
         string(APPEND items "&gg_detector, ")
+        math(EXPR count "${count} + 1")
+    endif()
+    if("sg1000" IN_LIST SYSTEMS)  # the ColecoVision too
+        string(APPEND text "extern const SystemDetector coleco_detector;
+    ")
+        string(APPEND items "&coleco_detector, ")
         math(EXPR count "${count} + 1")
     endif()
     string(APPEND text "const SystemDetector *const detector_list[] = {${items}};
