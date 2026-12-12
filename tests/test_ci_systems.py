@@ -19,12 +19,13 @@ class TestCiSystems(unittest.TestCase):
         self.assertEqual(systems_for(["systems/mastersystem/runtime/sms.c", "tests/mastersystem/test_sms.py"]), ["mastersystem"])
         self.assertEqual(systems_for(["systems/cps1/runtime/load.c", "tests/cps1/test_cps1.py"]), ["cps1"])
         self.assertEqual(systems_for(["systems/sg1000/runtime/sg1000.c", "tests/sg1000/test_sg1000.py"]), ["sg1000"])
+        self.assertEqual(systems_for(["systems/msx/runtime/msx.c", "tests/msx/test_msx.py"]), ["msx"])
 
     def test_reference_tool_selects_its_system(self):
         self.assertEqual(systems_for(["tools/reference/a2600_stella.py"]), ["atari2600"])
         self.assertEqual(systems_for(["tools/reference/SmsEmulicious.java"]), ["mastersystem"])
         self.assertEqual(systems_for(["tools/reference/coleco_gearcoleco.py"]), ["sg1000"])
-        self.assertEqual(systems_for(["tools/reference/msx_openmsx.py"]), ["sg1000"])
+        self.assertEqual(systems_for(["tools/reference/msx_openmsx.py"]), ["msx"])
         self.assertEqual(systems_for(["tools/reference/bench.py"]), list(SYSTEMS))
 
     def test_label(self):
@@ -40,21 +41,21 @@ class TestCiSystems(unittest.TestCase):
 
     def test_shared_code_selects_every_system(self):
         for f in ("core/frontend/sdl3_main.c", "CMakeLists.txt", "tests/fetch_test_roms.py", ".github/workflows/ci.yml"):
-            self.assertEqual(systems_for([f, "systems/gb/runtime/gb.c"]), ["nes", "gb", "genesis", "atari2600", "atari7800", "atari5200", "mastersystem", "cps1", "cps2", "neogeo", "pce", "sg1000"], f)
+            self.assertEqual(systems_for([f, "systems/gb/runtime/gb.c"]), ["nes", "gb", "genesis", "atari2600", "atari7800", "atari5200", "mastersystem", "cps1", "cps2", "neogeo", "pce", "sg1000", "msx"], f)
 
     def test_cpu_folder_selects_its_systems(self):
         self.assertEqual(systems_for(["cpu/6502/c6502.c"]), ["nes", "atari2600", "atari7800", "atari5200"])
         self.assertEqual(systems_for(["cpu/sm83/sm83_ops.h", "systems/gb/runtime/gb.c"]), ["gb"])
         self.assertEqual(systems_for(["cpu/6502/ops.c", "cpu/sm83/sm83.c"]), ["nes", "gb", "atari2600", "atari7800", "atari5200"])
-        self.assertEqual(systems_for(["cpu/z80/z80.c"]), ["genesis", "mastersystem", "cps1", "cps2", "neogeo", "sg1000"])
-        self.assertEqual(systems_for(["cpu/z80/z80_ops.h", "cpu/sm83/sm83.c"]), ["gb", "genesis", "mastersystem", "cps1", "cps2", "neogeo", "sg1000"])
+        self.assertEqual(systems_for(["cpu/z80/z80.c"]), ["genesis", "mastersystem", "cps1", "cps2", "neogeo", "sg1000", "msx"])
+        self.assertEqual(systems_for(["cpu/z80/z80_ops.h", "cpu/sm83/sm83.c"]), ["gb", "genesis", "mastersystem", "cps1", "cps2", "neogeo", "sg1000", "msx"])
         self.assertEqual(systems_for(["cpu/README.md"]), [])
         self.assertEqual(systems_for(["cpu/m68k/m68k.c"]), ["genesis", "cps1", "cps2", "neogeo"])
         self.assertEqual(systems_for(["cpu/huc6280/huc6280.c"]), ["pce"])
 
     def test_unknown_cpu_selects_every_system(self):
         for f in ("cpu/arm7/arm7.c", "cpu/CMakeLists.txt"):
-            self.assertEqual(systems_for([f]), ["nes", "gb", "genesis", "atari2600", "atari7800", "atari5200", "mastersystem", "cps1", "cps2", "neogeo", "pce", "sg1000"], f)
+            self.assertEqual(systems_for([f]), ["nes", "gb", "genesis", "atari2600", "atari7800", "atari5200", "mastersystem", "cps1", "cps2", "neogeo", "pce", "sg1000", "msx"], f)
 
     def test_two_systems(self):
         self.assertEqual(systems_for(["systems/gb/runtime/gb.c", "systems/nes/runtime/nes.c"]), ["nes", "gb"])

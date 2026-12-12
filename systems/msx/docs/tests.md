@@ -1,0 +1,12 @@
+# MSX1 test suites
+
+The latest totals; how each was reached is in the [verification log](verification-log.md).
+
+| Suite | Version | Passed | Checked against | Date | Log |
+|---|---|---|---|---|---|
+| SingleStepTests z80 (the shared Z80) | commit ebe1875 | 1,604 of 1,604 files | its own expected states and bus cycles | 2026-11-22 | [Genesis: Z80 (C1)](../../genesis/docs/verification-log.md) |
+| MSX sweep, frame 300 | 949 .rom dumps (No-Intro MSX, the BIOSes left out) | VRAM equal for 857 of 949, within 64 bytes for 919; VDP registers equal for 942 | openMSX 21.0, C-BIOS 0.29 | 2026-12-12 | [P3: MSX1](verification-log.md) |
+| MSX sweep, frame 1200 | same | VRAM equal for 727, within 64 bytes for 839; registers 932 | same | 2026-12-12 | same |
+| ZEXDOC and ZEXALL (as CP/M programs) | agn453/ZEXALL | 67 of 67 each | their own CRCs | 2026-12-12 | same |
+
+The sweep: `tools/reference/msx_openmsx_sweep.py ROMS OUT --headless build/msx_headless` (needs openMSX and C-BIOS).

@@ -11,13 +11,13 @@ without a window (renderer none) under a Tcl script, which dumps the
 "Main RAM", "VRAM" and "VDP regs" debuggables after a given emulated time
 (a frame is 228 x 262 Z80 clocks, and ours ends 42 lines after openMSX's) and the mapper openMSX picked (it knows
 most dumps by their SHA-1). Ours gets C-BIOS's main and logo ROMs in one
-file, RAM all $FF at power-on as openMSX's (sg_headless --ram; ours
+file, RAM all $FF at power-on as openMSX's (msx_headless --ram; ours
 starts at 0) and runs NTSC as the C-BIOS_MSX1
 machine does.
 
 As coleco_gearcoleco.py: each frame matched to the closest of ours by RAM
-(SG_RAM logs ours after every frame), then that frame's VRAM and registers
-compared (sg_headless --vram), less the bytes neither side wrote (openMSX
+(MSX_RAM logs ours after every frame), then that frame's VRAM and registers
+compared (msx_headless --vram), less the bytes neither side wrote (openMSX
 starts VRAM with a pattern, ours with zeros). The picture is not compared: openMSX draws
 none without a window. OUT gets ours/, openmsx/, openmsx_home/ and compare.csv.
 """
@@ -116,7 +116,7 @@ def main():
     ours_run = [os.path.abspath(a.headless), game, "--bios", bios, "--ntsc", "--ram", ram0]
 
     ram_log = os.path.join(ours, "ram.bin")
-    subprocess.run(ours_run + ["--frames", str(max(frames) + 10)], env={**os.environ, "SG_RAM": ram_log},
+    subprocess.run(ours_run + ["--frames", str(max(frames) + 10)], env={**os.environ, "MSX_RAM": ram_log},
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     size = 0x10000
     our_ram = []

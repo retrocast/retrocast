@@ -1,5 +1,5 @@
-/* The MSX1 (sg1000.h, msx.h): slots, the PPI and keyboard, the PSG and the
- * joysticks, the cartridge's mapper and Konami's SCC. */
+/* The MSX1 (msx.h): slots, the PPI and keyboard, the PSG and the
+ * joysticks, the cartridge's mapper and Konami's SCC, and a frame's timeline. */
 #include <string.h>
 
 #include "input_log.h"
@@ -11,7 +11,7 @@
 /* openMSX's guess (RomFactory): count the LD (nnnn),A of the ROM by the
  * mapper whose bank register is at nnnn; the most wins (n[MSX_PLAIN] stays 0). Up to 64 KB with
  * no such stores, a plain ROM. */
-unsigned sg_msx_mapper(const uint8_t *rom, size_t size) {
+unsigned msx_mapper(const uint8_t *rom, size_t size) {
     if (size <= 0x8000) return MSX_PLAIN;
     switch (zip_crc32(rom, size)) {  /* where the guess is wrong: the mapper openMSX's database gives */
     case 0x637F0494: case 0x8CF0E6C0: case 0x1B10CF79: return MSX_ASCII8;  /* Batman, Bomber King, Eiwa Jiten (J) */
@@ -42,7 +42,7 @@ unsigned sg_msx_mapper(const uint8_t *rom, size_t size) {
 }
 
 /* Where a plain cartridge sits: from its "AB" header's start address. */
-uint32_t msx_plain_base(const uint8_t *rom, size_t size) {
+static uint32_t plain_base(const uint8_t *rom, size_t size) {
     if (size > 0xC000) return 0;
     if (size > 0x8000) return rom[0x4000] == 'A' && rom[0x4001] == 'B' && !(rom[0] == 'A' && rom[1] == 'B') ? 0 : 0x4000;
     unsigned init = (unsigned)(rom[2] | rom[3] << 8), basic = size > 9 ? (unsigned)(rom[8] | rom[9] << 8) : 0;
@@ -51,23 +51,22 @@ uint32_t msx_plain_base(const uint8_t *rom, size_t size) {
     return 0x4000;
 }
 
-static uint8_t bank_byte(const Sg *s, unsigned bank, unsigned size_shift, uint16_t a) {
-    size_t banks = (s->size + ((size_t)1 << size_shift) - 1) >> size_shift, at;
+static uint8_t bank_byte(const Msx *m, unsigned bank, unsigned size_shift, uint16_t a) {
+    size_t banks = (m->size + ((size_t)1 << size_shift) - 1) >> size_shift, at;
     at = ((size_t)bank % banks << size_shift) | (a & ((1u << size_shift) - 1));
-    return at < s->size ? s->rom[at] : 0xFF;
+    return at < m->size ? m->rom[at] : 0xFF;
 }
 
-static uint8_t cart_read(Sg *s, uint16_t a) {
-    const Msx *m = &s->msx;
+static uint8_t cart_read(Msx *m, uint16_t a) {
     if (m->mapper == MSX_PLAIN) {
         size_t off = (uint16_t)(a - m->base);
-        if (m->base == 0x8000) return off < 0x4000 && off < s->size ? s->rom[off] : 0xFF;  /* page 2 only (openMSX's Page2) */
-        if (s->size <= 0x8000) {  /* repeated through the slot, as openMSX's mirrored plain ROMs */
+        if (m->base == 0x8000) return off < 0x4000 && off < m->size ? m->rom[off] : 0xFF;  /* page 2 only (openMSX's Page2) */
+        if (m->size <= 0x8000) {  /* repeated through the slot, as openMSX's mirrored plain ROMs */
             size_t span = 0x2000;
-            while (span < s->size) span <<= 1;
+            while (span < m->size) span <<= 1;
             off %= span;
         }
-        return off < s->size ? s->rom[off] : 0xFF;
+        return off < m->size ? m->rom[off] : 0xFF;
     }
     if (a < 0x4000 || a >= 0xC000) return 0xFF;  /* shortcut: nothing outside $4000-$BFFF; some boards repeat their banks there */
     if (m->mapper == MSX_KONAMI_SCC && m->scc_on && a >= 0x9800 && a < 0xA000) {
@@ -76,8 +75,8 @@ static uint8_t cart_read(Sg *s, uint16_t a) {
         if (off >= 0xA0 && off < 0xC0) return (uint8_t)m->scc.wave[3][off & 31];
         return 0xFF;
     }
-    if (m->mapper == MSX_ASCII16) return bank_byte(s, m->bank[(a - 0x4000) >> 13 & 2], 14, a);
-    return bank_byte(s, m->bank[(a - 0x4000) >> 13], 13, a);
+    if (m->mapper == MSX_ASCII16) return bank_byte(m, m->bank[(a - 0x4000) >> 13 & 2], 14, a);
+    return bank_byte(m, m->bank[(a - 0x4000) >> 13], 13, a);
 }
 
 static void scc_write(Scc *c, unsigned off, uint8_t v) {
@@ -89,8 +88,7 @@ static void scc_write(Scc *c, unsigned off, uint8_t v) {
     else c->enable = v & 31;
 }
 
-static void cart_write(Sg *s, uint16_t a, uint8_t v) {
-    Msx *m = &s->msx;
+static void cart_write(Msx *m, uint16_t a, uint8_t v) {
     switch (m->mapper) {
     case MSX_KONAMI:
         if (a >= 0x6000 && a < 0xC000) m->bank[(a - 0x4000) >> 13] = v;
@@ -114,21 +112,21 @@ static void cart_write(Sg *s, uint16_t a, uint8_t v) {
 }
 
 /* ---- memory: four slots, page by page ---- */
-static unsigned slot_of(const Sg *s, uint16_t a) { return s->msx.slots >> (a >> 14 << 1) & 3; }
+static unsigned slot_of(const Msx *m, uint16_t a) { return m->slots >> (a >> 14 << 1) & 3; }
 
-uint8_t msx_read(Sg *s, uint16_t a) {
-    switch (slot_of(s, a)) {
-    case 0: return a < s->msx.bios_size ? s->bios[a] : 0xFF;
-    case 1: return cart_read(s, a);
-    case 3: return s->msx.ram[a];
+static uint8_t msx_read(Msx *m, uint16_t a) {
+    switch (slot_of(m, a)) {
+    case 0: return a < m->bios_size ? m->bios[a] : 0xFF;
+    case 1: return cart_read(m, a);
+    case 3: return m->ram[a];
     default: return 0xFF;
     }
 }
 
-void msx_write(Sg *s, uint16_t a, uint8_t v) {
-    switch (slot_of(s, a)) {
-    case 1: cart_write(s, a, v); break;
-    case 3: s->msx.ram[a] = v; break;
+static void msx_write(Msx *m, uint16_t a, uint8_t v) {
+    switch (slot_of(m, a)) {
+    case 1: cart_write(m, a, v); break;
+    case 3: m->ram[a] = v; break;
     default: break;
     }
 }
@@ -137,8 +135,8 @@ void msx_write(Sg *s, uint16_t a, uint8_t v) {
 
 /* The keyboard row the PPI's port C picks, 0 = pressed. Pad 1 presses
  * rows 4 (M), 6 (F1), 7 (F5, Esc, Return) and 8 (Space, the cursor keys). */
-static uint8_t key_row(const Sg *s, unsigned row) {
-    uint16_t p = s->pad[0];
+static uint8_t key_row(const Msx *m, unsigned row) {
+    uint16_t p = m->pad[0];
     uint8_t down = 0;
     switch (row) {
     case 4: down = p & PAD_A ? 0x04 : 0; break;
@@ -154,32 +152,30 @@ static uint8_t key_row(const Sg *s, unsigned row) {
 /* The PSG's port A: the joystick port B's bit 6 picks: up, down, left,
  * right, trigger A, trigger B (0 = pressed); bit 6 the keyboard's layout
  * (1: not Japanese), bit 7 the cassette (none: 1). */
-static uint8_t joystick(const Sg *s) {
-    uint16_t p = s->pad[s->msx.psg.reg[15] >> 6 & 1];
+static uint8_t joystick(const Msx *m) {
+    uint16_t p = m->pad[m->psg.reg[15] >> 6 & 1];
     return (uint8_t)~((p & PAD_UP ? 1 : 0) | (p & PAD_DOWN ? 2 : 0) | (p & PAD_LEFT ? 4 : 0) | (p & PAD_RIGHT ? 8 : 0) |
                       (p & PAD_B ? 0x10 : 0) | (p & PAD_A ? 0x20 : 0));
 }
 
-uint8_t msx_in(Sg *s, uint16_t port) {
-    Msx *m = &s->msx;
+static uint8_t msx_in(Msx *m, uint16_t port) {
     switch (port & 0xFF) {
-    case 0x98: return tms9918_read_data(&s->vdp);
-    case 0x99: return tms9918_read_status(&s->vdp);
-    case 0xA2: return m->psg.addr == 14 ? joystick(s) : ay8910_read(&m->psg);
+    case 0x98: return tms9918_read_data(&m->vdp);
+    case 0x99: return tms9918_read_status(&m->vdp);
+    case 0xA2: return m->psg.addr == 14 ? joystick(m) : ay8910_read(&m->psg);
     case 0xA8: return m->slots;
-    case 0xA9: return key_row(s, m->ppi_c & 15);
+    case 0xA9: return key_row(m, m->ppi_c & 15);
     case 0xAA: return m->ppi_c;
     default: return 0xFF;
     }
 }
 
-void msx_out(Sg *s, uint16_t port, uint8_t v) {
-    Msx *m = &s->msx;
+static void msx_out(Msx *m, uint16_t port, uint8_t v) {
     switch (port & 0xFF) {
-    case 0x98: tms9918_write_data(&s->vdp, v); break;
-    case 0x99: tms9918_write_ctrl(&s->vdp, v); break;
+    case 0x98: tms9918_write_data(&m->vdp, v); break;
+    case 0x99: tms9918_write_ctrl(&m->vdp, v); break;
     case 0xA0: ay8910_address(&m->psg, v); break;
-    case 0xA1: ay8910_run(&m->psg, s->cpu.tstates); ay8910_write(&m->psg, v); break;
+    case 0xA1: ay8910_run(&m->psg, m->cpu.tstates); ay8910_write(&m->psg, v); break;
     case 0xA8: m->slots = v; break;
     case 0xAA: m->ppi_c = v; break;  /* shortcut: the key click (bit 7) and the cassette are not heard */
     case 0xAB:  /* the PPI's control: with bit 7 clear, set or clear one bit of port C */
@@ -192,8 +188,7 @@ void msx_out(Sg *s, uint16_t port, uint8_t v) {
 /* ---- sound: the PSG and the SCC ---- */
 #define SCC_STEP 16
 
-void msx_audio(Sg *s, uint64_t t) {
-    Msx *m = &s->msx;
+static void msx_audio(Msx *m, uint64_t t) {
     ay8910_run(&m->psg, t);
     if (m->mapper != MSX_KONAMI_SCC) return;
     Scc *c = &m->scc;
@@ -208,15 +203,23 @@ void msx_audio(Sg *s, uint64_t t) {
     }
 }
 
-float msx_take(Sg *s) {
-    Scc *c = &s->msx.scc;
+static float msx_take(Msx *m) {
+    Scc *c = &m->scc;
     float scc = c->steps ? c->acc / (float)c->steps : 0;
     c->acc = 0, c->steps = 0;
-    return ay8910_take(&s->msx.psg) + scc;
+    return ay8910_take(&m->psg) + scc;
 }
 
-void msx_reset(Sg *s) {
-    Msx *m = &s->msx;
+void msx_reset(Msx *m) {
+    memset(&m->cpu, 0, sizeof m->cpu);
+    m->cpu.bus = m;
+    z80_reset(&m->cpu);
+    tms9918_reset(&m->vdp);
+    m->line = 0;
+    m->line_start = 0;
+    m->frames = 0;
+    m->samples_made = 0;
+    m->n_samples = 0;
     memset(m->ram, 0, sizeof m->ram);
     m->slots = 0;
     m->ppi_c = 0;
@@ -227,4 +230,63 @@ void msx_reset(Sg *s) {
     for (int i = 0; i < 4; i++)  /* Konami's boards start on banks 0-3, ASCII's on 0 */
         m->bank[i] = (uint8_t)(m->mapper == MSX_KONAMI || m->mapper == MSX_KONAMI_SCC ? i : 0);
     ay8910_reset(&m->psg);
+}
+
+/* ---- the Z80's bus ---- */
+uint8_t z80_fetch(Z80 *z, uint16_t pc) {
+    z->tstates++;  /* the wait state on every M1 */
+    return msx_read(z->bus, pc);
+}
+uint8_t z80_read(Z80 *z, uint16_t a) { return msx_read(z->bus, a); }
+void z80_write(Z80 *z, uint16_t a, uint8_t v) { msx_write(z->bus, a, v); }
+void z80_idle(Z80 *z, uint16_t a, unsigned n) { (void)z, (void)a, (void)n; }
+uint8_t z80_irq_ack(Z80 *z) { (void)z; return 0xFF; }  /* IM 1: RST $38 */
+uint8_t z80_in(Z80 *z, uint16_t port) { return msx_in(z->bus, port); }
+void z80_out(Z80 *z, uint16_t port, uint8_t v) { msx_out(z->bus, port, v); }
+
+/* ---- the machine ---- */
+unsigned msx_lines(const Msx *m) { return m->pal ? MSX_LINES_PAL : MSX_LINES_NTSC; }
+
+int msx_is_cart(const char *path) {
+    const char *dot = path ? strrchr(path, '.') : NULL;
+    if (!dot || strlen(dot) != 4) return 0;
+    char e[4] = {(char)(dot[1] | 32), (char)(dot[2] | 32), (char)(dot[3] | 32), 0};
+    return !strcmp(e, "rom") || !strcmp(e, "mx1") || !strcmp(e, "mx2");
+}
+
+int msx_init(Msx *m, const uint8_t *rom, size_t size, const uint8_t *bios, size_t bios_size, int pal) {
+    if (!rom || !size || size > 0x400000 || !bios || (bios_size != 0x8000 && bios_size != 0xC000)) return 1;
+    memset(m, 0, sizeof *m);
+    m->rom = rom;
+    m->size = size;
+    m->bios = bios;
+    m->bios_size = bios_size;
+    m->pal = pal;
+    m->mapper = (uint8_t)msx_mapper(rom, size);
+    m->base = plain_base(rom, size);
+    msx_reset(m);
+    return 0;
+}
+
+static uint64_t sample_time(const Msx *m, uint64_t n) {
+    return n * (uint64_t)(m->pal ? MSX_CLOCK_PAL : MSX_CLOCK_NTSC) / MSX_SAMPLE_RATE;
+}
+
+void msx_frame(Msx *m, uint16_t pad0, uint16_t pad1) {
+    m->pad[0] = pad0, m->pad[1] = pad1;
+    m->n_samples = 0;
+    for (unsigned line = 0, lines = msx_lines(m); line < lines; line++) {
+        m->line = line;
+        tms9918_line(&m->vdp, line);
+        uint64_t end = m->line_start + MSX_LINE_TSTATES;
+        while (m->cpu.tstates < end)
+            if (!tms9918_irq(&m->vdp) || !z80_interrupt(&m->cpu)) z80_step(&m->cpu);
+        for (uint64_t t; (t = sample_time(m, m->samples_made + 1)) <= end; m->samples_made++) {
+            msx_audio(m, t);
+            float v = msx_take(m);
+            if (m->n_samples < sizeof m->samples / sizeof m->samples[0]) m->samples[m->n_samples++] = v;
+        }
+        m->line_start = end;
+    }
+    m->frames++;
 }
