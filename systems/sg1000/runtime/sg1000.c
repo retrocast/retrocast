@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "input_log.h"
+#include "msx.h"
 #include "sg1000.h"
 #include "zip.h"  /* zip_crc32: cartridges with RAM */
 
@@ -47,6 +48,7 @@ static uint8_t cv_read(const Sg *s, uint16_t a) {
 
 static uint8_t read_mem(Sg *s, uint16_t a) {
     if (s->machine == SG_MACHINE_COLECO) return cv_read(s, a);
+    if (s->machine == SG_MACHINE_MSX) return msx_read(s, a);
     if (a >= 0xC000) return s->ram[a & s->ram_mask];
     uint8_t *ram = cart_ram(s, a);
     if (ram) return *ram;
@@ -55,7 +57,8 @@ static uint8_t read_mem(Sg *s, uint16_t a) {
 }
 
 static void write_mem(Sg *s, uint16_t a, uint8_t v) {
-    if (s->machine == SG_MACHINE_COLECO) {
+    if (s->machine == SG_MACHINE_MSX) msx_write(s, a, v);
+    else if (s->machine == SG_MACHINE_COLECO) {
         if (a >= 0x6000 && a < 0x8000) s->ram[a & 0x03FF] = v;
         else if (s->cart_kind == SG_RAM_CV_E000 && a >= 0xE000 && a < 0xE800) s->cart_ram[a & 0x07FF] = v;
     } else if (a >= 0xC000) s->ram[a & s->ram_mask] = v;
@@ -67,7 +70,7 @@ static void write_mem(Sg *s, uint16_t a, uint8_t v) {
 
 uint8_t z80_fetch(Z80 *z, uint16_t pc) {
     Sg *s = z->bus;
-    if (s->machine == SG_MACHINE_COLECO) z->tstates++;  /* the ColecoVision's wait state on every M1 */
+    if (s->machine != SG_MACHINE_SG1000) z->tstates++;  /* the ColecoVision's and the MSX's wait state on every M1 */
     return read_mem(s, pc);
 }
 uint8_t z80_read(Z80 *z, uint16_t a) { return read_mem(z->bus, a); }
@@ -122,6 +125,7 @@ static void cv_out(Sg *s, Z80 *z, uint16_t port, uint8_t v) {
 uint8_t z80_in(Z80 *z, uint16_t port) {
     Sg *s = z->bus;
     if (s->machine == SG_MACHINE_COLECO) return cv_in(s, port);
+    if (s->machine == SG_MACHINE_MSX) return msx_in(s, port);
     switch (port & 0xC1) {
     case 0x80: return tms9918_read_data(&s->vdp);
     case 0x81: return tms9918_read_status(&s->vdp);
@@ -134,6 +138,7 @@ uint8_t z80_in(Z80 *z, uint16_t port) {
 void z80_out(Z80 *z, uint16_t port, uint8_t v) {
     Sg *s = z->bus;
     if (s->machine == SG_MACHINE_COLECO) { cv_out(s, z, port, v); return; }
+    if (s->machine == SG_MACHINE_MSX) { msx_out(s, port, v); return; }
     switch (port & 0xC1) {
     /* shortcut: Sega's PSG (16-bit noise register, taps 0 and 3); the SG-1000's TI chip has 15 bits, a noise of another tone */
     case 0x40: case 0x41: sn76489_run(&s->psg, z->tstates); sn76489_write(&s->psg, v); break;
@@ -162,6 +167,7 @@ void sg_reset(Sg *s) {
     s->frames = 0;
     s->samples_made = 0;
     s->n_samples = 0;
+    if (s->machine == SG_MACHINE_MSX) msx_reset(s);
 }
 
 int sg_init(Sg *s, const uint8_t *rom, size_t size, int pal) {
@@ -197,6 +203,29 @@ int sg_init_coleco(Sg *s, const uint8_t *rom, size_t size, const uint8_t *bios, 
     return 0;
 }
 
+int sg_is_msx(const char *path) {
+    const char *dot = path ? strrchr(path, '.') : NULL;
+    if (!dot || strlen(dot) != 4) return 0;
+    char e[4] = {(char)(dot[1] | 32), (char)(dot[2] | 32), (char)(dot[3] | 32), 0};
+    return !strcmp(e, "rom") || !strcmp(e, "mx1") || !strcmp(e, "mx2");
+}
+
+int sg_init_msx(Sg *s, const uint8_t *rom, size_t size, const uint8_t *bios, size_t bios_size, int pal) {
+    if (!rom || !size || size > 0x400000 || !bios || (bios_size != 0x8000 && bios_size != 0xC000)) return 1;
+    memset(s, 0, sizeof *s);
+    s->machine = SG_MACHINE_MSX;
+    s->rom = rom;
+    s->size = size;
+    s->bios = bios;
+    s->pal = pal;
+    s->msx.bios_size = bios_size;
+    s->msx.mapper = (uint8_t)sg_msx_mapper(rom, size);
+    if (s->msx.mapper == MSX_PLAIN && size > 0x10000) return 1;
+    s->msx.base = msx_plain_base(rom, size);
+    sg_reset(s);
+    return 0;
+}
+
 static uint64_t sample_time(const Sg *s, uint64_t n) {
     return n * (uint64_t)(s->pal ? SG_CLOCK_PAL : SG_CLOCK_NTSC) / SG_SAMPLE_RATE;
 }
@@ -222,9 +251,10 @@ void sg_frame(Sg *s, uint16_t pad0, uint16_t pad1) {
             while (s->cpu.tstates < end)
                 if (!tms9918_irq(&s->vdp) || !z80_interrupt(&s->cpu)) z80_step(&s->cpu);
         for (uint64_t t; (t = sample_time(s, s->samples_made + 1)) <= end; s->samples_made++) {
-            sn76489_run(&s->psg, t);
-            float right;
-            if (s->n_samples < sizeof s->samples / sizeof s->samples[0]) s->samples[s->n_samples++] = sn76489_take(&s->psg, &right);
+            float v, right;
+            if (s->machine == SG_MACHINE_MSX) msx_audio(s, t), v = msx_take(s);
+            else sn76489_run(&s->psg, t), v = sn76489_take(&s->psg, &right);
+            if (s->n_samples < sizeof s->samples / sizeof s->samples[0]) s->samples[s->n_samples++] = v;
         }
         s->line_start = end;
     }
