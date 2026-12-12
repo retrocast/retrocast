@@ -209,7 +209,83 @@ def generate(source, tag):
             if parent not in games:  # a parent may belong to another MAME driver
                 break
             game = games[parent]
-    return {"mame": tag, "games": games}
+    return {"mame": tag, "games": games, "dips": dip_layouts(source)}
+
+
+def label_of(arg):
+    """A DIP name or setting as MAME shows it: DEF_STR( Free_Play ) is "Free Play"."""
+    m = re.fullmatch(r"DEF_STR\(\s*(\w+)\s*\)", arg.strip())
+    coins = m and re.fullmatch(r"(\d+)C_(\d+)C", m.group(1))
+    if coins:
+        c, k = coins.groups()
+        return "%s Coin%s/%s Credit%s" % (c, "s" * (c != "1"), k, "s" * (k != "1"))
+    return m.group(1).replace("_", " ") if m else arg.strip().strip('"')
+
+
+def slug(text, sep, limit=31):
+    return re.sub(r"[^a-z0-9]+", sep, text.lower()).strip(sep)[:limit].rstrip(sep)
+
+
+def dip_layouts(source):
+    """{input ports name: ((port, mask, default, key, label, choices, bits), ...)}: the named DIP
+    switches of each INPUT_PORTS block, PORT_INCLUDE and PORT_MODIFY applied, in MAME's order.
+    A switch under a PORT_CONDITION is kept when it holds at the defaults (CPS-2's development
+    board's switches don't: its production board has none)."""
+    source = strip_comments(source)
+    blocks = dict(re.findall(r"INPUT_PORTS_START\(\s*(\w+)\s*\)(.*?)INPUT_PORTS_END", source, re.S))
+    op = re.compile(r"(PORT_\w+)\s*\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)")
+
+    def fields(name, ports):
+        port = field = None
+        for m in op.finditer(blocks[name]):
+            kind, args = m.group(1), split_args(m.group(2))
+            if kind == "PORT_INCLUDE":
+                fields(args[0], ports)
+            elif kind in ("PORT_START", "PORT_MODIFY"):
+                port = ports.setdefault(args[0].strip('" '), {})
+            elif kind in ("PORT_DIPNAME", "PORT_CONFNAME", "PORT_BIT", "PORT_SERVICE", "PORT_SERVICE_NO_TOGGLE",
+                          "PORT_DIPUNUSED", "PORT_DIPUNKNOWN", "PORT_DIPUNUSED_DIPLOC", "PORT_DIPUNKNOWN_DIPLOC"):
+                mask = int(args[0], 0)
+                for other in [k for k in port if k & mask]:  # a PORT_MODIFY replaces what it overlaps
+                    del port[other]
+                field = None
+                if kind in ("PORT_DIPNAME", "PORT_CONFNAME"):
+                    field = port[mask] = {"name": label_of(args[2]), "default": int(args[1], 0), "settings": [],
+                                          "conditions": [], "offered": kind == "PORT_DIPNAME"}
+            elif kind in ("PORT_DIPSETTING", "PORT_CONFSETTING") and field:
+                field["settings"].append((int(args[0], 0), label_of(args[1])))
+            elif kind == "PORT_CONDITION" and field:
+                field["conditions"].append((args[0].strip('" '), int(args[1], 0), args[2].strip(), int(args[3], 0)))
+        return ports
+
+    out = {}
+    for name in blocks:
+        ports = fields(name, {})
+        defaults = {tag: sum(f["default"] & mask for mask, f in fs.items()) for tag, fs in ports.items()}
+        holds = lambda c: ((defaults.get(c[0], 0) & c[1]) == c[3]) == (c[2] == "EQUALS")
+        switches, keys = [], set()
+        for tag, fs in ports.items():
+            for mask, f in sorted(fs.items(), key=lambda kv: kv[0] & -kv[0]):
+                if not f["offered"] or not f["settings"] or f["name"] in ("Unknown", "Unused") or not all(map(holds, f["conditions"])):
+                    continue
+                key, n = slug(f["name"], "_"), 2
+                while key in keys:
+                    key, n = "%s_%d" % (slug(f["name"], "_", 28), n), n + 1
+                keys.add(key)
+                choices, bits = ["default=Board default"], []
+                for value, text in f["settings"]:
+                    short = re.sub(r"(\d+) Coins?/(\d+) Credits?", r"\1c-\2c", text)
+                    v, m = slug(short, "-") or "0", 2
+                    while v in [c.split("=")[0] for c in choices]:
+                        v, m = "%s-%d" % (slug(short, "-", 28), m), m + 1
+                    choices.append("%s=%s" % (v, text.replace("|", "/").replace("=", "-")))
+                    bits.append(value)
+                assert mask <= 0xFF and not any(b & ~mask for b in bits) and len(bits) <= 24, (name, f)
+                assert len("|".join(choices)) < 960, (name, f)
+                switches.append((tag, mask, f["default"] & mask, key, f["name"].replace("|", "/").replace("=", "-"),
+                                 "|".join(choices), tuple(bits)))
+        out[name] = tuple(switches)
+    return out
 
 
 def render(manifest, prefix, driver):
@@ -258,13 +334,24 @@ def render(manifest, prefix, driver):
         if game["bios"]:
             game["bios_array"] = emit("char *const", f"bios_{name}",
                                       [f"    {quote(option)}," for option in game["bios"]])
+    dips = {}  # the named DIP switches of each input ports block a set uses, emitted once
+    for name, game in manifest["games"].items():
+        layout = manifest.get("dips", {}).get(game["inputs"], ())
+        if layout and layout not in dips:
+            dips[layout] = f"dips_{len(dips)}"
+            lines.append(f"static const RomDip {dips[layout]}[] = {{")
+            lines.extend("    {%s, 0x%02x, 0x%02x, %s, %s, %s, {%s}}," % (
+                quote(tag), mask, default, quote(key), quote(label), quote(choices), ", ".join("0x%02x" % b for b in bits))
+                for tag, mask, default, key, label, choices, bits in layout)
+            lines.extend(["    {NULL, 0, 0, NULL, NULL, NULL, {0}},", "};"])
+        game["dips_array"] = dips.get(layout, "NULL")
     lines.append(f"const RomGame {prefix}_games[] = {{")
     for name, game in manifest["games"].items():
         fields = (name, *(game[key] for key in ("parent", "machine", "inputs", "init", "rotation", "title")))
         row = "    {" + ", ".join(map(quote, fields)) + f", {game['array']}, N({game['array']})"
         row += (f", {game['bios_array']}, {len(game['bios'])}, {game['bios_default']}"
                 if game["bios"] else ", NULL, 0, 0")
-        lines.append(row + "},")
+        lines.append(row + f", {game['dips_array']}}},")
     lines.extend(["};", f"const size_t {prefix}_game_count = N({prefix}_games);", ""])
     return "\n".join(lines)
 

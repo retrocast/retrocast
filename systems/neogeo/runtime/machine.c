@@ -2,6 +2,8 @@
  * watchdog, the calendar and the YM2610's timers (MAME 0.289 snk/neogeo.cpp,
  * devices/machine/upd1990a.cpp). */
 #include "machine.h"
+
+uint8_t neogeo_dsw = 0xff;
 #include "recomp_rt.h"
 
 #include <stdlib.h>
@@ -332,7 +334,9 @@ uint16_t m68k_read(M68k *c, uint32_t a, unsigned fc, unsigned strobe)
         case 0: /* 0x300000: P1 and the DIP switches, 0x300080 the test button (the AES has neither) */
             if (s->aes)  /* a joystick holds bit 7 low while its select output 2 is high; the BIOS looks for it */
                 return (uint16_t)((s->p1 & (s->ctrl_sel & 4 ? 0x7f : 0xff)) << 8);
-            return a & 0x80 ? s->test : (uint16_t)(s->p1 << 8 | 0xff);
+            /* shortcut: with the controller switch on Mahjong Panel (the mahjong sets' default) P1 reads
+             * as a panel with no key down, as MAME's; the panel's keys wait for the special inputs */
+            return a & 0x80 ? s->test : (uint16_t)((neogeo_dsw & 4 ? s->p1 : 0xff) << 8 | neogeo_dsw);
         case 1: /* 0x320000; the AES has no coin slots or calendar */
             audio_run(s);
             if (s->aes)

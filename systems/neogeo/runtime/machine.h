@@ -47,6 +47,9 @@ typedef struct {
 enum { NEOGEO_EMBED_CHUNK = 1024, NEOGEO_AES_BIOS_SIZE = 0x20000 };
 extern const NeoEmbedded neogeo_embedded;
 int neogeo_open_embedded(const NeoEmbedded *embedded, RomSet *rom);
+/* The MVS's DIP switches as read at 0x300001 (active low): a setting, kept out of
+ * save states so a state loads with the player's switches. */
+extern uint8_t neogeo_dsw;
 /* load.c: the built-in set as an MVS (aes 0) or an AES; -1 when out of memory
  * or the AES BIOS was not built in. */
 int neogeo_open_embedded_as(const NeoEmbedded *embedded, int aes, RomSet *rom);

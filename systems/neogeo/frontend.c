@@ -19,7 +19,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-static const SettingOption SETTINGS[] = {
+/* bios, mode, cpu_speed; then the open MVS set's DIP switches under a heading (open_game) */
+enum { FIXED_ROWS = 3, MAX_DIPS = 16 };
+static SettingOption options[FIXED_ROWS + 1 + MAX_DIPS + 1] = {
     {"bios", "BIOS", NULL, "default",
      "A BIOS option of the set, as MAME names it (unibios40, japan, asia, ...),\n"
      "or default for MAME's (euro). A recompiled game with its set built in keeps\n"
@@ -32,8 +34,9 @@ static const SettingOption SETTINGS[] = {
      "and keeps its own save states (SET.aes.state.png). Games save to the memory\n"
      "card, aes.card beside the sets, one card for every game.", 0},
     SETTING_CPU_SPEED,
-    {NULL, NULL, NULL, NULL, NULL, 0},
 };
+static char pending[16][64];  /* "key=value": the file's and --set's switches until a set is open */
+static int n_pending;
 
 static char bios_name[32];
 static int aes_mode;
@@ -45,10 +48,12 @@ static char opened_folder[1024];
 static int opened_embedded;
 static RomSet rom;
 static int loaded;
+static int aes_open;  /* the open game runs as an AES: no switches (aes_mode may change for the next open) */
 static char nv_path[1024], card_path[1024];
 
 static void close_game(void)
 {
+    options[FIXED_ROWS] = (SettingOption){0};  /* the switches go with the set */
     if (!loaded)
         return;
     if (*nv_path && !file_save(nv_path, machine.sram, sizeof(machine.sram)))
@@ -156,6 +161,25 @@ static int open_game(const char *path, const Settings *settings, SysInfo *info, 
     }
     loaded = 1;
     opened = game, opened_embedded = embedded;
+    aes_open = aes;
+    neogeo_dsw = 0xff;  /* the AES has no switches; the MVS set's defaults, then the settings' choices */
+    int rows = FIXED_ROWS;
+    if (!aes && game->dips && game->dips->port) {
+        options[rows++] = (SettingOption)SETTING_CAPTION("DIP switches");
+        for (const RomDip *d = game->dips; d->port && rows < FIXED_ROWS + 1 + MAX_DIPS; ++d) {
+            neogeo_dsw = (uint8_t)((neogeo_dsw & ~d->mask) | d->def);
+            options[rows++] = (SettingOption){d->key, d->label, NULL, "default", "A DIP switch of the MVS board, by MAME's name.", 1};
+        }
+        for (int i = 0; i < n_pending; ++i) {
+            char *eq = strchr(pending[i], '=');
+            *eq = 0;
+            const RomDip *d = rom_dip(game, pending[i]);  /* none: a switch only some sets have */
+            if (d && !rom_dip_set(d, &neogeo_dsw, eq + 1))
+                fprintf(stderr, "%s: ignored '%s=%s', not one of the choices: %s\n", id, pending[i], eq + 1, d->choices);
+        }
+    }
+    n_pending = 0;
+    options[rows] = (SettingOption){0};
     snprintf(opened_folder, sizeof opened_folder, "%s", folder);
     machine.overclock = cpu_speed;
     if (aes)  /* the AES keeps no SET.nv, the MVS no card */
@@ -248,7 +272,14 @@ static int setting(const char *key, const char *value)
         return aes_mode = !strcmp(value, "aes"), 1;
     if (!strcmp(key, "cpu_speed"))
         return m68k_speed_parse(value, &cpu_speed);
-    if (strcmp(key, "bios") || strlen(value) >= sizeof(bios_name))
+    if (strcmp(key, "bios")) {  /* a DIP switch: the open MVS set's, or kept until a set is open */
+        if (loaded)
+            return !aes_open && rom_dip_set(rom_dip(opened, key), &neogeo_dsw, value);
+        if (n_pending == 16 || !*value || snprintf(pending[n_pending], sizeof pending[0], "%s=%s", key, value) >= (int)sizeof pending[0])
+            return 0;
+        return ++n_pending, 1;
+    }
+    if (strlen(value) >= sizeof(bios_name))
         return 0;
     snprintf(bios_name, sizeof bios_name, "%s", strcmp(value, "default") ? value : "");
     return 1;
@@ -294,7 +325,8 @@ static const char *choices_now(const char *key, char *buf, size_t size, char *wh
         snprintf(buf, size, "mvs=MVS (arcade)|aes=AES (home)");
         return buf;
     }
-    return NULL;
+    const RomDip *d = aes_open ? NULL : rom_dip(opened, key);
+    return d ? d->choices : NULL;
 }
 
 static int save(const char *path) { return neogeo_state_save(&machine, path); }
@@ -305,5 +337,5 @@ extern const SystemDetector neogeo_detector;
 static const PadButton BUTTONS[] = {PAD_DIRECTIONS, {PAD_B, "A"}, {PAD_A, "B"}, {PAD_X, "C"}, {PAD_Y, "D"}, {PAD_SELECT, "Coin"}, {PAD_START, "Start"}, {0, NULL}};
 static const PadShape PAD[] = {{0, 0, 0, 100, 46, 3}, PAD_STICK(22, 23, 28, 12), PAD_PILL(PAD_SELECT, 50, 8, 9, 4), PAD_PILL(PAD_START, 64, 8, 9, 4),
     PAD_ROUND(PAD_B, 50, 32, 11), PAD_ROUND(PAD_A, 63, 26, 11), PAD_ROUND(PAD_X, 76, 22, 11), PAD_ROUND(PAD_Y, 89, 22, 11), {0}};
-const System neogeo_system = {&neogeo_detector, "neogeo", SETTINGS, setting, open_game, reset, frame,
+const System neogeo_system = {&neogeo_detector, "neogeo", options, setting, open_game, reset, frame,
                               halted, save, load, key, close_game, choices_now, BUTTONS, PAD, NULL};

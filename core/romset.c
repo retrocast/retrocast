@@ -200,3 +200,35 @@ done:
     free(data);
     return status;
 }
+
+const RomDip *rom_dip(const RomGame *game, const char *key)
+{
+    for (const RomDip *d = game ? game->dips : NULL; d && d->port; ++d)
+        if (!strcmp(d->key, key))
+            return d;
+    return NULL;
+}
+
+int rom_dip_set(const RomDip *dip, uint8_t *bank, const char *value)
+{
+    if (!dip)
+        return 0;
+    uint8_t bits = dip->def;
+    if (strcmp(value, "default")) {
+        const char *choice = strchr(dip->choices, '|');
+        size_t length = strlen(value);
+        unsigned i = 0;
+        for (; choice && i < sizeof dip->bits; ++i) {
+            ++choice;
+            const char *end = strchr(choice, '=');
+            if (end && (size_t)(end - choice) == length && !strncmp(choice, value, length))
+                break;
+            choice = strchr(choice, '|');
+        }
+        if (!choice || i == sizeof dip->bits)
+            return 0;
+        bits = dip->bits[i];
+    }
+    *bank = (uint8_t)((*bank & ~dip->mask) | bits);
+    return 1;
+}

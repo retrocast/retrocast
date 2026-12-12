@@ -54,7 +54,7 @@ int main(void)
         {"wide", 16, 0xff, wide, 2}, {"patched", 8, 0, patched, 3}, {"bios", 4, 0, bios, 2},
     };
     const char *const options[] = {"one", "two"};
-    const RomGame game = {"test", NULL, NULL, NULL, NULL, NULL, "Test", regions, 3, options, 2, 2};
+    const RomGame game = {"test", NULL, NULL, NULL, NULL, NULL, "Test", regions, 3, options, 2, 2, NULL};
 
     RomSet rom;
     char error[128];
@@ -79,13 +79,28 @@ int main(void)
 
     const RomLoad outside[] = {{"a", ca, 4, 0, 14, 4, ROM_BYTE16, 0}};
     const RomRegion small[] = {{"small", 16, 0, outside, 1}};
-    const RomGame bad = {"bad", NULL, NULL, NULL, NULL, NULL, "Bad", small, 1, NULL, 0, 0};
+    const RomGame bad = {"bad", NULL, NULL, NULL, NULL, NULL, "Bad", small, 1, NULL, 0, 0, NULL};
     if (!rom_load(&bad, 0, &zip, 1, &rom, error, sizeof error) || !strstr(error, "load outside region")) {
         printf("FAIL bounds: %s\n", error);
         ++failures;
     }
     if (!rom_load(&game, 3, &zip, 1, &rom, error, sizeof error) || !strstr(error, "no such BIOS option")) {
         printf("FAIL BIOS range: %s\n", error);
+        ++failures;
+    }
+    /* DIP switches: a choice's bits, the others kept, "default" back to the set's, bad names refused */
+    static const RomDip dips[] = {{"DSW", 0x18, 0x18, "cabinet_no", "Cabinet No.", "default=Board default|1=1|2=2|3=3|4=4", {0x18, 0x10, 0x08, 0x00}},
+                                  {"DSW", 0x40, 0x40, "free_play", "Free Play", "default=Board default|off=Off|on=On", {0x40, 0x00}},
+                                  {NULL, 0, 0, NULL, NULL, NULL, {0}}};
+    const RomGame switched = {"sw", NULL, NULL, NULL, NULL, NULL, "Switched", NULL, 0, NULL, 0, 0, dips};
+    uint8_t bank = 0xff;
+    int ok = rom_dip_set(rom_dip(&switched, "cabinet_no"), &bank, "3") && bank == 0xef &&
+             rom_dip_set(rom_dip(&switched, "free_play"), &bank, "on") && bank == 0xaf &&
+             rom_dip_set(rom_dip(&switched, "cabinet_no"), &bank, "default") && bank == 0xbf &&
+             !rom_dip_set(rom_dip(&switched, "free_play"), &bank, "maybe") && bank == 0xbf &&
+             !rom_dip(&switched, "freeze") && !rom_dip_set(NULL, &bank, "on");
+    if (!ok) {
+        printf("FAIL DIP switches: %02x\n", bank);
         ++failures;
     }
     if (!failures)
