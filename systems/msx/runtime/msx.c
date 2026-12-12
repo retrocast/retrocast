@@ -5,6 +5,7 @@
 #include "input_log.h"
 #include "msx.h"
 #include "recomp_rt.h"
+#include "state_file.h"
 #include "zip.h"  /* zip_crc32 */
 
 /* ---- the cartridge ---- */
@@ -336,4 +337,59 @@ void msx_frame(Msx *m, uint16_t pad0, uint16_t pad1) {
         m->line_start = end;
     }
     m->frames++;
+}
+
+/* ---- save states ---- */
+#define STATE_VERSION 1  /* raised when what a state holds changes */
+
+static uint32_t game(const Msx *m) { return zip_crc32(m->rom, m->size); }
+
+int msx_save(const Msx *m, const char *path) {
+    static Msx copy;
+    copy = *m;
+    copy.rom = NULL, copy.bios = NULL, copy.cpu.bus = NULL, copy.misses = NULL;
+    return state_file_save(path, "MSX", STATE_VERSION, game(m), &(StatePart){&copy, sizeof copy}, 1) != 0;
+}
+
+/* Why the loaded state l cannot run on m's game, or NULL, as the SG-1000's
+ * (tests/fuzz: fuzz_state_msx). */
+static const char *state_bad(const Msx *m, Msx *l) {
+    l->mapper = m->mapper, l->base = m->base, l->bios_size = m->bios_size, l->pal = m->pal;
+    l->scc_on &= 1;
+    tms9918_fix(&l->vdp);
+    ay8910_fix(&l->psg);
+    Scc *c = &l->scc;
+    for (int i = 0; i < 5; i++) {
+        c->period[i] &= 0xFFF, c->vol[i] &= 15, c->pos[i] &= 31;
+        if (c->count[i] < -SCC_STEP || c->count[i] > 0x1000) return "the SCC out of range";  /* each step's loop is short */
+    }
+    c->enable &= 31;
+    if (l->n_samples > sizeof l->samples / sizeof l->samples[0]) return "the sound buffer out of range";
+    if (l->line >= msx_lines(l)) return "the line out of range";
+    /* the SCC's clock runs only on its board */
+    uint64_t start = l->line_start, frame = (uint64_t)MSX_LINE_TSTATES * MSX_LINES_PAL;
+    if (start >= 1ull << 56 || l->samples_made >= UINT64_MAX / MSX_CLOCK_NTSC - 1 || l->psg.next >= 1ull << 56 || c->next >= 1ull << 56)
+        return "the clocks out of range";
+    if (l->cpu.tstates < start || l->cpu.tstates > start + MSX_LINE_TSTATES || l->psg.next + frame < start ||
+        l->psg.next > start + frame || (l->mapper == MSX_KONAMI_SCC && (c->next + frame < start || c->next > start + frame)) ||
+        sample_time(l, l->samples_made) > start || sample_time(l, l->samples_made + 1) + frame < start)
+        return "the clocks out of step";
+    return NULL;
+}
+
+int msx_load(Msx *m, const char *path, char *err, size_t errlen) {
+    static Msx loaded;
+    if (state_file_load(path, "MSX", STATE_VERSION, game(m), &(StatePart){&loaded, sizeof loaded}, 1, err, errlen)) return 1;
+    const char *bad = state_bad(m, &loaded);
+    if (bad) { snprintf(err, errlen, "damaged: %s", bad); return 1; }
+    const uint8_t *rom = m->rom, *bios = m->bios;
+    size_t size = m->size;
+    uint8_t *misses = m->misses;
+    int recomp_on = m->recomp_on;
+    *m = loaded;
+    m->rom = rom, m->size = size, m->bios = bios;
+    m->misses = misses;
+    m->recomp_on = recomp_on;
+    m->cpu.bus = m;
+    return 0;
 }

@@ -106,6 +106,11 @@ def games(out):
     rom[0:4] = b"\x78\x4c\x01\xe0"
     rom[0x1FFE:0x2000] = b"\x00\xe0"
     write("game.pce", rom)
+    write("game.sg", b"\xdb\xbf\x18\xfc" + bytes(0x2000 - 4))  # SG-1000: IN A,($BF); JR -4
+    rom = bytearray(0x4000)  # MSX, at $4000: its header, then IN A,($99); JR -4
+    rom[0:4], rom[16:20] = b"AB\x10\x40", b"\xdb\x99\x18\xfc"
+    write("game.rom", rom)
+    write("msx.rom", b"\xf3\x18\xfe" + bytes(0x8000 - 3))  # a stand-in BIOS beside it: DI; JR -2
 
 
 if __name__ == "__main__":

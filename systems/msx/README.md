@@ -3,8 +3,8 @@
 `retrocast game.rom` plays an MSX1 cartridge; `msx_headless game.rom
 --bios msx.rom` runs one without a window, for tests and scripts. The
 system is built a phase at a time
-([#70](https://github.com/retrocast/retrocast/issues/70)): there are no
-save states yet, and it is not in the default `SYSTEMS`.
+([#70](https://github.com/retrocast/retrocast/issues/70)): it is not in
+the default `SYSTEMS` yet.
 
 ## Status
 
@@ -21,7 +21,7 @@ save states yet, and it is not in the default `SYSTEMS`.
 | MSX2 | ❌ missing | |
 | Recompiler | ✅ works | `msxrecomp`: the cartridge's code to C, by address and bank, checked in lockstep with the interpreter; the BIOS stays interpreted |
 | Window | ✅ works | in `retrocast`: the picture, sound, two joysticks, keys typed from the keyboard |
-| Save states | ❌ missing | P6 |
+| Save states | ✅ works | in `retrocast`, the SCC's included |
 
 The MSX needs a BIOS of 32 KB, or C-BIOS (free: its main ROM, or main and
 logo joined to 48 KB). retrocast includes none.

@@ -4,8 +4,8 @@
 game.col` a ColecoVision one; `sg_headless` runs them without a window, for
 tests and scripts. The MSX1 is its own system:
 [systems/msx](../msx/README.md). The system is built a phase at a time
-([#70](https://github.com/retrocast/retrocast/issues/70)): there are no
-save states yet, and it is not in the default `SYSTEMS`.
+([#70](https://github.com/retrocast/retrocast/issues/70)): it is not in
+the default `SYSTEMS` yet.
 
 ## Status
 
@@ -21,7 +21,7 @@ save states yet, and it is not in the default `SYSTEMS`.
 | ColecoVision MegaCart (over 32 KB), Super Game Module | ❌ missing | no cartridge of the No-Intro set needs them |
 | Recompiler | ✅ works | `sgrecomp`: the cartridge's code to C, checked in lockstep with the interpreter; the ColecoVision's BIOS stays interpreted |
 | Window | ✅ works | in `retrocast`: the picture, sound, both pads, the ColecoVision's keypad |
-| Save states | ❌ missing | P6 |
+| Save states | ✅ works | in `retrocast`; a state belongs to its game, and to its BIOS's machine |
 
 The SG-1000 needs no BIOS. The ColecoVision needs its own (8 KB);
 retrocast doesn't include it.

@@ -11,6 +11,7 @@ Each skips without its files.
 """
 import os
 import re
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -22,10 +23,22 @@ BUILD = os.environ.get("RETROCAST_BUILD", os.path.join(ROOT, "build"))
 EXE = ".exe" if os.name == "nt" else ""
 TESTS = os.path.join(BUILD, "msx_tests" + EXE)
 RUNNER = os.path.join(BUILD, "msx_headless" + EXE)
+RETROCAST = os.path.join(BUILD, "retrocast" + EXE)
 SET = os.environ.get("MSX_ROMS_DIR", os.path.join(ROOT, "roms", "Microsoft - MSX"))
 BIOS = os.environ.get("MSX_BIOS", "")
 SAMPLE = ("Road Fighter (Japan) (Alt).zip", "Gradius (Japan) (Wii U Virtual Console).zip", "Nemesis 2 (Japan, Europe) (En) (Alt).zip")
 ZEXALL = os.environ.get("ZEXALL_DIR", "")
+
+
+def round_trip(test, game):
+    """Save at 300, load and run 300 more: the picture of 600 straight frames (retrocast)."""
+    d = os.path.dirname(game)
+    st, a, b = (os.path.join(d, n) for n in ("s.state.png", "a.ppm", "b.ppm"))
+    for args in (("--frames", "300", "--save", st), ("--frames", "300", "--load", st, "--ppm", a), ("--frames", "600", "--ppm", b)):
+        r = subprocess.run([RETROCAST, "--headless", game, *args], capture_output=True, text=True, timeout=120)
+        test.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+    with open(a, "rb") as fa, open(b, "rb") as fb:
+        test.assertEqual(fa.read(), fb.read())
 
 
 @built(TESTS, "build with SYSTEMS=msx and TESTS=ON first")
@@ -50,6 +63,13 @@ class TestBoot(unittest.TestCase):
                     r = subprocess.run([RUNNER, rom, "--bios", BIOS, "--frames", "900", "--play"], capture_output=True, text=True, timeout=120)
                     self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
                     self.assertGreaterEqual(int(re.search(r"colours=(\d+)", r.stdout).group(1)), 4)
+
+    @built(RETROCAST, "retrocast (a FRONTEND build)")
+    def test_state_round_trip(self):  # Nemesis 2: the SCC's state too
+        with tempfile.TemporaryDirectory() as d:
+            shutil.copy(BIOS, os.path.join(d, "msx.rom"))  # the name retrocast looks for
+            with zipfile.ZipFile(os.path.join(SET, SAMPLE[2])) as z:
+                round_trip(self, z.extract(max(z.infolist(), key=lambda i: i.file_size), d))
 
     def test_no_bios_is_refused(self):
         r = subprocess.run([RUNNER, os.path.join(SET, "missing.rom")], capture_output=True, text=True)

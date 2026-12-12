@@ -122,13 +122,8 @@ static int sys_frame(const InputFrame *in, uint32_t *rgb, float *samples, int ma
 }
 
 static const char *sys_halted(char *buf, size_t len) { (void)buf, (void)len; return NULL; }  /* a Z80 cannot jam */
-/* shortcut: no save states yet (P6 of #70) */
-static int sys_state_save(const char *path) { (void)path; errno = ENOSYS; return -1; }
-static int sys_state_load(const char *path, char *err, size_t len) {
-    (void)path;
-    snprintf(err, len, "save states are not there yet for this system");
-    return -1;
-}
+static int sys_state_save(const char *path) { return msx_save(&machine, path); }
+static int sys_state_load(const char *path, char *err, size_t len) { return msx_load(&machine, path, err, len) ? -1 : 0; }
 
 /* A key on the MSX's matrix (the international layout: the MSX2 Technical
  * Handbook), row * 8 + bit, or -1. shortcut: letters, digits and a few

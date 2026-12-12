@@ -22,6 +22,8 @@ typedef struct {
 } Ay8910;
 
 void ay8910_reset(Ay8910 *p);
+/* Cuts a loaded state's registers to the bits the chip keeps. */
+void ay8910_fix(Ay8910 *p);
 void ay8910_run(Ay8910 *p, uint64_t tstates);  /* step up to this T-state */
 void ay8910_address(Ay8910 *p, uint8_t v);
 void ay8910_write(Ay8910 *p, uint8_t v);       /* to the latched register */

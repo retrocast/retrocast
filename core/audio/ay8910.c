@@ -75,6 +75,12 @@ void ay8910_write(Ay8910 *p, uint8_t v) {
 
 uint8_t ay8910_read(const Ay8910 *p) { return p->reg[p->addr]; }
 
+void ay8910_fix(Ay8910 *p) {
+    for (int i = 0; i < 16; i++) p->reg[i] &= MASK[i];
+    for (int i = 0; i < 3; i++) p->out[i] &= 1;
+    p->addr &= 15, p->env_level &= 15, p->env_attack &= 15, p->lfsr &= 0x1FFFF;
+}
+
 void ay8910_reset(Ay8910 *p) {
     memset(p, 0, sizeof *p);
     p->lfsr = 1;

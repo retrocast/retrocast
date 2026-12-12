@@ -32,8 +32,14 @@ uint8_t tms9918_read_status(Tms9918 *v) {
     return r;
 }
 
+static const uint8_t used[8] = {0x03, 0xFB, 0x0F, 0xFF, 0x07, 0x7F, 0x07, 0xFF};  /* the bits each register keeps */
+
+void tms9918_fix(Tms9918 *v) {
+    for (int i = 0; i < 8; i++) v->reg[i] &= used[i];
+    v->addr &= 0x3FFF, v->latch &= 1, v->fifth &= 31;
+}
+
 void tms9918_write_ctrl(Tms9918 *v, uint8_t val) {
-    static const uint8_t used[8] = {0x03, 0xFB, 0x0F, 0xFF, 0x07, 0x7F, 0x07, 0xFF};
     if (!v->latch) {
         v->addr = (uint16_t)((v->addr & 0x3F00) | val);
         v->latch = 1;

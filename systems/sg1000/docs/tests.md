@@ -11,6 +11,7 @@ The latest totals; how each was reached is in the [verification log](verificatio
 | ColecoVision sweep, frame 1800 | same | 188 of 199 at 99.9%+ | same | 2026-12-12 | same |
 | Recompiler lockstep (random instructions) | `sgtest_random` (every opcode table but DD CB / FD CB) | 600 of 600 frames equal, 100% recompiled | the interpreter | 2026-12-12 | [P4: the recompiler](verification-log.md) |
 | Recompiler lockstep (games, 1800 frames with `--play`) | 6 SG-1000 and 4 ColecoVision games | 10 of 10 equal | the interpreter | 2026-12-12 | same |
+| Save states (saved at 300, loaded, run to 600) | every cartridge: 239 SG-1000 / SC-3000, 199 ColecoVision | 438 of 438 equal | 600 straight frames: picture and sound | 2026-12-12 | [P6: save states](verification-log.md) |
 
 The sweeps: `tools/reference/sms_emulicious_sweep.py ROMS OUT --headless build/sg_headless`;
 `tools/reference/coleco_gearcoleco_sweep.py ROMS OUT --bios BIOS --headless build/sg_headless`.

@@ -35,6 +35,8 @@ def games(seeds):
         ("mastersystem", os.path.join(seeds, "games", "game.sms"), []),
         ("mastersystem", os.path.join(seeds, "games", "game.gg"), []),
         ("pce", os.path.join(seeds, "games", "game.pce"), []),
+        ("sg1000", os.path.join(seeds, "games", "game.sg"), []),
+        ("msx", os.path.join(seeds, "games", "game.rom"), []),
         ("cps1", os.path.join(seeds, "fuzz_cps1", "ffight.zip"), []),
         ("cps2", os.path.join(seeds, "fuzz_cps2", "ssf2t.zip"), []),
         ("neogeo", os.path.join(seeds, "fuzz_neogeo", "mslug.zip"), []),
@@ -54,6 +56,9 @@ def save(build, out):
     if not os.path.exists(exe):
         sys.exit("%s: not built" % exe)
     systems = os.environ.get("SYSTEMS", "").replace(";", " ").split()
+    if not systems and os.path.exists(os.path.join(build, "CMakeCache.txt")):  # the build's own: opt-in systems may be absent
+        with open(os.path.join(build, "CMakeCache.txt")) as f:
+            systems = next((l.split("=", 1)[1].strip().replace(";", " ").split() for l in f if l.startswith("SYSTEMS:")), [])
     lines = []
     with tempfile.TemporaryDirectory() as tmp:
         seeds = os.path.join(tmp, "seeds")
@@ -64,7 +69,7 @@ def save(build, out):
             if not os.path.exists(game):
                 sys.exit("%s: no game %s" % (system, game))
             folder = tempfile.mkdtemp(dir=tmp)  # the game, with the BIOS and DSP files it reads beside it
-            for f in [game, os.path.join(seeds, "qsound.zip"), os.path.join(seeds, "5200.rom")]:
+            for f in [game, os.path.join(seeds, "qsound.zip"), os.path.join(seeds, "5200.rom"), os.path.join(seeds, "games", "msx.rom")]:
                 shutil.copy(f, folder)
             name = os.path.basename(game)
             state = os.path.join(folder, "s.state.png")

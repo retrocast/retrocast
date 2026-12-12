@@ -138,13 +138,8 @@ static int sys_frame(const InputFrame *in, uint32_t *rgb, float *samples, int ma
 }
 
 static const char *sys_halted(char *buf, size_t len) { (void)buf, (void)len; return NULL; }  /* a Z80 cannot jam */
-/* shortcut: no save states yet (P6 of #70) */
-static int sys_state_save(const char *path) { (void)path; errno = ENOSYS; return -1; }
-static int sys_state_load(const char *path, char *err, size_t len) {
-    (void)path;
-    snprintf(err, len, "save states are not there yet for this system");
-    return -1;
-}
+static int sys_state_save(const char *path) { return sg_save(&machine, path); }
+static int sys_state_load(const char *path, char *err, size_t len) { return sg_load(&machine, path, err, len) ? -1 : 0; }
 
 static const char *sg_key(int key, char *buf, size_t len) { (void)key, (void)buf, (void)len; return NULL; }
 /* shortcut: a typed digit is not in recordings, as on the Atari 5200 (InputFrame has no room for it yet) */

@@ -25,6 +25,8 @@ typedef struct {
 } Tms9918;
 
 void tms9918_reset(Tms9918 *v);
+/* Cuts a loaded state's registers to the bits the chip keeps. */
+void tms9918_fix(Tms9918 *v);
 uint8_t tms9918_read_data(Tms9918 *v);
 uint8_t tms9918_read_status(Tms9918 *v);
 void tms9918_write_data(Tms9918 *v, uint8_t val);
