@@ -4,7 +4,7 @@
 # Its own copy of the Z80 interpreter: the bus functions are global symbols,
 # so Genesis and the Master System cannot share one in the combined program.
 z80_library(sms_z80 sms_)
-add_library(smscore STATIC runtime/sms.c runtime/cart.c runtime/vdp.c runtime/psg.c runtime/detect.c)
+add_library(smscore STATIC runtime/sms.c runtime/cart.c runtime/vdp.c runtime/detect.c)
 target_include_directories(smscore PUBLIC runtime)
 target_link_libraries(smscore PUBLIC sms_z80 core)
 

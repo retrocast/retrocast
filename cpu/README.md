@@ -10,7 +10,7 @@ calls, so every system with the same CPU uses the same code.
 | 6502 (the 6502C, decimal mode) | Atari 7800 and Atari 5200, a copy each | NMOS SingleStepTests (decimal), nestest | [6502/](6502/) |
 | 6507 (a 6502: 13 address lines, no IRQ or NMI, decimal mode) | Atari 2600, its own copy of the 6502 | NMOS decimal vectors | [6502/](6502/) |
 | SM83 | Game Boy and Game Boy Color | SingleStepTests sm83 | [sm83/](sm83/) |
-| Z80 | Genesis / Mega Drive, CPS-1, CPS-2 and Neo Geo (sound CPU), Master System / Mark III and Game Gear (main CPU) | SingleStepTests z80 | [z80/](z80/) |
+| Z80 | Genesis / Mega Drive, CPS-1, CPS-2 and Neo Geo (sound CPU), Master System / Mark III, Game Gear and SG-1000 (main CPU) | SingleStepTests z80 | [z80/](z80/) |
 | 68000 | Genesis / Mega Drive, CPS-1, CPS-2 and Neo Geo (main CPU) | SingleStepTests m68000 | [m68k/](m68k/) |
 | HuC6280 (a 65C02 with an MMU, block transfers and the T flag) | PC Engine / TurboGrafx-16 | SingleStepTests huc6280 | [huc6280/](huc6280/) |
 

@@ -303,7 +303,7 @@ static void test_state(void) {
     sms_init(&s, rom, 0x8000, 0, 0);
     sms_frame(&s, 0, 0);
     z80_write(&s.cpu, 0xC010, 0x77);
-    sms_psg_write(&s.psg, 0x9A);
+    sn76489_write(&s.psg, 0x9A);
     assert(sms_save(&s, "sms_test.state") == 0);
     static Sms t;
     sms_init(&t, rom, 0x8000, 0, 0);

@@ -92,7 +92,7 @@ uint8_t z80_in(Z80 *z, uint16_t port) {
 void z80_out(Z80 *z, uint16_t port, uint8_t v) {
     Sms *s = z->bus;
     if (s->vdp.gg && (port & 0xFF) == 6) {  /* the PSG's stereo register (SMS Power, Game Gear: port $06) */
-        sms_psg_run(&s->psg, z->tstates);
+        sn76489_run(&s->psg, z->tstates);
         s->psg.stereo = v;
         return;
     }
@@ -100,7 +100,7 @@ void z80_out(Z80 *z, uint16_t port, uint8_t v) {
     switch (port & 0xC1) {
     case 0x00: s->mem_ctrl = v; break;
     case 0x01: s->io_ctrl = v; break;
-    case 0x40: case 0x41: sms_psg_run(&s->psg, z->tstates); sms_psg_write(&s->psg, v); break;
+    case 0x40: case 0x41: sn76489_run(&s->psg, z->tstates); sn76489_write(&s->psg, v); break;
     case 0x80: sms_vdp_write_data(&s->vdp, v); s->writes++; break;
     case 0x81: sms_vdp_write_ctrl(&s->vdp, v); s->writes++; break;
     default: break;
@@ -187,7 +187,7 @@ void sms_reset(Sms *s) {
     s->cycles_native = s->cycles_interp = 0;
     s->samples_made = 0;
     s->n_samples = 0;
-    sms_psg_reset(&s->psg);
+    sn76489_reset(&s->psg);
 }
 
 int sms_init(Sms *s, const uint8_t *rom, size_t size, int pal, int gg) {
@@ -225,9 +225,9 @@ void sms_frame(Sms *s, uint16_t pad0, uint16_t pad1) {
              * clears the flag before the interrupt is taken (Monster Truck Wars polls it) */
             if (s->vdp.irq_hold || !sms_vdp_irq(&s->vdp) || !z80_interrupt(&s->cpu)) s->vdp.irq_hold = 0, sms_step(s);
         for (uint64_t t; (t = sample_time(s, s->samples_made + 1)) <= end; s->samples_made++) {
-            sms_psg_run(&s->psg, t);
+            sn76489_run(&s->psg, t);
             if (s->n_samples < sizeof s->samples / sizeof s->samples[0]) {
-                s->samples[s->n_samples] = sms_psg_take(&s->psg, &s->samples_r[s->n_samples]);
+                s->samples[s->n_samples] = sn76489_take(&s->psg, &s->samples_r[s->n_samples]);
                 s->n_samples++;
             }
         }
@@ -257,7 +257,7 @@ int sms_save(const Sms *s, const char *path) {
 static const char *state_bad(const Sms *s, Sms *l) {
     l->cart.mapper = s->cart.mapper, l->pal = s->pal, l->vdp.gg = s->vdp.gg;
     l->vdp.addr &= 0x3FFF;
-    SmsPsg *p = &l->psg;
+    Sn76489 *p = &l->psg;
     for (int i = 0; i < 4; i++) p->vol[i] &= 15, p->out[i] &= 1;
     for (int i = 0; i < 3; i++) p->period[i] &= 0x3FF;
     p->noise &= 7, p->latch &= 7;

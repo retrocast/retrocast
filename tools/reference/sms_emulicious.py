@@ -1,4 +1,4 @@
-"""One Master System or Game Gear game in Emulicious and in ours, from
+"""One Master System, Game Gear or SG-1000 game in Emulicious and in ours, from
 power-on with no input, compared at given frames: work RAM byte for byte,
 and the picture.
 
@@ -7,7 +7,9 @@ and the picture.
 Emulicious (https://emulicious.net; default DIR .tools/emulicious, its
 Windows zip) has no headless mode: SmsEmulicious.java drives its core classes
 (java runs the source with Emulicious.jar on the class path), without a BIOS,
-as ours starts the cartridge directly. A .gg runs as a Game Gear.
+as ours starts the cartridge directly. A .gg runs as a Game Gear; a .sg or
+.sc (SG-1000, SC-3000) on Emulicious's Master System, whose VDP has the
+TMS9918's modes, against sg_headless.
 
 Its picture holds the border and blanking around the active area, at a
 fixed place (AREA; the 192-line mode, as ours). Then, as genesis_blastem.py:
@@ -56,7 +58,8 @@ def main():
     headless = os.path.abspath(a.headless)
 
     ram_log = os.path.join(ours, "ram.bin")
-    subprocess.run([headless, game, "--frames", str(max(frames) + 10)], env={**os.environ, "SMS_RAM": ram_log},
+    sg = game.lower().endswith((".sg", ".sc"))  # sg_headless logs its RAM unmirrored, as Emulicious's 8 KB
+    subprocess.run([headless, game, "--frames", str(max(frames) + 10)], env={**os.environ, "SG_RAM" if sg else "SMS_RAM": ram_log},
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     log = open(ram_log, "rb").read() if os.path.exists(ram_log) else b""
     if log:

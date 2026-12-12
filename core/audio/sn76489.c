@@ -1,10 +1,10 @@
-/* The SN76489 (Sega's variant in the VDP): three square channels and a noise
- * channel, written through ports $40-$7F. Counters step at the Z80 clock / 16;
+/* The SN76489 (sn76489.h; Sega's variant, in the Master System's VDP): three
+ * square channels and a noise channel. Counters step at the Z80 clock / 16;
  * white noise taps bits 0 and 3 of a 16-bit shift register (SMS Power,
  * Development: SN76489). */
 #include <string.h>
 
-#include "sms.h"
+#include "sn76489.h"
 
 #define PSG_STEP_CLOCKS 16
 
@@ -13,7 +13,7 @@ static const float VOL[16] = {  /* 2 dB a step, the last silent */
     0.1585f, 0.1259f, 0.1000f, 0.0794f, 0.0631f, 0.0501f, 0.0398f, 0.0f
 };
 
-static void step(SmsPsg *p) {
+static void step(Sn76489 *p) {
     for (int i = 0; i < 3; i++)
         if (--p->count[i] == 0) {
             p->count[i] = p->period[i] ? p->period[i] : 0x400;
@@ -36,11 +36,11 @@ static void step(SmsPsg *p) {
     p->steps++;
 }
 
-void sms_psg_run(SmsPsg *p, uint64_t tstates) {
+void sn76489_run(Sn76489 *p, uint64_t tstates) {
     for (; p->next <= tstates; p->next += PSG_STEP_CLOCKS) step(p);
 }
 
-void sms_psg_write(SmsPsg *p, uint8_t v) {
+void sn76489_write(Sn76489 *p, uint8_t v) {
     if (v & 0x80) p->latch = v >> 4 & 7;
     unsigned r = p->latch, ch = r >> 1;
     if (r & 1) p->vol[ch] = v & 15;
@@ -49,7 +49,7 @@ void sms_psg_write(SmsPsg *p, uint8_t v) {
     else p->period[ch] = (uint16_t)((p->period[ch] & 15) | (v & 0x3F) << 4);
 }
 
-void sms_psg_reset(SmsPsg *p) {
+void sn76489_reset(Sn76489 *p) {
     memset(p, 0, sizeof *p);
     for (int i = 0; i < 4; i++) p->vol[i] = 15, p->count[i] = 1;
     p->lfsr = 0x8000;
@@ -60,7 +60,7 @@ void sms_psg_reset(SmsPsg *p) {
 /* One sample, centred: the average since the last one, less the DC a
  * one-sided square wave carries (a slow high-pass, as the console's output).
  * Returns the left side; *right gets the right. */
-float sms_psg_take(SmsPsg *p, float *right) {
+float sn76489_take(Sn76489 *p, float *right) {
     float out[2];
     for (int k = 0; k < 2; k++) {
         float v = p->steps ? p->acc[k] / (float)p->steps : 0;
