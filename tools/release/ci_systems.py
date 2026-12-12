@@ -34,6 +34,8 @@ def systems_for(files):
             own = [REFERENCE[k] for k in REFERENCE if f[16:].lower().startswith(k)]
         if f.startswith("systems/atari2600/runtime/"):
             own.append("atari7800")
+        if f == "systems/mastersystem/tests/random_rom.c":  # the SG-1000's recompiler test ROM too
+            own.append("sg1000")
         parts = f.split("/")
         if parts[0] == "cpu" and len(parts) > 2:
             own = CPUS.get(parts[1], [])  # an unknown CPU: [] below selects every system

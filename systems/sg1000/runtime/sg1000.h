@@ -20,6 +20,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <stdio.h>
 
 #include "sn76489.h"
 #include "tms9918.h"
@@ -68,6 +69,9 @@ typedef struct Sg {
     uint64_t samples_made;          /* samples since power-on: their T-states follow from the clock */
     float samples[1024];            /* this frame's */
     unsigned n_samples;
+    int recomp_on;                  /* recompiled code for this ROM is linked (recomp_rt.h) */
+    uint8_t *misses;                /* 64 KB, or NULL: 1 where the interpreter ran an instruction sg_code_at allows */
+    uint64_t cycles_native, cycles_interp;
 } Sg;
 
 /* The ROM is borrowed: keep it alive while the machine runs. Returns 0 on success. */
@@ -83,6 +87,12 @@ void sg_reset(Sg *s);
  * keypad's 1, 2, 3, 4, * and #. */
 void sg_frame(Sg *s, uint16_t pad0, uint16_t pad1);
 unsigned sg_lines(const Sg *s);
+/* An address whose byte the cartridge's ROM always gives (no RAM, BIOS or
+ * open bus): code there may be recompiled. */
+int sg_code_at(const Sg *s, uint16_t a);
+uint32_t sg_rom_hash(const uint8_t *rom, size_t size);
+/* The misses as "MISS $PC" lines, for sgrecomp --misses. */
+void sg_misses_write(const Sg *s, FILE *f);
 unsigned sg_cart_ram(const uint8_t *rom, size_t size);  /* SG_RAM_* */
 
 #endif

@@ -5,7 +5,7 @@ window, for tests and scripts; `sg_headless game.col --bios coleco.rom` a
 ColecoVision cartridge. The MSX1 is its own system:
 [systems/msx](../msx/README.md). The system is built a phase at a time
 ([#70](https://github.com/retrocast/retrocast/issues/70)): there is no
-window program, recompiler or save state yet, and it is not in the default
+window program or save state yet, and it is not in the default
 `SYSTEMS`.
 
 ## Status
@@ -20,7 +20,8 @@ window program, recompiler or save state yet, and it is not in the default
 | Games | 🟡 partial | checked against Emulicious (SG-1000) and Gearcoleco (ColecoVision): [tests.md](docs/tests.md) |
 | SC-3000 keyboard, Terebi Oekaki tablet | ❌ missing | |
 | ColecoVision MegaCart (over 32 KB), Super Game Module | ❌ missing | no cartridge of the No-Intro set needs them |
-| Window, save states, recompiler | ❌ missing | P4-P6 |
+| Recompiler | ✅ works | `sgrecomp`: the cartridge's code to C, checked in lockstep with the interpreter; the ColecoVision's BIOS stays interpreted |
+| Window, save states | ❌ missing | P5-P6 |
 
 The SG-1000 needs no BIOS. The ColecoVision needs its own (8 KB);
 retrocast doesn't include it.
@@ -42,6 +43,16 @@ with $AA55 or $55AA, runs as a ColecoVision cartridge.
 
 On the ColecoVision, the pad's B and A are the controller's left and right
 buttons; Start, Select, X, Y, L and R are the keypad's 1, 2, 3, 4, * and #.
+
+## Recompiling
+
+`sgrecomp game.sg -o game.c [--misses trace]` turns the cartridge's code
+into C; `sg_headless game.sg --frames 1800 --play --misses trace` gives it
+the addresses a play reached. CMake's `sg_recompile(NAME ROM)` does both
+and builds `NAME_headless`; `NAME_headless game.sg --diff --coverage` runs
+it beside the interpreter, comparing after every frame, and prints how much
+of the time recompiled code ran. (`-DROMS` doesn't take SG-1000 games yet:
+P7.)
 
 ## Known gaps
 

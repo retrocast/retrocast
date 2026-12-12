@@ -20,6 +20,7 @@ class TestCiSystems(unittest.TestCase):
         self.assertEqual(systems_for(["systems/cps1/runtime/load.c", "tests/cps1/test_cps1.py"]), ["cps1"])
         self.assertEqual(systems_for(["systems/sg1000/runtime/sg1000.c", "tests/sg1000/test_sg1000.py"]), ["sg1000"])
         self.assertEqual(systems_for(["systems/msx/runtime/msx.c", "tests/msx/test_msx.py"]), ["msx"])
+        self.assertEqual(systems_for(["systems/mastersystem/tests/random_rom.c"]), ["mastersystem", "sg1000"])
 
     def test_reference_tool_selects_its_system(self):
         self.assertEqual(systems_for(["tools/reference/a2600_stella.py"]), ["atari2600"])

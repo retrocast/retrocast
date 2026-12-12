@@ -9,6 +9,8 @@ The latest totals; how each was reached is in the [verification log](verificatio
 | Game sweep, frame 600 | same | 212 of 240 at 99.9%+ | same | 2026-12-12 | same |
 | ColecoVision sweep, frame 900 | 199 .col dumps (the BIOS and the Monitor Test left out) | 195 of 199 at 99.9%+ of Gearcoleco's picture | Gearcoleco 1.8.2-11-gc6412a6 (libretro) | 2026-12-12 | P2: the ColecoVision |
 | ColecoVision sweep, frame 1800 | same | 188 of 199 at 99.9%+ | same | 2026-12-12 | same |
+| Recompiler lockstep (random instructions) | `sgtest_random` (every opcode table but DD CB / FD CB) | 600 of 600 frames equal, 100% recompiled | the interpreter | 2026-12-12 | [P4: the recompiler](verification-log.md) |
+| Recompiler lockstep (games, 1800 frames with `--play`) | 6 SG-1000 and 4 ColecoVision games | 10 of 10 equal | the interpreter | 2026-12-12 | same |
 
 The sweeps: `tools/reference/sms_emulicious_sweep.py ROMS OUT --headless build/sg_headless`;
 `tools/reference/coleco_gearcoleco_sweep.py ROMS OUT --bios BIOS --headless build/sg_headless`.
