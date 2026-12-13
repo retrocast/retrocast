@@ -112,6 +112,11 @@ static int recompile(int argc, char **argv) {
     char err[128];
     if (gb_cart_load(&cart, data, (size_t)size, err, sizeof err) != 0) { fprintf(stderr, "%s: %s\n", rom_path, err); return 2; }
     free(data);
+    if (cart.mbc == MBC_6) {
+        fprintf(stderr, "%s: the MBC6 uses 8 KiB windows and runs in the interpreter\n", rom_path);
+        gb_cart_free(&cart);
+        return 2;
+    }
     int nbanks = (int)(cart.rom_size / 0x4000);
     Region **regions = calloc((size_t)nbanks * 2, sizeof *regions);
     /* bank 0: the reset vector, RST and interrupt vectors */

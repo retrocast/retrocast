@@ -5,6 +5,26 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-13 · MBC6 and Net de Get
+
+- Type `$20` loads two 8 KiB ROM/flash windows and two 4 KiB SRAM
+  windows. The 1 MiB flash, its hidden page and sector protection
+  persist in the battery save. Save states also retain pending flash
+  writes. The recompiler's 16 KiB regions cannot represent these
+  windows, so the cartridge runs in the interpreter.
+- Booted a scratch copy of Net de Get in Retrocast and MAME 0.289 with
+  SameBoy's replacement CGB boot ROM in MAME. Both reached the in-game
+  room by frame 1200 with scripted input. The animation and dialogue
+  were at different points. A save at frame 1200 resumed to the same
+  frame 1800 image as the uninterrupted run.
+- With SDL's dummy drivers, reopened the game and replayed a reset.
+  Verified that sentinel bytes in SRAM, flash, the hidden page and
+  the protection flag survived. `gb_mbc6_tests` covers independent
+  banking, flash ID, programming, erase, protection and an unfinished
+  write restored from a state. All four CTest checks passed.
+- Flash completion is immediate. Flash timings on physical hardware,
+  Mobile Adapter networking and the full game sweep were unchecked.
+
 ## 2026-12-12 · The TAMA5 board
 
 - **Before**: Game de Hakken!! Tamagotchi - Osutchi to Mesutchi (type $FD)

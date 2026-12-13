@@ -7,7 +7,10 @@
 #include <stdint.h>
 #include "eeprom93c46.h"
 
-enum { MBC_NONE, MBC_1, MBC_2, MBC_3, MBC_5, MBC_7, MBC_HUC1, MBC_HUC3, MBC_CAMERA, MBC_TAMA5 };
+enum { MBC_NONE, MBC_1, MBC_2, MBC_3, MBC_5, MBC_7, MBC_HUC1, MBC_HUC3, MBC_CAMERA, MBC_TAMA5, MBC_6 };
+
+enum { GB_MBC6_FLASH_SIZE = 0x100000, GB_MBC6_NV_SIZE = GB_MBC6_FLASH_SIZE + 256 + 1,
+       GB_MBC6_STATE_SIZE = GB_MBC6_NV_SIZE + 128 };
 
 typedef struct {
     uint8_t *rom;
@@ -27,6 +30,11 @@ typedef struct {
     uint32_t rtc_cycles;        /* M-cycles into the current second */
     union {
         Eeprom93c46 eeprom;
+        struct {
+            uint8_t rom[2], ram[2], flash[2], enable, writable;
+            uint8_t phase, mode, count, status;
+            uint32_t page;
+        } mbc6;
         struct {
             uint8_t nvram[128];  /* 256 RTC MCU nibbles, low nibble first */
             uint8_t addr, command;
@@ -49,6 +57,9 @@ typedef struct {
 /* Copies the ROM. 0 on success, else a message in err. */
 int gb_cart_load(GbCart *c, const uint8_t *data, size_t size, char *err, size_t errlen);
 void gb_cart_free(GbCart *c);
+/* The erased flash, its hidden page, protection flag and transient write buffer
+ * share the ROM allocation after the immutable program ROM. */
+static inline uint8_t *gb_mbc6_flash(const GbCart *c) { return c->rom + c->rom_size; }
 uint8_t gb_cart_read(const GbCart *c, uint16_t addr);    /* $0000-$7FFF, $A000-$BFFF */
 uint32_t gb_cart_bank(const GbCart *c, uint16_t addr);   /* the ROM bank mapped at addr ($0000-$7FFF) */
 void gb_cart_write(GbCart *c, uint16_t addr, uint8_t v);

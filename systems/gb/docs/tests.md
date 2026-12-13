@@ -4,6 +4,9 @@ The latest totals; how each was reached is in the [verification log](verificatio
 
 | Suite | Version | Passed | Checked against | Date | Log |
 |---|---|---|---|---|---|
+| MBC6 cartridge | `gb_mbc6_tests` and Net de Get | bus tests, boot, save-state and battery persistence passed | Pan Docs, MAME 0.289 for the in-game room | 2026-12-13 | MBC6 and Net de Get |
+| CTest | MSVC Release with SDL | 4 of 4 | | 2026-12-13 | MBC6 and Net de Get |
+| Python tests | `tests/gb` | 35 of 36, one expected failure | | 2026-12-13 | MBC6 and Net de Get |
 | SingleStepTests sm83 | commit f9c3021 | 500 of 500 opcode files | its own expected states | 2026-11-19 | Game Boy G1: SM83 CPU |
 | GBEmulatorShootout, all groups | commit e7e6d80 | 258 of 261 | its own pictures and pass marks | 2026-12-07 | DMG window toggled at its WX match |
 | ↳ blargg | Shootout e7e6d80 | 51 of 51 | its own pass marks | 2026-12-07 | same |

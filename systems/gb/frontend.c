@@ -64,7 +64,10 @@ static void load_sav(void) {
     GbCart *c = &gb.cart;
     size_t extra_bytes;
     uint8_t *more = extra(c, &extra_bytes);
-    if (d && (size == c->ram_size || (c->has_rtc && size == c->ram_size + RTC_BYTES + extra_bytes))) {
+    if (d && c->mbc == MBC_6 && size == c->ram_size + GB_MBC6_NV_SIZE) {
+        memcpy(c->ram, d, c->ram_size);
+        memcpy(gb_mbc6_flash(c), d + c->ram_size, GB_MBC6_NV_SIZE);
+    } else if (d && (size == c->ram_size || (c->has_rtc && size == c->ram_size + RTC_BYTES + extra_bytes))) {
         memcpy(c->ram, d, c->ram_size);
         if (size > c->ram_size) {
             const uint8_t *r = d + c->ram_size;
@@ -88,6 +91,19 @@ static void load_sav(void) {
 static void save_sav(void) {
     GbCart *c = &gb.cart;
     if (!c->battery || !c->ram_size) return;
+    if (c->mbc == MBC_6) {
+        size_t size = c->ram_size + GB_MBC6_NV_SIZE;
+        uint8_t *data = malloc(size);
+        if (!data) {
+            fprintf(stderr, "%s: out of memory\n", sav_path);
+            return;
+        }
+        memcpy(data, c->ram, c->ram_size);
+        memcpy(data + c->ram_size, gb_mbc6_flash(c), GB_MBC6_NV_SIZE);
+        if (!file_save(sav_path, data, size)) fprintf(stderr, "%s: %s\n", sav_path, strerror(errno));
+        free(data);
+        return;
+    }
     uint8_t d[sizeof c->ram + RTC_BYTES + sizeof c->huc3.nvram + sizeof c->tama5.page + 1];
     size_t n = c->ram_size;
     memcpy(d, c->ram, n);
@@ -144,21 +160,23 @@ static int sys_open(const char *path, const Settings *settings, SysInfo *info, c
     return 0;
 }
 
-/* The power button: the same game, its cartridge RAM and clock kept. */
+/* The power button keeps cartridge storage and resets the board registers. */
 static void sys_reset(void) {
-    static GbCart keep;
-    keep = gb.cart;
-    uint8_t *misses = gb.misses;  /* gb_load clears the Gb */
-    gb_free(&gb);
+    static Gb next;
     char err[128];
-    int bad = gb_load_model(&gb, rom, rom_size, model, err, sizeof err);
-    gb.misses = misses;
-    if (bad) return;
-    memcpy(gb.cart.ram, keep.ram, sizeof keep.ram);
-    memcpy(gb.cart.rtc, keep.rtc, sizeof keep.rtc);
-    if (gb.cart.mbc == MBC_HUC3) memcpy(gb.cart.huc3.nvram, keep.huc3.nvram, sizeof keep.huc3.nvram);
+    if (gb_load_model(&next, rom, rom_size, model, err, sizeof err)) return;
+    next.misses = gb.misses;
+    memcpy(next.cart.ram, gb.cart.ram, sizeof next.cart.ram);
+    memcpy(next.cart.rtc, gb.cart.rtc, sizeof next.cart.rtc);
+    if (next.cart.mbc == MBC_HUC3)
+        memcpy(next.cart.huc3.nvram, gb.cart.huc3.nvram, sizeof next.cart.huc3.nvram);
+    if (next.cart.mbc == MBC_6)
+        memcpy(gb_mbc6_flash(&next.cart), gb_mbc6_flash(&gb.cart), GB_MBC6_NV_SIZE);
+    gb_free(&gb);
+    gb = next;
+    gb.cpu.bus = &gb;
+    next.cart.rom = NULL;
 }
-
 
 /* --play (retrocast --headless): scripted input, as the system's own headless program plays */
 static void sys_play(InputFrame *in, long i, unsigned seed) {
