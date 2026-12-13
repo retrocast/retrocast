@@ -1620,7 +1620,7 @@ Made 2026-12-13 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Nemesis | ✅ boots | 100.0% |  |  |
 | Nemesis II | ✅ boots | 100.0% |  |  |
 | Nemesis II - The Return of the Hero | ✅ boots | 100.0% |  |  |
-| Net de Get - Minigame @ 100 | ✅ boots |  |  |  |
+| Net de Get - Minigame @ 100 | ✅ boots | 100.0% |  |  |
 | Nettou Garou Densetsu 2 - Aratanaru Tatakai | ✅ boots | 100.0% |  |  |
 | Nettou Real Bout Garou Densetsu Special | ✅ boots | 100.0% |  |  |
 | Nettou Samurai Spirits | ✅ boots | 97.1% |  |  |
