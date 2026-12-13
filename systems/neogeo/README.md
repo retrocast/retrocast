@@ -11,7 +11,7 @@ program ([recompiling](#recompiling)).
 |---|---|---|
 | Games | ✅ works | 289 sets from MAME 0.289's `neogeo.cpp`; 278 of 282 games boot, 270 match MAME's picture at frame 1800 at 99.9%+ ([compatibility](docs/compatibility.md)) |
 | Protected cartridges | ✅ works | all 93 protected and encrypted sets (CMC42/50, NEO-PCM2, SMA, PVC, the bootlegs) reach their title |
-| Special inputs | ❌ missing | `vliner`, `irrmaze`, `kizuna4p` and the mahjong sets |
+| Special inputs | 🟡 partial | V-Liner controls work on MVS. `irrmaze`, `kizuna4p` and the mahjong panels are pending. |
 | CPUs | ✅ works | the 12 MHz 68000 and 4 MHz Z80 |
 | Picture | ✅ works | 320×224, the LSPC line by line: sprites with shrink, chaining and auto animation, the fix layer |
 | Sound | ✅ works | the YM2610 (FM, SSG, ADPCM-A and B) sample for sample with MAME's ymfm, stereo at 55,555.6 Hz |
@@ -85,6 +85,12 @@ The CPS-2 layout: Z, X, S and A are the A, B, C and D buttons, Enter is
 Start, Right Shift inserts a coin. The frontend's reset key resets the 68000,
 as the board's button does.
 
+On V-Liner, Z is Big / View Payout Table, X is Small / Bet, S is
+Stop / Double Up, and A or Enter is Start / Collect. On a fresh boot,
+press S at GAME CONFIG to exit. Q opens the operator menu and W clears
+credit. Player 2's right shoulder sends Hopper Out, and either player's
+Coin button works.
+
 The **Neo Geo** tab in the pause menu has the BIOS, the console and the CPU
 speed, then, on the MVS, the board's **DIP switches** by MAME's names. **Setting
 Mode** on, then a reset, opens the BIOS's menu: there each game's own settings
@@ -123,7 +129,7 @@ Keep code images, traces, built-in sets and generated C local.
 
 ## Known gaps
 
-- The special inputs of `vliner`, `irrmaze`, `kizuna4p` and the mahjong sets.
+- The special inputs of `irrmaze`, `kizuna4p` and the mahjong sets.
 - `kof98`, `sbp`, `kof10th`, `kf2k3bl` and `kf2k3upl` aren't recompiled:
   their cartridges change what the 68000 fetches.
 - Recompiled sets run no faster than interpreted ones.

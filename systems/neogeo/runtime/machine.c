@@ -2,6 +2,7 @@
  * watchdog, the calendar and the YM2610's timers (MAME 0.289 snk/neogeo.cpp,
  * devices/machine/upd1990a.cpp). */
 #include "machine.h"
+#include "input_log.h"
 
 uint8_t neogeo_dsw = 0xff;
 #include "recomp_rt.h"
@@ -313,6 +314,38 @@ static uint16_t video_control(const NeoMachine *s)
     return (uint16_t)(v << 7 | (s->anim_counter & 7));
 }
 
+static int vliner_controls(const NeoMachine *s)
+{
+    return !s->aes && s->game->inputs && !strcmp(s->game->inputs, "vliner");
+}
+
+static uint8_t joystick(uint16_t pad)
+{
+    unsigned held = (pad & PAD_UP ? NEOGEO_UP : 0) | (pad & PAD_DOWN ? NEOGEO_DOWN : 0) |
+                    (pad & PAD_LEFT ? NEOGEO_LEFT : 0) | (pad & PAD_RIGHT ? NEOGEO_RIGHT : 0) |
+                    (pad & PAD_B ? NEOGEO_A : 0) | (pad & PAD_A ? NEOGEO_B : 0) |
+                    (pad & PAD_X ? NEOGEO_C : 0) | (pad & PAD_Y ? NEOGEO_D : 0);
+    return (uint8_t)~held;
+}
+
+void neogeo_machine_input(NeoMachine *s, uint16_t pad1, uint16_t pad2)
+{
+    s->p1 = joystick(pad1);
+    s->p2 = joystick(pad2);
+    s->system = (uint8_t)~((pad1 & PAD_START ? NEOGEO_START1 : 0) |
+                          (pad2 & PAD_START ? NEOGEO_START2 : 0)) & 0x0f;
+    s->coins = (uint8_t)~((pad1 & PAD_SELECT ? NEOGEO_COIN1 : 0) |
+                         (pad2 & PAD_SELECT ? NEOGEO_COIN2 : 0)) & 0x1f;
+
+    if (vliner_controls(s)) {
+        if (pad1 & PAD_START) s->p1 &= (uint8_t)~NEOGEO_D;
+        /* Three active-low auxiliary inputs, stored with the coin switches. */
+        if (pad1 & PAD_L) s->coins &= (uint8_t)~0x04;  /* operator menu */
+        if (pad1 & PAD_R) s->coins &= (uint8_t)~0x08;  /* clear credit */
+        if (pad2 & PAD_R) s->coins &= (uint8_t)~0x10;  /* hopper out */
+    }
+}
+
 uint16_t m68k_read(M68k *c, uint32_t a, unsigned fc, unsigned strobe)
 {
     (void)fc;
@@ -327,8 +360,13 @@ uint16_t m68k_read(M68k *c, uint32_t a, unsigned fc, unsigned strobe)
         return rom_word(s->program, s->program_size, a);
     if (a < 0x200000)
         return be16(s->work + (a & 0xffff));
-    if (a < 0x300000)
+    if (a < 0x300000) {
+        if (a == 0x280000 && vliner_controls(s))
+            return (uint16_t)(0xff4c | (s->coins & 3) | (s->coins & 0x0c) << 2 | (s->coins & 0x10) << 3);
+        if (a == 0x2c0000 && vliner_controls(s))
+            return 0x0003;
         return rom_word(s->program, s->program_size, s->bank_base + (a & 0xfffff));
+    }
     if (a < 0x400000) {
         switch (a >> 17 & 7) {
         case 0: /* 0x300000: P1 and the DIP switches, 0x300080 the test button (the AES has neither) */
@@ -336,19 +374,19 @@ uint16_t m68k_read(M68k *c, uint32_t a, unsigned fc, unsigned strobe)
                 return (uint16_t)((s->p1 & (s->ctrl_sel & 4 ? 0x7f : 0xff)) << 8);
             /* shortcut: with the controller switch on Mahjong Panel (the mahjong sets' default) P1 reads
              * as a panel with no key down, as MAME's; the panel's keys wait for the special inputs */
-            return a & 0x80 ? s->test : (uint16_t)((neogeo_dsw & 4 ? s->p1 : 0xff) << 8 | neogeo_dsw);
+            return a & 0x80 ? s->test : (uint16_t)(((neogeo_dsw & 4) || vliner_controls(s) ? s->p1 : 0xff) << 8 | neogeo_dsw);
         case 1: /* 0x320000; the AES has no coin slots or calendar */
             audio_run(s);
             if (s->aes)
                 return (uint16_t)(s->sound_reply << 8);
-            return (uint16_t)(s->sound_reply << 8 | rtc_data(s) << 7 | rtc_tp(s) << 6 | s->coins);
+            return (uint16_t)(s->sound_reply << 8 | rtc_data(s) << 7 | rtc_tp(s) << 6 | (vliner_controls(s) ? 0x3f : s->coins));
         case 2: /* 0x340000 */
             if (s->aes)
                 return (uint16_t)((s->p2 & (s->ctrl_sel & 0x20 ? 0x7f : 0xff)) << 8);
-            return (uint16_t)(s->p2 << 8 | 0xff);
+            return vliner_controls(s) ? 0 : (uint16_t)(s->p2 << 8 | 0xff);
         case 4: /* 0x380000: start, select; bits 12-14 0 with a memory card in (writable);
                  * bit 15 the board, 1 MVS, 0 AES */
-            return (uint16_t)((s->aes ? 0 : 0x8000) | (memory_card(s) ? 0 : 0x7000) | (s->system & 15) << 8 | 0xff);
+            return (uint16_t)((s->aes ? 0 : 0x8000) | (memory_card(s) ? 0 : 0x7000) | (vliner_controls(s) ? 15 : s->system & 15) << 8 | 0xff);
         case 6: /* 0x3c0000 */
             if (strobe == 1)
                 return unmapped(s) & 0xff;

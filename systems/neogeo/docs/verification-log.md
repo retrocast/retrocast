@@ -2,6 +2,24 @@
 
 What was checked, how, and the result. Newest first.
 
+## 2026-12-13 · V-Liner controls
+
+- The MVS versions read the coin and auxiliary switches at `$280000`
+  and the single control panel at `$300000`. The usual board coin and
+  Start inputs stay inactive for these sets. The frontend and headless
+  tools share the same controller mapping.
+- Checked the released port values in MAME 0.289 and added bus tests
+  for active and released inputs, the test switch, and the inactive
+  standard ports. `neogeo_machine_test`, all six Neo Geo Python tests
+  and all three CTest tests passed.
+- From clean NVRAM on all five sets, sent six-frame presses of Stop,
+  Coin 1, Bet and Start beginning at frames 360, 420, 480 and 540.
+  Retrocast used the runtime pad API in a scratch driver and MAME used
+  Lua input fields. All five exited GAME CONFIG, took the coin, showed
+  nine credits with one bet, and reached PUSH STOP. The reel symbols
+  differed at frame 600.
+- Manual SDL play, hopper mechanics and physical hardware remain unchecked.
+
 ## 2026-12-12 · DIP switches
 - `tools/arcade/mame_table.py` (the Neo Geo's and the CPS-2's table generator) reads each
   `INPUT_PORTS` block's DIP switches from MAME 0.289's driver, `PORT_INCLUDE` and

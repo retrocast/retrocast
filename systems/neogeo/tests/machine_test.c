@@ -3,6 +3,7 @@
  * work RAM), kicks the watchdog, sets the backdrop and two palette entries
  * and puts one fix-layer tile in the top-left corner. Exit 1 on a failure. */
 #include "machine.h"
+#include "input_log.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -40,6 +41,31 @@ static void vector(uint8_t *bios, unsigned number, uint32_t address)
 {
     const uint16_t words[2] = {(uint16_t)(address >> 16), (uint16_t)address};
     put(bios, number * 4, words, 2);
+}
+
+static int test_vliner_inputs(NeoMachine *machine)
+{
+    const RomGame *normal = machine->game;
+    RomGame vliner = *normal;
+    vliner.inputs = "vliner";
+    machine->game = &vliner;
+    M68k *cpu = &machine->cpu;
+    neogeo_machine_input(machine, 0, 0);
+    int ok = m68k_read(cpu, 0x280000, 1, 3) == 0xffff &&
+             m68k_read(cpu, 0x2c0000, 1, 3) == 0x0003 &&
+             m68k_read(cpu, 0x340000, 1, 3) == 0x0000;
+    neogeo_machine_input(machine, PAD_START | PAD_B | PAD_UP | PAD_SELECT | PAD_L | PAD_R,
+                         PAD_START | PAD_SELECT | PAD_R);
+    ok &= m68k_read(cpu, 0x280000, 1, 1) == 0xff4c &&
+          m68k_read(cpu, 0x300000, 1, 2) == (0x6e00 | neogeo_dsw) &&
+          m68k_read(cpu, 0x300080, 1, 3) == machine->test &&
+          (m68k_read(cpu, 0x320000, 1, 3) & 0x3f) == 0x3f &&
+          (m68k_read(cpu, 0x380000, 1, 3) & 0xf00) == 0xf00;
+    neogeo_machine_input(machine, 0, 0);
+    ok &= m68k_read(cpu, 0x280000, 1, 3) == 0xffff;
+    machine->game = normal;
+    if (!ok) puts("FAIL V-Liner inputs");
+    return !ok;
 }
 
 int main(int argc, char **argv)
@@ -201,6 +227,7 @@ int main(int argc, char **argv)
             ++failures;
         }
     }
+    failures += test_vliner_inputs(machine);
     unsigned percent = 0;  /* the cpu_speed parser every system uses */
     if (!m68k_speed_parse("150", &percent) || percent != 150 || m68k_speed_parse("99", &percent) ||
         m68k_speed_parse("401", &percent) || m68k_speed_parse("", &percent) || m68k_speed_parse("15o", &percent) ||

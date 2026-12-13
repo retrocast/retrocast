@@ -22,6 +22,7 @@
  * NEOGEO_CPU_SPEED=PERCENT runs the 68000 faster (100 to 400), as cpu_speed
  * in neogeo.ini. */
 #include "machine.h"
+#include "input_log.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -322,8 +323,9 @@ int main(int argc, char **argv)
 replay:
     for (unsigned f = first; f <= frames && !machine->cpu.halted && !mismatch; ++f) {
         if (coin_at) {
-            machine->coins = (uint8_t)(f >= coin_at && f < coin_at + 6 ? 0x1e : 0x1f);
-            machine->system = (uint8_t)(f >= coin_at + 60 && f < coin_at + 66 ? 0x0e : 0x0f);
+            uint16_t pad = f >= coin_at && f < coin_at + 6 ? PAD_SELECT : 0;
+            if (f >= coin_at + 60 && f < coin_at + 66) pad |= PAD_START;
+            neogeo_machine_input(machine, pad, 0);
         }
         mismatch = frame(machine, reference);
         int16_t sound[2 * NEOGEO_AUDIO_MAX];

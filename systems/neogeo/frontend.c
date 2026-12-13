@@ -217,27 +217,9 @@ static int open_game(const char *path, const Settings *settings, SysInfo *info, 
 /* The reset button: the cartridge stays decrypted, so the machine is not rebuilt. */
 static void reset(void) { neogeo_machine_reset(&machine); }
 
-static uint8_t joystick(uint16_t pad)
-{
-    unsigned held = (pad & PAD_UP ? NEOGEO_UP : 0) | (pad & PAD_DOWN ? NEOGEO_DOWN : 0) |
-                    (pad & PAD_LEFT ? NEOGEO_LEFT : 0) | (pad & PAD_RIGHT ? NEOGEO_RIGHT : 0) |
-                    (pad & PAD_B ? NEOGEO_A : 0) | (pad & PAD_A ? NEOGEO_B : 0) |
-                    (pad & PAD_X ? NEOGEO_C : 0) | (pad & PAD_Y ? NEOGEO_D : 0);
-    return (uint8_t)~held;
-}
-
 static int frame(const InputFrame *input, uint32_t *rgb, float *samples, int max)
 {
-    machine.p1 = joystick(input->pad[0]);
-    machine.p2 = joystick(input->pad[1]);
-    machine.system = 0x0f;
-    machine.coins = 0x1f;
-    for (int p = 0; p < 2; ++p) {
-        if (input->pad[p] & PAD_START)
-            machine.system &= (uint8_t)~(p ? NEOGEO_START2 : NEOGEO_START1);
-        if (input->pad[p] & PAD_SELECT)  /* the coin, as on the other arcade boards */
-            machine.coins &= (uint8_t)~(p ? NEOGEO_COIN2 : NEOGEO_COIN1);
-    }
+    neogeo_machine_input(&machine, input->pad[0], input->pad[1]);
     machine.overclock = cpu_speed;  /* the menu may change it */
     neogeo_machine_frame(&machine);
     memcpy(rgb, machine.frame, sizeof(machine.frame));
