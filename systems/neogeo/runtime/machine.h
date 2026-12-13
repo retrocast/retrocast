@@ -134,6 +134,7 @@ const RomGame *neogeo_aes_bios(void);
 int neogeo_machine_init(NeoMachine *machine, RomSet *rom);
 void neogeo_machine_reset(NeoMachine *machine);
 /* Runs to the end of the current frame (the start of line 0). */
+void neogeo_machine_input(NeoMachine *machine, uint16_t pad1, uint16_t pad2);
 void neogeo_machine_frame(NeoMachine *machine);
 /* The fixed P ROM recompiled code may stand for: bytes from address 0, 0 for
  * cartridges that change what the 68000 fetches there. */
