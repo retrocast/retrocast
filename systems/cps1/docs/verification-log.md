@@ -5,6 +5,36 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-13 · Pang! 3 decryption and bootleg graphics
+
+- Compared the full 1 MiB main CPU program ROM for each encrypted set
+  (`pang3`, `pang3r1`, `pang3j`, `pang3b2`, `pang3b3`, `pang3b5`) byte for
+  byte against MAME 0.289. All six matched. Generate the embedded
+  `region0` with `cps1recomp SET.zip -o OUT.c` and dump MAME's program space
+  in a first-frame Lua callback with `read_u8` from `0x000000` through
+  `0x0FFFFF`.
+- C tests cover scroll and sprite tiles that wrap into the populated
+  graphics ROM, bank selection for sprite blocks, scroll3's 14-bit tile
+  codes and unmapped tiles.
+- Ran `cps1_headless` on all 214 sets from the December 9 sweep and scored
+  frames 600 and 1800 against its saved MAME snapshots using the same
+  colour-mapping metric. Only `pang3b5` changed at the sweep's precision.
+  The title background and full logo appear. The score rose from 45.92%
+  to 97.59% at frame 600 and from 47.15% to 99.65% at frame 1800.
+- Reran the full MAME sweep (`cps1_mame_sweep.py`, frames 600 and 1800) and
+  compared it set by set with December 9's: no set lost, the same
+  totals. The sweep's check for a ZIP that ours runs as another set had
+  read `game=`, which `retrocast --headless` no longer printed, so 7 SF2
+  bootlegs (sf2amf, sf2ceds6, sf2cems6a-c, sf2re, sf2stt) were scored as
+  the set ours ran. The headless summary now ends with `tag=` (the set for
+  CPS-1) and the sweep reads that.
+- All 15 CPS-1 Python tests passed with SDL and `-DROMS` for Dino, Final
+  Fight, Street Fighter II and Warriors of Fate. The four games ran
+  3,000 scripted frames in lockstep with the interpreter. All three CTest
+  tests passed.
+- Manual play, sound comparisons with MAME and physical hardware remain
+  unchecked.
+
 ## 2026-12-12 · DIP switches
 
 - The CPS-1 tab offers every DIP switch MAME names for the loaded set (up to

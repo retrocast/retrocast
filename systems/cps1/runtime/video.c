@@ -129,6 +129,8 @@ static void draw_layer_line(Cps1 *s, int n, unsigned y, int below_sprites, uint8
         mx += word(other + ((y + RAW_Y + areg(s, A_ROWSCROLL)) & 0x3FF) * 2);
     }
     unsigned row = my / l->tile, b = l->block, groups = l->tile / 8;
+    unsigned tiles = s->rom->size[CPS1_R_GFX] / l->bytes;
+    if (!tiles) return;
     int type = n == 1 ? CPS1_GFX_SCROLL1 : n == 2 ? CPS1_GFX_SCROLL2 : CPS1_GFX_SCROLL3;
     uint16_t *out = s->frame + y * CPS1_WIDTH;
     uint8_t *over = high + y * CPS1_WIDTH;
@@ -138,12 +140,17 @@ static void draw_layer_line(Cps1 *s, int n, unsigned y, int below_sprites, uint8
         const uint8_t *e = map + i * 4;
         if (e + 4 > s->gfxram + sizeof s->gfxram) continue;
         uint16_t attr = word(e + 2);
-        int code = cps1_gfx_map(&s->rom->game->mapper, type, word(e));
+        unsigned raw_code = word(e);
+        if (n == 3) raw_code &= 0x3fff;
+        int code = cps1_gfx_map(&s->rom->game->mapper, type, (int)raw_code);
         if (code < 0) continue;  /* the board's PAL leaves it out */
         unsigned py = my % l->tile;
         int flip = attr >> 5 & 1;
         if (attr & 0x40) py = l->tile - 1 - py;
-        uint32_t at = (uint32_t)code * l->bytes + py * l->rowbytes;
+        /* A mapped code can alias a tile in the populated ROMs, as on Pang! 3's bootleg PAL. */
+        unsigned tile = (unsigned)code;
+        if (tile >= tiles) tile %= tiles;
+        uint32_t at = tile * l->bytes + py * l->rowbytes;
         if (n == 1) at += (col & 1) * 4;  /* scroll1: the half of the 64-byte block */
         uint16_t index = (uint16_t)(l->pal_base + (attr & 0x1F) * 16);
         unsigned group = attr >> 7 & 3;
@@ -165,6 +172,8 @@ static void draw_layer_line(Cps1 *s, int n, unsigned y, int below_sprites, uint8
 /* The frame is drawn at once from VBlank's state, as MAME draws it: the
  * CPS-1 has no raster interrupt to time a change within a frame by. */
 static void draw_sprites(Cps1 *s, const uint8_t *high) {
+    unsigned tiles = s->rom->size[CPS1_R_GFX] / 128u;
+    if (!tiles) return;
     const uint8_t *obj = base(s, A_OBJ, 0x800);
     int last = 0;
     uint8_t kludge = s->rom->game->kludge;
@@ -176,12 +185,15 @@ static void draw_sprites(Cps1 *s, const uint8_t *high) {
         int k = kludge & 0x40 ? i : last - 1 - i;
         const uint8_t *e = obj + k * 8;
         unsigned x = word(e), y = word(e + 2), code = word(e + 4), attr = word(e + 6);
+        /* The PAL selects the bank for the whole sprite block. */
+        int mapped = cps1_gfx_map(&s->rom->game->mapper, CPS1_GFX_SPRITES, (int)code);
+        if (mapped < 0) continue;
+        code = (unsigned)mapped;
         unsigned nx = (attr >> 8 & 0xF) + 1, ny = (attr >> 12 & 0xF) + 1, fx = attr >> 5 & 1, fy = attr >> 6 & 1;
         for (unsigned by = 0; by < ny; by++)
             for (unsigned bx = 0; bx < nx; bx++) {
-                int c = cps1_gfx_map(&s->rom->game->mapper, CPS1_GFX_SPRITES,
-                                     (int)((code & ~0xFu) + ((code + bx) & 0xF) + 0x10 * by));
-                if (c < 0) continue;
+                unsigned c = (code & ~0xFu) + ((code + bx) & 0xF) + 0x10 * by;
+                if (c >= tiles) c %= tiles;
                 unsigned ox = x + 16 * (fx ? nx - 1 - bx : bx), oy = y + 16 * (fy ? ny - 1 - by : by);
                 for (unsigned ty = 0; ty < 16; ty++) {
                     int sy = (int)((oy + ty - RAW_Y) & 0x1FF);

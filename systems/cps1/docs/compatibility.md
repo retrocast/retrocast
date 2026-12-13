@@ -1,6 +1,6 @@
 # Capcom Play System I compatibility
 
-Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 1200 frames and longer while the screen stays blank.
+Made 2026-12-13 by `tools/release/site_data.py`: each game runs up to 1200 frames and longer while the screen stays blank.
 **Automatic**: boots (a picture, the CPU running), partial (runs, blank screen), not yet (fails to load or halts).
 **Match**: the share of the last frame that agrees with MAME 0.289.
 **Status** and **Notes**: from players' reports (the game report issue form); empty until someone reports.
@@ -94,7 +94,7 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Pang! 3 (bootleg, set 2) (pang3b2) | ✅ boots | 99.7% |  |  |
 | Pang! 3 (bootleg, set 3) (pang3b3) | ✅ boots | 99.7% |  |  |
 | Pang! 3 (bootleg, set 4) (pang3b4) | ✅ boots | 99.9% |  |  |
-| Pang! 3 (bootleg, set 5) (pang3b5) | ✅ boots | 47.1% |  |  |
+| Pang! 3 (bootleg, set 5) (pang3b5) | ✅ boots | 99.7% |  |  |
 | Pang! 3 (Europe 950511) (pang3r1) | ✅ boots | 99.7% |  |  |
 | Pang! 3 (Europe 950601) (pang3) | ✅ boots | 99.7% |  |  |
 | Pang! 3: Kaitou Tachi no Karei na Gogo (Japan 950511) (pang3j) | ✅ boots | 99.7% |  |  |

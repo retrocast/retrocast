@@ -343,14 +343,17 @@ static void test_scroll2_tile(void) {
 }
 
 static void test_scroll3_tile(void) {
+    static const Cps1Mapper mapper = {{0x8000}, 1, {{CPS1_GFX_SCROLL3, 0x10, 0x17, 0}}};
     boot_video();
+    prog_game.mapper = mapper;
     cpsb(0x2E, ORDER);
     cpsa(0x06, 0x90C0);                  /* scroll3 map at $90C000 */
     unsigned col = 3, row = 0, i = (row & 0x07) + ((col & 0x3F) << 3) + ((row & 0x38) << 6);
-    gram(0xC000 + i * 4, 2), gram(0xC000 + i * 4 + 2, 0);
+    gram(0xC000 + i * 4, 0xC002), gram(0xC000 + i * 4 + 2, 0);  /* only the low 14 bits reach the PAL */
     pixel(2 * 512, 16, 8, 26, 9);        /* map (104, 26): screen (40, 10) */
     cps1_render(&m);
     assert(m.frame[10 * CPS1_WIDTH + 40] == 0x600 + 9);
+    prog_game.mapper = (Cps1Mapper){{0}, 0, {{0}}};
 }
 
 static void test_row_scroll(void) {
@@ -486,16 +489,26 @@ static void test_load32(void) {  /* four byte chips interleaved by 4 */
     zip_close(&z);
 }
 
-static void test_mapper_bounds(void) {  /* a mapper bank larger than the graphics ROM: no read past it */
+static void test_mapper_wrap(void) {  /* a mapper bank larger than the populated graphics ROM */
     static const Cps1Mapper big = {{0x10000}, 1, {{CPS1_GFX_SCROLL2, 0x0000, 0xFFFF, 0}}};
     boot_video();
     prog_rom.size[CPS1_R_GFX] = 0x10000;           /* 64 KB: tile codes up to $1FF */
     prog_game.mapper = big;
     cpsb(0x2E, ORDER);
     cpsa(0x04, 0x9040);
-    for (unsigned i = 0; i < 64 * 64; i++) gram(0x4000 + i * 4, 0x7FFF), gram(0x4000 + i * 4 + 2, 0);  /* past the ROM */
+    gram(0x4000 + (4 * 16 + 1) * 4, 0x201);  /* visible scroll2 tile, alias of tile 1 */
+    pixel(128, 8, 0, 0, 7);
     cps1_render(&m);
-    for (int i = 0; i < CPS1_WIDTH * CPS1_HEIGHT; i++) assert(m.frame[i] == 0xBFF);
+    assert(m.frame[0] == 0x407);
+
+    static const Cps1Mapper sprite = {{0x10000}, 1, {{CPS1_GFX_SPRITES, 0x400, 0x400, 0}}};
+    prog_game.mapper = sprite;
+    cpsa(0x00, 0x9100);
+    gram(0x10000, 64), gram(0x10002, 16), gram(0x10004, 0x200);
+    gram(0x10006, 1 << 8), gram(0x1000E, 0xFF00);  /* the second tile uses the block's bank */
+    pixel(0, 8, 0, 0, 3);
+    cps1_render(&m);
+    assert(m.frame[0] == 3 && m.frame[16] == 7);
     prog_game.mapper = (Cps1Mapper){{0}, 0, {{0}}};
 }
 
@@ -1326,7 +1339,7 @@ int main(void) {
     test_priority_none();
     test_gfx_mapper();
     test_layout_gfx8();
-    test_mapper_bounds();
+    test_mapper_wrap();
     test_continue();
     test_load32();
     test_flip();
