@@ -1,6 +1,6 @@
 # Game Boy / Color compatibility
 
-Made 2026-12-12 by `tools/release/site_data.py`: each game runs 2390 frames left alone, then 7170 with Start and A taps (SameBoy's method).
+Made 2026-12-13 by `tools/release/site_data.py`: each game runs 2390 frames left alone, then 7170 with Start and A taps (SameBoy's method).
 **Automatic**: boots (a picture, the CPU running), partial (runs, blank screen), not yet (fails to load or halts).
 **Match**: the share of the last frame that agrees with SameBoy ea667ad.
 **Status** and **Notes**: from players' reports (the game report issue form); empty until someone reports.
@@ -1620,7 +1620,7 @@ Made 2026-12-12 by `tools/release/site_data.py`: each game runs 2390 frames left
 | Nemesis | ✅ boots | 100.0% |  |  |
 | Nemesis II | ✅ boots | 100.0% |  |  |
 | Nemesis II - The Return of the Hero | ✅ boots | 100.0% |  |  |
-| Net de Get - Minigame @ 100 | ❌ not yet |  |  |  |
+| Net de Get - Minigame @ 100 | ✅ boots |  |  |  |
 | Nettou Garou Densetsu 2 - Aratanaru Tatakai | ✅ boots | 100.0% |  |  |
 | Nettou Real Bout Garou Densetsu Special | ✅ boots | 100.0% |  |  |
 | Nettou Samurai Spirits | ✅ boots | 97.1% |  |  |

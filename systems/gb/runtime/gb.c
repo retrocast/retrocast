@@ -704,7 +704,7 @@ int gb_load_model(Gb *g, const uint8_t *rom, size_t size, int model, char *err, 
     }
     g->dma_reg = 0xFF;
     apu_boot(g);
-    g->recomp_on = gb_recomp_program && gb_recomp_program->rom_hash == gb_rom_hash(g);
+    g->recomp_on = g->cart.mbc != MBC_6 && gb_recomp_program && gb_recomp_program->rom_hash == gb_rom_hash(g);
     g->io[0x47] = 0xFC, g->io[0x48] = 0xFF, g->io[0x49] = 0xFF;
     /* DMG0 starts in vblank (LY $91); mooneye boot_hwio-dmg0 passes for dots 84-252 of that line, 168 is a pick */
     if (m == GB_MODEL_DMG0) g->ly = 145, g->dot = 168, g->mode = 1;
@@ -729,7 +729,9 @@ int gb_state_save(const Gb *g, const char *path) {
     static Gb copy;  /* without this process's pointers (gb_state_load puts them back): the same moment, the same file */
     copy = *g;
     copy.cart.rom = copy.misses = NULL, copy.cpu.bus = NULL;
-    return state_file_save(path, "GB", GB_STATE_VERSION, gb_rom_hash(g), &(StatePart){&copy, sizeof copy}, 1);
+    int flash = g->cart.mbc == MBC_6;
+    StatePart parts[2] = {{&copy, sizeof copy}, {flash ? gb_mbc6_flash(&g->cart) : NULL, GB_MBC6_STATE_SIZE}};
+    return state_file_save(path, "GB", GB_STATE_VERSION + flash, gb_rom_hash(g), parts, flash ? 2 : 1);
 }
 
 /* Why the loaded state s cannot run on g's game, or NULL. A state is the
@@ -752,13 +754,17 @@ static const char *state_bad(const Gb *g, Gb *s) {
 }
 
 int gb_state_load(Gb *g, const char *path, char *err, size_t errlen) {
-    Gb *s = malloc(sizeof *s);
-    int ok = s && !state_file_load(path, "GB", GB_STATE_VERSION, gb_rom_hash(g), &(StatePart){s, sizeof *s}, 1, err, errlen);
+    int flash = g->cart.mbc == MBC_6;
+    Gb *s = malloc(sizeof *s + (flash ? GB_MBC6_STATE_SIZE : 0));
+    uint8_t *flash_data = flash && s ? (uint8_t *)(s + 1) : NULL;
+    StatePart parts[2] = {{s, sizeof *s}, {flash_data, GB_MBC6_STATE_SIZE}};
+    int ok = s && !state_file_load(path, "GB", GB_STATE_VERSION + flash, gb_rom_hash(g), parts, flash ? 2 : 1, err, errlen);
     if (!s) snprintf(err, errlen, "out of memory");
     const char *bad = ok ? state_bad(g, s) : NULL;
     if (bad) ok = 0, snprintf(err, errlen, "a damaged state: %s", bad);
     if (ok) {  /* everything but what belongs to this process: the ROM copy, the CPU's link to its bus,
                 * this program's recompiled code and the misses being recorded */
+        if (flash) memcpy(gb_mbc6_flash(&g->cart), flash_data, GB_MBC6_STATE_SIZE);
         s->cart.rom = g->cart.rom;
         s->recomp_on = g->recomp_on, s->misses = g->misses;
         *g = *s;

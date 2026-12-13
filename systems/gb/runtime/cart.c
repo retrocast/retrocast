@@ -14,7 +14,7 @@ int gb_cart_load(GbCart *c, const uint8_t *d, size_t size, char *err, size_t err
         {0x0F, MBC_3, 1, 1}, {0x10, MBC_3, 1, 1}, {0x11, MBC_3, 0, 0}, {0x12, MBC_3, 0, 0}, {0x13, MBC_3, 1, 0},
         {0x19, MBC_5, 0, 0}, {0x1A, MBC_5, 0, 0}, {0x1B, MBC_5, 1, 0},
         {0x1C, MBC_5, 0, 0}, {0x1D, MBC_5, 0, 0}, {0x1E, MBC_5, 1, 0},  /* rumble: the motor is ignored */
-        {0x22, MBC_7, 1, 0}, {0xFC, MBC_CAMERA, 1, 0}, {0xFD, MBC_TAMA5, 1, 1}, {0xFE, MBC_HUC3, 1, 1}, {0xFF, MBC_HUC1, 1, 0},
+        {0x20, MBC_6, 1, 0}, {0x22, MBC_7, 1, 0}, {0xFC, MBC_CAMERA, 1, 0}, {0xFD, MBC_TAMA5, 1, 1}, {0xFE, MBC_HUC3, 1, 1}, {0xFF, MBC_HUC1, 1, 0},
     };
     uint8_t type = d[0x147];
     int k = -1;
@@ -26,16 +26,22 @@ int gb_cart_load(GbCart *c, const uint8_t *d, size_t size, char *err, size_t err
     while (rom > size) rom >>= 1;
     if (!rom) rom = 0x8000;
     static const uint32_t RAM[] = {0, 0x800, 0x2000, 0x8000, 0x20000, 0x10000};
-    c->rom = malloc(rom);
+    c->mbc = TYPES[k].mbc;
+    c->rom = malloc(rom + (c->mbc == MBC_6 ? GB_MBC6_STATE_SIZE : 0));
     if (!c->rom) return snprintf(err, errlen, "out of memory"), -1;
     memcpy(c->rom, d, rom);
     c->rom_size = rom;
     c->type = type;
-    c->mbc = TYPES[k].mbc, c->battery = TYPES[k].battery, c->has_rtc = TYPES[k].rtc;
+    c->battery = TYPES[k].battery, c->has_rtc = TYPES[k].rtc;
     c->ram_size = c->mbc == MBC_2 ? 0x200 : d[0x149] < 6 ? RAM[d[0x149]] : 0;
     /* a type with RAM but size 0 in the header (some test ROMs): 8 KB */
     static const uint8_t WITH_RAM[] = {0x02, 0x03, 0x08, 0x09, 0x10, 0x12, 0x13, 0x1A, 0x1B, 0x1D, 0x1E};
     if (!c->ram_size && memchr(WITH_RAM, type, sizeof WITH_RAM)) c->ram_size = 0x2000;
+    if (c->mbc == MBC_6) {
+        c->ram_size = 0x8000;
+        memset(gb_mbc6_flash(c), 0xFF, GB_MBC6_STATE_SIZE);
+        gb_mbc6_flash(c)[GB_MBC6_NV_SIZE - 1] = 0;
+    }
     if (c->mbc == MBC_7) {
         c->ram_size = 256;
         eeprom_init(&c->eeprom, 0);
@@ -83,6 +89,7 @@ static uint8_t mbc3_rtc_bank(const GbCart *c) { return c->bank2 & 0x0F; }
 
 static int ram_offset(const GbCart *c, uint16_t a) {  /* -1: no RAM there */
     if ((!c->ram_on && c->mbc != MBC_CAMERA) || !c->ram_size) return -1;  /* the camera reads RAM disabled */
+    if (c->mbc == MBC_6) return (c->mbc6.ram[(a >> 12) & 1] & 7) * 0x1000 + (a & 0xFFF);
     uint32_t bank = c->mbc == MBC_1 ? (c->mode ? c->bank2 : 0) : c->bank2;
     if (c->mbc == MBC_3 && !c->has_rtc && bank >= 8) return -1;
     if (c->mbc == MBC_3 && c->has_rtc) {
@@ -300,7 +307,139 @@ static void tama5_write(GbCart *c, uint16_t a, uint8_t v) {
     }
 }
 
+/* The MX29F008TC command interface, after Pan Docs. Status reports completion
+ * immediately; the cartridge bus does not stall the CPU for erase/program. */
+enum { FLASH_ARRAY, FLASH_ID, FLASH_HIDDEN, FLASH_PROGRAM, FLASH_PROGRAM_HIDDEN, FLASH_STATUS };
+
+static unsigned mbc6_offset(const GbCart *c, uint16_t a) {
+    return (unsigned)(c->mbc6.rom[(a >> 13) & 1] & 0x7F) * 0x2000 + (a & 0x1FFF);
+}
+
+static uint8_t mbc6_read(const GbCart *c, uint16_t a) {
+    if (a < 0x4000) return c->rom[a];
+    unsigned window = (a >> 13) & 1, offset = mbc6_offset(c, a);
+    if (!c->mbc6.flash[window])
+        return c->mbc6.rom[window] & 0x80 ? 0xFF : c->rom[offset & (c->rom_size - 1)];
+    if (!c->mbc6.enable) return 0xFF;
+    const uint8_t *flash = gb_mbc6_flash(c);
+    switch (c->mbc6.mode) {
+    case FLASH_ID: return offset & 1 ? 0x81 : 0xC2;
+    case FLASH_HIDDEN: return flash[GB_MBC6_FLASH_SIZE + (offset & 0xFF)];
+    case FLASH_STATUS: return c->mbc6.status | (flash[GB_MBC6_NV_SIZE - 1] & 1) << 1;
+    default: return flash[offset];
+    }
+}
+
+static void mbc6_program(GbCart *c, unsigned offset, uint8_t v) {
+    uint8_t *flash = gb_mbc6_flash(c), *buffer = flash + GB_MBC6_NV_SIZE;
+    int hidden = c->mbc6.mode == FLASH_PROGRAM_HIDDEN;
+    if (hidden) offset = GB_MBC6_FLASH_SIZE + (offset & 0xFF);
+    if (!c->mbc6.count) {
+        memset(buffer, 0xFF, 128);
+        c->mbc6.page = offset & ~127u;
+    }
+    if (c->mbc6.count < 128 && offset == c->mbc6.page + c->mbc6.count) {
+        buffer[offset & 127] = v;
+        c->mbc6.count++;
+        return;
+    }
+    int writable = hidden ? c->mbc6.writable : offset >= 0x20000 ||
+                   (c->mbc6.writable && !(flash[GB_MBC6_NV_SIZE - 1] & 1));
+    if (c->mbc6.count == 128 && offset == c->mbc6.page + 127 && writable) {
+        for (unsigned i = 0; i < 128; i++) flash[c->mbc6.page + i] &= buffer[i];
+        c->mbc6.status = 0x80;
+    } else {
+        c->mbc6.status = 0x90;
+    }
+    c->mbc6.mode = FLASH_STATUS;
+}
+
+static void mbc6_flash_write(GbCart *c, unsigned a, uint8_t v) {
+    uint8_t *flash = gb_mbc6_flash(c), *protected = flash + GB_MBC6_NV_SIZE - 1;
+    unsigned command_address = a & 0x7FFF;
+    if ((c->mbc6.mode == FLASH_PROGRAM || c->mbc6.mode == FLASH_PROGRAM_HIDDEN) &&
+        (c->mbc6.count < 128 || v != 0xF0)) {
+        mbc6_program(c, a, v);
+        return;
+    }
+    if (v == 0xF0) {
+        c->mbc6.mode = FLASH_ARRAY;
+        c->mbc6.phase = 0;
+        return;
+    }
+    switch (c->mbc6.phase) {
+    case 0: case 3: case 6: case 9:
+        c->mbc6.phase = command_address == 0x5555 && v == 0xAA ? c->mbc6.phase + 1 : 0;
+        break;
+    case 1: case 4: case 7: case 10:
+        c->mbc6.phase = command_address == 0x2AAA && v == 0x55 ? c->mbc6.phase + 1 : 0;
+        break;
+    case 2:
+        c->mbc6.phase = 0;
+        if (command_address != 0x5555) break;
+        switch (v) {
+        case 0x90: c->mbc6.mode = FLASH_ID; break;
+        case 0xA0: c->mbc6.mode = FLASH_PROGRAM; c->mbc6.count = 0; break;
+        case 0x80: c->mbc6.phase = 3; break;
+        case 0x60: c->mbc6.phase = 6; break;
+        case 0x77: c->mbc6.phase = 9; break;
+        default: break;
+        }
+        break;
+    case 5: {
+        c->mbc6.phase = 0;
+        unsigned first = c->mbc6.writable && !(*protected & 1) ? 0 : 0x20000;
+        c->mbc6.mode = FLASH_STATUS;
+        c->mbc6.status = 0x80;
+        if (v == 0x10 && command_address == 0x5555)
+            memset(flash + first, 0xFF, GB_MBC6_FLASH_SIZE - first);
+        else if (v == 0x30 && a >= first)
+            memset(flash + (a & ~0x1FFFFu), 0xFF, 0x20000);
+        else c->mbc6.status = 0x90;
+        break;
+    }
+    case 8:
+        c->mbc6.phase = 0;
+        if (command_address != 0x5555 || !c->mbc6.writable) break;
+        c->mbc6.mode = FLASH_STATUS;
+        c->mbc6.status = 0x80;
+        switch (v) {
+        case 0x04: memset(flash + GB_MBC6_FLASH_SIZE, 0xFF, 256); break;
+        case 0x20: *protected = 1; break;
+        case 0x40: *protected = 0; break;
+        case 0xE0: c->mbc6.mode = FLASH_PROGRAM_HIDDEN; c->mbc6.count = 0; break;
+        default: c->mbc6.status = 0x90; break;
+        }
+        break;
+    case 11:
+        c->mbc6.phase = 0;
+        if (command_address == 0x5555 && v == 0x77) c->mbc6.mode = FLASH_HIDDEN;
+        break;
+    default: c->mbc6.phase = 0; break;
+    }
+}
+
+static void mbc6_write(GbCart *c, uint16_t a, uint8_t v) {
+    if (a < 0x1000) {
+        switch (a >> 10) {
+        case 0: c->ram_on = (v & 15) == 10; break;
+        case 1: case 2: c->mbc6.ram[(a >> 10) - 1] = v & 7; break;
+        case 3: c->mbc6.enable = v & 1; break;
+        }
+    } else if (a == 0x1000) {
+        c->mbc6.writable = v & 1;
+    } else if (a >= 0x2000 && a < 0x4000) {
+        unsigned window = (a >> 12) & 1;
+        if (a & 0x0800) c->mbc6.flash[window] = (v >> 3) & 1;
+        else c->mbc6.rom[window] = v;
+    } else if (a >= 0x4000 && a < 0x8000 &&
+               c->mbc6.enable && c->mbc6.flash[(a >> 13) & 1]) {
+        mbc6_flash_write(c, mbc6_offset(c, a), v);
+    }
+}
+
 uint8_t gb_cart_read(const GbCart *c, uint16_t a) {
+    if (a < 0x8000 && c->mbc == MBC_6) return mbc6_read(c, a);
     if (a < 0x8000) return c->rom[rom_bank(c, a >= 0x4000) * 0x4000 + (a & 0x3FFF)];
     if (c->mbc == MBC_CAMERA && c->cam_mapped) return (a & 0x7F) ? 0 : c->cam_regs[0];
     if (c->mbc == MBC_CAMERA && (c->cam_regs[0] & 1)) return 0;  /* RAM is the sensor's during a shot */
@@ -352,6 +491,7 @@ void gb_cart_write(GbCart *c, uint16_t a, uint8_t v) {
         return;
     }
     switch (c->mbc) {
+    case MBC_6: mbc6_write(c, a, v); break;
     case MBC_1:
         if (a < 0x2000) c->ram_on = (v & 0x0F) == 0x0A;
         else if (a < 0x4000) c->rom_bank = v & 0x1F;
