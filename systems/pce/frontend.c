@@ -24,15 +24,19 @@ static const SettingOption SETTINGS[] = {
     {"region", "Region", "us=TurboGrafx-16|japan=PC Engine", "us",
      "us = a TurboGrafx-16, which US games require and Japanese ones run on\n"
      "too; japan = a PC Engine.", 0},
+    {"overscan", "Horizontal overscan", "0=Off|1=On", "0",
+     "0 = the usual width, as Mednafen shows (games wider than 352 dots lose\n"
+     "their edges); 1 = 376 dots wide, the widest game known, with a border.", 0},
     {NULL, NULL, NULL, NULL, NULL, 0},
 };
 
 static Pce m;
-static int japan;
+static int japan, overscan;
 static uint8_t bram[sizeof m.bram];  /* as ROM.sav has it */
 static char sav_path[1024], misses_path[1024];
 
 static int sys_setting(const char *key, const char *value) {
+    if (!strcmp(key, "overscan")) return settings_bool(value, &overscan);
     if (strcmp(key, "region")) return 0;
     if (strcmp(value, "us") && strcmp(value, "japan")) return 0;
     japan = value[0] == 'j';
@@ -76,7 +80,8 @@ static int sys_open(const char *path, const Settings *settings, SysInfo *info, c
     if (snprintf(info->state_path, sizeof info->state_path, "%s.state.png", base) >= (int)sizeof info->state_path)
         return snprintf(err, errlen, "%s: the path is too long", path), 1;
     info->width = PCE_VIDEO_CLOCKS;
-    info->cols = 376 * 3;  /* the widest game known (Shougi Shoshinsha Muyou); the rest is blanking */
+    /* 352 dots at 7.16 MHz, MAME's widest; overscan: 376, the widest game known (Shougi Shoshinsha Muyou) */
+    info->cols = (overscan ? 376 : 352) * 3;
     info->height = PCE_HEIGHT;
     info->lines = 240;
     info->fps = 21477272.0 / (PCE_LINE_CLOCKS * PCE_LINES);  /* 59.83 */

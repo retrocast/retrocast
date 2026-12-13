@@ -231,7 +231,8 @@ PC ENGINE / TURBOGRAFX-16
 
 HuCards (.pce, with or without a copier's header). Unpack .7z and .zip files
 first. The console is a TurboGrafx-16, which plays the Japanese games too;
-region = japan in [pce] makes it a PC Engine. Saves (the backup RAM) are kept
+region = japan in [pce] makes it a PC Engine; overscan = 1 shows the widest
+games' edges. Saves (the backup RAM) are kept
 in game.pce.sav next to the game; a save state holds them too. Large games
 take a minute or two and up to 1 GB of memory to recompile. No CD-ROM games
 or SuperGrafx yet. More: systems/pce/README.md on the project page.
