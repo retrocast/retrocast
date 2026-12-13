@@ -60,8 +60,8 @@ See the [root guide](../../docs/recompiling.md). For the PC Engine:
 ## Known gaps
 
 - No SuperGrafx, CD-ROM² or mouse.
-- A width or dot clock changed within a frame isn't drawn; games wider than
-  352 dots lose the columns past it.
+- The renderer samples horizontal settings once per scanline. Horizontal
+  sync registers and changes partway through a scanline remain approximate.
 - Sprite 0 collision sets the VDC's status bit as on hardware, but only at
   the line's end, not at the colliding pixel's cycle.
 

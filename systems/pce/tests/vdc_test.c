@@ -113,6 +113,36 @@ int main(void) {
     pce_video_display_point(&v, FIRST + 1);
     CHECK(v.status & ST_CR);     /* stays set until the status is read */
 
+    /* Two displayed scanlines with different dot clocks and widths. */
+    setup(&v);
+    static uint32_t picture[PCE_VIDEO_CLOCKS * PCE_HEIGHT];
+    v.reg[HDR] = 46;  /* 376 dots */
+    pce_vce_write(&v, 0, 1);
+    v.rgb[256] = 0x112233;
+    sat(&v, 0, 360, 0, 0);
+    draw(&v);
+    CHECK(v.row[0].dots == 376 && v.row[0].clocks_per_dot == 3);
+    int left = (PCE_VIDEO_CLOCKS - 376 * 3) / 2;
+    int clocked;
+    CHECK(pce_video_capture_width(&v, &clocked) == 376 && !clocked);
+    pce_video_copy(&v, picture, PCE_VIDEO_CLOCKS, 1);
+    CHECK(picture[left - 1] == 0x112233 && picture[left + 375 * 3 + 2] == 0x00FF00);
+
+    v.reg[HDR] = 31;  /* 256 dots */
+    pce_vce_write(&v, 0, 0);
+    v.rgb[256] = 0x445566;
+    sat(&v, 0, 0, 0, 0);
+    v.sat[0]++;  /* sprite pattern row 0 on the next line */
+    pce_video_display_point(&v, FIRST + 1);
+    CHECK(v.row[1].dots == 256 && v.row[1].clocks_per_dot == 4);
+    CHECK(pce_video_capture_width(&v, &clocked) == PCE_VIDEO_CLOCKS && clocked);
+    pce_video_copy(&v, picture, PCE_VIDEO_CLOCKS, 1);
+    const uint32_t *second = picture + PCE_VIDEO_CLOCKS;
+    int second_left = (PCE_VIDEO_CLOCKS - 256 * 4) / 2;
+    CHECK(second[second_left] == 0x00FF00 && second[second_left + 63] == 0x00FF00);
+    CHECK(second[second_left + 64] == 0 && second[second_left - 1] == 0x445566 && picture[left - 1] == 0x112233);
+    CHECK(picture[left + 375 * 3 + 2] == 0x00FF00);
+
     if (!failures) puts("pce vdc: all checks passed");
     return failures != 0;
 }

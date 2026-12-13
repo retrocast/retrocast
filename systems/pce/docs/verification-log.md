@@ -2,6 +2,33 @@
 
 What was checked, how, and the result. Newest first.
 
+## 2026-12-13 · Wide and mixed video modes
+
+- The renderer takes width from HDR at each display point, consistent with
+  [MAME's horizontal display latch](https://github.com/mamedev/mame/blob/mame0289/src/devices/video/huc6270.cpp).
+  It records the width, dot clock and border colour for that line. The frame
+  buffer spans 1,368 master-clock columns; the window shows the middle 1,128
+  (376 dots at 7.16 MHz, the widest game known), up from 1,056, so 256-dot
+  games keep their size. Native headless
+  captures stay in dots for uniform frames and use the same clocked canvas
+  for mixed frames.
+- In scripted play, verified the output past the old crop on Morita Shougi
+  PC (360 dots) and Shougi Shoshinsha Muyou (376 dots), and verified
+  Yo' Bro's 368-dot title screen at frame 240. Yo' Bro switches modes in
+  gameplay and used the mixed canvas at frame 600 with `--play`. Its
+  title and attract comparisons without input mapped 100% against
+  Mednafen at frames 120 and 600.
+- At frame 600 without input, all 485 HuCard dumps had byte-identical
+  native captures against the previous build. All six CTest checks
+  passed, including a VDC test that changes width, dot clock and border
+  between adjacent scanlines. The Python suite passed 11 tests with the
+  optional CPU corpus skipped.
+- Yo' Bro's new-format state resumed identically across three loads.
+  Morita Shougi PC's version 1 state, created by the previous executable,
+  produced a byte-identical capture when resumed in either build.
+- Horizontal sync placement, changes within a scanline and physical
+  hardware remain unchecked.
+
 ## 2026-12-11 · Sprite 0 collision
 - **What changed**: the VDC's status bit 0 (CR) is now set when an opaque
   pixel from another SATB entry lands on one from entry 0, with the

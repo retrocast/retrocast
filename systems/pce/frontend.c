@@ -27,10 +27,6 @@ static const SettingOption SETTINGS[] = {
     {NULL, NULL, NULL, NULL, NULL, 0},
 };
 
-/* The columns are quarters of a 5.37 MHz dot: 4, 3 or 2 to a dot, by the dot
- * clock. The width holds MAME's widest picture, 352 dots at 7.16 MHz. */
-enum { COLS = 264 * 4 };
-
 static Pce m;
 static int japan;
 static uint8_t bram[sizeof m.bram];  /* as ROM.sav has it */
@@ -79,7 +75,8 @@ static int sys_open(const char *path, const Settings *settings, SysInfo *info, c
     snprintf(info->tag, sizeof info->tag, "%s", japan ? "PC Engine" : "TurboGrafx-16");
     if (snprintf(info->state_path, sizeof info->state_path, "%s.state.png", base) >= (int)sizeof info->state_path)
         return snprintf(err, errlen, "%s: the path is too long", path), 1;
-    info->width = info->cols = COLS;
+    info->width = PCE_VIDEO_CLOCKS;
+    info->cols = 376 * 3;  /* the widest game known (Shougi Shoshinsha Muyou); the rest is blanking */
     info->height = PCE_HEIGHT;
     info->lines = 240;
     info->fps = 21477272.0 / (PCE_LINE_CLOCKS * PCE_LINES);  /* 59.83 */
@@ -120,15 +117,7 @@ static void sys_play(InputFrame *in, long f, unsigned seed) {
 static int sys_frame(const InputFrame *in, uint32_t *rgb, float *samples, int max) {
     for (int i = 1; i < 4; i++) m.pads[i] = pad_bits(in->pad[i]);
     pce_frame(&m, pad_bits(in->pad[0]));
-    const PceVideo *v = &m.video;
-    int dot = v->vce_ctrl & 2 ? 2 : v->vce_ctrl & 1 ? 3 : 4;
-    /* centred, the border beside it; shortcut: one width and dot clock a frame, as video.c, until a game needs more */
-    int left = (COLS - v->width * dot) / 2;
-    for (int y = 0; y < PCE_HEIGHT; y++) {
-        const uint32_t *src = v->frame + y * PCE_MAX_WIDTH;
-        for (int x = 0; x < COLS; x++)
-            *rgb++ = x >= left && (x - left) / dot < v->width ? src[(x - left) / dot] : v->rgb[256];
-    }
+    pce_video_copy(&m.video, rgb, PCE_VIDEO_CLOCKS, 1);
     static int16_t sound[2 * PCE_AUDIO_MAX];
     int n = (int)pce_take_audio(&m, sound, (unsigned)(max < PCE_AUDIO_MAX ? max : PCE_AUDIO_MAX));
     for (int i = 0; i < n * 2; i++) samples[i] = (float)sound[i] / 32768.0f;

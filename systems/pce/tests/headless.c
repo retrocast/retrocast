@@ -91,7 +91,10 @@ static int check_state(const char *path, long f) {
 }
 
 static int save(const char *path) {
-    if (capture_ppm(path, m.video.frame, m.video.width, PCE_HEIGHT, PCE_MAX_WIDTH)) {
+    static uint32_t rgb[PCE_VIDEO_CLOCKS * PCE_HEIGHT];
+    int clocked, width = pce_video_capture_width(&m.video, &clocked);
+    pce_video_copy(&m.video, rgb, width, clocked);
+    if (capture_ppm(path, rgb, width, PCE_HEIGHT, width)) {
         perror(path);
         return 1;
     }
@@ -175,7 +178,8 @@ int main(int argc, char **argv) {
     if (ram_log) fclose(ram_log);
     if (wav && capture_wav_close(wav, PSG_RATE, 2)) { perror(wav_path); return 1; }
     int r = strcmp(argv[3], "-") ? save(argv[3]) : 0;
-    printf("%s: %ld frames, PC $%04X, %dx%d\n", argv[1], frames, m.cpu.pc, m.video.width, PCE_HEIGHT);
+    int clocked, width = pce_video_capture_width(&m.video, &clocked);
+    printf("%s: %ld frames, PC $%04X, %dx%d\n", argv[1], frames, m.cpu.pc, width, PCE_HEIGHT);
     if (diff) printf("diff: %ld frames, no difference\n", frames);
     if (coverage) {
         double total = (double)(m.cycles_native + m.cycles_interp);
