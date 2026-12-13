@@ -171,7 +171,7 @@ int headless_main(int argc, char **argv) {
     if (wf && capture_wav_close(wf, (unsigned)info.sample_rate, (unsigned)channels)) fprintf(stderr, "%s: cannot write\n", wav), status = 1;
     state_file_picture(visible, pw, ph, info.cols / dot, info.lines, 1);
     if (save && sys->state_save(save)) fprintf(stderr, "%s: cannot save the state\n", save), status = 1;
-    printf("system=%s frames=%ld colours=%d\n", sys->detector->id, done, colours);
+    printf("system=%s frames=%ld colours=%d tag=%s\n", sys->detector->id, done, colours, info.tag);
     if (why) fprintf(stderr, "halted: %s\n", why), status = 1;
     /* no sys->close(): it writes the game's saves beside the game, and a headless run leaves no file behind */
     input_log_free(&log);
