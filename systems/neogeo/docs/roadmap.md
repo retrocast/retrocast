@@ -10,6 +10,7 @@ In order of importance: the first item is the next one to do.
 | 2 | The AES sets that don't match MAME's `aes` ([AES compatibility](compatibility-aes.md)) | 16 of 270 comparable sets |
 | 3 | Recompile `kof98`, `sbp`, `kof10th`, `kf2k3bl`, `kf2k3upl` | their cartridges change what the 68000 fetches from the fixed ROM |
 | 4 | Make recompiled code faster than the interpreter | generated code makes the same bus accesses |
+| 5 | The special inputs of `irrmaze`, `kizuna4p` and the mahjong sets | those games can't be played; one game or a few sets each |
 
 ## Done
 
