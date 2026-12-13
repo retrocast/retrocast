@@ -24,19 +24,19 @@ static const SettingOption SETTINGS[] = {
     {"region", "Region", "us=TurboGrafx-16|japan=PC Engine", "us",
      "us = a TurboGrafx-16, which US games require and Japanese ones run on\n"
      "too; japan = a PC Engine.", 0},
+    {"overscan", "Overscan", "0=Off, as a TV|1=On", "0",
+     "0 = what a TV showed, as Mednafen does: 352 dots wide, its lines 4-235\n"
+     "(games leave leftovers in the rest); 1 = everything: 376 dots, 240 lines.", 0},
     {NULL, NULL, NULL, NULL, NULL, 0},
 };
 
-/* The columns are quarters of a 5.37 MHz dot: 4, 3 or 2 to a dot, by the dot
- * clock. The width holds MAME's widest picture, 352 dots at 7.16 MHz. */
-enum { COLS = 264 * 4 };
-
 static Pce m;
-static int japan;
+static int japan, overscan;
 static uint8_t bram[sizeof m.bram];  /* as ROM.sav has it */
 static char sav_path[1024], misses_path[1024];
 
 static int sys_setting(const char *key, const char *value) {
+    if (!strcmp(key, "overscan")) return settings_bool(value, &overscan);
     if (strcmp(key, "region")) return 0;
     if (strcmp(value, "us") && strcmp(value, "japan")) return 0;
     japan = value[0] == 'j';
@@ -79,9 +79,11 @@ static int sys_open(const char *path, const Settings *settings, SysInfo *info, c
     snprintf(info->tag, sizeof info->tag, "%s", japan ? "PC Engine" : "TurboGrafx-16");
     if (snprintf(info->state_path, sizeof info->state_path, "%s.state.png", base) >= (int)sizeof info->state_path)
         return snprintf(err, errlen, "%s: the path is too long", path), 1;
-    info->width = info->cols = COLS;
+    info->width = PCE_VIDEO_CLOCKS;
+    /* 352 dots at 7.16 MHz, MAME's widest; overscan: 376, the widest game known (Shougi Shoshinsha Muyou) */
+    info->cols = (overscan ? 376 : 352) * 3;
+    info->lines = overscan ? 240 : 232;  /* off: Mednafen's lines 4-235, placed by sys_frame */
     info->height = PCE_HEIGHT;
-    info->lines = 240;
     info->fps = 21477272.0 / (PCE_LINE_CLOCKS * PCE_LINES);  /* 59.83 */
     info->aspect = 2.0 / 7;  /* a 5.37 MHz dot is 8:7, as the NES's */
     info->dot = 4;
@@ -120,14 +122,16 @@ static void sys_play(InputFrame *in, long f, unsigned seed) {
 static int sys_frame(const InputFrame *in, uint32_t *rgb, float *samples, int max) {
     for (int i = 1; i < 4; i++) m.pads[i] = pad_bits(in->pad[i]);
     pce_frame(&m, pad_bits(in->pad[0]));
-    const PceVideo *v = &m.video;
-    int dot = v->vce_ctrl & 2 ? 2 : v->vce_ctrl & 1 ? 3 : 4;
-    /* centred, the border beside it; shortcut: one width and dot clock a frame, as video.c, until a game needs more */
-    int left = (COLS - v->width * dot) / 2;
-    for (int y = 0; y < PCE_HEIGHT; y++) {
-        const uint32_t *src = v->frame + y * PCE_MAX_WIDTH;
-        for (int x = 0; x < COLS; x++)
-            *rgb++ = x >= left && (x - left) / dot < v->width ? src[(x - left) / dot] : v->rgb[256];
+    if (overscan) {
+        pce_video_copy(&m.video, rgb, PCE_VIDEO_CLOCKS, 1);
+    } else {
+        /* Mednafen's frame starts 5 lines above ours, so its lines 4-235 are our rows -1 to
+         * 230; moved down 6 rows, the frontend's centred 232 lines (rows 5-236) are them. */
+        enum { SHIFT = 6 };
+        static uint32_t full[PCE_VIDEO_CLOCKS * PCE_HEIGHT];
+        pce_video_copy(&m.video, full, PCE_VIDEO_CLOCKS, 1);
+        for (int i = 0; i < SHIFT * PCE_VIDEO_CLOCKS; i++) rgb[i] = m.video.row[0].border;
+        memcpy(rgb + SHIFT * PCE_VIDEO_CLOCKS, full, sizeof full - SHIFT * PCE_VIDEO_CLOCKS * sizeof full[0]);
     }
     static int16_t sound[2 * PCE_AUDIO_MAX];
     int n = (int)pce_take_audio(&m, sound, (unsigned)(max < PCE_AUDIO_MAX ? max : PCE_AUDIO_MAX));

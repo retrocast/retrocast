@@ -8,7 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define STATE_VERSION 1  /* raised when what a state holds changes */
+#define STATE_VERSION 2  /* raised when what a state holds changes */
 
 /* What a state does not keep: where things are, and the program's own counts. */
 static void clear(Pce *m) {
@@ -25,10 +25,15 @@ static int sane(const Pce *m) {
     const PceVideo *v = &m->video;
     for (int i = 0; i < 6; i++)
         if (m->psg.ch[i].index > 31) return 0;
+    for (int y = 0; y < PCE_HEIGHT; y++) {
+        const PceVideoRow *row = &v->row[y];
+        if (row->dots > PCE_MAX_WIDTH ||
+            (row->dots && (row->clocks_per_dot < 2 || row->clocks_per_dot > 4))) return 0;
+    }
     return m->cpu.fast <= 1 && m->cpu.step[0] == 12 && m->cpu.step[1] == 3 && v->ar < 32 && v->vce_addr < 512 &&
            v->width >= 8 && v->width <= PCE_MAX_WIDTH && m->psg.clocks < PSG_CLOCKS_PER_SAMPLE && m->psg_rest < 6 &&
            m->audio_count <= PCE_AUDIO_MAX && m->tap <= 6 && m->line >= 0 && m->line < PCE_LINES &&
-           m->point >= 0 && m->point <= 2 && m->line_end >= m->clock && m->line_end - m->clock <= PCE_LINE_CLOCKS &&
+           m->point >= 0 && m->point <= 3 && m->line_end >= m->clock && m->line_end - m->clock <= PCE_LINE_CLOCKS &&
            m->timer_clock < 3072 && m->budget == m->cpu.wait && m->budget >= 0 && m->budget <= 3072 * 128;
 }
 
@@ -42,11 +47,33 @@ int pce_state_save(const Pce *m, const char *path) {
     return bad ? -1 : 0;
 }
 
+/* The first format has the same machine bytes except for the row geometry.
+ * Recreate what that renderer showed using its single frame-wide mode. */
+static int load_v1(Pce *copy, const char *path, uint32_t crc) {
+    size_t before = offsetof(Pce, video) + offsetof(PceVideo, row);
+    size_t after = offsetof(Pce, video) + sizeof copy->video;  /* the row geometry and the scroll latch, PceVideo's last */
+    StatePart parts[] = {{copy, before}, {(uint8_t *)copy + after, sizeof *copy - after}};
+    char err[128];
+    if (state_file_load(path, "PCE", 1, crc, parts, 2, err, sizeof err)) return -1;
+    PceVideo *v = &copy->video;
+    if (v->width < 8 || v->width > PCE_MAX_WIDTH) return -1;
+    memset(v->row, 0, sizeof v->row);
+    for (int y = 0; y < PCE_HEIGHT; y++) {
+        v->row[y].dots = (uint16_t)v->width;
+        v->row[y].clocks_per_dot = v->vce_ctrl & 2 ? 2 : v->vce_ctrl & 1 ? 3 : 4;
+        v->row[y].border = v->rgb[256];
+    }
+    pce_video_latch(v);  /* version 1 read the scroll when drawing */
+    if (copy->point) copy->point++;  /* its points: display, raster, end */
+    return 0;
+}
+
 int pce_state_load(Pce *m, const char *path, char *err, size_t errlen) {
     Pce *copy = malloc(sizeof *copy);
     int bad = !copy;
     if (bad) snprintf(err, errlen, "out of memory");
-    else if (state_file_load(path, "PCE", STATE_VERSION, m->crc, &(StatePart){copy, sizeof *copy}, 1, err, errlen)) bad = 1;
+    else if (state_file_load(path, "PCE", STATE_VERSION, m->crc, &(StatePart){copy, sizeof *copy}, 1, err, errlen) &&
+             load_v1(copy, path, m->crc)) bad = 1;
     else if (copy->crc != m->crc || copy->rom_size != m->rom_size || copy->populous != m->populous ||
              (m->sf2 ? copy->sf2 < 1 || copy->sf2 > 4 : copy->sf2 != 0) || !sane(copy))
         bad = 1, snprintf(err, errlen, "damaged");

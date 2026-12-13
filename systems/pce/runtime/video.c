@@ -114,9 +114,9 @@ static void draw(PceVideo *v, int d, uint16_t *out, int w) {
     if (v->reg[CR] & 0x80) {
         static const int widths[4] = {32, 64, 128, 128};
         int mw = widths[v->reg[MWR] >> 4 & 3], mh = v->reg[MWR] & 0x40 ? 64 : 32;
-        int y = v->bg_y & (mh * 8 - 1);
+        int y = v->latch_y & (mh * 8 - 1);
         for (int x = 0; x < w;) {  /* the rest of a tile's row at a time */
-            int sx = (v->reg[BXR] + x) & (mw * 8 - 1);
+            int sx = (v->latch_x + x) & (mw * 8 - 1);
             uint16_t e = v->vram[((y >> 3) * mw + (sx >> 3)) & 0x7FFF];
             unsigned a = ((e & 0xFFF) * 16 + (y & 7)) & 0x7FFF;
             uint16_t p01 = v->vram[a], p23 = v->vram[(a + 8) & 0x7FFF];
@@ -179,8 +179,6 @@ void pce_video_line(PceVideo *v, int line) {
         int vsw = v->reg[VPR] & 0x1F, vds = v->reg[VPR] >> 8, vdw = (v->reg[VDW] & 0x1FF) + 1;
         v->start = vsw + 1 + vds + 2;
         v->end = v->start + vdw;
-        int w = ((v->reg[HDR] & 0x7F) + 1) * 8;
-        v->width = w > PCE_MAX_WIDTH ? PCE_MAX_WIDTH : w;
     }
     /* The HuC6270 latches 64 one line before the display starts. */
     v->raster++;
@@ -190,17 +188,40 @@ void pce_video_line(PceVideo *v, int line) {
     if (line + 1 == v->start) v->bg_y = v->reg[BYR];
 }
 
+/* Mednafen's HuC6270 copies the scroll at HDS_PART2: from the raster
+ * interrupt (4 dots before HDW ends) through HDE and HSW to 1 dot into HDS
+ * (HDS > 2: (HDS + 1) * 8 - 21). Measured from our RASTER_AT, so a game's
+ * interrupt handler has the time it has on the console. */
+unsigned pce_video_latch_at(const PceVideo *v) {
+    unsigned hsw = v->reg[HSR] & 0x1F, hds = v->reg[HSR] >> 8 & 0x7F, hde = v->reg[HDR] >> 8 & 0x7F;
+    unsigned dots = 4 + (hde + 1) * 8 + (hsw + 1) * 8 + (hds <= 2 ? 1 : (hds + 1) * 8 - 21);
+    unsigned clocks = dots * (v->vce_ctrl & 2 ? 2u : v->vce_ctrl & 1 ? 3u : 4u);
+    long at = (long)RASTER_AT + (long)clocks - PCE_LINE_CLOCKS;
+    return at < 0 ? 0 : at > DISPLAY_AT ? DISPLAY_AT : (unsigned)at;
+}
+
+void pce_video_latch(PceVideo *v) {
+    v->latch_x = v->reg[BXR];
+    v->latch_y = v->bg_y;
+}
+
 void pce_video_display_point(PceVideo *v, int line) {
     int row = (line - PCE_FIRST_LINE + PCE_LINES) % PCE_LINES;
     if (row >= 0 && row < PCE_HEIGHT) {
         uint32_t *out = &v->frame[row * PCE_MAX_WIDTH];
+        PceVideoRow *geometry = &v->row[row];
+        geometry->border = v->rgb[256];
+        geometry->clocks_per_dot = v->vce_ctrl & 2 ? 2 : v->vce_ctrl & 1 ? 3 : 4;
+        geometry->dots = 0;
         if (line >= v->start && line < v->end) {
+            int dots = ((v->reg[HDR] & 0x7F) + 1) * 8;
+            v->width = dots > PCE_MAX_WIDTH ? PCE_MAX_WIDTH : dots;
+            geometry->dots = (uint16_t)v->width;
             uint16_t idx[PCE_MAX_WIDTH];
             draw(v, line - v->start, idx, v->width);
             for (int x = 0; x < v->width; x++) out[x] = v->rgb[idx[x]];
-        } else {
-            for (int x = 0; x < v->width; x++) out[x] = v->rgb[256];  /* the border: sprite colour 0 */
         }
+        for (int x = geometry->dots; x < PCE_MAX_WIDTH; x++) out[x] = geometry->border;
     }
     if (line != v->end && !(v->end >= PCE_LINES && line == PCE_LINES - 1)) return;
     if (v->reg[CR] & 8) v->status |= ST_VD;
@@ -208,6 +229,37 @@ void pce_video_display_point(PceVideo *v, int line) {
         for (int i = 0; i < 256; i++) v->sat[i] = v->vram[(v->reg[DVSSR] + i) & 0x7FFF];
         v->satb_pending = 0;
         if (v->reg[DCR] & 1) v->satb_countdown = 4;
+    }
+}
+
+int pce_video_capture_width(const PceVideo *v, int *clocked) {
+    unsigned dots = 0, clocks = 0;
+    *clocked = 0;
+    for (int y = 0; y < PCE_HEIGHT; y++) {
+        const PceVideoRow *row = &v->row[y];
+        if (!row->dots) continue;
+        if (dots && (row->dots != dots || row->clocks_per_dot != clocks)) {
+            *clocked = 1;
+            return PCE_VIDEO_CLOCKS;
+        }
+        dots = row->dots;
+        clocks = row->clocks_per_dot;
+    }
+    return dots ? (int)dots : v->width;
+}
+
+void pce_video_copy(const PceVideo *v, uint32_t *rgb, int width, int clocked) {
+    for (int y = 0; y < PCE_HEIGHT; y++) {
+        const PceVideoRow *row = &v->row[y];
+        const uint32_t *src = &v->frame[y * PCE_MAX_WIDTH];
+        int dot = clocked ? row->clocks_per_dot : 1;
+        int left = (width - row->dots * dot) / 2;
+        int right = left + row->dots * dot;
+        int x = 0;
+        for (; x < left; x++) rgb[x] = row->border;
+        for (; x < right && x < width; x++) rgb[x] = src[(x - left) / dot];
+        for (; x < width; x++) rgb[x] = row->border;
+        rgb += width;
     }
 }
 

@@ -47,6 +47,7 @@ on Y, L, X, R (keyboard A, Q, S, W).
 | Key | Values |
 |---|---|
 | `region` | `us` (a TurboGrafx-16, which US games require and Japanese ones run on), `japan` (a PC Engine) |
+| `overscan` | `0` (the default: what a TV showed, as Mednafen: 352 dots wide, its lines 4-235), `1` (everything: 376 dots, 240 lines) |
 
 ## Recompiling
 
@@ -60,8 +61,8 @@ See the [root guide](../../docs/recompiling.md). For the PC Engine:
 ## Known gaps
 
 - No SuperGrafx, CD-ROM² or mouse.
-- A width or dot clock changed within a frame isn't drawn; games wider than
-  352 dots lose the columns past it.
+- The renderer samples horizontal settings once per scanline. Horizontal
+  sync registers and changes partway through a scanline remain approximate.
 - Sprite 0 collision sets the VDC's status bit as on hardware, but only at
   the line's end, not at the colliding pixel's cycle.
 
