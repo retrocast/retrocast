@@ -47,7 +47,7 @@ on Y, L, X, R (keyboard A, Q, S, W).
 | Key | Values |
 |---|---|
 | `region` | `us` (a TurboGrafx-16, which US games require and Japanese ones run on), `japan` (a PC Engine) |
-| `overscan` | `0` (the default: 352 dots wide, as Mednafen shows), `1` (376 dots, the widest game known, with a border) |
+| `overscan` | `0` (the default: what a TV showed, as Mednafen: 352 dots wide, its lines 4-235), `1` (everything: 376 dots, 240 lines) |
 
 ## Recompiling
 
