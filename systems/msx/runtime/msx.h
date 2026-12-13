@@ -5,8 +5,7 @@
  * empty, slot 3 64 KB of RAM; the PPI's port C ($AA) picks the keyboard row
  * read on port B ($A9); the AY-3-8910 on $A0-$A2, its port A the joysticks.
  * Cartridges: plain (up to 64 KB, placed by their header), Konami, Konami
- * SCC (with its sound), ASCII 8 KB and ASCII 16 KB mappers. A frame is run a
- * line at a time, 228 T-states each. Sources: the MSX Technical Data Book
+ * SCC (with its sound), ASCII 8 KB, ASCII 16 KB, R-Type and Cross Blaim. A frame runs a line at a time, 228 T-states each. Sources: the MSX Technical Data Book
  * and the MSX2 Technical Handbook (the slots, the PPI, the PSG's ports, the
  * keyboard matrix); openMSX (the mappers, its ROM-type guess, the SCC). */
 #ifndef MSX_H
@@ -17,6 +16,7 @@
 #include <stdio.h>
 
 #include "ay8910.h"
+#include "mapper.h"
 #include "tms9918.h"
 #include "z80_cpu.h"
 
@@ -26,9 +26,6 @@
 #define MSX_CLOCK_NTSC 3579545
 #define MSX_CLOCK_PAL 3546893
 #define MSX_SAMPLE_RATE 44100
-
-/* cartridge mappers (msx_mapper) */
-enum { MSX_PLAIN, MSX_KONAMI, MSX_KONAMI_SCC, MSX_ASCII8, MSX_ASCII16 };
 
 typedef struct {                    /* Konami's SCC: five wavetable channels, the fifth sharing the fourth's wave */
     int8_t wave[4][32];
@@ -54,7 +51,7 @@ typedef struct Msx {
     uint8_t slots;                  /* the PPI's port A: page n's slot in bits 2n+1..2n */
     uint8_t ppi_c;                  /* port C: bits 0-3 the keyboard row */
     uint8_t mapper;                 /* MSX_* */
-    uint8_t bank[4];                /* the 8 KB banks at $4000, $6000, $8000, $A000 (ASCII 16: two 16 KB ones in 0 and 2) */
+    uint8_t bank[4];                /* the 8 KB banks at $4000, $6000, $8000, $A000 (16 KB boards use entries 0 and 2) */
     uint8_t scc_on;                 /* Konami SCC: bank 2 set to $3F maps the SCC at $9800-$9FFF */
     uint32_t base;                  /* plain cartridges: the address their first byte is at */
     uint16_t pad[2];                /* PAD_* bits (core/input_log.h) */

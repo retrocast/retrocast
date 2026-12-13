@@ -15,6 +15,8 @@
  * no such stores, a plain ROM. */
 unsigned msx_mapper(const uint8_t *rom, size_t size) {
     if (size <= 0x8000) return MSX_PLAIN;
+    unsigned special = msx_special_mapper(rom, size);
+    if (special != MSX_PLAIN) return special;
     switch (zip_crc32(rom, size)) {  /* where the guess is wrong: the mapper openMSX's database gives */
     case 0x637F0494: case 0x8CF0E6C0: case 0x1B10CF79: return MSX_ASCII8;  /* Batman, Bomber King, Eiwa Jiten (J) */
     case 0x67BF8337: case 0xA0481321: case 0x4D884352: case 0xAB6CD62C: return MSX_ASCII16;  /* Black Onyx II, King Knight x3 (J) */
@@ -72,8 +74,14 @@ static long cart_offset(const Msx *m, uint16_t a) {
         }
         return off < m->size ? (long)off : -1;
     }
+    if (m->mapper == MSX_CROSSBLAIM) {
+        unsigned bank = m->bank[2] & 3;
+        if (a >= 0x4000 && a < 0x8000) return bank_offset(m, 0, 14, a);
+        if (bank < 2) return bank_offset(m, 1, 14, a);
+        return a >= 0x8000 && a < 0xC000 ? bank_offset(m, bank, 14, a) : -1;
+    }
     if (a < 0x4000 || a >= 0xC000) return -1;  /* shortcut: nothing outside $4000-$BFFF; some boards repeat their banks there */
-    if (m->mapper == MSX_ASCII16) return bank_offset(m, m->bank[(a - 0x4000) >> 13 & 2], 14, a);
+    if (m->mapper == MSX_ASCII16 || m->mapper == MSX_RTYPE) return bank_offset(m, m->bank[(a - 0x4000) >> 13 & 2], 14, a);
     return bank_offset(m, m->bank[(a - 0x4000) >> 13], 13, a);
 }
 
@@ -119,6 +127,13 @@ static void cart_write(Msx *m, uint16_t a, uint8_t v) {
     case MSX_ASCII16:
         if (a >= 0x6000 && a < 0x6800) m->bank[0] = v;
         else if (a >= 0x7000 && a < 0x7800) m->bank[2] = v;
+        break;
+    case MSX_RTYPE:
+        /* Two ROM chips. The smaller chip ignores address bit 3. */
+        if (a >= 0x4000 && a < 0x8000) m->bank[2] = v & (v & 0x10 ? 0x17 : 0x1F);
+        break;
+    case MSX_CROSSBLAIM:
+        m->bank[2] = v & 3;
         break;
     default: break;
     }
@@ -242,6 +257,7 @@ void msx_reset(Msx *m) {
     for (int i = 0; i < 5; i++) m->scc.count[i] = 1;
     for (int i = 0; i < 4; i++)  /* Konami's boards start on banks 0-3, ASCII's on 0 */
         m->bank[i] = (uint8_t)(m->mapper == MSX_KONAMI || m->mapper == MSX_KONAMI_SCC ? i : 0);
+    if (m->mapper == MSX_RTYPE) m->bank[0] = 0x17;
     ay8910_reset(&m->psg);
 }
 
@@ -371,6 +387,8 @@ int msx_save(const Msx *m, const char *path) {
 /* Why the loaded state l cannot run on m's game, or NULL, as the SG-1000's
  * (tests/fuzz: fuzz_state_msx). */
 static const char *state_bad(const Msx *m, Msx *l) {
+    if ((m->mapper == MSX_RTYPE || m->mapper == MSX_CROSSBLAIM) && l->mapper != m->mapper)
+        return "saved with a different cartridge mapper";
     l->mapper = m->mapper, l->base = m->base, l->bios_size = m->bios_size, l->pal = m->pal;
     l->scc_on &= 1;
     tms9918_fix(&l->vdp);

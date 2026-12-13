@@ -5,6 +5,35 @@ reproducible check is not "verified".
 
 Checks of shared parts (the TMS9918A, the AY-3-8910): [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-13 · R-Type and Cross Blaim
+
+- Added both cartridge mappers using openMSX 22.0's documented register
+  behaviour and identified the four No-Intro dumps by ROM contents.
+  R-Type's header lives in its fixed bank, so the frontend and CMake
+  also recognize it there, and the recompiler seeds from the mapped
+  header. States made with the old generic mapper are refused for these
+  games.
+- Ran `tools/reference/msx_openmsx.py` with C-BIOS and openMSX 22.0 at
+  frames 300 and 1200. All three R-Type dumps rose from about 94% to 100%
+  picture match. Cross Blaim rose from 82.63% to 100% and 99.99%.
+  VRAM and the VDP registers matched for all four dumps at both frames.
+- All four dumps opened through `retrocast --headless` and produced
+  identical pictures after 600 straight frames or a save and reload at
+  frame 300. Both main dumps built through `-DROMS` and stayed in
+  lockstep with the interpreter for 1,800 scripted frames.
+- C tests cover switch addresses, bank masks, slot selection and open
+  bus. All four CTest checks and five MSX Python tests passed.
+- Full openMSX sweep, 949 dumps: at frame 300, 897 at 99.9%+ of openMSX's
+  picture (893 before), 942 at 95%+ (937), VRAM equal for 861 (857); at
+  frame 1200, 784 (780), 903 (899), 731 (727). Besides the four dumps, only
+  four games moved, all at frame 300 (Super Pierrot -0.7%, Zexas Limited
+  -0.1%, Beam Rider and Eagle Fighter up); our pictures for them are
+  byte-identical before and after, so the moves are openMSX's screenshot
+  timing. The compatibility page was regenerated; Backgammon now rates
+  partial, as main's build also does.
+- Manual play, physical cartridges and ZEXDOC/ZEXALL were unchecked for
+  this change.
+
 ## 2026-12-13 · P8: release
 - **What**: `msx` in the default `SYSTEMS`; `msxrecomp` in the release, its
   notes and `dist/README.txt`; the kit check recompiles an MSX cartridge on
