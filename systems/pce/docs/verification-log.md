@@ -2,6 +2,25 @@
 
 What was checked, how, and the result. Newest first.
 
+## 2026-12-13 · The scroll latch
+
+- **Before**: Cratermaze's line under the score bar flickered in play. Its
+  raster handler writes BYR's high byte 198-204 clocks into the line, and
+  each line was drawn with the scroll as it stood at clock 200.
+- **What changed**: BXR and BYR are latched per line at Mednafen's
+  HDS_PART2 point (`vdc.cpp`: 4 dots after the raster interrupt, then HDE,
+  HSW and 1 dot of HDS, at the line's dot clock), measured from our raster
+  point and at most the display point; writes after it wait for the next
+  line. For Cratermaze that is 39 clocks into the line.
+- **Checked**: a player's Cratermaze recording replayed in ours and in
+  Mednafen (`libretro_dump --replay`, new): the split line is steady and
+  matches Mednafen's. Full Mednafen sweep, main's build against this one:
+  31 scores changed, all up; 99.9%+ at frame 120 from 457 to 470 and at
+  frame 600 from 448 to 461 (Neutopia II 95% to 100%). `pce_vdc_test`
+  covers the latch point and a late BYR write.
+- **Not checked**: games whose latch would come after the display point
+  (clamped to it), physical hardware.
+
 ## 2026-12-13 · Wide and mixed video modes
 
 - The renderer takes width from HDR at each display point, consistent with

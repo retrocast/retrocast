@@ -114,9 +114,9 @@ static void draw(PceVideo *v, int d, uint16_t *out, int w) {
     if (v->reg[CR] & 0x80) {
         static const int widths[4] = {32, 64, 128, 128};
         int mw = widths[v->reg[MWR] >> 4 & 3], mh = v->reg[MWR] & 0x40 ? 64 : 32;
-        int y = v->bg_y & (mh * 8 - 1);
+        int y = v->latch_y & (mh * 8 - 1);
         for (int x = 0; x < w;) {  /* the rest of a tile's row at a time */
-            int sx = (v->reg[BXR] + x) & (mw * 8 - 1);
+            int sx = (v->latch_x + x) & (mw * 8 - 1);
             uint16_t e = v->vram[((y >> 3) * mw + (sx >> 3)) & 0x7FFF];
             unsigned a = ((e & 0xFFF) * 16 + (y & 7)) & 0x7FFF;
             uint16_t p01 = v->vram[a], p23 = v->vram[(a + 8) & 0x7FFF];
@@ -186,6 +186,23 @@ void pce_video_line(PceVideo *v, int line) {
     if (line >= v->start && line < v->end) v->bg_y++;
     if (line + 2 == v->start) v->raster = 64;
     if (line + 1 == v->start) v->bg_y = v->reg[BYR];
+}
+
+/* Mednafen's HuC6270 copies the scroll at HDS_PART2: from the raster
+ * interrupt (4 dots before HDW ends) through HDE and HSW to 1 dot into HDS
+ * (HDS > 2: (HDS + 1) * 8 - 21). Measured from our RASTER_AT, so a game's
+ * interrupt handler has the time it has on the console. */
+unsigned pce_video_latch_at(const PceVideo *v) {
+    unsigned hsw = v->reg[HSR] & 0x1F, hds = v->reg[HSR] >> 8 & 0x7F, hde = v->reg[HDR] >> 8 & 0x7F;
+    unsigned dots = 4 + (hde + 1) * 8 + (hsw + 1) * 8 + (hds <= 2 ? 1 : (hds + 1) * 8 - 21);
+    unsigned clocks = dots * (v->vce_ctrl & 2 ? 2u : v->vce_ctrl & 1 ? 3u : 4u);
+    long at = (long)RASTER_AT + (long)clocks - PCE_LINE_CLOCKS;
+    return at < 0 ? 0 : at > DISPLAY_AT ? DISPLAY_AT : (unsigned)at;
+}
+
+void pce_video_latch(PceVideo *v) {
+    v->latch_x = v->reg[BXR];
+    v->latch_y = v->bg_y;
 }
 
 void pce_video_display_point(PceVideo *v, int line) {

@@ -1,6 +1,6 @@
 # PC Engine / TurboGrafx-16 compatibility
 
-Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 1200 frames and longer while the screen stays blank.
+Made 2026-12-13 by `tools/release/site_data.py`: each game runs up to 1200 frames and longer while the screen stays blank.
 **Automatic**: boots (a picture, the CPU running), partial (runs, blank screen), not yet (fails to load or halts).
 **Match**: the share of the last frame that agrees with Mednafen (libretro nightly, commit unknown).
 **Status** and **Notes**: from players' reports (the game report issue form); empty until someone reports.
@@ -9,7 +9,7 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 1200 frame
 |---|---|---|---|---|
 | 1943 Kai | ✅ boots | 99.5% |  |  |
 | 21 Emon - Mezase Hotel Ou!! | ✅ boots | 100.0% |  |  |
-| Adventure Island | ✅ boots | 99.7% |  |  |
+| Adventure Island | ✅ boots | 100.0% |  |  |
 | Aero Blasters | ✅ boots | 100.0% |  |  |
 | After Burner II | ✅ boots | 100.0% |  |  |
 | Air Zonk | ✅ boots | 100.0% |  |  |
@@ -40,7 +40,7 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Bomberman | ✅ boots | 100.0% |  |  |
 | Bomberman '93 | ✅ boots | 100.0% |  |  |
 | Bomberman '93 - Special Version | ✅ boots | 100.0% |  |  |
-| Bomberman '94 | ✅ boots | 99.0% |  |  |
+| Bomberman '94 | ✅ boots | 100.0% |  |  |
 | Bomberman - Users Battle | ✅ boots | 100.0% |  |  |
 | Bonk 3 - Bonk's Big Adventure | ✅ boots | 100.0% |  |  |
 | Bonk's Adventure | ✅ boots | 100.0% |  |  |
@@ -112,7 +112,7 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | F1 Circus '92 | ✅ boots | 100.0% |  |  |
 | F1 Triple Battle | ✅ boots | 100.0% |  |  |
 | Falcon | ✅ boots | 100.0% |  |  |
-| Fantasy Zone | ✅ boots | 99.6% |  |  |
+| Fantasy Zone | ✅ boots | 100.0% |  |  |
 | Fighting Run | ✅ boots | 100.0% |  |  |
 | Final Blaster | ✅ boots | 100.0% |  |  |
 | Final Lap Twin | ✅ boots | 100.0% |  |  |
@@ -229,17 +229,17 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Nekketsu Koukou Dodgeball-bu - PC Soccer Hen | ✅ boots | 100.0% |  |  |
 | Neutopia | ✅ boots | 100.0% |  |  |
 | Neutopia - Frey no Shou | ✅ boots | 100.0% |  |  |
-| Neutopia II | ✅ boots | 95.2% |  |  |
+| Neutopia II | ✅ boots | 100.0% |  |  |
 | New Adventure Island | ✅ boots | 100.0% |  |  |
 | NewZealand Story, The | ✅ boots | 100.0% |  |  |
 | NHK Taiga Drama - Taiheiki | ✅ boots | 100.0% |  |  |
-| Night Creatures | ✅ boots | 98.0% |  |  |
+| Night Creatures | ✅ boots | 98.4% |  |  |
 | Ninja Ryuuken Den | ✅ boots | 100.0% |  |  |
 | Ninja Spirit | ✅ boots | 100.0% |  |  |
 | Ninjawarriors, The | ✅ boots | 100.0% |  |  |
 | Obocchama-kun | ✅ boots | 100.0% |  |  |
 | Off the Wall | ✅ boots | 100.0% |  |  |
-| Okaasan to Issho - Niko Niko Pun | ✅ boots | 99.8% |  |  |
+| Okaasan to Issho - Niko Niko Pun | ✅ boots | 100.0% |  |  |
 | Operation Wolf | ✅ boots | 100.0% |  |  |
 | Ordyne | ✅ boots | 100.0% |  |  |
 | Out Live | ✅ boots | 100.0% |  |  |
@@ -257,7 +257,7 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | PC Genjin 3 - Pithecanthropus Computerurus | ✅ boots | 100.0% |  |  |
 | PC Pachi-Slot - Idol Gambler | ✅ boots | 100.0% |  |  |
 | Populous | ✅ boots | 100.0% |  |  |
-| Power Drift | ✅ boots | 99.2% |  |  |
+| Power Drift | ✅ boots | 100.0% |  |  |
 | Power Eleven | ✅ boots | 100.0% |  |  |
 | Power Gate | ✅ boots | 100.0% |  |  |
 | Power Golf | ✅ boots | 100.0% |  |  |
@@ -317,7 +317,7 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Space Invaders - Fukkatsu no Hi | ✅ boots | 100.0% |  |  |
 | Spin Pair | ✅ boots | 100.0% |  |  |
 | Spiral Wave | ✅ boots | 100.0% |  |  |
-| Splatterhouse | ✅ boots | 99.6% |  |  |
+| Splatterhouse | ✅ boots | 100.0% |  |  |
 | Stratego | ✅ boots | 100.0% |  |  |
 | Street Fighter II' - Champion Edition | ✅ boots | 100.0% |  |  |
 | Strife Sisters | ✅ boots | 100.0% |  |  |

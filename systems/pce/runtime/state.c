@@ -33,7 +33,7 @@ static int sane(const Pce *m) {
     return m->cpu.fast <= 1 && m->cpu.step[0] == 12 && m->cpu.step[1] == 3 && v->ar < 32 && v->vce_addr < 512 &&
            v->width >= 8 && v->width <= PCE_MAX_WIDTH && m->psg.clocks < PSG_CLOCKS_PER_SAMPLE && m->psg_rest < 6 &&
            m->audio_count <= PCE_AUDIO_MAX && m->tap <= 6 && m->line >= 0 && m->line < PCE_LINES &&
-           m->point >= 0 && m->point <= 2 && m->line_end >= m->clock && m->line_end - m->clock <= PCE_LINE_CLOCKS &&
+           m->point >= 0 && m->point <= 3 && m->line_end >= m->clock && m->line_end - m->clock <= PCE_LINE_CLOCKS &&
            m->timer_clock < 3072 && m->budget == m->cpu.wait && m->budget >= 0 && m->budget <= 3072 * 128;
 }
 
@@ -51,7 +51,7 @@ int pce_state_save(const Pce *m, const char *path) {
  * Recreate what that renderer showed using its single frame-wide mode. */
 static int load_v1(Pce *copy, const char *path, uint32_t crc) {
     size_t before = offsetof(Pce, video) + offsetof(PceVideo, row);
-    size_t after = before + sizeof copy->video.row;
+    size_t after = offsetof(Pce, video) + sizeof copy->video;  /* the row geometry and the scroll latch, PceVideo's last */
     StatePart parts[] = {{copy, before}, {(uint8_t *)copy + after, sizeof *copy - after}};
     char err[128];
     if (state_file_load(path, "PCE", 1, crc, parts, 2, err, sizeof err)) return -1;
@@ -63,6 +63,8 @@ static int load_v1(Pce *copy, const char *path, uint32_t crc) {
         v->row[y].clocks_per_dot = v->vce_ctrl & 2 ? 2 : v->vce_ctrl & 1 ? 3 : 4;
         v->row[y].border = v->rgb[256];
     }
+    pce_video_latch(v);  /* version 1 read the scroll when drawing */
+    if (copy->point) copy->point++;  /* its points: display, raster, end */
     return 0;
 }
 

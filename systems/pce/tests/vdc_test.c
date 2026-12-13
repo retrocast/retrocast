@@ -5,7 +5,7 @@
 
 #include "video.h"
 
-enum { CR = 5, HDR = 11, VPR = 12, VDW = 13 };
+enum { CR = 5, HSR = 10, HDR = 11, VPR = 12, VDW = 13 };
 enum { ST_CR = 1, FIRST = 22 };
 
 /* A fully opaque 16x16 pattern (plane 0 set, the others clear). */
@@ -142,6 +142,28 @@ int main(void) {
     CHECK(second[second_left] == 0x00FF00 && second[second_left + 63] == 0x00FF00);
     CHECK(second[second_left + 64] == 0 && second[second_left - 1] == 0x445566 && picture[left - 1] == 0x112233);
     CHECK(picture[left + 375 * 3 + 2] == 0x00FF00);
+
+    /* The scroll latch (Mednafen's HDS_PART2): Cratermaze's HSR $0202, HDR $041F at 5.37 MHz
+     * latch 4 + 40 + 24 + 1 = 69 dots, 276 clocks, after the raster interrupt: 39 into the
+     * line. A BYR write after it, before the line is drawn, waits for the next line. */
+    setup(&v);
+    v.reg[HSR] = 0x0202, v.reg[HDR] = 0x041F;
+    pce_vce_write(&v, 0, 0);
+    CHECK(pce_video_latch_at(&v) == RASTER_AT + 276 - PCE_LINE_CLOCKS);
+    v.reg[HSR] = 0x1F1F, v.reg[HDR] = 0x7F1F;  /* a latch past the display point waits for none */
+    CHECK(pce_video_latch_at(&v) == DISPLAY_AT);
+    v.reg[HSR] = 0x0202, v.reg[HDR] = 0x041F;
+    v.reg[CR] = 0x80;                          /* background only */
+    v.vram[0] = 1;                             /* BAT row 0: tile 1; row 1: tile 0 (blank) */
+    v.vram[16] = 0xFF;                         /* tile 1, line 0: colour 1 */
+    v.bg_y = 0;
+    pce_video_latch(&v);
+    pce_vdc_write(&v, 0, 8), pce_vdc_write(&v, 2, 8), pce_vdc_write(&v, 3, 0);  /* BYR = 8, late */
+    draw(&v);
+    CHECK(v.frame[0] == v.rgb[1] && v.bg_y == 8);   /* drawn with the latched line 0 */
+    pce_video_latch(&v);
+    pce_video_display_point(&v, FIRST + 1);
+    CHECK(v.frame[PCE_MAX_WIDTH] == v.rgb[0]);      /* the next line takes BYR: tile row 1 */
 
     if (!failures) puts("pce vdc: all checks passed");
     return failures != 0;

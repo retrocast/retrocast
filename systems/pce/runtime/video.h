@@ -43,6 +43,7 @@ typedef struct {
     uint32_t frame[PCE_HEIGHT * PCE_MAX_WIDTH];  /* 0x00RRGGBB */
     int width;                /* the last active line's width, also the width in older states */
     PceVideoRow row[PCE_HEIGHT];
+    uint16_t latch_x, latch_y;  /* the scroll the line being drawn took at its latch point (last: older states lack it) */
 } PceVideo;
 
 void pce_video_reset(PceVideo *v);
@@ -61,6 +62,9 @@ void pce_vce_write(PceVideo *v, unsigned port, uint8_t value);
  * Apart, so a handler that reads the status for one does not clear the
  * other. */
 enum { DISPLAY_AT = 200, RASTER_AT = 1128 };
+/* Where in the line the scroll is latched (Mednafen's HDS_PART2), at most DISPLAY_AT. */
+unsigned pce_video_latch_at(const PceVideo *v);
+void pce_video_latch(PceVideo *v);
 void pce_video_display_point(PceVideo *v, int line);
 void pce_video_raster_point(PceVideo *v);
 void pce_video_line(PceVideo *v, int line);

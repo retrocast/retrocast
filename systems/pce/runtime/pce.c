@@ -36,13 +36,16 @@ static void tick(Pce *m, unsigned clocks) {
     }
     for (;;) {
         uint64_t start = m->line_end - PCE_LINE_CLOCKS;
-        if (m->point == 0 && m->clock >= start + DISPLAY_AT) {
-            pce_video_display_point(&m->video, m->line);
+        if (m->point == 0 && m->clock >= start + pce_video_latch_at(&m->video)) {
+            pce_video_latch(&m->video);
             m->point = 1;
-        } else if (m->point == 1 && m->clock >= start + RASTER_AT) {
-            pce_video_raster_point(&m->video);
+        } else if (m->point == 1 && m->clock >= start + DISPLAY_AT) {
+            pce_video_display_point(&m->video, m->line);
             m->point = 2;
-        } else if (m->point == 2 && m->clock >= m->line_end) {
+        } else if (m->point == 2 && m->clock >= start + RASTER_AT) {
+            pce_video_raster_point(&m->video);
+            m->point = 3;
+        } else if (m->point == 3 && m->clock >= m->line_end) {
             pce_video_line(&m->video, m->line);
             m->line_end += PCE_LINE_CLOCKS;
             m->point = 0;
@@ -66,7 +69,8 @@ static void sync(Pce *m) {
 /* Sets cpu.wait to the next point of the line or the timer's end. */
 static void schedule(Pce *m) {
     uint64_t start = m->line_end - PCE_LINE_CLOCKS;
-    uint64_t at = m->point == 0 ? start + DISPLAY_AT : m->point == 1 ? start + RASTER_AT : m->line_end;
+    uint64_t at = m->point == 0 ? start + pce_video_latch_at(&m->video) : m->point == 1 ? start + DISPLAY_AT
+                : m->point == 2 ? start + RASTER_AT : m->line_end;
     int32_t n = (int32_t)(at - m->clock);
     if (m->timer_on) {
         int32_t timer = TIMER_CLOCKS * (m->timer_count + 1) - (int32_t)m->timer_clock;

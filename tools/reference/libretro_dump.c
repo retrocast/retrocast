@@ -3,8 +3,9 @@
  * input and writes OUT/NNNNN.ram (the core's system RAM; --swap16 swaps each
  * 16-bit word's bytes, for cores that keep it as host-order words) and
  * OUT/NNNNN.ppm (the frame the core last showed) at the given frames; --press F
- * holds Start on pad 1 for 6 frames from frame F (as genesis_headless --press).
- *   libretro_dump CORE.dll ROM FRAMES(a,b,...) OUT [--swap16] [--press F]...
+ * holds Start on pad 1 for 6 frames from frame F (as genesis_headless --press);
+ * --replay FILE plays a retrocast --record file's pads instead.
+ *   libretro_dump CORE.dll ROM FRAMES(a,b,...) OUT [--swap16] [--press F]... [--replay FILE]
  * Built with gcc by the harness (a .dll on Windows, a .so elsewhere);
  * libretro.h's few definitions are below. */
 #include <stdarg.h>
@@ -64,8 +65,13 @@ static size_t audio_batch(const int16_t *d, size_t n) { (void)d; return n; }
 static void poll(void) {}
 static long now, press[64];
 static int npress;
+static uint16_t (*replay)[4];  /* --replay: each frame's pads, PAD_* bits (core/input_log.h) */
+static long replay_n;
+/* libretro's joypad ids (B, Y, Select, Start, Up, Down, Left, Right, A, X, L, R) as PAD_* bits */
+static const uint16_t PAD_OF_ID[12] = {0x02, 0x200, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80, 0x01, 0x100, 0x400, 0x800};
 static int16_t input(unsigned port, unsigned dev, unsigned idx, unsigned id) {
     (void)dev; (void)idx;
+    if (replay) return port < 4 && id < 12 && now < replay_n && (replay[now][port] & PAD_OF_ID[id]);
     if (port || id != 3) return 0;  /* RETRO_DEVICE_ID_JOYPAD_START */
     for (int k = 0; k < npress; k++)
         if (now >= press[k] && now < press[k] + 6) return 1;
@@ -74,12 +80,54 @@ static int16_t input(unsigned port, unsigned dev, unsigned idx, unsigned id) {
 
 #define SYM(T, name) __typeof__(T) name = (T)FIND(core, #name); if (!name) { fprintf(stderr, "no %s\n", #name); return 2; }
 
+/* A retrocast --record file, versions 2-4: the pads of each frame; resets and settings skipped. */
+static int load_replay(const char *path) {
+    FILE *f = fopen(path, "rb");
+    unsigned char h[9];
+    if (!f || fread(h, 1, 9, f) != 9 || memcmp(h, "RCIN", 4) || h[4] < 2 || h[4] > 4) {
+        fprintf(stderr, "%s: not a version 2-4 recording\n", path);
+        if (f) fclose(f);
+        return 1;
+    }
+    int pads = h[4] == 2 ? 2 : 4, stick = h[4] == 4;
+    long cap = 0;
+    for (;;) {
+        unsigned char b[4 * 4];
+        uint16_t pad[4] = {0};
+        int ok = 1;
+        for (int p = 0; p < pads && ok; p++) {
+            ok = fread(b, 1, stick ? 4 : 2, f) == (size_t)(stick ? 4 : 2);
+            pad[p] = (uint16_t)(b[0] | b[1] << 8);
+        }
+        int flags = ok ? fgetc(f) : EOF;
+        if (flags == EOF) break;
+        if (flags & 0x80) {  /* INPUT_SETTINGS: a count, then length-prefixed strings */
+            int n = fgetc(f);
+            for (int k = 0; k < n; k++) {
+                int len = fgetc(f);
+                if (len == EOF) break;
+                fseek(f, len, SEEK_CUR);
+            }
+        }
+        if (replay_n == cap) {
+            cap = cap ? cap * 2 : 4096;
+            void *grown = realloc(replay, (size_t)cap * sizeof *replay);
+            if (!grown) { fclose(f); return 1; }
+            replay = grown;
+        }
+        memcpy(replay[replay_n++], pad, sizeof pad);
+    }
+    fclose(f);
+    return 0;
+}
+
 int main(int argc, char **argv) {
     if (argc < 5) { fprintf(stderr, "usage: libretro_dump CORE ROM FRAMES OUT [--swap16]\n"); return 2; }
     int swap = 0;
     for (int i = 5; i < argc; i++)
         if (!strcmp(argv[i], "--swap16")) swap = 1;
         else if (!strcmp(argv[i], "--press") && i + 1 < argc && npress < 64) press[npress++] = strtol(argv[++i], NULL, 10);
+        else if (!strcmp(argv[i], "--replay") && i + 1 < argc && load_replay(argv[++i])) return 2;
     dir = argv[4];
     Lib core = OPEN(argv[1]);
     if (!core) { fprintf(stderr, "cannot load %s\n", argv[1]); return 2; }
@@ -108,6 +156,9 @@ int main(int argc, char **argv) {
     fclose(f);
     struct game_info gi = {argv[2], rom, (size_t)size, NULL};
     if (!retro_load_game(&gi)) { fprintf(stderr, "the core refused %s\n", argv[2]); return 1; }
+    /* Some cores (Beetle PCE) read no pad until the frontend plugs one in. */
+    void (*port_device)(unsigned, unsigned) = (void (*)(unsigned, unsigned))FIND(core, "retro_set_controller_port_device");
+    for (unsigned p = 0; port_device && p < 4; p++) port_device(p, 1);  /* RETRO_DEVICE_JOYPAD */
     long last = 0;
     for (char *p = argv[3]; *p; p++)
         if ((p == argv[3] || p[-1] == ',') && strtol(p, NULL, 10) > last) last = strtol(p, NULL, 10);
