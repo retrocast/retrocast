@@ -7,7 +7,7 @@ In order of importance: the first item is the next one to do.
 | # | What | Why it matters |
 |---|---|---|
 | 1 | The whole keyboard: Shift, Ctrl, Graph, the symbols, keys held together, and typed keys in recordings | letters, digits, Space, Return, Esc and Backspace type one at a time, not recorded |
-| 2 | Special mappers (R-Type, Cross Blaim, Harry Fox, Game Master 2, Koei, MSX-Write, Synthesizer, Playball) and the ASCII boards' SRAM | 17 cartridges of the No-Intro set |
+| 2 | Special mappers (Harry Fox, Game Master 2, Koei, MSX-Write, Synthesizer, Playball) and the ASCII boards' SRAM | other cartridges with dedicated banking or battery RAM |
 | 3 | VRAM in the TMS9918's 4K mode: openMSX moves the bytes a game wrote in 16K mode | 6 games' VRAM differs from openMSX's (Ninjakun, Juno First, Mil Caras, ...) |
 | 4 | Interrupt timing within the frame | C-BIOS's stack bytes and games seeding from timing drift from openMSX (Fa Tetris, Mr. Do, Thunder Ball after frame 140-230) |
 | 5 | Key click, cassette, SCC deformation register, PAL MSX, a real MSX BIOS | none checked |

@@ -178,7 +178,7 @@ int main(int argc, char **argv) {
         rgb[i] = tms9918_rgb(c);
         colours += !seen[c ? c : 1], seen[c ? c : 1] = 1;  /* 0 and 1 are both black */
     }
-    static const char *const mappers[] = {"plain", "konami", "konami-scc", "ascii8", "ascii16"};
+    static const char *const mappers[] = {"plain", "konami", "konami-scc", "ascii8", "ascii16", "rtype", "crossblaim"};
     printf("frames=%u pc=%04X colours=%u mapper=%s\n", m.frames, m.cpu.pc, colours, mappers[m.mapper]);
     if (diff && !failed) printf("diff: %u frames, no difference\n", m.frames);
     if (coverage) {

@@ -75,7 +75,7 @@ static void *grow(void *p, unsigned *cap, size_t size) {
 /* Where the cartridge could put a bank: anywhere for a plain ROM (mirrored),
  * $4000-$BFFF for the mappers, less the SCC's window. */
 static int window_ok(const Work *w, uint16_t pc) {
-    if (w->m.mapper == MSX_PLAIN) return 1;
+    if (w->m.mapper == MSX_PLAIN || w->m.mapper == MSX_CROSSBLAIM) return 1;
     if (pc < 0x4000 || pc >= 0xC000) return 0;
     return !(w->m.mapper == MSX_KONAMI_SCC && pc >= 0x9800 && pc < 0xA000);  /* shortcut: the SCC may be there; no code is taken from it */
 }
@@ -343,6 +343,11 @@ int main(int argc, char **argv) {
             uint16_t init = (uint16_t)(rom[h + 2] | rom[h + 3] << 8);
             add(w, init, msx_code_bank(&w->m, init));
         }
+    if (w->m.mapper == MSX_RTYPE) {
+        /* The BIOS sees the header in the fixed bank, away from file offset zero. */
+        uint16_t init = (uint16_t)(z80_read(&w->m.cpu, 0x4002) | z80_read(&w->m.cpu, 0x4003) << 8);
+        add(w, init, msx_code_bank(&w->m, init));
+    }
     for (int i = 0; i < nmisses; i++) load_misses(w, misses[i]);
 
     Buf o = {0};

@@ -38,7 +38,7 @@ Made 2026-12-13 by `tools/release/site_data.py`: each game runs up to 900 frames
 | B.C.'s Quest | 🟡 partial | 99.5% |  |  |
 | Back Gammon | ✅ boots | 93.5% |  |  |
 | Back to the Future | ✅ boots | 100.0% |  |  |
-| Backgammon | ✅ boots | 100.0% |  |  |
+| Backgammon | 🟡 partial | 100.0% |  |  |
 | Balance | ✅ boots | 90.8% |  |  |
 | Banana | ✅ boots | 99.8% |  |  |
 | Bank Panic | ✅ boots | 100.0% |  |  |
@@ -131,7 +131,7 @@ Made 2026-12-13 by `tools/release/site_data.py`: each game runs up to 900 frames
 | Crazy Bullet | 🟡 partial | 100.0% |  |  |
 | Crazy Cars | ✅ boots | 100.0% |  |  |
 | Crazy Train | ✅ boots | 100.0% |  |  |
-| Cross Blaim | 🟡 partial | 82.6% |  |  |
+| Cross Blaim | ✅ boots | 100.0% |  |  |
 | Crusader | ✅ boots | 100.0% |  |  |
 | D-Day | ✅ boots | 100.0% |  |  |
 | Daidasso | ✅ boots | 100.0% |  |  |
@@ -436,7 +436,7 @@ Made 2026-12-13 by `tools/release/site_data.py`: each game runs up to 900 frames
 | Pyramid Warp | ✅ boots | 100.0% |  |  |
 | Q-bert | ✅ boots | 100.0% |  |  |
 | Queen's Golf | ✅ boots | 100.0% |  |  |
-| R-Type | 🟡 partial | 93.9% |  |  |
+| R-Type | ✅ boots | 100.0% |  |  |
 | Raid on Bungeling Bay | ✅ boots | 100.0% |  |  |
 | Rally-X | ✅ boots | 100.0% |  |  |
 | Rambo | ✅ boots | 100.0% |  |  |

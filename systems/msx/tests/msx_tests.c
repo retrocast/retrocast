@@ -20,6 +20,40 @@ static uint8_t big[0x20000];
 
 static void psg_set(unsigned r, uint8_t v) { z80_out(&m.cpu, 0xA0, (uint8_t)r), z80_out(&m.cpu, 0xA1, v); }
 
+static void test_special_mappers(void) {
+    static uint8_t cart[0x60000];
+    for (unsigned i = 0; i < sizeof cart; i++) cart[i] = (uint8_t)(i >> 13);
+    assert(!msx_init(&m, cart, sizeof cart, msx_bios, sizeof msx_bios, 0));
+    m.mapper = MSX_RTYPE;
+    msx_reset(&m);
+    z80_out(&m.cpu, 0xA8, 0x55);
+    assert(z80_read(&m.cpu, 0x3FFF) == 0xFF && z80_read(&m.cpu, 0xC000) == 0xFF);
+    assert(msx_code_bank(&m, 0x4000) == 46 && z80_read(&m.cpu, 0x6000) == 47);
+    assert(msx_code_bank(&m, 0x8000) == 0);
+    z80_write(&m.cpu, 0x4000, 0x8F);
+    assert(msx_code_bank(&m, 0x8000) == 30);
+    z80_write(&m.cpu, 0x7FFF, 0x9B);
+    assert(msx_code_bank(&m, 0x8000) == 38 && z80_read(&m.cpu, 0xA000) == 39);
+    z80_write(&m.cpu, 0x8000, 0);
+    assert(msx_code_bank(&m, 0x8000) == 38 && msx_code_bank(&m, 0x4000) == 46);
+
+    assert(!msx_init(&m, cart, 0x10000, msx_bios, sizeof msx_bios, 0));
+    m.mapper = MSX_CROSSBLAIM;
+    msx_reset(&m);
+    z80_out(&m.cpu, 0xA8, 0x55);
+    assert(msx_code_bank(&m, 0x0000) == 2 && msx_code_bank(&m, 0xC000) == 2);
+    z80_write(&m.cpu, 0xFFFF, 0xFE);
+    assert(msx_code_bank(&m, 0x8000) == 4 && msx_code_bank(&m, 0x4000) == 0);
+    assert(z80_read(&m.cpu, 0x0000) == 0xFF && z80_read(&m.cpu, 0xFFFF) == 0xFF);
+    z80_write(&m.cpu, 0x0000, 0xFF);
+    assert(z80_read(&m.cpu, 0xA000) == 7);
+    z80_out(&m.cpu, 0xA8, 0xD5);  /* page 3 selects RAM */
+    z80_write(&m.cpu, 0xFFFF, 1);
+    assert(z80_read(&m.cpu, 0xA000) == 7 && m.ram[0xFFFF] == 1);
+    z80_write(&m.cpu, 0x4000, 1);
+    assert(msx_code_bank(&m, 0x8000) == 2 && msx_code_bank(&m, 0x0000) == 2);
+}
+
 static void test_msx(void) {
     /* a 16 KB plain cartridge with its start in page 1: repeated through the slot */
     memset(rom, 0, 0x4000);
@@ -113,6 +147,7 @@ static void test_msx(void) {
 
 int main(void) {
     test_msx();
+    test_special_mappers();
     puts("msx_tests: ok");
     return 0;
 }
