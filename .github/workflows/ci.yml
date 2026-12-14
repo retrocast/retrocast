@@ -36,6 +36,12 @@ jobs:
         run: |
           python -m pip install --quiet pillow
           python -m unittest tests.test_ci_systems tests.test_build_contract tests.test_site_build tests.test_site_data tests.test_docs_facts tests.test_release_docs
+      # The 65816 has no system yet: its in-tree tests (the 3 GB SingleStepTests corpus is run by hand)
+      - name: Test the 65816
+        run: |
+          cmake -S cpu/65816 -B "$RUNNER_TEMP/65816" -DBUILD_TESTING=ON "-DCMAKE_C_FLAGS=-Wall -Wextra -Werror"
+          cmake --build "$RUNNER_TEMP/65816"
+          ctest --test-dir "$RUNNER_TEMP/65816" --output-on-failure
 
   data:
     needs: changes
