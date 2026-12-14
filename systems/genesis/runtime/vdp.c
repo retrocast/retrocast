@@ -52,17 +52,27 @@ static int v_count(const Md *m, int line) {
     return (line <= 0xEA ? line : line - 6) & 0xFF;  /* shortcut: interlace counts are not modelled */
 }
 
+static void raster_run(Md *m, uint64_t until);
+static void raster_changed(Md *m);
+
 /* ---- the data port ---- */
-static void put(Vdp *d, uint16_t addr, uint8_t code, uint16_t v) {
+static void put(Md *m, uint16_t addr, uint8_t code, uint16_t v, uint64_t at) {
+    Vdp *d = &m->vdp;
     unsigned i = addr >> 1 & 0x3F;
     switch (code & 0xF) {
     case 1:  /* VRAM: an odd address swaps the bytes */
+        raster_run(m, at);
         if (addr & 1) v = (uint16_t)(v >> 8 | v << 8);
         d->vram[addr & 0xFFFE] = (uint8_t)(v >> 8);
         d->vram[(addr & 0xFFFE) + 1] = (uint8_t)v;
+        raster_changed(m);
         break;
-    case 3: d->cram[i] = v & 0x0EEE; break;
-    case 5: if (i < 40) d->vsram[i] = v & 0x07FF; break;
+    case 3:
+        if (d->cram[i] != (v & 0x0EEE)) { raster_run(m, at); d->cram[i] = v & 0x0EEE; }
+        break;
+    case 5:
+        if (i < 40 && d->vsram[i] != (v & 0x07FF)) { raster_run(m, at); d->vsram[i] = v & 0x07FF; raster_changed(m); }
+        break;
     }
 }
 static unsigned dma_length(const Md *m) { unsigned n = R(19) | R(20) << 8; return n ? n : 0x10000; }
@@ -77,8 +87,11 @@ static void fill_slot(Md *m) {
     Vdp *d = &m->vdp;
     unsigned last = (d->fifo_w - 1) & 3;
     uint8_t code = d->fifo[last].code;
-    if ((code & 0xF) == 1) d->vram[d->addr ^ 1] = (uint8_t)(d->fifo[last].value >> 8);
-    else put(d, d->addr, code, d->fifo[d->fifo_w].value);
+    if ((code & 0xF) == 1) {
+        raster_run(m, d->fill_next);
+        d->vram[d->addr ^ 1] = (uint8_t)(d->fifo[last].value >> 8);
+        raster_changed(m);
+    } else put(m, d->addr, code, d->fifo[d->fifo_w].value, d->fill_next);
     d->addr = (uint16_t)(d->addr + R(15));
     if (++R(21) == 0) ++R(22);
     unsigned left = dma_length(m) - 1;
@@ -104,7 +117,7 @@ static void fifo_run(Md *m, uint64_t until) {
         unsigned o = (d->fifo_w - d->fifo_n) & 3;
         uint64_t at = d->fifo[o].done;
         if (at > until) return;
-        put(d, d->fifo[o].addr, d->fifo[o].code, d->fifo[o].value);
+        put(m, d->fifo[o].addr, d->fifo[o].code, d->fifo[o].value, at);
         d->fifo_n--;
         if (!d->fifo_n && (d->fill || d->fill_next)) {
             d->fill = 0;
@@ -145,14 +158,15 @@ static uint64_t fifo_slot(const Md *m, uint64_t after) {
     return start + MD_LINE_CLOCKS + slots[0];
 }
 
-static void fifo_push(Md *m, uint16_t v) {
+static void fifo_push(Md *m, uint16_t v, uint64_t now) {
     Vdp *d = &m->vdp;
     /* VRAM words occupy two external slots. */
-    uint64_t now = md_now(m);
     fifo_run(m, now);
     if (d->fifo_n == 4) {
         uint64_t t = d->fifo[d->fifo_w].done;
-        m->cpu.cycles = (t + 6) / 7, now = md_now(m);
+        uint64_t wait = (t + 6) / 7;
+        if (wait > m->cpu.cycles) m->cpu.cycles = wait;
+        now = wait * 7;
         fifo_run(m, now);
     }
     uint64_t last = d->fifo_n ? d->fifo[(d->fifo_w - 1) & 3].done : 0;
@@ -187,7 +201,8 @@ static void dma_68k(Md *m) {
     unsigned n = dma_length(m);
     for (unsigned k = 0; k < n; k++) {
         m->cpu.cycles += 3;  /* one source word per VDP slot, rounded to 68000 clocks */
-        fifo_push(m, md_read16(m, src));
+        uint16_t value = md_read16(m, src);
+        fifo_push(m, value, md_now(m));
         src = (src & 0xFE0000) | ((src + 2) & 0x1FFFF);  /* the source wraps within 128 KB */
     }
     R(19) = R(20) = 0;
@@ -198,11 +213,13 @@ static void dma_68k(Md *m) {
 
 static void dma_copy(Md *m) {
     Vdp *d = &m->vdp;
+    raster_run(m, md_now(m));  /* copy is still modelled as a bulk transfer */
     unsigned n = dma_length(m), src = R(21) | R(22) << 8;
     for (unsigned k = 0; k < n; k++, src++) {
         d->vram[d->addr ^ 1] = d->vram[(src & 0xFFFF) ^ 1];  /* byte by byte, each address's other half (Nemesis' DMA Copy) */
         d->addr = (uint16_t)(d->addr + R(15));
     }
+    raster_changed(m);
     R(19) = R(20) = 0;
     R(21) = (uint8_t)src, R(22) = (uint8_t)(src >> 8);
     d->dma_end = md_now(m) + (uint64_t)n * 2 * MD_LINE_CLOCKS / dma_rate(m, md_now(m));  /* half a fill's rate */
@@ -220,6 +237,7 @@ uint16_t vdp_port_read(Md *m, uint32_t a) {
     if (a < 8) {  /* status; the upper 6 bits are open bus */
         int hblank = h40(m) ? h >= 0xB3 || h < 0x06 : h >= 0x93 || h < 0x05;
         fifo_run(m, md_now(m));
+        raster_run(m, md_now(m));
         uint16_t s = (uint16_t)((m->cpu.irc & 0xFC00) | (d->fifo_n == 0) << 9 | (d->fifo_n == 4) << 8 | d->vint << 7 | d->spr_status | d->odd << 4 |
                                 (line >= vdp_height(m) || !display_on(m)) << 3 | hblank << 2 |
                                 (d->fill_next || d->fill || md_now(m) < d->dma_end) << 1 | m->pal);
@@ -231,16 +249,16 @@ uint16_t vdp_port_read(Md *m, uint32_t a) {
     return (uint16_t)(v_count(m, v_line(m)) << 8 | h);
 }
 
-void vdp_port_write(Md *m, uint32_t a, uint16_t v) {
+void vdp_port_write(Md *m, uint32_t a, uint16_t v, uint64_t now) {
     Vdp *d = &m->vdp;
     a &= 0x1E;
     if (a < 4) {
-        fifo_push(m, v);
+        fifo_push(m, v, now);
         d->pending = 0;
         return;
     }
     if (a >= 8) return;
-    fifo_run(m, md_now(m));
+    fifo_run(m, now);
     if (d->pending) {  /* the second word: address bits 15-14, code bits 5-2 (5 only with DMA enabled) */
         d->pending = 0;
         d->addr_latch = (uint16_t)((v & 3) << 14);
@@ -269,7 +287,13 @@ void vdp_port_write(Md *m, uint32_t a, uint16_t v) {
         unsigned r = v >> 8 & 0x1F;
         if (r == 0 && (v & 2) && !(R(0) & 2))
             d->hv_latch = (uint16_t)(v_count(m, v_line(m)) << 8 | h_now(m));
-        if (r < (R(1) & 4 ? 24u : 11u)) R(r) = (uint8_t)v;  /* mode 4: the SMS registers only */
+        if (r < (R(1) & 4 ? 24u : 11u)) {  /* mode 4: the SMS registers only */
+            const unsigned video_regs = 0x738BF;  /* R0-5, R7, R11-13 and R16-18 */
+            int changed = R(r) != (uint8_t)v && (video_regs & (1u << r));
+            if (changed) raster_run(m, now);
+            R(r) = (uint8_t)v;
+            if (changed && r != 7) raster_changed(m);  /* R7, the backdrop, is read as pixels are emitted */
+        }
         uint8_t was = m->cpu.ipl;
         update_ipl(m);
         if (m->cpu.ipl > was && !m->cpu.ipl_late) m->cpu.ipl_late = (uint8_t)(was + 1);  /* a raise is seen one instruction later */
@@ -311,16 +335,15 @@ static const uint8_t *tile_row(const Vdp *d, Row *r, uint16_t e, int y, int h) {
 
 static int cells(int code) { return code == 3 ? 128 : code == 1 ? 64 : 32; }  /* 2 is not valid: 32 */
 
-static void plane(const Md *m, int line, int b, uint8_t *out, int w) {
+static void plane(const Md *m, int line, int b, uint8_t *out, int from, int w) {
     const Vdp *d = &m->vdp;
     int pw = cells(R(16) & 3), ph = cells(R(16) >> 4 & 3);
     uint32_t nt = b ? (uint32_t)(R(4) & 7) << 13 : (uint32_t)(R(2) & 0x38) << 10;
-    int hl = (R(11) & 3) == 0 ? 0 : (R(11) & 3) == 2 ? line & ~7 : (R(11) & 3) == 3 ? line : line & 7;
-    int hs = vram16(d, ((uint32_t)(R(13) & 0x3F) << 10) + (uint32_t)hl * 4 + (uint32_t)b * 2) & 0x3FF;
+    int hs = m->scan.hscroll[b] & 0x3FF;
     int h = th(m), sh = h == 16 ? 4 : 3, fl = h == 16 ? line * 2 + d->odd : line;  /* fl: the line in the field's units */
-    for (int x = 0; x < w;) {  /* a run of pixels from one tile row */
+    for (int x = from; x < w;) {  /* a run of pixels from one tile row */
         /* per 2-cell column of the screen. shortcut: the partly shown column of a fine scroll is not special */
-        int vs = d->vsram[R(11) & 4 ? (x >> 4) * 2 + b : b] & (h == 16 ? 0x7FF : 0x3FF);
+        int vs = (R(11) & 4 ? d->vsram[(x >> 4) * 2 + b] : m->scan.vscroll[b]) & (h == 16 ? 0x7FF : 0x3FF);
         int px = (x - hs) & (pw * 8 - 1), py = (fl + vs) & (ph * h - 1);
         uint8_t row[8];
         decode_row(d, vram16(d, nt + (uint32_t)((py >> sh) * pw + (px >> 3)) * 2), py & (h - 1), h, row);
@@ -332,7 +355,7 @@ static void plane(const Md *m, int line, int b, uint8_t *out, int w) {
     }
 }
 
-static void window(const Md *m, int line, uint8_t *a, int w) {
+static void window(const Md *m, int line, uint8_t *a, int from, int w) {
     const Vdp *d = &m->vdp;
     int wv = (R(18) & 0x1F) * 8, wh = (R(17) & 0x1F) * 16;
     int all = R(18) & 0x80 ? line >= wv : line < wv;
@@ -340,7 +363,7 @@ static void window(const Md *m, int line, uint8_t *a, int w) {
     int ww = h40(m) ? 64 : 32;
     int h = th(m), fl = h == 16 ? line * 2 + d->odd : line;
     Row r = {UINT32_MAX, {0}};
-    for (int x = 0; x < w; x++)
+    for (int x = from; x < w; x++)
         if (all || (R(17) & 0x80 ? x >= wh : x < wh))
             a[x] = tile_row(d, &r, vram16(d, nt + (uint32_t)((fl / h) * ww + (x >> 3)) * 2), fl & (h - 1), h)[x & 7];
 }
@@ -401,25 +424,22 @@ static uint32_t rgb(uint16_t c, int shade) {
     return table[shade][(c >> 1 & 7) | (c >> 5 & 7) << 3 | (c >> 9 & 7) << 6];
 }
 
-static void draw_line(Md *m, int line) {
+static void emit_pixels(Md *m, int line, int from, int w) {
     Vdp *d = &m->vdp;
-    int w = h40(m) ? 320 : 256;
+    VdpScanline *scan = &m->scan;
     uint32_t *out = d->fb + line * 320;
     uint8_t bg = R(7) & 0x3F;
     if (!display_on(m)) {
-        for (int x = 0; x < w; x++) out[x] = rgb(d->cram[bg], 1);
+        uint32_t color = rgb(d->cram[bg], 1);
+        for (int x = from; x < w; x++) out[x] = color;
         return;
     }
-    uint8_t a[320], b[320], s[320];
-    plane(m, line, 1, b, w);
-    plane(m, line, 0, a, w);
-    window(m, line, a, w);
-    sprites(m, line, s, w);
+    const uint8_t *a = scan->a, *b = scan->b, *s = scan->sprites;
     int sh = R(12) & 8;
     if (!sh) {  /* no shadow or highlight: this line's 64 colours, looked up once */
         uint32_t color[64];
         for (int i = 0; i < 64; i++) color[i] = rgb(d->cram[i], 1);
-        for (int x = 0; x < w; x++) {
+        for (int x = from; x < w; x++) {
             uint8_t A = a[x], B = b[x], S = s[x];
             uint8_t top = S & 0xF && S & 0x80 ? S : A & 0xF && A & 0x80 ? A : B & 0xF && B & 0x80 ? B
                         : S & 0xF ? S : A & 0xF ? A : B & 0xF ? B : bg;
@@ -428,7 +448,7 @@ static void draw_line(Md *m, int line) {
         }
         return;
     }
-    for (int x = 0; x < w; x++) {
+    for (int x = from; x < w; x++) {
         uint8_t A = a[x], B = b[x], S = s[x];
         int op = sh && (S & 0x3E) == 0x3E ? S & 0x3F : 0;  /* palette 3, colours 14 and 15: highlight, shadow */
         if (op) S = 0;
@@ -443,6 +463,96 @@ static void draw_line(Md *m, int line) {
         }
         out[x] = rgb(d->cram[top & 0x3F], shade);
     }
+}
+
+/* Advance the raster before changing a register or committing a memory write.
+ * Use the active-pixel rate (8/10 master clocks) and the left edge after the
+ * left border. Fetch each two-cell column once, independently of palette
+ * changes, and keep whole-plane scroll and the sprite row for the line. */
+/* The line's whole-plane scroll and sprite row; hscroll and vscroll go to scan's
+ * fields given (the line's own or the next line's). */
+static void sample(Md *m, int line, uint16_t *hscroll, uint16_t *vscroll, uint8_t *spr, int width) {
+    unsigned mode = R(11) & 3;
+    unsigned mask = mode == 3 ? 255 : mode == 2 ? 248 : mode == 1 ? 7 : 0;
+    uint32_t table = (uint32_t)(R(13) & 0x3F) << 10;
+    for (unsigned p = 0; p < 2; p++) {
+        hscroll[p] = vram16(&m->vdp, table + ((unsigned)line & mask) * 4 + p * 2);
+        vscroll[p] = m->vdp.vsram[p];
+    }
+    if (display_on(m)) sprites(m, line, spr, width);
+    else memset(spr, 0, (size_t)width);
+}
+static void line_sample(Md *m, int line, VdpScanline *scan, int width) {
+    scan->width = (uint16_t)width;
+    sample(m, line, scan->hscroll, scan->vscroll, scan->sprites, width);
+}
+
+static void raster_run(Md *m, uint64_t until) {
+    VdpScanline *scan = &m->scan;
+    int line = m->line;
+    if (line >= vdp_height(m)) return;
+    uint64_t start = m->frame_start + (uint64_t)line * MD_LINE_CLOCKS;
+    int wide = scan->width ? scan->width == 320 : h40(m);
+    unsigned dot = wide ? 8 : 10;
+    start += 25 * dot;
+    if (until <= start) return;
+    unsigned width = wide ? 320 : 256;
+    uint64_t elapsed = until - start;
+    unsigned end = elapsed >= width * dot ? width : (unsigned)(elapsed + dot - 1) / dot;
+    if (end <= scan->x) return;
+    if (!scan->width) line_sample(m, line, scan, (int)width);  /* an older state: no fetch made at the V step */
+    unsigned fetch = (end + 15) & ~15u;
+    if (fetch > scan->fetched) {
+        plane(m, line, 1, scan->b, scan->fetched, (int)fetch);
+        plane(m, line, 0, scan->a, scan->fetched, (int)fetch);
+        window(m, line, scan->a, scan->fetched, (int)fetch);
+        scan->fetched = (uint16_t)fetch;
+    }
+    emit_pixels(m, line, scan->x, (int)end);
+    scan->x = (uint16_t)end;
+}
+
+/* After raster_run and a change to what the planes show: the columns not yet drawn
+ * are fetched again. Before the line's first pixel the fetch made at the V step
+ * stands, as when the whole line was drawn there. */
+static void raster_changed(Md *m) {
+    VdpScanline *scan = &m->scan;
+    if (scan->x == 0 || scan->x >= scan->width) return;
+    unsigned from = (scan->x + 15u) & ~15u;
+    if (from < scan->fetched) scan->fetched = (uint16_t)from;
+}
+
+void vdp_finish_line(Md *m, uint64_t end) {
+    fifo_run(m, end);
+    raster_run(m, end);
+    VdpScanline *scan = &m->scan;
+    scan->x = scan->fetched = scan->width = 0;
+    if (scan->next_width) {  /* the next line as fetched at the V counter step */
+        scan->width = scan->fetched = scan->next_width;
+        memcpy(scan->hscroll, scan->next_hscroll, sizeof scan->hscroll);
+        memcpy(scan->vscroll, scan->next_vscroll, sizeof scan->vscroll);
+        memcpy(scan->a, scan->next_a, sizeof scan->a);
+        memcpy(scan->b, scan->next_b, sizeof scan->b);
+        memcpy(scan->sprites, scan->next_sprites, sizeof scan->sprites);
+        scan->next_width = 0;
+    }
+}
+
+/* The next line fetched whole where the V counter steps (BlastEm's LINE_CHANGE), before
+ * its HINT is taken: a handler's writes reach the line after, unless made while it is drawn. */
+static void fetch_next(Md *m, int next) {
+    VdpScanline *scan = &m->scan;
+    int width = h40(m) ? 320 : 256;
+    sample(m, next, scan->next_hscroll, scan->next_vscroll, scan->next_sprites, width);
+    /* plane() reads the line's scroll from scan: fetch with the next line's in place */
+    uint16_t hs[2], vs[2];
+    memcpy(hs, scan->hscroll, sizeof hs), memcpy(vs, scan->vscroll, sizeof vs);
+    memcpy(scan->hscroll, scan->next_hscroll, sizeof hs), memcpy(scan->vscroll, scan->next_vscroll, sizeof vs);
+    plane(m, next, 1, scan->next_b, 0, width);
+    plane(m, next, 0, scan->next_a, 0, width);
+    window(m, next, scan->next_a, 0, width);
+    memcpy(scan->hscroll, hs, sizeof hs), memcpy(scan->vscroll, vs, sizeof vs);
+    scan->next_width = (uint16_t)width;
 }
 
 /* ---- the frame ---- */
@@ -463,9 +573,8 @@ void vdp_line_end(Md *m, int line) {
     Vdp *d = &m->vdp;
     fifo_run(m, md_now(m));
     int h = vdp_height(m);
-    /* the next line is drawn as V steps to it, before its HINT is taken: a handler's writes reach the line after */
     int next = line + 1 == (m->pal ? 313 : 262) ? 0 : line + 1;
-    if (next < h) draw_line(m, next);
+    if (next < h) fetch_next(m, next);
     /* the counter counts on the moves into the picture's lines and the first below (BlastEm);
      * reloaded on the others */
     if (line < h || line == (m->pal ? 312 : 261)) {

@@ -3,7 +3,7 @@
  * vertical and horizontal interrupts, and a line renderer (planes A and B
  * with full, per-cell and per-line scrolling, the window, sprites with
  * their limits and masking, priorities, shadow/highlight, H32/H40).
- * Mode 5 only. A line is drawn when the CPUs have run through it (vdp.c). */
+ * Mode 5 only. The raster advances before visible changes (vdp.c). */
 #ifndef GENESIS_VDP_H
 #define GENESIS_VDP_H
 
@@ -40,12 +40,24 @@ typedef struct Vdp {
     uint32_t frame[320 * 240];  /* the last whole frame (copied at vertical blank) */
 } Vdp;
 
+/* The in-flight line. Planes are fetched in two-cell columns and sprites
+ * are sampled once for the line. The palette is read when pixels are emitted. */
+typedef struct {
+    uint16_t x, fetched, width;
+    uint16_t hscroll[2], vscroll[2];
+    uint8_t a[320], b[320], sprites[320];
+    uint16_t next_width;  /* nonzero: the next line, fetched at the V counter step (vdp_line_end) */
+    uint16_t next_hscroll[2], next_vscroll[2];
+    uint8_t next_a[320], next_b[320], next_sprites[320];
+} VdpScanline;
+
 int vdp_height(const struct Md *m);  /* lines of picture: 224, or 240 in V30 */
 uint16_t vdp_port_read(struct Md *m, uint32_t a);  /* $C00000-$C0000F */
-void vdp_port_write(struct Md *m, uint32_t a, uint16_t v);
+void vdp_port_write(struct Md *m, uint32_t a, uint16_t v, uint64_t now);
 void vdp_vblank(struct Md *m);      /* the first line below the picture begins */
 void vdp_vint_raise(struct Md *m);  /* at vdp.vint_at: the 68000 sees the VINT */
-void vdp_line_end(struct Md *m, int line);  /* the CPUs ran through this line: draw it, count H interrupts */
+void vdp_line_end(struct Md *m, int line);  /* V counter step and H interrupt */
+void vdp_finish_line(struct Md *m, uint64_t end);  /* emit the rest of the line */
 void vdp_iack(struct Md *m, int level);
 
 #endif

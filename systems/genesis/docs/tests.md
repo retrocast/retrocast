@@ -4,8 +4,11 @@ The latest totals; how each was reached is in the [verification log](verificatio
 
 | Suite | Version | Passed | Checked against | Date | Log |
 |---|---|---|---|---|---|
+| Mid-line VDP | `md_tests` and H32/H40 scratch ROMs | palette and backdrop splits, VSRAM column boundary and save-state checks pass | BlastEm (libretro nightly, commit unknown) for the colour sequence | 2026-12-13 | Mid-line VDP changes |
+| Genesis Python tests | `tests/genesis` with ROMs | 8 of 8 | includes Nemesis' console results | 2026-12-13 | Mid-line VDP changes |
+| CTest | MSVC Release with SDL | 3 of 3 | | 2026-12-13 | Mid-line VDP changes |
 | SingleStepTests z80 | commit ebe1875 | 1,604 of 1,604 files, 1,604,000 tests | its own expected states and bus cycles | 2026-11-22 | Z80 (C1) |
 | SingleStepTests m68000 | commit 64b2531 | 127 of 127 families, 317,500 tests | its own expected states and bus transactions | 2026-11-23 | 68000 MOVE.L address errors (C2) |
-| Nemesis' VDP test ROM | unknown | 122 of 122 checks (BlastEm 121) | its hardware-recorded results | 2026-12-05 | All Nemesis VDP checks |
-| Game sweep, frame 120 | 2,614 dumps | 2,531 of 2,574 at 99.9%+ of BlastEm's picture; 40 not run | BlastEm (libretro nightly, commit unknown) | 2026-12-11 | Triple Play 96 and Triple Play Gold |
-| Game sweep, frame 600 | same | 2,414 of 2,574 at 99.9%+ | same | 2026-12-11 | same |
+| Nemesis' VDP test ROM | unknown | 122 of 122 checks (BlastEm 121) | its hardware-recorded results | 2026-12-13 | Mid-line VDP changes |
+| Game sweep, frame 120 | 2,614 dumps | 2,531 of 2,574 at 99.9%+ of BlastEm's picture; 40 not run | BlastEm (libretro nightly, commit unknown) | 2026-12-14 | Mid-line VDP changes |
+| Game sweep, frame 600 | same | 2,418 of 2,574 at 99.9%+ | same | 2026-12-14 | same |

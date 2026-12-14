@@ -36,7 +36,7 @@ static void vdp_write(Md *m, uint32_t a, uint16_t v, uint64_t now) {
     if (!vdp_ok(m)) return;
     if (m->vdp_first_frame < 0) m->vdp_first_frame = (int32_t)m->frame_count;
     m->vdp_writes++;
-    vdp_port_write(m, a, v);
+    vdp_port_write(m, a, v, now);
 }
 /* the VDP answers at $C00000-$C0001F and its mirrors up to $DFFFFF */
 static int vdp_at(uint32_t a) { return (a & 0xE700E0) == 0xC00000; }
@@ -125,7 +125,9 @@ static void zwrite(Md *m, uint16_t a, uint8_t v) {
     if (a < 0x8000) { zbus_write(m, a, v, z80_now(m)); return; }
     m->z80.tstates += 3;
     uint32_t t = window(m, a);
-    if (t < 0xA00000 || t >= 0xA10000) wr(m, t, (uint16_t)(v << 8 | v), t & 1 ? 1 : 2);
+    uint16_t word = (uint16_t)(v << 8 | v);
+    if (vdp_at(t)) vdp_write(m, t, word, z80_now(m));
+    else if (t < 0xA00000 || t >= 0xA10000) wr(m, t, word, t & 1 ? 1 : 2);
 }
 
 uint8_t z80_fetch(Z80 *z, uint16_t pc) { return zread(z->bus, pc); }
@@ -267,12 +269,12 @@ static void cpu_step(Md *m) {
     m->cycles_interp += c->cycles - t0;
 }
 
-/* The CPUs run through a line, then the VDP draws it. */
+/* The CPUs run through a line, advancing the raster at VDP mutations. */
 void md_run_line(Md *m) {
     int lines = m->pal ? 313 : 262;
     if (m->line == vdp_height(m)) vdp_vblank(m);
     uint64_t end = m->frame_start + (uint64_t)(m->line + 1) * MD_LINE_CLOCKS;
-    /* the line is drawn and HINT raised where the V counter steps, about 44 slots
+    /* HINT is raised where the V counter steps, about 44 slots
      * before the next line starts (BlastEm's LINE_CHANGE slot); vblank is at the start */
     for (int part = 0; part < 2; part++) {
         m->line_end = part ? end : end - MD_LINE_CHANGE;
@@ -282,6 +284,7 @@ void md_run_line(Md *m) {
         }
         if (!part) vdp_line_end(m, m->line);
     }
+    vdp_finish_line(m, end);
     if (++m->line < lines) return;
     m->line = 0;
     m->frame_start += (uint64_t)lines * MD_LINE_CLOCKS;
@@ -376,7 +379,7 @@ uint32_t md_rom_hash(const Md *m) {
     return h;
 }
 
-enum { STATE_VERSION = 2 };  /* raised when what a state holds changes */
+enum { STATE_VERSION = 3 };  /* raised when what a state holds changes */
 int md_state_save(const Md *m, const char *path) {
     static Md copy;  /* without this process's pointers (md_state_load puts them back): the same moment, the same file */
     copy = *m;
@@ -406,6 +409,10 @@ static const char *state_bad(const Md *m, Md *s) {
     for (int i = 0; i < 3; i++) p->period[i] &= 0x3FF;
     p->noise &= 7, p->latch &= 7;
     if (s->snd.n < 0 || s->snd.n > SND_BUF) return "the sound buffer out of range";
+    VdpScanline *scan = &s->scan;
+    if ((scan->width != 0 && scan->width != 256 && scan->width != 320) ||
+        scan->x > scan->fetched || scan->fetched > scan->width || (scan->fetched & 15))
+        return "the raster out of range";
     if (s->line < 0 || s->line > (s->pal ? 312 : 261)) return "the line out of range";
     /* run until (the 68000 to line_end, from frame_start) or caught up from (the Z80, the sound) one step
      * at a time: a frame's worth at most */
@@ -423,7 +430,13 @@ int md_state_load(Md *m, const char *path, char *err, size_t errlen) {
     StatePart parts[2] = {{s, sizeof *s}, {sram, m->sram_size}};
     int ok = s && (sram || !m->sram);
     if (!ok) snprintf(err, errlen, "out of memory");
-    else ok = !state_file_load(path, "MD", STATE_VERSION, md_rom_hash(m), parts, m->sram ? 2 : 1, err, errlen);
+    else if (state_file_load(path, "MD", STATE_VERSION, md_rom_hash(m), parts, m->sram ? 2 : 1, err, errlen)) {
+        /* Version 2 stored whole scanlines and had no in-flight raster. */
+        char legacy_err[128];
+        parts[0].size = offsetof(Md, scan);
+        ok = !state_file_load(path, "MD", 2, md_rom_hash(m), parts, m->sram ? 2 : 1, legacy_err, sizeof legacy_err);
+        if (ok) memset(&s->scan, 0, sizeof s->scan);
+    }
     const char *bad = ok ? state_bad(m, s) : NULL;
     if (bad) ok = 0, snprintf(err, errlen, "a damaged state: %s", bad);
     if (ok) {  /* all but what belongs to this process: the ROM and battery RAM buffers, the CPUs' links,

@@ -6,17 +6,16 @@ In order of importance: the first item is the next one to do.
 
 | # | What | Why it matters |
 |---|---|---|
-| 1 | Mid-line VDP changes | games that change scroll or colours within a line draw wrong |
-| 2 | Arcade Legends (black where BlastEm shows the Radica logo), The Lawnmower Man, X-Men, Side Pocket | licensed games far from BlastEm's picture early, or with RAM close to it |
-| 3 | The TNN Bass games stay black with the six-button pad, `retrocast`'s default; they run with `pad=3` | find whether they misread the pad on the console too, or choose the pad per game |
-| 4 | Public test ROMs: the 240p Test Suite, Nemesis' sprite tests, flamewing's 68k-bcd-verifier | more hardware coverage beyond Nemesis' VDP test ROM; licences to check first |
-| 5 | Compare sound with a reference (Genesis Plus GX or a console recording) | FM matches ymfm through the shared core; the whole mix isn't compared |
-| 6 | SSG-EG, CSM, the busy flag, the DAC's ladder effect | games that use them sound off |
-| 7 | The VDP's exact slot timing: blanking and DMA access timing, per-byte VRAM writes, exact H counter positions, the sprite attribute cache | timing-sensitive games |
-| 8 | The console's colour levels, CRAM dots, the low-pass filter | small picture and sound differences |
-| 9 | Codemasters' J-Cart EEPROM | a few Codemasters games don't save |
-| 10 | Mode 4 (Master System mode) | Master System games run in `retrocast` as Master System games |
-| 11 | Recompiled speed | the sound chips and the Z80 take most of the time |
+| 1 | Arcade Legends (black where BlastEm shows the Radica logo), The Lawnmower Man, X-Men, Side Pocket | licensed games far from BlastEm's picture early, or with RAM close to it |
+| 2 | The TNN Bass games stay black with the six-button pad, `retrocast`'s default; they run with `pad=3` | find whether they misread the pad on the console too, or choose the pad per game |
+| 3 | Public test ROMs: the 240p Test Suite, Nemesis' sprite tests, flamewing's 68k-bcd-verifier | more hardware coverage beyond Nemesis' VDP test ROM; licences to check first |
+| 4 | Compare sound with a reference (Genesis Plus GX or a console recording) | FM matches ymfm through the shared core; the whole mix isn't compared |
+| 5 | SSG-EG, CSM, the busy flag, the DAC's ladder effect | games that use them sound off |
+| 6 | The VDP's exact slot timing: blanking and DMA access timing, per-byte VRAM writes, exact H counter positions, the sprite attribute cache | timing-sensitive games |
+| 7 | The console's colour levels, CRAM dots, the low-pass filter | small picture and sound differences |
+| 8 | Codemasters' J-Cart EEPROM | a few Codemasters games don't save |
+| 9 | Mode 4 (Master System mode) | Master System games run in `retrocast` as Master System games |
+| 10 | Recompiled speed | the sound chips and the Z80 take most of the time |
 
 ## Done
 
