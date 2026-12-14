@@ -8,7 +8,7 @@
   {"id": "cps1", "name": "Capcom Play System I", "cpu": "Arcade · 68000 + Z80 · YM2151, OKI and Q-Sound", "list": "systems/cps1/docs/compatibility.md"},
   {"id": "cps2", "name": "Capcom Play System II", "cpu": "Arcade · 68000 + Z80 · QSound", "list": "systems/cps2/docs/compatibility.md"},
   {"id": "neogeo", "name": "Neo Geo MVS / AES", "cpu": "Arcade and home · 68000 + Z80 · YM2610", "list": "systems/neogeo/docs/compatibility.md", "also": "systems/neogeo/docs/compatibility-aes.md"},
-  {"id": "pce", "name": "PC Engine / TurboGrafx-16", "cpu": "HuC6280 · HuCards · six-channel PSG", "list": "systems/pce/docs/compatibility.md"},
+  {"id": "pce", "name": "PC Engine / TurboGrafx-16", "cpu": "HuC6280 · HuCards and SuperGrafx · six-channel PSG", "list": "systems/pce/docs/compatibility.md"},
   {"id": "atari7800", "name": "Atari 7800", "cpu": "6502 · MARIA · POKEY", "list": "systems/atari7800/docs/compatibility.md"},
   {"id": "atari5200", "name": "Atari 5200", "cpu": "6502 · ANTIC and GTIA · POKEY", "list": "systems/atari5200/docs/compatibility.md"},
   {"id": "sg1000", "name": "SG-1000 / SC-3000", "cpu": "Z80 · TMS9918A · SN76489", "list": "systems/sg1000/docs/compatibility.md"},
