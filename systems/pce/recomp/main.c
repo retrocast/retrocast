@@ -220,7 +220,7 @@ int main(int argc, char **argv) {
     if (!rom || !out) usage();
     size_t size;
     uint8_t *data = file_read(rom, &size);
-    if (!data || pce_load(&machine, data, size)) {
+    if (!data || pce_load_card(&machine, data, size, rom)) {
         fprintf(stderr, "%s: not a HuCard image\n", rom);
         return 1;
     }

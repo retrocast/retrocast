@@ -10,4 +10,4 @@ static int score(const uint8_t *d, size_t n) {
     return d[0x1FFF] >= 0xE0 || (d[0x1FFF] & 7) == 7 ? 20 : 0;
 }
 
-const SystemDetector pce_detector = {"pce", "PC Engine / TurboGrafx-16", ".pce", score};
+const SystemDetector pce_detector = {"pce", "PC Engine / TurboGrafx-16", ".pce .sgx", score};

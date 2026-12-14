@@ -1,4 +1,4 @@
-"""Every .pce of a folder through pce_mednafen.py, at frames 120 and 600.
+"""Every .pce or .sgx of a folder through pce_mednafen.py, at frames 120 and 600.
 
     python tools/reference/pce_mednafen_sweep.py ROMS OUT --headless PATH [--core DLL] [--jobs N]
 
@@ -29,7 +29,7 @@ from genesis_blastem import ROOT, build  # once, before the jobs start
 build(os.path.abspath(a.core or os.path.join(ROOT, ".tools", "mednafen-pce", "mednafen_pce_libretro.dll")))
 out = os.path.abspath(a.out)
 os.makedirs(out, exist_ok=True)
-names = sorted(n for n in os.listdir(a.roms) if n.lower().endswith(".pce"))
+names = sorted(n for n in os.listdir(a.roms) if n.lower().endswith((".pce", ".sgx")))
 stem = lambda name: re.sub(r"[^A-Za-z0-9]+", "_", os.path.splitext(name)[0]).strip("_")
 folder = lambda name: os.path.join(out, stem(name) + "_" + os.path.splitext(name)[1][1:].lower())
 failed = {}

@@ -13,9 +13,8 @@ Japan runs ours as a PC Engine (PCE_REGION=japan), else as a TurboGrafx-16.
 As genesis_blastem.py: each frame matched to the closest of ours by RAM
 (PCE_RAM logs ours after every frame), our pictures from two frames before to
 two after scored after mapping each of our colours to Mednafen's it most
-often sits on, over the lines both show with ours moved up to 12 lines
-either way (they show different ranges of lines); OUT gets ours/, mednafen/ and
-compare.csv.
+often sits on, over the area both show after aligning their different crops.
+OUT gets ours/, mednafen/ and compare.csv.
 """
 import argparse
 import csv
@@ -31,14 +30,19 @@ ROOT = os.path.join(HERE, "..", "..")
 
 
 def best_offset(o, t):
-    """mapped() over the part both pictures show, with ours moved up to 12 lines
-    and 12 columns either way (the two show different ranges of lines, and
-    Mednafen's core shows 343 columns of a wider line): the best."""
+    """Best mapped score within 12 pixels of left or center alignment.
+
+    Ours is the displayed dots only; Mednafen's is its fixed window (256 dots at
+    5.37 MHz, 343 at 7.16), with the picture placed by HDS. A narrow picture sits
+    (HDS - 2) * 8 dots in at 5.37 MHz, near the middle, so it is searched there.
+    shortcut: the placement itself is not scored here; vdc_test checks it."""
+    center_dx = (o.shape[1] - t.shape[1]) // 2
+    columns = range(min(0, center_dx) - 12, max(0, center_dx) + 13)
     best = 0.0
     for dy in range(-12, 13):
         oy, ty = max(0, -dy), max(0, dy)  # row oy of ours over row ty of theirs
         h = min(o.shape[0] - oy, t.shape[0] - ty)
-        for dx in range(-12, 13):
+        for dx in columns:
             ox, tx = max(0, dx), max(0, -dx)  # column ox of ours over column tx of theirs
             w = min(o.shape[1] - ox, t.shape[1] - tx)
             if w > 0:

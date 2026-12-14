@@ -31,7 +31,7 @@ SYSTEMS = {
     "cps1": ((".zip",), 1200, True),
     "cps2": ((".zip",), 1950, False),
     "neogeo": ((".zip",), 1184, False),
-    "pce": ((".pce",), 1200, False),
+    "pce": ((".pce", ".sgx"), 1200, False),
     "atari7800": ((".a78", ".bin"), 900, True),
     "atari5200": ((".a52", ".bin", ".car"), 900, True),
     "sg1000": ((".sg", ".sc"), 600, True),

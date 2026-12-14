@@ -138,6 +138,44 @@ int main(void) {
     CHECK(!strcmp(text, "MISS $E010 page 1\nMISS $4000 page 2\n"));
     remove(list);
     m.misses = NULL;
+    pce_free(&m);
+    CHECK(pce_load_card(&m, rom, sizeof rom, "fixture.SGX") == 0 && m.sgx.enabled);
+    for (unsigned bank = 0; bank < 4; bank++)
+        m.cpu.write_map[0xF8 + bank][12] = (uint8_t)bank;
+    for (unsigned bank = 0; bank < 4; bank++)
+        CHECK(m.cpu.read_map[0xF8 + bank][12] == bank);
+    huc6280_write(&m.cpu, 0x1FE00E, 1);
+    huc6280_st(&m.cpu, 0x1FE000, 5);
+    huc6280_st(&m.cpu, 0x1FE002, 0x80);
+    CHECK(m.sgx.video.reg[5] == 0x80 && m.video.reg[5] == 0);
+    huc6280_write(&m.cpu, 0x1FE000, 5);
+    huc6280_write(&m.cpu, 0x1FE002, 0x80);
+    CHECK(m.video.reg[5] == 0x80);
+    m.video.status = 4;
+    m.sgx.video.status = 4;
+    CHECK(huc6280_read(&m.cpu, 0x1FE010) & 4);
+    CHECK(huc6280_read(&m.cpu, 0x1FF403) & HUC_IRQ1);
+    CHECK(huc6280_read(&m.cpu, 0x1FE000) & 4);
+    CHECK(!(huc6280_read(&m.cpu, 0x1FF403) & HUC_IRQ1));
+
+    m.video.start = m.sgx.video.start = PCE_FIRST_LINE;
+    m.video.end = m.sgx.video.end = PCE_FIRST_LINE + 1;
+    m.video.reg[11] = m.sgx.video.reg[11] = 31;
+    m.video.vram[0] = m.sgx.video.vram[0] = 1;
+    m.video.vram[16] = 0xFF;
+    m.sgx.video.vram[16] = 0xFF00;
+    m.video.rgb[1] = 0xFF0000;
+    m.video.rgb[2] = 0x0000FF;
+    huc6280_write(&m.cpu, 0x1FE009, 0x21);
+    huc6280_write(&m.cpu, 0x1FE00A, 68);  /* first four pixels inside window 1 */
+    pce_video_mix_line(&m.video, &m.sgx.video, m.sgx.vpc, PCE_FIRST_LINE);
+    CHECK(m.video.frame[3] == 0xFF0000 && m.video.frame[4] == 0x0000FF);
+    CHECK(pce_state_save(&m, path) == 0);
+    m.sgx.video.reg[5] = 0;
+    m.sgx.ram[2][12] = 0;
+    CHECK(pce_state_load(&m, path, err, sizeof err) == 0);
+    CHECK(m.sgx.video.reg[5] == 0x80 && m.cpu.read_map[0xFB][12] == 3 && m.sgx.vpc[2] == 68);
+    remove(path);
     if (!failures) puts("pce machine: all checks passed");
     pce_free(&m);
     return failures != 0;

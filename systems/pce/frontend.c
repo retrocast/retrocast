@@ -51,13 +51,13 @@ static int sys_open(const char *path, const Settings *settings, SysInfo *info, c
     char base[1024];
     int bad;
     if (embedded) {  /* saves and states: the ROM's file name next to the program */
-        bad = pce_load(&m, p->rom, p->rom_size);
+        bad = pce_load_card(&m, p->rom, p->rom_size, p->rom_name);
         snprintf(base, sizeof base, "%s%s", file_program_dir(), p->rom_name);
         path = p->rom_name;
     } else {
         uint8_t *rom = file_read(path, &size);
         if (!rom) return snprintf(err, errlen, "%s: %s", path, strerror(errno)), 1;
-        bad = pce_load(&m, rom, size);
+        bad = pce_load_card(&m, rom, size, path);
         free(rom);
         snprintf(base, sizeof base, "%s", path);
     }
@@ -76,7 +76,7 @@ static int sys_open(const char *path, const Settings *settings, SysInfo *info, c
     for (const char *p = path; *p; p++)
         if (*p == '/' || *p == '\\') name = p + 1;
     snprintf(info->name, sizeof info->name, "%s", name);
-    snprintf(info->tag, sizeof info->tag, "%s", japan ? "PC Engine" : "TurboGrafx-16");
+    snprintf(info->tag, sizeof info->tag, "%s", m.sgx.enabled ? "SuperGrafx" : japan ? "PC Engine" : "TurboGrafx-16");
     if (snprintf(info->state_path, sizeof info->state_path, "%s.state.png", base) >= (int)sizeof info->state_path)
         return snprintf(err, errlen, "%s: the path is too long", path), 1;
     info->width = PCE_VIDEO_CLOCKS;

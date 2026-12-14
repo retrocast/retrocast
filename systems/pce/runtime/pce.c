@@ -12,9 +12,22 @@
 
 enum { TIMER_CLOCKS = 3072 };  /* the timer counts at the fast CPU clock / 1024 */
 
+static int video_irq(const Pce *m) {
+    return vdc_irq(&m->video) || (m->sgx.enabled && vdc_irq(&m->sgx.video));
+}
+
 static void update_irq(Pce *m) {
-    uint8_t lines = (uint8_t)((vdc_irq(&m->video) ? HUC_IRQ1 : 0) | (m->timer_irq ? HUC_TIMER : 0));
+    uint8_t lines = (uint8_t)((video_irq(m) ? HUC_IRQ1 : 0) | (m->timer_irq ? HUC_TIMER : 0));
     m->cpu.irq = lines & ~m->irq_mask & 7;
+}
+
+static unsigned latch_at(const Pce *m) {
+    unsigned a = pce_video_latch_at(&m->video);
+    if (!m->sgx.enabled) return a;
+    unsigned b = pce_video_latch_at(&m->sgx.video);
+    if (m->sgx.latched & 1) return b;
+    if (m->sgx.latched & 2) return a;
+    return a < b ? a : b;
 }
 
 static void tick(Pce *m, unsigned clocks) {
@@ -36,19 +49,31 @@ static void tick(Pce *m, unsigned clocks) {
     }
     for (;;) {
         uint64_t start = m->line_end - PCE_LINE_CLOCKS;
-        if (m->point == 0 && m->clock >= start + pce_video_latch_at(&m->video)) {
-            pce_video_latch(&m->video);
-            m->point = 1;
+        if (m->point == 0 && m->clock >= start + latch_at(m)) {
+            if (m->clock >= start + pce_video_latch_at(&m->video) && !(m->sgx.latched & 1)) {
+                pce_video_latch(&m->video);
+                if (m->sgx.enabled) m->sgx.latched |= 1;
+            }
+            if (m->sgx.enabled && m->clock >= start + pce_video_latch_at(&m->sgx.video) && !(m->sgx.latched & 2)) {
+                pce_video_latch(&m->sgx.video);
+                m->sgx.latched |= 2;
+            }
+            if (!m->sgx.enabled || m->sgx.latched == 3) m->point = 1;
         } else if (m->point == 1 && m->clock >= start + DISPLAY_AT) {
-            pce_video_display_point(&m->video, m->line);
+            if (m->sgx.enabled)
+                pce_video_mix_line(&m->video, &m->sgx.video, m->sgx.vpc, m->line);
+            else pce_video_display_point(&m->video, m->line);
             m->point = 2;
         } else if (m->point == 2 && m->clock >= start + RASTER_AT) {
             pce_video_raster_point(&m->video);
+            if (m->sgx.enabled) pce_video_raster_point(&m->sgx.video);
             m->point = 3;
         } else if (m->point == 3 && m->clock >= m->line_end) {
             pce_video_line(&m->video, m->line);
+            if (m->sgx.enabled) pce_video_line(&m->sgx.video, m->line);
             m->line_end += PCE_LINE_CLOCKS;
             m->point = 0;
+            m->sgx.latched = 0;
             if (++m->line == PCE_LINES) m->line = 0, m->frame_done = 1;
         } else {
             break;
@@ -69,7 +94,7 @@ static void sync(Pce *m) {
 /* Sets cpu.wait to the next point of the line or the timer's end. */
 static void schedule(Pce *m) {
     uint64_t start = m->line_end - PCE_LINE_CLOCKS;
-    uint64_t at = m->point == 0 ? start + pce_video_latch_at(&m->video) : m->point == 1 ? start + DISPLAY_AT
+    uint64_t at = m->point == 0 ? start + latch_at(m) : m->point == 1 ? start + DISPLAY_AT
                 : m->point == 2 ? start + RASTER_AT : m->line_end;
     int32_t n = (int32_t)(at - m->clock);
     if (m->timer_on) {
@@ -106,7 +131,7 @@ void pce_map(Pce *m) {
     m->cpu.bus = m;
     map_rom(m);
     for (unsigned b = 0; b < 8; b++) m->cpu.read_map[0x80 + b] = m->cpu.write_map[0x80 + b] = m->cd_ram + b * 0x2000;
-    for (unsigned b = 0xF8; b <= 0xFB; b++) m->cpu.read_map[b] = m->cpu.write_map[b] = m->ram;
+    for (unsigned b = 0xF8; b <= 0xFB; b++) m->cpu.read_map[b] = m->cpu.write_map[b] = m->sgx.enabled && b != 0xF8 ? m->sgx.ram[b - 0xF9] : m->ram;
 }
 
 static uint8_t reverse(uint8_t b) {
@@ -116,6 +141,10 @@ static uint8_t reverse(uint8_t b) {
 }
 
 int pce_load(Pce *m, const uint8_t *data, size_t size) {
+    return pce_load_card(m, data, size, NULL);
+}
+
+int pce_load_card(Pce *m, const uint8_t *data, size_t size, const char *name) {
     memset(m, 0, sizeof *m);
     if (size % 0x2000 == 512) data += 512, size -= 512;  /* a copier's header */
     if (!size || size % 0x2000) return -1;
@@ -128,6 +157,11 @@ int pce_load(Pce *m, const uint8_t *data, size_t size) {
         for (size_t i = 0; i < size; i++) m->rom[i] = reverse(m->rom[i]);
     m->sf2 = size > 0x100000 ? 1 : 0;
     m->crc = zip_crc32(m->rom, size);
+    const char *ext = name ? strrchr(name, '.') : NULL;
+    m->sgx.enabled = (ext && (ext[1] == 's' || ext[1] == 'S') &&
+        (ext[2] == 'g' || ext[2] == 'G') && (ext[3] == 'x' || ext[3] == 'X') && !ext[4]) ||
+        m->crc == 0x8c4588e2 || m->crc == 0x4c2126b0 || m->crc == 0x3b13af61 ||
+        m->crc == 0xb486a8ed || m->crc == 0x1f041166;
     m->recomp_on = pce_recomp_program && pce_recomp_program->crc == m->crc;
     m->populous = m->crc == 0x083C956A || m->crc == 0x0A9ADE99;  /* MAME's software list */
     static const uint8_t formatted[8] = {'H', 'U', 'B', 'M', 0x00, 0x88, 0x10, 0x80};  /* as the CD System Card formats it (MAME) */
@@ -145,6 +179,12 @@ void pce_free(Pce *m) {
 
 void pce_reset(Pce *m) {
     pce_video_reset(&m->video);
+    if (m->sgx.enabled) {
+        pce_video_reset(&m->sgx.video);
+        memset(m->sgx.vpc, 0, sizeof m->sgx.vpc);
+        m->sgx.vpc[0] = m->sgx.vpc[1] = 0x11;
+        m->sgx.latched = 0;
+    }
     pce_psg_reset(&m->psg);
     m->timer_on = m->timer_irq = 0;
     m->irq_mask = 0;
@@ -170,7 +210,11 @@ uint8_t huc6280_read(Huc6280 *c, uint32_t a) {
         if (off < 0x800 && !m->bram_locked) v = m->bram[off];
     } else if (io_page(a)) {
         if (off < 0x800 && c->fast) tick(m, 3);  /* VDC and VCE: one wait cycle at high speed */
-        if (off < 0x400) v = pce_vdc_read(&m->video, off);
+        if (off < 0x400) {
+            unsigned port = off & 31;
+            if (m->sgx.enabled && (port & 8)) v = port < 15 ? m->sgx.vpc[port - 8] : 0xFF;
+            else v = pce_vdc_read(m->sgx.enabled && (port & 16) ? &m->sgx.video : &m->video, port);
+        }
         else if (off < 0x800) v = pce_vce_read(&m->video, off);
         else if (off < 0xC00) v = m->io_buffer;  /* the PSG (P3) */
         else if (off < 0x1000) {
@@ -192,7 +236,7 @@ uint8_t huc6280_read(Huc6280 *c, uint32_t a) {
         } else if (off < 0x1800) {
             if ((off & 3) == 2) v = m->io_buffer = (uint8_t)((m->io_buffer & 0xF8) | m->irq_mask);
             else if ((off & 3) == 3)
-                v = m->io_buffer = (uint8_t)((m->io_buffer & 0xF8) | (vdc_irq(&m->video) ? HUC_IRQ1 : 0) | (m->timer_irq ? HUC_TIMER : 0));
+                v = m->io_buffer = (uint8_t)((m->io_buffer & 0xF8) | (video_irq(m) ? HUC_IRQ1 : 0) | (m->timer_irq ? HUC_TIMER : 0));
             else v = m->io_buffer;
         } else if (off < 0x1C00) {  /* the CD-ROM interface: only the backup RAM's lock */
             v = 0;
@@ -203,6 +247,11 @@ uint8_t huc6280_read(Huc6280 *c, uint32_t a) {
     tick(m, cycle(m));
     schedule(m);
     return v;
+}
+
+void huc6280_st(Huc6280 *c, uint32_t a, uint8_t v) {
+    Pce *m = c->bus;
+    huc6280_write(c, a | (m->sgx.enabled && m->sgx.vpc[6] ? 16u : 0u), v);
 }
 
 void huc6280_write(Huc6280 *c, uint32_t a, uint8_t v) {
@@ -222,8 +271,16 @@ void huc6280_write(Huc6280 *c, uint32_t a, uint8_t v) {
             if (v & 0x80) m->bram_locked = 0;
             m->bram_status = v;
         }
-        if (off < 0x400) pce_vdc_write(&m->video, off, v);
-        else if (off < 0x800) pce_vce_write(&m->video, off, v);
+        if (off < 0x400) {
+            unsigned port = off & 31;
+            if (m->sgx.enabled && (port & 8)) {
+                if (port < 15) m->sgx.vpc[port - 8] = v & (port == 11 || port == 13 ? 3 : port == 14 ? 1 : 255);
+            } else pce_vdc_write(m->sgx.enabled && (port & 16) ? &m->sgx.video : &m->video, port, v);
+        }
+        else if (off < 0x800) {
+            pce_vce_write(&m->video, off, v);
+            if (m->sgx.enabled) m->sgx.video.vce_ctrl = m->video.vce_ctrl;
+        }
         else {
             if (off < 0xC00) pce_psg_write(&m->psg, off, v);
             m->io_buffer = v;

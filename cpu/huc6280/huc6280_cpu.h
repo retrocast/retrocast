@@ -43,6 +43,7 @@ typedef struct Huc6280 {
  * huc6280_clock: the cycle is off `wait`, which has run out (with no fast
  * path: on every idle cycle). */
 uint8_t huc6280_read(Huc6280 *c, uint32_t addr);
+void huc6280_st(Huc6280 *c, uint32_t addr, uint8_t v);
 void huc6280_write(Huc6280 *c, uint32_t addr, uint8_t v);
 void huc6280_clock(Huc6280 *c);
 

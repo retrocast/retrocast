@@ -1,21 +1,23 @@
 # PC Engine / TurboGrafx-16 compatibility
 
-Made 2026-12-13 by `tools/release/site_data.py`: each game runs up to 1200 frames and longer while the screen stays blank.
+Made 2026-12-14 by `tools/release/site_data.py`: each game runs up to 1200 frames and longer while the screen stays blank.
 **Automatic**: boots (a picture, the CPU running), partial (runs, blank screen), not yet (fails to load or halts).
 **Match**: the share of the last frame that agrees with Mednafen (libretro nightly, commit unknown).
 **Status** and **Notes**: from players' reports (the game report issue form); empty until someone reports.
 
 | Game | Automatic | Match | Status | Notes |
 |---|---|---|---|---|
+| 1941 - Counter Attack | ✅ boots | 99.2% |  |  |
 | 1943 Kai | ✅ boots | 99.5% |  |  |
 | 21 Emon - Mezase Hotel Ou!! | ✅ boots | 100.0% |  |  |
 | Adventure Island | ✅ boots | 100.0% |  |  |
 | Aero Blasters | ✅ boots | 100.0% |  |  |
 | After Burner II | ✅ boots | 100.0% |  |  |
 | Air Zonk | ✅ boots | 100.0% |  |  |
+| Aldynes - The Misson Code for Rage Crisis | ✅ boots | 100.0% |  |  |
 | Alien Crush | ✅ boots | 100.0% |  |  |
 | All Star Power League | ✅ boots | 100.0% |  |  |
-| Andre Panza Kick Boxing | ✅ boots | 81.2% |  |  |
+| Andre Panza Kick Boxing | ✅ boots | 100.0% |  |  |
 | Ankoku Densetsu | ✅ boots | 100.0% |  |  |
 | Aoi Blink | ✅ boots | 100.0% |  |  |
 | Appare! Gateball | ✅ boots | 100.0% |  |  |
@@ -27,6 +29,7 @@ Made 2026-12-13 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Bari Bari Densetsu | ✅ boots | 100.0% |  |  |
 | Barunba | ✅ boots | 100.0% |  |  |
 | Batman | ✅ boots | 100.0% |  |  |
+| Battle Ace | ✅ boots | 100.0% |  |  |
 | Battle Lode Runner | ✅ boots | 100.0% |  |  |
 | Battle Royale | ✅ boots | 95.0% |  |  |
 | Be Ball | ✅ boots | 100.0% |  |  |
@@ -75,6 +78,7 @@ Made 2026-12-13 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Cyber Knight | ✅ boots | 100.0% |  |  |
 | Cyber-Core | ✅ boots | 100.0% |  |  |
 | Daichi-kun Crisis - Do Natural | ✅ boots | 100.0% |  |  |
+| Daimakaimura | ✅ boots | 100.0% |  |  |
 | Daisenpuu | ✅ boots | 100.0% |  |  |
 | Darius Alpha | ✅ boots | 100.0% |  |  |
 | Darius Plus | ✅ boots | 100.0% |  |  |
@@ -127,8 +131,8 @@ Made 2026-12-13 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Fushigi no Yume no Alice | ✅ boots | 100.0% |  |  |
 | Gai Flame | ✅ boots | 100.0% |  |  |
 | Gaia no Monshou | ✅ boots | 100.0% |  |  |
-| Galaga '88 | ✅ boots | 84.5% |  |  |
-| Galaga '90 | ✅ boots | 85.3% |  |  |
+| Galaga '88 | ✅ boots | 99.9% |  |  |
+| Galaga '90 | ✅ boots | 99.9% |  |  |
 | Ganbare! Golf Boys | ✅ boots | 99.8% |  |  |
 | Gekisha Boy | ✅ boots | 100.0% |  |  |
 | Genji Tsuushin Agedama | ✅ boots | 100.0% |  |  |
@@ -189,6 +193,7 @@ Made 2026-12-13 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Legendary Axe, The | ✅ boots | 100.0% |  |  |
 | Lode Runner - Lost Labyrinth | ✅ boots | 100.0% |  |  |
 | Loop 2 | ✅ boots | 100.0% |  |  |
+| Madou King Granzort | ✅ boots | 100.0% |  |  |
 | Maerchen Maze | ✅ boots | 100.0% |  |  |
 | Magical Chase | ✅ boots | 100.0% |  |  |
 | Mahjong Gakuen - Touma Soushirou Toujou | ✅ boots | 100.0% |  |  |
@@ -202,7 +207,7 @@ Made 2026-12-13 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Makai Prince Dorabocchan | ✅ boots | 100.0% |  |  |
 | Makyou Densetsu | ✅ boots | 100.0% |  |  |
 | Maniac Pro Wres - Asu e no Tatakai | ✅ boots | 100.0% |  |  |
-| Maria | ✅ boots | 87.3% |  |  |
+| Maria | ✅ boots | 100.0% |  |  |
 | Mashin Eiyuuden Wataru | ✅ boots | 100.0% |  |  |
 | Mesopotamia | ✅ boots | 100.0% |  |  |
 | Metal Stoker | ✅ boots | 100.0% |  |  |
