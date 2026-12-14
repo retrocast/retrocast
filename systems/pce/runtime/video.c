@@ -219,6 +219,7 @@ static void display_point(PceVideo *v, PceVideo *second, const uint8_t *vpc, int
         geometry->border = v->rgb[256];
         geometry->clocks_per_dot = v->vce_ctrl & 2 ? 2 : v->vce_ctrl & 1 ? 3 : 4;
         geometry->dots = 0;
+        geometry->hds = v->reg[HSR] >> 8 & 0x7F;
         int width = line_width(v, line), other_width = second ? line_width(second, line) : 0;
         if (width || other_width) {
             /* The first VDC supplies the output geometry when both are active. */
@@ -290,7 +291,11 @@ void pce_video_copy(const PceVideo *v, uint32_t *rgb, int width, int clocked) {
         const PceVideoRow *row = &v->row[y];
         const uint32_t *src = &v->frame[y * PCE_MAX_WIDTH];
         int dot = clocked ? row->clocks_per_dot : 1;
-        int left = (width - row->dots * dot) / 2;
+        /* Clocked: placed by HDS, as Mednafen (whose window opens 32 dots after hblank at
+         * 5.37 MHz, 46 at 7.16); HBLANK_END puts HDS 2 at 5.37 MHz in the middle. */
+        enum { HBLANK_END = (PCE_VIDEO_CLOCKS - 1024) / 2 - 4 * 8 * 4 };
+        int left = clocked ? HBLANK_END + (row->hds + 2) * 8 * dot : (width - row->dots * dot) / 2;
+        if (left + row->dots * dot > width) left = width - row->dots * dot;
         int right = left + row->dots * dot;
         int x = 0;
         for (; x < left; x++) rgb[x] = row->border;

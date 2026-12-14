@@ -2,6 +2,27 @@
 
 What was checked, how, and the result. Newest first.
 
+## 2026-12-14 · Horizontal placement by HDS
+
+- Mednafen does not centre a narrow picture. Its window opens 32 dots
+  after hblank at 5.37 MHz and 46 at 7.16 MHz, and the picture starts
+  (HDS + 2) * 8 dots after hblank, whatever HSW. Measured offsets agree:
+  Galaga '88 and 1941 (HDS 4) sit 16 dots in, Image Fight (HDS 2) at 0,
+  and Andre Panza and Maria (HDS 6, 7.16 MHz) at 18.
+- The frontend centred every line. It now places each line by HDS, with
+  HDS 2 at 5.37 MHz where it was before. `vdc_test` checks both
+  placements.
+- Our headless capture holds only the displayed dots, so the comparator
+  now also searches near the centred alignment, where a narrow
+  5.37 MHz picture lands, instead of only near the left edge.
+- Swept all 485 HuCards and the five SuperGrafx games again. 958 of
+  970 HuCard checkpoints were unchanged and 12 rose, none fell. Galaga
+  '88 and '90 rose from 84–87% to 98.5–99.9%, Andre Panza from 81% to
+  100%, Maria from 87% to 100%. On the SuperGrafx core, Daimakaimura
+  reached 100% at both frames and 1941 reached 100% and 99.25%.
+- The comparator still does not score placement itself, and the
+  residual 1941 differences and timing on hardware remain unchecked.
+
 ## 2026-12-14 · SuperGrafx
 
 - Added 32 KiB of work RAM, two independently addressed VDCs that

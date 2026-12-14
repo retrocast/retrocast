@@ -20,6 +20,7 @@ typedef struct {
     uint32_t border;
     uint16_t dots;            /* zero for a border line */
     uint8_t clocks_per_dot;
+    uint8_t hds;              /* the display starts (HDS + 2) * 8 dots after hblank, whatever HSW */
 } PceVideoRow;
 
 typedef struct {

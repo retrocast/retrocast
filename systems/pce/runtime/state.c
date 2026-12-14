@@ -29,7 +29,7 @@ static int sane(const Pce *m) {
     for (int y = 0; y < PCE_HEIGHT; y++) {
         const PceVideoRow *row = &v->row[y];
         if (row->dots > PCE_MAX_WIDTH ||
-            (row->dots && (row->clocks_per_dot < 2 || row->clocks_per_dot > 4))) return 0;
+            (row->dots && (row->clocks_per_dot < 2 || row->clocks_per_dot > 4)) || row->hds > 0x7F) return 0;
     }
     return m->cpu.fast <= 1 && m->cpu.step[0] == 12 && m->cpu.step[1] == 3 && v->ar < 32 && v->vce_addr < 512 &&
            v->width >= 8 && v->width <= PCE_MAX_WIDTH && m->psg.clocks < PSG_CLOCKS_PER_SAMPLE && m->psg_rest < 6 &&

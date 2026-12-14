@@ -7,7 +7,7 @@ Made 2026-12-14 by `tools/release/site_data.py`: each game runs up to 1200 frame
 
 | Game | Automatic | Match | Status | Notes |
 |---|---|---|---|---|
-| 1941 - Counter Attack | ✅ boots | 43.7% |  |  |
+| 1941 - Counter Attack | ✅ boots | 99.2% |  |  |
 | 1943 Kai | ✅ boots | 99.5% |  |  |
 | 21 Emon - Mezase Hotel Ou!! | ✅ boots | 100.0% |  |  |
 | Adventure Island | ✅ boots | 100.0% |  |  |
@@ -17,7 +17,7 @@ Made 2026-12-14 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Aldynes - The Misson Code for Rage Crisis | ✅ boots | 100.0% |  |  |
 | Alien Crush | ✅ boots | 100.0% |  |  |
 | All Star Power League | ✅ boots | 100.0% |  |  |
-| Andre Panza Kick Boxing | ✅ boots | 81.2% |  |  |
+| Andre Panza Kick Boxing | ✅ boots | 100.0% |  |  |
 | Ankoku Densetsu | ✅ boots | 100.0% |  |  |
 | Aoi Blink | ✅ boots | 100.0% |  |  |
 | Appare! Gateball | ✅ boots | 100.0% |  |  |
@@ -78,7 +78,7 @@ Made 2026-12-14 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Cyber Knight | ✅ boots | 100.0% |  |  |
 | Cyber-Core | ✅ boots | 100.0% |  |  |
 | Daichi-kun Crisis - Do Natural | ✅ boots | 100.0% |  |  |
-| Daimakaimura | ✅ boots | 82.8% |  |  |
+| Daimakaimura | ✅ boots | 100.0% |  |  |
 | Daisenpuu | ✅ boots | 100.0% |  |  |
 | Darius Alpha | ✅ boots | 100.0% |  |  |
 | Darius Plus | ✅ boots | 100.0% |  |  |
@@ -131,8 +131,8 @@ Made 2026-12-14 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Fushigi no Yume no Alice | ✅ boots | 100.0% |  |  |
 | Gai Flame | ✅ boots | 100.0% |  |  |
 | Gaia no Monshou | ✅ boots | 100.0% |  |  |
-| Galaga '88 | ✅ boots | 84.5% |  |  |
-| Galaga '90 | ✅ boots | 85.3% |  |  |
+| Galaga '88 | ✅ boots | 99.9% |  |  |
+| Galaga '90 | ✅ boots | 99.9% |  |  |
 | Ganbare! Golf Boys | ✅ boots | 99.8% |  |  |
 | Gekisha Boy | ✅ boots | 100.0% |  |  |
 | Genji Tsuushin Agedama | ✅ boots | 100.0% |  |  |
@@ -207,7 +207,7 @@ Made 2026-12-14 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Makai Prince Dorabocchan | ✅ boots | 100.0% |  |  |
 | Makyou Densetsu | ✅ boots | 100.0% |  |  |
 | Maniac Pro Wres - Asu e no Tatakai | ✅ boots | 100.0% |  |  |
-| Maria | ✅ boots | 87.3% |  |  |
+| Maria | ✅ boots | 100.0% |  |  |
 | Mashin Eiyuuden Wataru | ✅ boots | 100.0% |  |  |
 | Mesopotamia | ✅ boots | 100.0% |  |  |
 | Metal Stoker | ✅ boots | 100.0% |  |  |

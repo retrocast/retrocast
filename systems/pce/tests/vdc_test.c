@@ -122,13 +122,14 @@ int main(void) {
     sat(&v, 0, 360, 0, 0);
     draw(&v);
     CHECK(v.row[0].dots == 376 && v.row[0].clocks_per_dot == 3);
-    int left = (PCE_VIDEO_CLOCKS - 376 * 3) / 2;
+    int left = (PCE_VIDEO_CLOCKS - 1024) / 2 - 128 + 2 * 8 * 3;  /* HDS 0: 16 dots after hblank */
     int clocked;
     CHECK(pce_video_capture_width(&v, &clocked) == 376 && !clocked);
     pce_video_copy(&v, picture, PCE_VIDEO_CLOCKS, 1);
     CHECK(picture[left - 1] == 0x112233 && picture[left + 375 * 3 + 2] == 0x00FF00);
 
     v.reg[HDR] = 31;  /* 256 dots */
+    v.reg[HSR] = 0x0400;  /* HDS 4: 16 dots right of HDS 2's centred picture (Galaga '88, Mednafen) */
     pce_vce_write(&v, 0, 0);
     v.rgb[256] = 0x445566;
     sat(&v, 0, 0, 0, 0);
@@ -138,7 +139,7 @@ int main(void) {
     CHECK(pce_video_capture_width(&v, &clocked) == PCE_VIDEO_CLOCKS && clocked);
     pce_video_copy(&v, picture, PCE_VIDEO_CLOCKS, 1);
     const uint32_t *second = picture + PCE_VIDEO_CLOCKS;
-    int second_left = (PCE_VIDEO_CLOCKS - 256 * 4) / 2;
+    int second_left = (PCE_VIDEO_CLOCKS - 256 * 4) / 2 + 16 * 4;
     CHECK(second[second_left] == 0x00FF00 && second[second_left + 63] == 0x00FF00);
     CHECK(second[second_left + 64] == 0 && second[second_left - 1] == 0x445566 && picture[left - 1] == 0x112233);
     CHECK(picture[left + 375 * 3 + 2] == 0x00FF00);

@@ -4,7 +4,8 @@ The latest totals; how each was reached is in the [verification log](verificatio
 
 | Suite | Version | Passed | Checked against | Date | Log |
 |---|---|---|---|---|---|
-| SuperGrafx HuCards | five exclusive dumps, frames 120 and 600 | 7 of 10 picture comparisons at 100% | Mednafen SuperGrafx libretro | 2026-12-14 | SuperGrafx |
+| Game sweep, frames 120 / 600 | 485 HuCard dumps | 475 / 465 of 485 at 99.9%+ of Mednafen's picture | Mednafen (libretro nightly, commit unknown) | 2026-12-14 | Horizontal placement by HDS |
+| SuperGrafx HuCards | five exclusive dumps, frames 120 and 600 | 9 of 10 at 100%, 1941 frame 600 at 99.25% | Mednafen SuperGrafx libretro | 2026-12-14 | SuperGrafx |
 | PCE CTest and Python | MSVC Release with SDL | 6 of 6 CTest, 11 of 12 Python (CPU corpus skipped) | | 2026-12-14 | SuperGrafx |
 | HuCard regression | 485 HuCards, frame 600, main against branch | 485 of 485 byte-identical | pce_headless on main | 2026-12-14 | SuperGrafx |
 | SuperGrafx lockstep | Battle Ace, 600 scripted frames | all frames matched, three save-state resumes matched | interpreter | 2026-12-14 | SuperGrafx |
