@@ -17,7 +17,7 @@ import subprocess
 import sys
 
 SYSTEMS = ["nes", "gb", "genesis", "atari2600", "atari7800", "atari5200", "mastersystem", "cps1", "cps2", "neogeo", "pce", "sg1000", "msx"]
-CPUS = {"6502": ["nes", "atari2600", "atari7800", "atari5200"], "sm83": ["gb"], "m68k": ["genesis", "cps1", "cps2", "neogeo"], "z80": ["genesis", "mastersystem", "cps1", "cps2", "neogeo", "sg1000", "msx"], "huc6280": ["pce"]}  # cpu/<name>/ -> systems (CMakeLists.txt CPU_<system>)
+CPUS = {"6502": ["nes", "atari2600", "atari7800", "atari5200"], "sm83": ["gb"], "m68k": ["genesis", "cps1", "cps2", "neogeo"], "z80": ["genesis", "mastersystem", "cps1", "cps2", "neogeo", "sg1000", "msx"], "huc6280": ["pce"], "65816": []}  # cpu/<name>/ -> systems (CMakeLists.txt CPU_<system>)
 REFERENCE = {"a2600": "atari2600", "a5200": "atari5200", "a7800": "atari7800", "nes": "nes", "gb": "gb",
              "genesis": "genesis", "sms": "mastersystem", "pce": "pce", "coleco": "sg1000", "msx": "msx"}  # tools/reference/ name prefix -> system
 DOCS = ("docs/", "dist/", ".github/release-notes.md", ".github/workflows/release.yml", "tools/release/make_release.py",
@@ -37,6 +37,8 @@ def systems_for(files):
         if f == "systems/mastersystem/tests/random_rom.c":  # the SG-1000's and MSX's recompiler test ROM too
             own += ["sg1000", "msx"]
         parts = f.split("/")
+        if parts[0] == "cpu" and len(parts) > 2 and CPUS.get(parts[1]) == []:
+            continue  # a CPU no system uses yet: the changes job tests it on its own
         if parts[0] == "cpu" and len(parts) > 2:
             own = CPUS.get(parts[1], [])  # an unknown CPU: [] below selects every system
         if not own:
