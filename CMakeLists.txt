@@ -344,6 +344,8 @@ if(TESTS AND SANITIZE AND FUZZ)
         set(window ${sys}_window)
         if(sys STREQUAL "gamegear")
             set(window mastersystem_window)
+        elseif(sys STREQUAL "colecovision")
+            set(window sg1000_window)  # colecovision_system is in the SG-1000's frontend.c
         endif()
         target_link_libraries(fuzz_${sys} PRIVATE ${window} core)
         target_link_options(fuzz_${sys} PRIVATE ${fuzz_link})
