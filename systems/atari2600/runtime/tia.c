@@ -161,6 +161,13 @@ void a26_tia_sound(A26Tia *t, unsigned ticks) {
     }
 }
 
+static void finish_frame(A26Tia *t) {
+    t->frames++;
+    t->last_scanlines = t->scanlines;
+    t->scanlines = 0;
+    t->y = 0;
+}
+
 void a26_tia_tick(void *ctx) {
     A26Tia *t = ctx;
     if (t->pending_count) {
@@ -224,6 +231,10 @@ void a26_tia_tick(void *ctx) {
         t->hmove_blank = 0;
         if (t->scanlines < UINT16_MAX) t->scanlines++;
         if (++t->y == A26_HEIGHT) t->y = 0;
+        /* Recover the display when a program stops supplying VSYNC.
+         * Stella waits 51 lines starting two lines before the nominal end. */
+        const unsigned sync_timeout = (t->color_rate == 3546895 ? 312 : 262) + 48;
+        if (t->frames && t->scanlines >= sync_timeout) finish_frame(t);
     }
 }
 
@@ -274,12 +285,7 @@ void a26_tia_write(void *ctx, uint16_t address, uint8_t value) {
     apply_register(t, reg, value);
     if (reg == 0) {
         int sync = !!(value & 2);
-        if (t->previous_vsync && !sync) {
-            t->frames++;
-            t->last_scanlines = t->scanlines;
-            t->scanlines = 0;
-            t->y = 0;
-        }
+        if (t->previous_vsync && !sync) finish_frame(t);
         t->previous_vsync = sync;
     } else if (reg == 2) t->waiting = t->x != 0;
     else if (reg == 3 && t->x < 225) {

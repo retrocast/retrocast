@@ -25,6 +25,7 @@ ap.add_argument("roms")
 ap.add_argument("out")
 ap.add_argument("--headless", required=True)
 ap.add_argument("--stella", default=os.path.join(HERE, "..", "..", ".tools", "stella", "bin", "Stella-7.0c"))
+ap.add_argument("--match-riot-timer", action="store_true", help="match Stella’s startup INTIM per game")
 ap.add_argument("--jobs", type=int, default=min(8, os.cpu_count() or 1))  # games at once
 a = ap.parse_args()
 out = os.path.abspath(a.out)
@@ -46,6 +47,8 @@ def worker(stella):
             return
         cmd = [sys.executable, os.path.join(HERE, "a2600_stella.py"), os.path.join(a.roms, name), folder(name),
                "--frames", "120,600", "--headless", os.path.abspath(a.headless), "--stella", stella]
+        if a.match_riot_timer:
+            cmd.append("--match-riot-timer")
         try:
             r = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
             error = r.returncode and ((r.stdout + r.stderr).strip().splitlines() or ["exit %d" % r.returncode])[-1]
