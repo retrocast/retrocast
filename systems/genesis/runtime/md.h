@@ -16,7 +16,7 @@
 #include "z80_cpu.h"
 
 enum { MD_LINE_CLOCKS = 3420 };  /* master clocks per line (68000: 488.57 clocks, Z80: 228) */
-enum { MD_LINE_CHANGE = 720 };   /* the V counter steps, HINT fires and the line is drawn this long before the next (H $A5) */
+enum { MD_LINE_CHANGE = 720 };   /* the V counter steps, and HINT fires this long before the next (H $A5) */
 
 typedef struct Md {
     M68k cpu;
@@ -65,6 +65,7 @@ typedef struct Md {
     uint8_t recomp_on;
     uint64_t cycles_native, cycles_interp;
     uint8_t *misses;
+    VdpScanline scan;       /* rendered prefix and fetched pixels of the current line */
 } Md;
 
 /* Load a ROM (copied): the header picks region and battery RAM; power-on. */

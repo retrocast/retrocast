@@ -332,6 +332,66 @@ static void vdp(void) {
     CHECK((r16(0xC00004) & 0x0201) == 0x0200, "status: FIFO empty, NTSC $%04X", r16(0xC00004));
 }
 
+static void midline_vdp(const char *path) {
+    for (int wide = 0; wide <= 1; wide++) {
+        load("U", 0);
+        m.vdp.reg[1] = 0x44;
+        m.vdp.reg[7] = 1;
+        m.vdp.reg[12] = (uint8_t)wide;
+        m.vdp.cram[1] = 0x000E;
+        m.vdp.cram[2] = 0x0E00;
+        /* Queue a CRAM write, then change the backdrop register before the
+         * end of the line. The palette changes at the FIFO slot, not the CPU write. */
+        m.cpu.cycles = 140;  /* master clock 980 */
+        cmd(3, 2, 0);
+        w16(0xC00000, 0x00E0);
+        unsigned slot = wide ? 1056 : 1000;
+        CHECK(m.vdp.fifo[0].done == slot, "CRAM FIFO deadline");
+        m.cpu.cycles = 240;  /* master clock 1680 */
+        w16(0xC00004, 0x8702);
+        if (wide) CHECK(md_state_save(&m, path) == 0, "save during a partially drawn scanline");
+        vdp_finish_line(&m, MD_LINE_CLOCKS);
+        unsigned palette = wide ? 107 : 75;
+        unsigned backdrop = wide ? 185 : 143;
+        const uint32_t *p = m.vdp.fb;
+        CHECK(p[0] == 0xFF0000 && p[palette - 1] == 0xFF0000, "red prefix in H%d", wide ? 40 : 32);
+        CHECK(p[palette] == 0x00FF00 && p[backdrop - 1] == 0x00FF00, "green after FIFO commit");
+        CHECK(p[backdrop] == 0x0000FF && p[(wide ? 320 : 256) - 1] == 0x0000FF, "blue after R7 write");
+        if (wide) {
+            uint32_t expected[320];
+            memcpy(expected, p, sizeof expected);
+            char err[128] = "";
+            CHECK(md_state_load(&m, path, err, sizeof err) == 0, "load partial scanline: %s", err);
+            vdp_finish_line(&m, MD_LINE_CLOCKS);
+            CHECK(!memcmp(p, expected, sizeof expected), "partial scanline resumes pixel for pixel");
+        }
+    }
+
+    load("U", 0);
+    m.vdp.reg[1] = 0x44;
+    m.vdp.reg[2] = 0x30;
+    m.vdp.reg[4] = 7;
+    m.vdp.reg[11] = 4;
+    m.vdp.reg[12] = 1;
+    m.vdp.cram[1] = 0x000E;
+    m.vdp.cram[2] = 0x0E00;
+    memset(m.vdp.vram + 32, 0x11, 32);
+    memset(m.vdp.vram + 64, 0x22, 32);
+    for (unsigned cell = 0; cell < 32; cell++) {
+        m.vdp.vram[0xC001 + cell * 2] = 1;
+        m.vdp.vram[0xC041 + cell * 2] = 2;
+    }
+    m.cpu.cycles = 180;  /* VSRAM commits at 1312, during column 8 */
+    cmd(5, 18 * 2, 0);
+    w16(0xC00000, 8);
+    cmd(5, 16 * 2, 0);
+    w16(0xC00000, 8);
+    vdp_finish_line(&m, MD_LINE_CLOCKS);
+    CHECK(m.vdp.fb[128] == 0xFF0000 && m.vdp.fb[143] == 0xFF0000, "fetched column keeps its scroll");
+    CHECK(m.vdp.fb[144] == 0x0000FF && m.vdp.fb[159] == 0x0000FF, "next column sees new VSRAM");
+    CHECK(m.vdp.fb[160] == 0xFF0000, "independent VSRAM columns");
+}
+
 /* n sample frames from now; their left channel in buf */
 static float snd[SND_BUF];
 static int sound_run(int n) {
@@ -449,6 +509,8 @@ static void ym_golden(void) {
 
 int main(int argc, char **argv) {
     (void)argc;
+    char path[1024];
+    snprintf(path, sizeof path, "%s.state", argv[0]);  /* next to the program */
     version();
     ram();
     z80();
@@ -458,10 +520,9 @@ int main(int argc, char **argv) {
     eeprom();
     tmss();
     vdp();
+    midline_vdp(path);
     sound();
     ym_golden();
-    char path[1024];
-    snprintf(path, sizeof path, "%s.state", argv[0]);  /* next to the program */
     states(path);
     md_free(&m);
     printf(failed ? "%d failed\n" : "all passed\n", failed);

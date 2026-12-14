@@ -5,6 +5,49 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-13 · Mid-line VDP changes
+
+- The raster emits the elapsed pixels before a visual register write
+  or a FIFO or DMA-fill commit changes video memory. Plane and window
+  pixels are fetched by two-cell column. Whole-plane scroll and the
+  sprite row are sampled once per line. Mode 5 uses the current palette
+  and backdrop at output time. VDP writes through the Z80 use its
+  access timestamp.
+- The bus checks in `md_tests` split H32 and H40 lines with a CRAM FIFO
+  commit and an R7 write, check a VSRAM change across a column boundary,
+  and save and resume a partially drawn line. Version 3 states keep
+  the in-flight raster. A version 2 state from the previous frontend
+  resumed to the same image as an uninterrupted run of the new build.
+- Ran scratch H32 and H40 ROMs in BlastEm's libretro core and Retrocast
+  for 12 frames. Each polls V counter 100, waits for HBLANK to end,
+  waits for H counter `$45` and switches R7 from red to green, then
+  writes blue into the green CRAM entry. Both render red, green and
+  blue within the same line. The R7 boundaries differ by 30 pixels in
+  H32 and six in H40. Both CRAM boundaries differ by one pixel.
+- Compared 12 cartridge dumps at frames 120 and 600 with BlastEm's
+  frame and the closest Retrocast frame within two frames either way,
+  before and after the change. The scores were unchanged for all 24
+  samples. These included The Adventures of Batman & Robin, Ranger X,
+  Road Rash, Road Rash II and Thunder Force IV.
+- All eight Genesis Python tests passed, including 39 sample boots
+  and 122 of 122 Nemesis VDP checks. All three CTest checks passed.
+- Full BlastEm sweep, main's build against this one (2,614 dumps): the
+  first version, fetching each line's scroll, sprites and tiles lazily,
+  lost 42 scores (Sword of Sodan 100% to 82%, Vectorman and OutRun to
+  95%): VRAM and scroll writes made after the V counter step reached the
+  line, which main's drawing there kept out. Now the next line is fetched
+  whole at the V step, as before; writes while it is drawn fetch its
+  remaining columns again, and palette and backdrop are read as pixels
+  are emitted. Then 8 scores changed, all up (Gauntlet IV 99.2% to 99.9%,
+  Gouketsuji Ichizoku and Gauntlet (Japan) to 100%); 99.9%+ at frame 600
+  from 2,414 to 2,418, frame 120 unchanged. Compatibility page regenerated.
+- The R7 split of the scratch ROMs lands 30 pixels (H32) and 6 (H40)
+  before BlastEm's while the CRAM split agrees within a pixel: the H
+  counter's position in the line (roadmap: exact H counter positions),
+  not the raster.
+- Exact fetch and DMA slot timing, CRAM dots and physical hardware
+  remain unchecked.
+
 ## 2026-12-11 · Phantasy Star Fukkokuban: the Mark III mode
 - **Why it halted**: the file is the Master System Phantasy Star (Z80 code,
   "TMR SEGA" at $7FF0, nothing at $100); the cartridge puts the Mega Drive

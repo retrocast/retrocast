@@ -1,6 +1,6 @@
 # Genesis / Mega Drive compatibility
 
-Made 2026-12-11 by `tools/release/site_data.py`: each game runs up to 1200 frames and longer while the screen stays blank.
+Made 2026-12-14 by `tools/release/site_data.py`: each game runs up to 1200 frames and longer while the screen stays blank.
 **Automatic**: boots (a picture, the CPU running), partial (runs, blank screen), not yet (fails to load or halts).
 **Match**: the share of the last frame that agrees with BlastEm (libretro nightly, commit unknown).
 **Status** and **Notes**: from players' reports (the game report issue form); empty until someone reports.
@@ -411,7 +411,7 @@ Made 2026-12-11 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Garou Densetsu 2 - Aratanaru Tatakai | ✅ boots | 100.0% |  |  |
 | Garry Kitchen's Super Battletank - War in the Gulf | ✅ boots | 100.0% |  |  |
 | Gauntlet | ✅ boots | 100.0% |  |  |
-| Gauntlet IV | ✅ boots | 99.2% |  |  |
+| Gauntlet IV | ✅ boots | 99.9% |  |  |
 | Gemfire | ✅ boots | 100.0% |  |  |
 | General Chaos | ✅ boots | 100.0% |  |  |
 | General Chaos Daikonsen | ✅ boots | 100.0% |  |  |
@@ -428,7 +428,7 @@ Made 2026-12-11 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Golden Axe II | ✅ boots | 100.0% |  |  |
 | Golden Axe III | ✅ boots | 100.0% |  |  |
 | Goofy's Hysterical History Tour | ✅ boots | 100.0% |  |  |
-| Gouketsuji Ichizoku | ✅ boots | 99.1% |  |  |
+| Gouketsuji Ichizoku | ✅ boots | 100.0% |  |  |
 | Granada | ✅ boots | 100.0% |  |  |
 | GrandSlam - The Tennis Tournament | ✅ boots | 100.0% |  |  |
 | GrandSlam - The Tennis Tournament '92 | ✅ boots | 100.0% |  |  |
@@ -1081,7 +1081,7 @@ Made 2026-12-11 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Super Real Basketball | ✅ boots | 100.0% |  |  |
 | Super Shinobi II, The | ✅ boots | 100.0% |  |  |
 | Super Shinobi, The | ✅ boots | 100.0% |  |  |
-| Super Skidmarks | ✅ boots | 52.4% |  |  |
+| Super Skidmarks | ✅ boots | 53.1% |  |  |
 | Super Smash T.V. | ✅ boots | 100.0% |  |  |
 | Super Street Fighter II | ✅ boots | 100.0% |  |  |
 | Super Street Fighter II - The New Challengers | ✅ boots | 100.0% |  |  |
