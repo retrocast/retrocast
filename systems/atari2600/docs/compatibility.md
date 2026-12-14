@@ -1,6 +1,6 @@
 # Atari 2600 compatibility
 
-Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 300 frames and longer while the screen stays blank.
+Made 2026-12-14 by `tools/release/site_data.py`: each game runs up to 300 frames and longer while the screen stays blank.
 **Automatic**: boots (a picture, the CPU running), partial (runs, blank screen), not yet (fails to load or halts).
 **Match**: the share of the last frame that agrees with Stella 7.0c.
 **Status** and **Notes**: from players' reports (the game report issue form); empty until someone reports.
@@ -9,9 +9,9 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 300 frames
 |---|---|---|---|---|
 | 3-D Genesis | ✅ boots | 100.0% |  |  |
 | 3-D Ghost Attack | ✅ boots | 99.6% |  |  |
-| 3-D Havoc | ✅ boots | 94.7% |  |  |
+| 3-D Havoc | ✅ boots | 96.2% |  |  |
 | 3-D Tic-Tac-Toe | ✅ boots | 99.6% |  |  |
-| 3-D Zapper | ✅ boots | 100.0% |  |  |
+| 3-D Zapper | 🟡 partial | 100.0% |  |  |
 | 32 in 1 Game Cartridge | ❌ not yet |  |  |  |
 | 4 Game in One | ✅ boots | 99.6% |  |  |
 | Abre-te, Sesamo! | ✅ boots | 100.0% |  |  |
@@ -39,7 +39,7 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 300 frames
 | Aquaventure | ✅ boots | 100.0% |  |  |
 | Armor Ambush | ✅ boots | 100.0% |  |  |
 | Artillery Duel | ✅ boots | 100.0% |  |  |
-| Assault | ✅ boots | 98.6% |  |  |
+| Assault | ✅ boots | 100.0% |  |  |
 | Asteroids | ✅ boots | 99.2% |  |  |
 | Astroblast | ✅ boots | 100.0% |  |  |
 | Astrowar | ✅ boots | 100.0% |  |  |
@@ -52,7 +52,7 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 300 frames
 | Backgammon | ✅ boots | 100.0% |  |  |
 | Bank Heist | ✅ boots | 100.0% |  |  |
 | Barnstorming | ✅ boots | 100.0% |  |  |
-| Base Attack | ✅ boots | 67.9% |  |  |
+| Base Attack | ✅ boots | 99.6% |  |  |
 | Baseball | ✅ boots | 100.0% |  |  |
 | Basic Math | ✅ boots | 100.0% |  |  |
 | BASIC Programming | ✅ boots | 97.7% |  |  |
@@ -63,7 +63,7 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 300 frames
 | Beat'Em & Eat'Em | ✅ boots | 100.0% |  |  |
 | Berenstain Bears | ✅ boots | 99.9% |  |  |
 | Bermuda Triangle | ✅ boots | 99.3% |  |  |
-| Berzerk | ✅ boots | 94.3% |  |  |
+| Berzerk | ✅ boots | 100.0% |  |  |
 | Big Bird's Egg Catch | ✅ boots | 99.6% |  |  |
 | Bionic Breakthrough | ✅ boots | 100.0% |  |  |
 | Birthday Mania | ✅ boots | 99.6% |  |  |
@@ -73,7 +73,7 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 300 frames
 | BMX Air Master | ✅ boots | 99.9% |  |  |
 | Bobby Is Going Home | ✅ boots | 99.2% |  |  |
 | Bogey Blaster | ✅ boots | 99.6% |  |  |
-| Boggle | ✅ boots | 99.7% |  |  |
+| Boggle | ✅ boots | 99.6% |  |  |
 | Boing! | ✅ boots | 100.0% |  |  |
 | Boom Bang | ✅ boots | 99.6% |  |  |
 | Bouncin' Baby Bunnies | ✅ boots | 100.0% |  |  |
@@ -101,7 +101,7 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 300 frames
 | Casino | ✅ boots | 99.6% |  |  |
 | Casino ~ Poker Plus | ✅ boots | 99.6% |  |  |
 | Cat Trax | ✅ boots | 99.6% |  |  |
-| Cathouse Blues | ✅ boots | 100.0% |  |  |
+| Cathouse Blues | ✅ boots | 99.8% |  |  |
 | Centipede | ✅ boots | 99.6% |  |  |
 | Challenge | ✅ boots | 99.5% |  |  |
 | Challenge of.... NEXAR, The | ✅ boots | 99.5% |  |  |
@@ -110,7 +110,7 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 300 frames
 | Chase the Chuck Wagon | ✅ boots | 100.0% |  |  |
 | Checkers | ✅ boots | 100.0% |  |  |
 | Chess | ✅ boots | 98.5% |  |  |
-| China Syndrome | ✅ boots | 99.1% |  |  |
+| China Syndrome | ✅ boots | 99.6% |  |  |
 | Chopper Command | ✅ boots | 100.0% |  |  |
 | Chuck Norris Superkicks | ✅ boots | 100.0% |  |  |
 | Circus Atari | ✅ boots | 99.6% |  |  |
@@ -133,7 +133,7 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 300 frames
 | Cookie Monster Munch | ✅ boots | 100.0% |  |  |
 | Cosmic Ark | ✅ boots | 99.3% |  |  |
 | Cosmic Commuter | ✅ boots | 99.9% |  |  |
-| Cosmic Creeps | ✅ boots | 98.5% |  |  |
+| Cosmic Creeps | ✅ boots | 100.0% |  |  |
 | Cosmic Swarm | ✅ boots | 99.6% |  |  |
 | Crack'ed | ✅ boots | 100.0% |  |  |
 | Crackpots | ✅ boots | 99.4% |  |  |
@@ -154,7 +154,7 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 300 frames
 | Death Trap | ✅ boots | 99.6% |  |  |
 | Defender | ✅ boots | 99.4% |  |  |
 | Defender II | ✅ boots | 100.0% |  |  |
-| Demolition Herby | ✅ boots | 99.2% |  |  |
+| Demolition Herby | ✅ boots | 100.0% |  |  |
 | Demon Attack | ✅ boots | 99.8% |  |  |
 | Demons to Diamonds | ✅ boots | 99.8% |  |  |
 | Depth Charge | ✅ boots | 100.0% |  |  |
@@ -197,7 +197,7 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 300 frames
 | Fantastic Voyage | ✅ boots | 98.5% |  |  |
 | Farmyard Fun | ✅ boots | 99.7% |  |  |
 | Fast Eddie | ✅ boots | 100.0% |  |  |
-| Fast Food | ✅ boots | 99.0% |  |  |
+| Fast Food | ✅ boots | 100.0% |  |  |
 | Fatal Run | ✅ boots | 100.0% |  |  |
 | Fathom | ✅ boots | 100.0% |  |  |
 | Feuerwehr im Einsatz | ✅ boots | 100.0% |  |  |
@@ -209,7 +209,7 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 300 frames
 | Fireball | ✅ boots | 100.0% |  |  |
 | Fishing Derby | ✅ boots | 100.0% |  |  |
 | Flag Capture ~ Capture | ✅ boots | 99.6% |  |  |
-| Flash Gordon | ✅ boots | 99.5% |  |  |
+| Flash Gordon | ✅ boots | 100.0% |  |  |
 | FM Sound Tool | 🟡 partial | 100.0% |  |  |
 | Football | ✅ boots | 99.6% |  |  |
 | Forest | ✅ boots | 98.9% |  |  |
@@ -221,7 +221,7 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 300 frames
 | Frog Pond | ✅ boots | 100.0% |  |  |
 | Frogger | ✅ boots | 99.6% |  |  |
 | Frogger II - Threeedeep! | ✅ boots | 100.0% |  |  |
-| Frogs and Flies | ✅ boots | 99.9% |  |  |
+| Frogs and Flies | ✅ boots | 100.0% |  |  |
 | Front Line | ✅ boots | 100.0% |  |  |
 | Frostbite | ✅ boots | 99.9% |  |  |
 | Funky Fish | ✅ boots | 100.0% |  |  |
@@ -229,7 +229,7 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 300 frames
 | Galaxian | ✅ boots | 99.2% |  |  |
 | Gamma-Attack | ✅ boots | 99.2% |  |  |
 | Gangster Alley | ✅ boots | 100.0% |  |  |
-| Garfield | ✅ boots | 86.2% |  |  |
+| Garfield | ✅ boots | 100.0% |  |  |
 | Gas Hog | ✅ boots | 99.9% |  |  |
 | Gauntlet | ✅ boots | 100.0% |  |  |
 | Ghost Manor | ✅ boots | 100.0% |  |  |
@@ -245,7 +245,7 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 300 frames
 | Gorf | ✅ boots | 99.6% |  |  |
 | Grand Prix | ✅ boots | 99.7% |  |  |
 | Gravitar | ✅ boots | 100.0% |  |  |
-| Great Escape | ✅ boots | 99.1% |  |  |
+| Great Escape | ✅ boots | 100.0% |  |  |
 | Gremlins | ✅ boots | 100.0% |  |  |
 | Grover's Music Maker | ✅ boots | 100.0% |  |  |
 | Guardian | ✅ boots | 100.0% |  |  |
@@ -256,7 +256,7 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 300 frames
 | Hard-Head | ✅ boots | 99.9% |  |  |
 | Harem | ✅ boots | 100.0% |  |  |
 | Haunted House | ✅ boots | 100.0% |  |  |
-| Hell Driver | ✅ boots | 99.4% |  |  |
+| Hell Driver | ✅ boots | 99.5% |  |  |
 | Hobo | ✅ boots | 100.0% |  |  |
 | Hole Hunter | ✅ boots | 99.0% |  |  |
 | Holey Moley | ✅ boots | 100.0% |  |  |
@@ -279,7 +279,7 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 300 frames
 | Jawbreaker | ✅ boots | 99.4% |  |  |
 | Journey Escape | ✅ boots | 99.6% |  |  |
 | Joust | ✅ boots | 100.0% |  |  |
-| Jr. Pac-Man | ✅ boots | 91.0% |  |  |
+| Jr. Pac-Man | ✅ boots | 85.3% |  |  |
 | Jungle Fever | ✅ boots | 99.6% |  |  |
 | Jungle Hunt | ✅ boots | 100.0% |  |  |
 | Kabobber | ✅ boots | 100.0% |  |  |
@@ -324,7 +324,7 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 300 frames
 | Master Builder | ✅ boots | 100.0% |  |  |
 | Masters of the Universe - The Power of He-Man | ✅ boots | 100.0% |  |  |
 | Math Gran Prix | ✅ boots | 100.0% |  |  |
-| Maze Craze - A Game of Cops 'n Robbers ~ Maze Mania - A Game of Cops 'n Robbers | ✅ boots | 84.8% |  |  |
+| Maze Craze - A Game of Cops 'n Robbers ~ Maze Mania - A Game of Cops 'n Robbers | ✅ boots | 100.0% |  |  |
 | Mazy Match | ✅ boots | 99.9% |  |  |
 | McDonald's - Golden Arches Adventure | ✅ boots | 99.6% |  |  |
 | Mega Force | ✅ boots | 99.9% |  |  |
@@ -352,7 +352,7 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 300 frames
 | Montezuma's Revenge - Featuring Panama Joe | ✅ boots | 100.0% |  |  |
 | Moon Patrol | ✅ boots | 99.8% |  |  |
 | Moonsweeper | ✅ boots | 100.0% |  |  |
-| Morse Code Tutor | ✅ boots | 99.6% |  |  |
+| Morse Code Tutor | 🟡 partial | 99.6% |  |  |
 | Motocross | ✅ boots | 99.6% |  |  |
 | Motocross Racer | ✅ boots | 99.6% |  |  |
 | MotoRodeo | ✅ boots | 100.0% |  |  |
@@ -432,12 +432,12 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 300 frames
 | Quick Step! | ✅ boots | 100.0% |  |  |
 | R2D Tank | ✅ boots | 99.6% |  |  |
 | Rabbit Transit | ✅ boots | 100.0% |  |  |
-| Racer | ✅ boots | 96.1% |  |  |
-| Racing Car | ✅ boots | 99.8% |  |  |
+| Racer | 🟡 partial | 96.1% |  |  |
+| Racing Car | ✅ boots | 99.9% |  |  |
 | Racquetball | ✅ boots | 100.0% |  |  |
 | Radar | ✅ boots | 100.0% |  |  |
 | Radar Lock | ✅ boots | 100.0% |  |  |
-| Raft Rider | ✅ boots | 98.2% |  |  |
+| Raft Rider | ✅ boots | 99.6% |  |  |
 | Raiders of the Lost Ark | ✅ boots | 100.0% |  |  |
 | Ram It | ✅ boots | 100.0% |  |  |
 | Rampage! | ✅ boots | 100.0% |  |  |
@@ -489,7 +489,7 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 300 frames
 | Shootin' Gallery | ✅ boots | 99.6% |  |  |
 | Shooting Arcade | ✅ boots | 100.0% |  |  |
 | Shuttle Orbiter | ✅ boots | 99.6% |  |  |
-| Sinistar | ✅ boots | 99.8% |  |  |
+| Sinistar | ✅ boots | 100.0% |  |  |
 | Sir Lancelot | ✅ boots | 99.6% |  |  |
 | Six Pack | ✅ boots | 100.0% |  |  |
 | Skate Boardin' | ✅ boots | 99.8% |  |  |
@@ -498,7 +498,7 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 300 frames
 | Ski Run | ✅ boots | 98.2% |  |  |
 | Skiing | ✅ boots | 99.6% |  |  |
 | Skindiver | ✅ boots | 99.6% |  |  |
-| Sky Alien ~ Assault | ✅ boots | 98.4% |  |  |
+| Sky Alien ~ Assault | ✅ boots | 99.6% |  |  |
 | Sky Diver | ✅ boots | 99.6% |  |  |
 | Sky Diver ~ Dare Diver | ✅ boots | 99.6% |  |  |
 | Sky Jinks | ✅ boots | 100.0% |  |  |
@@ -530,7 +530,7 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 300 frames
 | Space War | ✅ boots | 99.6% |  |  |
 | Space War ~ Space Combat | ✅ boots | 100.0% |  |  |
 | Spacechase | ✅ boots | 99.6% |  |  |
-| SpaceMaster X-7 | ✅ boots | 99.7% |  |  |
+| SpaceMaster X-7 | ✅ boots | 100.0% |  |  |
 | Spider Fighter | ✅ boots | 100.0% |  |  |
 | Spider Maze | ✅ boots | 100.0% |  |  |
 | Spider-Man | ✅ boots | 99.6% |  |  |
@@ -563,7 +563,7 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 300 frames
 | StarMaster | ✅ boots | 99.6% |  |  |
 | Starmaster - International Edition | ✅ boots | 99.6% |  |  |
 | Steeplechase | ✅ boots | 100.0% |  |  |
-| Stellar Track | ✅ boots | 97.2% |  |  |
+| Stellar Track | ✅ boots | 97.1% |  |  |
 | Stone Age | ✅ boots | 100.0% |  |  |
 | Strahlen der Teufelsvogel | ✅ boots | 99.6% |  |  |
 | Strategy X | ✅ boots | 99.6% |  |  |
@@ -597,7 +597,7 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 300 frames
 | Swordfight | ✅ boots | 100.0% |  |  |
 | SwordQuest - EarthWorld | ✅ boots | 99.8% |  |  |
 | SwordQuest - FireWorld | ✅ boots | 100.0% |  |  |
-| SwordQuest - WaterWorld | ✅ boots | 99.7% |  |  |
+| SwordQuest - WaterWorld | ✅ boots | 99.9% |  |  |
 | Tac-Scan | ✅ boots | 97.2% |  |  |
 | Tanks but No Tanks | ✅ boots | 100.0% |  |  |
 | Tanzende Teller | ✅ boots | 99.6% |  |  |
@@ -640,7 +640,7 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 300 frames
 | Video Checkers ~ Checkers | ✅ boots | 99.6% |  |  |
 | Video Chess | ✅ boots | 98.8% |  |  |
 | Video Jogger | ✅ boots | 100.0% |  |  |
-| Video Life | ✅ boots | 99.5% |  |  |
+| Video Life | ✅ boots | 99.6% |  |  |
 | Video Olympics ~ Pong Sports | ✅ boots | 99.6% |  |  |
 | Video Pinball | ✅ boots | 99.6% |  |  |
 | Video Pinball ~ Arcade Pinball | ✅ boots | 100.0% |  |  |
@@ -669,7 +669,7 @@ Made 2026-12-09 by `tools/release/site_data.py`: each game runs up to 300 frames
 | Xenophobe | ✅ boots | 100.0% |  |  |
 | Xevious | ✅ boots | 100.0% |  |  |
 | Yars' Revenge | ✅ boots | 100.0% |  |  |
-| Z-Tack | ✅ boots | 99.4% |  |  |
+| Z-Tack | ✅ boots | 99.8% |  |  |
 | Zaxxon | ✅ boots | 100.0% |  |  |
 | Zoo Fun | ✅ boots | 100.0% |  |  |
 | Zoo Keeper Sounds | 🟡 partial | 100.0% |  |  |

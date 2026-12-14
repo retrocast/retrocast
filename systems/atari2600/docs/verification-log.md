@@ -5,6 +5,50 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-14 · Missing VSYNC in Garfield
+
+- Garfield stopped issuing VSYNC after Retrocast's frame 512. The CPU
+  kept running and the video buffer stopped updating. The TIA now
+  completes a frame after 310 NTSC or 360 PAL scanlines without a
+  completed VSYNC once the display has started. The region probe uses
+  PAL timing so the fallback allows a full PAL frame during detection.
+- Compared against Stella 7.0c at frames 480, 510, 520, 540 and 600
+  with the startup timer aligned. All RAM bytes matched. At frame 600
+  the picture match rose from 86.17% to 99.96%. A repeat five-dump
+  comparison matched all 10 RAM captures at frames 120 and 600.
+- The runtime test checks the timeout boundary and recovery when VSYNC
+  returns. The Atari 2600 Python suite passed 16 tests with the SDL
+  settings test skipped.
+- Full Stella sweep, 838 cartridges, main's build and this one: our RAM
+  logs are byte-identical in 820; of the 18 that differ, Garfield (86.2%
+  to 99.96%) and Raft Rider (21 RAM bytes to 0, 98.2% to 99.6%) improved
+  at frame 600 and the rest score the same. With `--match-riot-timer`,
+  RAM identical rose from 757 to 799 games at frame 120 and from 746 to
+  791 at frame 600; over 10 bytes apart from 55 to 21 at frame 600. The
+  compatibility page was regenerated from that sweep: 29 Match values
+  moved, 4 down (Jr. Pac-Man 91.0% to 85.3%, three by 0.1-0.2%) in games
+  whose emulation is unchanged: Stella's timer, now matched, not ours.
+- Physical hardware remains unchecked.
+
+## 2026-12-14 · Atari 2600 startup timer comparison
+
+- Cross Force reads INTIM on startup and saves it in RAM at $BE and $BF.
+  Those were the only differing bytes at frame 1 in the unaligned run.
+  Stella 7.0c randomizes the timer on reset. The reference harness now
+  offers `--match-riot-timer`, which captures INTIM before the first
+  frame and passes it to `atari2600_headless --riot-timer`. It applies
+  the same initial value to RAM and picture runs.
+- Ran `a2600_stella_sweep.py --match-riot-timer --jobs 2` in a fresh
+  output directory on five dumps. Both regional versions of Cross Force
+  and China Syndrome matched all 128 RAM bytes at frames 120 and 600.
+  Garfield matched at frame 120 and had one RAM byte different and an
+  86.17% colour-mapped picture match at frame 600.
+- MSVC Release with tests passed 16 of 17 Atari 2600 Python tests,
+  including the cartridge, runtime and bus checks. The SDL settings
+  test was skipped in this headless build. CTest passed all three checks.
+- Garfield's rendering drift, the full cartridge sweep with timer
+  alignment and physical hardware remain unchecked.
+
 ## 2026-12-11 · Console switches in the pause menu
 
 - The Atari 2600 settings tab sets the left and right difficulty and TV-type

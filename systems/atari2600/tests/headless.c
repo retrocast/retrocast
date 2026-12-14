@@ -28,7 +28,7 @@ int main(int argc, char **argv) {
     int frames = 60, play = 0, diff = 0, coverage = 0;
     int pal = a26_recomp_program.code ? a26_recomp_program.pal : -1;
     A26CartType mapper = A26_CART_AUTO;
-    int controllers = -1;
+    int controllers = -1, riot_timer = -1;
     if (a26_recomp_program.code) mapper = (A26CartType)a26_recomp_program.mapper;
     const char *ppm = NULL, *trace_path = NULL, *load_path = NULL, *save_path = NULL;
     const char *record_path = NULL, *replay_path = NULL;
@@ -45,6 +45,16 @@ int main(int argc, char **argv) {
             }
             frame_limit = 1;
             frames = (int)value;
+        }
+        else if (!strcmp(argv[i], "--riot-timer") && i + 1 < argc) {
+            char *end;
+            const char *value = argv[++i];
+            long timer = strtol(value, &end, 10);
+            if (end == value || *end || timer < 0 || timer > 255) {
+                fprintf(stderr, "invalid RIOT timer: %s\n", value);
+                return 2;
+            }
+            riot_timer = (int)timer;
         }
         else if (!strcmp(argv[i], "--play")) play = 1;
         else if (!strcmp(argv[i], "--record") && i + 1 < argc) record_path = argv[++i];
@@ -86,6 +96,7 @@ int main(int argc, char **argv) {
     } else if (a26_load_rom(path, &rom, &size, err, sizeof err)) { fprintf(stderr, "%s\n", err); return 1; }
     Atari2600 machine;
     if (a26_init(&machine, rom, size, mapper, pal)) { fprintf(stderr, "unsupported cartridge\n"); free(rom); return 1; }
+    if (riot_timer >= 0) machine.bus.riot.timer = (uint8_t)riot_timer;
     pal = machine.pal;
     unsigned paddle_ports = controllers < 0 ? machine.paddle_ports : (unsigned)controllers;
     machine.paddle_ports = paddle_ports;
@@ -95,6 +106,7 @@ int main(int argc, char **argv) {
     if (diff) {
         if (!machine.program) { fprintf(stderr, "--diff needs recompiled code\n"); free(rom); return 2; }
         if (a26_init(&reference, rom, size, mapper, pal)) { free(rom); return 1; }
+        reference.bus.riot.timer = machine.bus.riot.timer;
         reference.paddle_ports = paddle_ports;
         reference.program = NULL;
         machine.reference = &reference;

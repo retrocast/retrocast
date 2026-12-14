@@ -219,7 +219,24 @@ static void test_dpc(void) {
     assert(dpc.counter[5] == 0 && a26_dpc_read(&dpc, display, 4) == 0);
 }
 
+static void missing_vsync(void) {
+    A26Tia tia;
+    a26_tia_init(&tia);
+    a26_tia_write(&tia, 0, 2);
+    a26_tia_write(&tia, 0, 0);
+    assert(tia.frames == 1);
+    for (unsigned line = 0; line < 309; line++)
+        for (unsigned clock = 0; clock < 228; clock++) a26_tia_tick(&tia);
+    assert(tia.frames == 1);
+    for (unsigned clock = 0; clock < 228; clock++) a26_tia_tick(&tia);
+    assert(tia.frames == 2 && tia.last_scanlines == 310 && tia.y == 0);
+    a26_tia_write(&tia, 0, 2);
+    a26_tia_write(&tia, 0, 0);
+    assert(tia.frames == 3);
+}
+
 int main(int argc, char **argv) {
+    missing_vsync();
     assert(argc == 2);
     test_dpc();
     test_scanline();

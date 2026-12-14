@@ -110,7 +110,8 @@ int a26_init(Atari2600 *a, const uint8_t *rom, size_t size, A26CartType type, in
     memset(a, 0, sizeof *a);
     a26_bus_init(&a->bus);
     a26_tia_init(&a->tia);
-    if (pal > 0) a->tia.color_rate = 3546895;
+    /* Give the region probe time to see a full PAL frame. */
+    if (pal != 0) a->tia.color_rate = 3546895;
     if (a26_cart_init(&a->bus.cart, rom, size, type)) return -1;
     connect_tia(a);
     a->bus.cart.color_rate = a->tia.color_rate;

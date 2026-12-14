@@ -28,10 +28,15 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_STELLA = os.path.join(HERE, "..", "..", ".tools", "stella", "bin", "Stella-7.0c")
 
 
-def stella(rom, frames, out, folder, timeout=60):
+def stella(rom, frames, out, folder, timeout=60, timer=None):
     """Stella's RAM (128 bytes) and snapshot path for each frame."""
     os.makedirs(out, exist_ok=True)
     lines, last = [], 0
+    if timer is not None:
+        # Capture INTIM during the same power-on as the reference frames.
+        with open(os.path.join(out, "timer.script"), "w") as script:
+            script.write("dump 284 284 1\n")
+        lines.append("exec timer timer")
     for f in frames:
         script = os.path.join(out, f"f{f}.script")
         with open(script, "w") as s:
@@ -45,6 +50,8 @@ def stella(rom, frames, out, folder, timeout=60):
                           "-plr.ramrandom", "false", "-plr.cpurandom", "0",
                           "-snapsavedir", out, "-userdir", out, rom])
     want = [f"_dbg_f{f}.dump" for f in frames]
+    if timer is not None:
+        want.append("_dbg_timer.dump")
     try:
         for _ in range(timeout * 4):
             names = os.listdir(out)
@@ -57,6 +64,13 @@ def stella(rom, frames, out, folder, timeout=60):
             raise SystemExit("Stella wrote no dumps (is Stella.exe in " + folder + "?)")
     finally:
         p.kill()
+    if timer is not None:
+        dump = next(n for n in os.listdir(out) if n.endswith("_dbg_timer.dump"))
+        with open(os.path.join(out, dump)) as stream:
+            reading = re.search(r"^0?284:\s+([0-9a-f]{2})", stream.read(), re.I | re.M)
+        if reading is None:
+            raise ValueError("Stella did not dump the startup INTIM value")
+        timer.append(int(reading[1], 16))
     result = {}
     for f in frames:
         dump = next(n for n in os.listdir(out) if n.endswith(f"_dbg_f{f}.dump"))
@@ -70,18 +84,18 @@ def stella(rom, frames, out, folder, timeout=60):
     return result
 
 
-def ours(rom, frames, out, headless):
+def ours(rom, frames, out, headless, options=()):
     """Our RAM after every frame up to the last asked, and a picture at each closest frame (later)."""
     os.makedirs(out, exist_ok=True)
     log = os.path.join(out, "ram.bin")
     env = dict(os.environ, A26_RAM=log)
-    subprocess.run([headless, rom, "--frames", str(max(frames) + 60)], env=env, check=True, stdout=subprocess.DEVNULL)
+    subprocess.run([headless, rom, "--frames", str(max(frames) + 60), *options], env=env, check=True, stdout=subprocess.DEVNULL)
     data = open(log, "rb").read()
     return [data[i:i + 128] for i in range(0, len(data), 128)]
 
 
-def picture(rom, frame, path, headless):
-    subprocess.run([headless, rom, "--frames", str(frame), "--ppm", path], check=True, stdout=subprocess.DEVNULL)
+def picture(rom, frame, path, headless, options=()):
+    subprocess.run([headless, rom, "--frames", str(frame), "--ppm", path, *options], check=True, stdout=subprocess.DEVNULL)
     return path
 
 
@@ -117,12 +131,17 @@ def main():
     ap.add_argument("--frames", default="60,300")
     ap.add_argument("--headless", required=True)
     ap.add_argument("--stella", default=DEFAULT_STELLA)
+    ap.add_argument("--match-riot-timer", action="store_true", help="use Stella's startup INTIM in both runs")
     a = ap.parse_args()
     a.headless = os.path.abspath(a.headless)  # ours() runs it from another folder
     frames = sorted(int(f) for f in a.frames.split(","))
     rom = os.path.abspath(a.rom)
-    st = stella(rom, frames, os.path.abspath(os.path.join(a.out, "stella")), os.path.abspath(a.stella))
-    our_ram = ours(rom, frames, os.path.join(a.out, "ours"), a.headless)
+    timer = [] if a.match_riot_timer else None
+    st = stella(rom, frames, os.path.abspath(os.path.join(a.out, "stella")), os.path.abspath(a.stella), timer=timer)
+    options = ["--riot-timer", str(timer[0])] if timer else []
+    if timer:
+        print(f"Stella startup INTIM: ${timer[0]:02X}")
+    our_ram = ours(rom, frames, os.path.join(a.out, "ours"), a.headless, options)
     rows = []
     for f in frames:
         ram, snap = st[f]
@@ -130,7 +149,7 @@ def main():
         cands = [(sum(x != y for x, y in zip(our_ram[g - 1], ram)), g) for g in range(max(1, f - 10), min(len(our_ram), f + 10) + 1)]
         diff, g = min(cands, key=lambda c: (c[0], abs(c[1] - f)))
         first = [f"{0x80 + i:02X}" for i, (x, y) in enumerate(zip(our_ram[g - 1], ram)) if x != y][:8]
-        share, mapped, dy = agree(picture(rom, g, os.path.join(a.out, "ours", f"f{g}.ppm"), a.headless), snap) if snap else (None, None, 0)
+        share, mapped, dy = agree(picture(rom, g, os.path.join(a.out, "ours", f"f{g}.ppm"), a.headless, options), snap) if snap else (None, None, 0)
         rows.append([f, g, diff, " ".join(first), f"{share:.4f}" if snap else "", dy, f"{mapped:.4f}" if snap else ""])
         print(f"stella frame {f}: our frame {g}, {diff} RAM bytes differ {' '.join(first)}, pixels agree {rows[-1][4]}, "
               f"{rows[-1][6]} with colours mapped (our line {dy} at Stella's top)")
