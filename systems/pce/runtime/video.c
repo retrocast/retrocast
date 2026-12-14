@@ -205,7 +205,13 @@ void pce_video_latch(PceVideo *v) {
     v->latch_y = v->bg_y;
 }
 
-void pce_video_display_point(PceVideo *v, int line) {
+static int line_width(const PceVideo *v, int line) {
+    if (line < v->start || line >= v->end) return 0;
+    int dots = ((v->reg[HDR] & 0x7F) + 1) * 8;
+    return dots > PCE_MAX_WIDTH ? PCE_MAX_WIDTH : dots;
+}
+
+static void display_point(PceVideo *v, PceVideo *second, const uint8_t *vpc, int line) {
     int row = (line - PCE_FIRST_LINE + PCE_LINES) % PCE_LINES;
     if (row >= 0 && row < PCE_HEIGHT) {
         uint32_t *out = &v->frame[row * PCE_MAX_WIDTH];
@@ -213,16 +219,36 @@ void pce_video_display_point(PceVideo *v, int line) {
         geometry->border = v->rgb[256];
         geometry->clocks_per_dot = v->vce_ctrl & 2 ? 2 : v->vce_ctrl & 1 ? 3 : 4;
         geometry->dots = 0;
-        if (line >= v->start && line < v->end) {
-            int dots = ((v->reg[HDR] & 0x7F) + 1) * 8;
-            v->width = dots > PCE_MAX_WIDTH ? PCE_MAX_WIDTH : dots;
+        int width = line_width(v, line), other_width = second ? line_width(second, line) : 0;
+        if (width || other_width) {
+            /* The first VDC supplies the output geometry when both are active. */
+            v->width = width ? width : other_width;
             geometry->dots = (uint16_t)v->width;
-            uint16_t idx[PCE_MAX_WIDTH];
-            draw(v, line - v->start, idx, v->width);
-            for (int x = 0; x < v->width; x++) out[x] = v->rgb[idx[x]];
+            uint16_t idx[PCE_MAX_WIDTH] = {0};
+            uint16_t other[PCE_MAX_WIDTH] = {0};
+            if (width) draw(v, line - v->start, idx, width);
+            if (other_width) draw(second, line - second->start, other, other_width);
+            unsigned w1 = second ? vpc[2] | (unsigned)vpc[3] << 8 : 0;
+            unsigned w2 = second ? vpc[4] | (unsigned)vpc[5] << 8 : 0;
+            for (int x = 0; x < v->width; x++) {
+                unsigned pixel = idx[x];
+                if (second) {
+                    unsigned region = ((unsigned)x + 64 >= w1) | (((unsigned)x + 64 >= w2) << 1);
+                    unsigned control = vpc[region >> 1] >> ((region & 1) * 4);
+                    unsigned a = control & 1 ? pixel : 0, b = control & 2 ? other[x] : 0;
+                    unsigned mode = control >> 2 & 3;
+                    int behind = !(a & 15) || (mode == 1 && a < 256 && b >= 256) ||
+                                 (mode == 2 && a >= 256 && b < 256 && (b & 15));
+                    pixel = behind ? b : a;
+                }
+                out[x] = v->rgb[pixel];
+            }
         }
         for (int x = geometry->dots; x < PCE_MAX_WIDTH; x++) out[x] = geometry->border;
     }
+}
+
+static void display_irq(PceVideo *v, int line) {
     if (line != v->end && !(v->end >= PCE_LINES && line == PCE_LINES - 1)) return;
     if (v->reg[CR] & 8) v->status |= ST_VD;
     if (v->satb_pending || (v->reg[DCR] & 0x10)) {
@@ -230,6 +256,17 @@ void pce_video_display_point(PceVideo *v, int line) {
         v->satb_pending = 0;
         if (v->reg[DCR] & 1) v->satb_countdown = 4;
     }
+}
+
+void pce_video_display_point(PceVideo *v, int line) {
+    display_point(v, NULL, NULL, line);
+    display_irq(v, line);
+}
+
+void pce_video_mix_line(PceVideo *a, PceVideo *b, const uint8_t vpc[7], int line) {
+    display_point(a, b, vpc, line);
+    display_irq(a, line);
+    display_irq(b, line);
 }
 
 int pce_video_capture_width(const PceVideo *v, int *clocked) {

@@ -111,7 +111,7 @@ int main(int argc, char **argv) {
     const int embedded = !strcmp(argv[1], "-") && p && p->rom;
     uint8_t *data = embedded ? malloc(size = p->rom_size) : file_read(argv[1], &size);
     if (data && embedded) memcpy(data, p->rom, size);
-    if (!data || pce_load(&m, data, size)) {
+    if (!data || pce_load_card(&m, data, size, embedded ? p->rom_name : argv[1])) {
         fprintf(stderr, "%s: not a HuCard image\n", argv[1]);
         return 1;
     }
@@ -128,10 +128,10 @@ int main(int argc, char **argv) {
         else if (argv[i][0] == '-') { fprintf(stderr, "pce_headless: unknown option %s\n", argv[i]); return 2; }
     }
     if (misses && !(m.misses = calloc(pce_code_index((unsigned)(m.rom_size / 0x2000), 0), 1))) { perror("misses"); return 1; }
-    if (state && pce_load(&fresh, data, size)) return 1;
+    if (state && pce_load_card(&fresh, data, size, embedded ? p->rom_name : argv[1])) return 1;
     if (diff) {
         if (!m.recomp_on) { fprintf(stderr, "--diff needs recompiled code for this ROM\n"); return 2; }
-        if (pce_load(&reference, data, size)) return 1;
+        if (pce_load_card(&reference, data, size, embedded ? p->rom_name : argv[1])) return 1;
         reference.recomp_on = 0;
     }
     free(data);

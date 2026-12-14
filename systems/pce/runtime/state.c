@@ -8,7 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define STATE_VERSION 2  /* raised when what a state holds changes */
+#define STATE_VERSION 3  /* raised when what a state holds changes */
 
 /* What a state does not keep: where things are, and the program's own counts. */
 static void clear(Pce *m) {
@@ -23,6 +23,7 @@ static void clear(Pce *m) {
 /* The fields used as indexes, counts or times hold values the machine can have. */
 static int sane(const Pce *m) {
     const PceVideo *v = &m->video;
+    if (m->sgx.enabled && (m->sgx.video.ar >= 32 || m->sgx.vpc[6] > 1 || m->sgx.latched > 3)) return 0;
     for (int i = 0; i < 6; i++)
         if (m->psg.ch[i].index > 31) return 0;
     for (int y = 0; y < PCE_HEIGHT; y++) {
@@ -51,10 +52,17 @@ int pce_state_save(const Pce *m, const char *path) {
  * Recreate what that renderer showed using its single frame-wide mode. */
 static int load_v1(Pce *copy, const char *path, uint32_t crc) {
     size_t before = offsetof(Pce, video) + offsetof(PceVideo, row);
-    size_t after = offsetof(Pce, video) + sizeof copy->video;  /* the row geometry and the scroll latch, PceVideo's last */
-    StatePart parts[] = {{copy, before}, {(uint8_t *)copy + after, sizeof *copy - after}};
+    size_t after = offsetof(Pce, psg);
+    size_t rom = offsetof(Pce, rom);
+    size_t middle = offsetof(Pce, bram_status) + 1 - after;
+    /* Removing the video fields also changes the padding before the first pointer. */
+    size_t alignment = _Alignof(uint8_t *);
+    size_t padding = (alignment - (before + middle) % alignment) % alignment;
+    uint8_t ignored[sizeof(uint8_t *)];
+    StatePart parts[] = {{copy, before}, {(uint8_t *)copy + after, middle},
+                         {ignored, padding}, {(uint8_t *)copy + rom, offsetof(Pce, sgx) - rom}};
     char err[128];
-    if (state_file_load(path, "PCE", 1, crc, parts, 2, err, sizeof err)) return -1;
+    if (state_file_load(path, "PCE", 1, crc, parts, 4, err, sizeof err)) return -1;
     PceVideo *v = &copy->video;
     if (v->width < 8 || v->width > PCE_MAX_WIDTH) return -1;
     memset(v->row, 0, sizeof v->row);
@@ -69,13 +77,18 @@ static int load_v1(Pce *copy, const char *path, uint32_t crc) {
 }
 
 int pce_state_load(Pce *m, const char *path, char *err, size_t errlen) {
-    Pce *copy = malloc(sizeof *copy);
+    Pce *copy = calloc(1, sizeof *copy);
     int bad = !copy;
     if (bad) snprintf(err, errlen, "out of memory");
-    else if (state_file_load(path, "PCE", STATE_VERSION, m->crc, &(StatePart){copy, sizeof *copy}, 1, err, errlen) &&
-             load_v1(copy, path, m->crc)) bad = 1;
-    else if (copy->crc != m->crc || copy->rom_size != m->rom_size || copy->populous != m->populous ||
-             (m->sf2 ? copy->sf2 < 1 || copy->sf2 > 4 : copy->sf2 != 0) || !sane(copy))
+    else if (state_file_load(path, "PCE", STATE_VERSION, m->crc, &(StatePart){copy, sizeof *copy}, 1, err, errlen)) {
+        char legacy_err[128];
+        StatePart legacy = {copy, offsetof(Pce, sgx)};
+        bad = m->sgx.enabled ||
+              (state_file_load(path, "PCE", 2, m->crc, &legacy, 1, legacy_err, sizeof legacy_err) &&
+               load_v1(copy, path, m->crc));
+    }
+    if (!bad && (copy->sgx.enabled != m->sgx.enabled || copy->crc != m->crc || copy->rom_size != m->rom_size ||
+        copy->populous != m->populous || (m->sf2 ? copy->sf2 < 1 || copy->sf2 > 4 : copy->sf2 != 0) || !sane(copy)))
         bad = 1, snprintf(err, errlen, "damaged");
     if (bad) {
         free(copy);

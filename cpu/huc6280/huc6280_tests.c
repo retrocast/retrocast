@@ -42,6 +42,8 @@ uint8_t huc6280_read(Huc6280 *c, uint32_t a) {
     log_cycle(1, a, mem[a]);
     return mem[a];
 }
+void huc6280_st(Huc6280 *c, uint32_t a, uint8_t v) { huc6280_write(c, a, v); }
+
 void huc6280_write(Huc6280 *c, uint32_t a, uint8_t v) {
     (void)c;
     if (vdc_port && (a & ~3u) == 0x1FE000) { log_cycle(0, 0, 0); return; }

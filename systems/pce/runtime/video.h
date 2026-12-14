@@ -65,6 +65,7 @@ enum { DISPLAY_AT = 200, RASTER_AT = 1128 };
 /* Where in the line the scroll is latched (Mednafen's HDS_PART2), at most DISPLAY_AT. */
 unsigned pce_video_latch_at(const PceVideo *v);
 void pce_video_latch(PceVideo *v);
+void pce_video_mix_line(PceVideo *a, PceVideo *b, const uint8_t vpc[7], int line);
 void pce_video_display_point(PceVideo *v, int line);
 void pce_video_raster_point(PceVideo *v);
 void pce_video_line(PceVideo *v, int line);

@@ -2,6 +2,34 @@
 
 What was checked, how, and the result. Newest first.
 
+## 2026-12-14 · SuperGrafx
+
+- Added 32 KiB of work RAM, two independently addressed VDCs that
+  share IRQ1, and HuC6202 priority windows. The VPC register also
+  routes ST0, ST1 and ST2. SuperGrafx is selected by `.sgx` or the
+  checksum of an exclusive dump. Save states retain both VDCs, the
+  priority registers and all four work RAM banks.
+- Compared five exclusive dumps with `tools/reference/pce_mednafen.py`
+  and the Mednafen SuperGrafx libretro core. At frames 120 and 600,
+  Aldynes, Battle Ace and Madou King Granzort each scored 100%.
+  Daimakaimura scored 100% and 82.82%. 1941 scored 87.24% and 43.68%.
+  All five ran through `retrocast --headless` for 600 scripted frames.
+- Built Battle Ace through `-DROMS`. Its embedded recompile matched the
+  interpreter for 600 scripted frames and across three state resumes.
+  Darius Plus ran in SuperGrafx mode and passed the state round trip.
+  Morita Shougi PC version 1 and version 2 states resumed to
+  byte-identical captures.
+- Bus tests check distinct RAM banks, ST routing, shared IRQ1,
+  window selection and persistence. All six CTest checks passed.
+  Eleven Python tests passed with the optional CPU corpus skipped.
+- Captured frame 600 of all 485 HuCards with `pce_headless` from main
+  and from this branch: all 485 were byte-identical, so the HuCard
+  Mednafen scores are unchanged. Repeated the SuperGrafx sweep with
+  `tools/reference/pce_mednafen_sweep.py` and got the same ten scores.
+  The five games were added to `compatibility.md`, and no other row changed.
+- Exact VDC timing on hardware and the remaining 1941 and Daimakaimura
+  picture differences remain unchecked.
+
 ## 2026-12-13 · The scroll latch
 
 - **Before**: Cratermaze's line under the score bar flickered in play. Its

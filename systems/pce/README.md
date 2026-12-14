@@ -14,7 +14,7 @@ into a native program ([recompiling](#recompiling)).
 | HuCards | ✅ works | up to 1 MB, the 384 KB layout, Street Fighter II's banks, Populous' RAM; copier headers and bit-reversed dumps |
 | Saves | ✅ works | the CD-ROM unit's 2 KB backup RAM in `game.pce.sav`; save states F2, F4 |
 | Recompiler | ✅ works | all 411 No-Intro HuCards in lockstep for 1,800 frames, a median of 99.999% of cycles recompiled |
-| SuperGrafx | ❌ missing | |
+| SuperGrafx | ✅ works | second VDC, HuC6202 priority and 32 KiB of work RAM |
 | CD-ROM² | ❌ missing | |
 
 Speed: Bonk's Adventure runs about 36 times real time recompiled and 27
@@ -28,8 +28,11 @@ cmake --build build --config Release
 build/retrocast path/to/game.pce
 ```
 
-A HuCard has no header, so it needs the `.pce` extension (or `--system pce`)
+A HuCard has no header, so it needs the `.pce` or `.sgx` extension (or `--system pce`)
 to be recognised. `.7z` and `.zip` files must be unpacked first.
+
+Use `.sgx` to select SuperGrafx hardware, including for enhanced HuCards.
+The five SuperGrafx exclusives also select it by ROM checksum.
 
 `pce_headless game.pce 1200 last.ppm --play` runs 1,200 frames with scripted
 input and saves the last one. `tools/reference/pce_boot.py` compares a folder of games
@@ -60,7 +63,7 @@ See the [root guide](../../docs/recompiling.md). For the PC Engine:
 
 ## Known gaps
 
-- No SuperGrafx, CD-ROM² or mouse.
+- CD-ROM² and mouse support remain open.
 - The renderer samples horizontal settings once per scanline. Horizontal
   sync registers and changes partway through a scanline remain approximate.
 - Sprite 0 collision sets the VDC's status bit as on hardware, but only at

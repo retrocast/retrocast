@@ -72,11 +72,18 @@ typedef struct Pce {
     int recomp_on;
     uint64_t cycles_native, cycles_interp;
     uint8_t *misses;          /* by pce_code_index: ROM instructions interpreted; NULL = not kept */
+    struct {
+        PceVideo video;
+        uint8_t ram[3][0x2000];
+        uint8_t vpc[7];
+        uint8_t enabled, latched;
+    } sgx;
 } Pce;
 
 /* Takes a copy of the HuCard image (.pce, with or without the 512-byte
  * header; a dump with its bits reversed, as US HuCards wire them, is put right). 0, or
  * -1 when it is not one. */
+int pce_load_card(Pce *m, const uint8_t *data, size_t size, const char *name);
 int pce_load(Pce *m, const uint8_t *data, size_t size);
 void pce_reset(Pce *m);
 void pce_frame(Pce *m, uint16_t pad);  /* runs until the frame's last line is drawn */

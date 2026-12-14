@@ -117,6 +117,7 @@ CASES = [  # file name, bytes, expected id (None: refused)
     ("bank.a26", atari(8192, vector_ok=False), "a26"),  # weak, the extension decides
     ("game.bin", atari(2048), None),  # weak: without .a26 (or --system) no system is picked
     ("game.pce", pce(), "pce"),
+    ("game.sgx", pce(), "pce"),
     ("GAME.PCE", pce(), "pce"),
     ("reversed.pce", pce(vector=0x07), "pce"),  # $E0 with its bits reversed
     ("copier.pce", pce(header=512), "pce"),

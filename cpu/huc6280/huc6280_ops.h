@@ -34,7 +34,7 @@ static inline void wr(Huc6280 *c, uint16_t a, uint8_t v) {
 }
 static inline void wp(Huc6280 *c, uint32_t physical, uint8_t v) {  /* ST0-2: the VDC, not mapped */
     c->cycles++;
-    huc6280_write(c, physical, v);
+    huc6280_st(c, physical, v);
     sample(c);
 }
 static inline void idle(Huc6280 *c) {

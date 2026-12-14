@@ -7,9 +7,8 @@ In order of importance: the first item is the next one to do.
 | # | What | Why it matters |
 |---|---|---|
 | 1 | The games furthest from Mednafen: Davis Cup Tennis (its menu some 100 frames late), Fantasy Zone (PC Engine Mini) | below 90% of Mednafen's picture |
-| 2 | SuperGrafx (P9): the second VDC, the priority controller, the larger RAM | its few games don't run |
-| 3 | CD-ROM² (P10): disc images, the drive, ADPCM and CD audio, the user's own BIOS; planned with the Mega CD (#73) | the CD library |
-| 4 | The mouse | the few games that use it |
+| 2 | CD-ROM² (P10): disc images, the drive, ADPCM and CD audio, the user's own BIOS; planned with the Mega CD (#73) | the CD library |
+| 3 | The mouse | the few games that use it |
 
 ## Done
 
@@ -23,6 +22,7 @@ In order of importance: the first item is the next one to do.
 | P6 | Save states |
 | P7 | The build contract: `ROMS`, `AUTO_HINTS`, `EMBED_ROM`, `FRONTEND` |
 | P8 | The release |
+| P9 | SuperGrafx second VDC, priority controller and 32 KiB work RAM |
 | Speed | Profiling pass |
 | Sprite 0 collision | Status bit 0 when another sprite's opaque pixel lands on sprite 0's, with CR bit 0 enabled; `pce_vdc_test` and a synthetic Mednafen comparison |
 
