@@ -1,7 +1,7 @@
 # Super Nintendo / Super Famicom
 
 `retrocast game.sfc` plays an SNES or Super Famicom cartridge;
-`snes_headless game.sfc ipl.rom 600 out.ppm` runs one without a window,
+`snes_headless game.sfc 600 out.ppm` runs one without a window,
 for tests and scripts. Every game tested:
 [compatibility](docs/compatibility.md).
 
@@ -21,9 +21,10 @@ for tests and scripts. Every game tested:
 | Window | ✅ works | in `retrocast`: the picture, 32 kHz stereo, two pads, battery saves |
 | Save states | ✅ works | in `retrocast`, the same bytes from every compiler |
 
-The SNES needs the sound CPU's 64-byte IPL, and DSP-1 games the DSP-1
-firmware (8 KB: the original for Pilotwings, the revised DSP-1B for the
-rest). retrocast includes neither.
+The sound CPU's 64-byte boot program (IPL) is built in, so no dump of
+it is needed. DSP-1 games need the DSP-1 firmware (8 KB: the original for
+Pilotwings, the revised DSP-1B for the rest), which retrocast does not
+include.
 
 ## Playing
 
@@ -31,13 +32,12 @@ rest). retrocast includes neither.
 cmake -S . -B build -DSYSTEMS=snes
 cmake --build build --config Release
 build/retrocast path/to/game.sfc
-build/snes_headless path/to/game.sfc ipl.rom 600 frame600.ppm
+build/snes_headless path/to/game.sfc 600 frame600.ppm
 ```
 
-`retrocast` finds the IPL by the `ipl` setting in `[snes]` in
-`retrocast.ini` (`ipl.rom` next to the program or the game unless set),
-or `SNES_IPL`; DSP-1 games use `dsp1` and `dsp1b` (`dsp1.rom`,
-`dsp1b.rom`), or `SNES_DSP1` and `SNES_DSP1B`. Details:
+`retrocast` finds DSP-1 firmware by the `dsp1` and `dsp1b` settings in
+`[snes]` in `retrocast.ini` (`dsp1.rom` and `dsp1b.rom` next to the
+program or the game unless set), or `SNES_DSP1` and `SNES_DSP1B`. Details:
 [frontend](docs/frontend.md).
 
 The pad's buttons are the frontend's: B and A are Z and X, Y and X are A
@@ -51,9 +51,8 @@ See the [root guide](../../docs/recompiling.md). For the SNES:
   flags change how the same bytes decode, and a trace says which mode
   applies.
 - `AUTO_HINTS` plays the game with scripted input and recompiles what ran;
-  it needs the IPL (`SNES_IPL`, or `ipl.rom` beside the game), and a DSP-1
-  game its firmware. Without them only the reset and interrupt entries are
-  recompiled and the rest runs in the interpreter.
+  a DSP-1 game needs its firmware. Without it only the reset and interrupt
+  entries are recompiled and the rest runs in the interpreter.
 - `NAME_headless --diff` checks the recompiled game against the
   interpreter, instruction by instruction.
 

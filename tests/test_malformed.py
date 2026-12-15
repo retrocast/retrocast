@@ -93,7 +93,7 @@ class Malformed(unittest.TestCase):
         return "not a system of this program" not in r.stderr
 
     def test_broken_games(self):
-        for bios, size in (("coleco.rom", 0x2000), ("msx.rom", 0x8000), ("ipl.rom", 64)):  # the BIOS settings' defaults, beside the game: noise
+        for bios, size in (("coleco.rom", 0x2000), ("msx.rom", 0x8000)):  # the BIOS settings' defaults, beside the game: noise
             with open(os.path.join(self.dir, bios), "wb") as f:
                 f.write(noise(size, 14))
         for system, file in SYSTEMS:

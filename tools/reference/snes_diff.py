@@ -1,6 +1,6 @@
 """Every SNES cartridge in a folder recompiled and run in lockstep with the interpreter.
 
-    python tools/reference/snes_diff.py FOLDER OUT --build DIR --ipl IPL [--cc gcc] [--frames N] [--jobs N]
+    python tools/reference/snes_diff.py FOLDER OUT --build DIR [--cc gcc] [--frames N] [--jobs N]
 
 DIR is a gcc or clang standalone SNES build (cmake -S systems/snes). Each game
 (.sfc/.smc, or a .zip holding one) is copied out of FOLDER, traced for N frames
@@ -43,12 +43,11 @@ def main():
     ap.add_argument("folder")
     ap.add_argument("out")
     ap.add_argument("--build", required=True)
-    ap.add_argument("--ipl", required=True)
     ap.add_argument("--cc", default="gcc")
     ap.add_argument("--frames", type=int, default=1800)
     ap.add_argument("--jobs", type=int, default=4)
     a = ap.parse_args()
-    out, build, ipl = (os.path.abspath(p) for p in (a.out, a.build, a.ipl))
+    out, build = (os.path.abspath(p) for p in (a.out, a.build))
     os.makedirs(out, exist_ok=True)
     headless = os.path.join(build, "snes_headless" + EXE)
     inc = ["-I" + os.path.join(ROOT, d) for d in ("cpu/65816", "cpu/spc700", "systems/snes/runtime")]
@@ -71,7 +70,7 @@ def main():
                 with open(rom, "wb") as f:
                     f.write(rom_bytes(os.path.join(a.folder, name)))
                 frames = str(a.frames)
-                r = subprocess.run([headless, "--trace", trace, rom, ipl, frames, "-"],
+                r = subprocess.run([headless, "--trace", trace, rom, frames, "-"],
                                    capture_output=True, text=True, timeout=600)
                 if r.returncode:
                     row["result"] = "unsupported" if r.returncode == 3 else "trace failed"
@@ -88,7 +87,7 @@ def main():
                     if c.returncode:
                         row["result"], row["detail"] = "compile failed", c.stderr.strip()[-200:]
                     else:
-                        r = subprocess.run([exe, "--diff", rom, ipl, frames, "-"],
+                        r = subprocess.run([exe, "--diff", rom, frames, "-"],
                                            capture_output=True, text=True, timeout=1800)
                         m = re.search(r"compiled instructions=(\d+) interpreted=(\d+)", r.stdout)
                         if m:

@@ -21,10 +21,10 @@ In order of importance: the first item is the next one to do.
 
 | Milestone | Content | Exit test |
 |---|---|---|
-| P9 · release | in the default `SYSTEMS`, CI and the release kit (an SNES game on a stand-in IPL in its check); `snesrecomp` in C, replacing the Python scripts, and the `ROMS` rule in CMake, so a build needs no Python; the docs; the site's list (`site_data.py`, `SNES_IPL`) | the kit check's steps by hand; `tests/test_release_docs.py`, `tests/test_site_data.py` |
+| P9 · release | in the default `SYSTEMS`, CI and the release kit (an SNES game in its check); `snesrecomp` in C, replacing the Python scripts, and the `ROMS` rule in CMake, so a build needs no Python; the sound IPL built in, so no dump is needed; the docs; the site's list (`site_data.py`) | the kit check's steps by hand; `tests/test_release_docs.py`, `tests/test_site_data.py` |
 | P8 · build contract | `-DROMS` takes SNES games (`cmake/detect_system.cmake`, the C detector's rule); `snes_recompile` builds `NAME` and `NAME_headless`; `AUTO_HINTS` traces with scripted input; `EMBED_ROM` | `tests/test_detect.py`; Super Mario World built: `--diff` matched for 1,800 frames |
 | P7 · save states | F2/F4 and the menu; the machine's state ranges, refused for another game or firmware, every index checked | `snes_state_tests`; the frontend's save, load and run-on test; the same bytes from every compiler |
-| P6 · window | `retrocast` plays it: the detector, two pads, 32 kHz stereo, battery saves, the IPL and firmware by settings | `snes_frontend_tests`, `tests/test_malformed.py`; six games' pictures equal to `snes_headless`'s |
+| P6 · window | `retrocast` plays it: the detector, two pads, 32 kHz stereo, battery saves, the IPL and firmware by settings (the IPL built in since P9) | `snes_frontend_tests`, `tests/test_malformed.py`; six games' pictures equal to `snes_headless`'s |
 | P5 · DSP-1 | the µPD7725 with the DSP-1 and DSP-1B firmware, on the LoROM and HiROM boards | 13 commands per revision against bsnes; Pilotwings and Super Mario Kart in lockstep |
 | P4 · recompiler | traces to guarded C blocks (`recomp/`), RAM code included; `--diff` checks every instruction and frame | 35 of 35 supported sample games identical over 1,800 frames |
 | P3 · machine | the PPU, DMA/HDMA, LoROM and HiROM maps, timing on the line | the bsnes sweep over the whole library; Gilyon's test ROMs |

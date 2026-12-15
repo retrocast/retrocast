@@ -42,7 +42,7 @@ static void make_rom(bool hi)
 static bool test_maps(bool hi)
 {
     make_rom(hi);
-    CHECK(snes_power(&s, rom, sizeof(rom), NULL));
+    CHECK(snes_power(&s, rom, sizeof(rom)));
     CHECK(s.cpu.pc == 0x8000 && s.hirom == hi);
     CHECK(snes_read(&s, 0x808000) == 0x78);
     unsigned address = hi ? 0x206123 : 0x700123;
@@ -56,7 +56,7 @@ static bool test_maps(bool hi)
 static bool test_dma_hdma(void)
 {
     make_rom(false);
-    CHECK(snes_power(&s, rom, sizeof(rom), NULL));
+    CHECK(snes_power(&s, rom, sizeof(rom)));
     snes_write(&s, 0x2115, 0x80);
     snes_write(&s, 0x2116, 0x10);
     s.wram[0x100] = 0x11;
@@ -91,7 +91,7 @@ static bool test_dma_hdma(void)
 static bool test_timing(void)
 {
     make_rom(false);
-    CHECK(snes_power(&s, rom, sizeof(rom), NULL));
+    CHECK(snes_power(&s, rom, sizeof(rom)));
     snes_write(&s, 0x4200, 0x80);
     snes_frame(&s);
     CHECK(!s.refresh_early);
@@ -107,7 +107,7 @@ static bool test_line_shortened_under_the_clock(void)
     /* Interlace off on line 240 of an odd field, past dot 1360: the line ends there, not
      * after the clock wraps 2^32 master clocks later (seconds, the APU far ahead). */
     make_rom(false);
-    CHECK(snes_power(&s, rom, sizeof(rom), NULL));
+    CHECK(snes_power(&s, rom, sizeof(rom)));
     s.line = 240, s.clock = 1362, s.ppu.field = true;
     s.ppu.reg[0x33] = 1;
     snes_write(&s, 0x2133, 0);
@@ -122,7 +122,7 @@ static bool test_line_shortened_under_the_clock(void)
 static bool test_ppu_latches_and_color(void)
 {
     make_rom(false);
-    CHECK(snes_power(&s, rom, sizeof(rom), NULL));
+    CHECK(snes_power(&s, rom, sizeof(rom)));
     snes_write(&s, 0x210d, 3);
     snes_write(&s, 0x210e, 0x2d);
     snes_write(&s, 0x210f, 1);
@@ -201,9 +201,9 @@ static bool test_dsp1_board(bool hi)
         memcpy(header, "PILOTWINGS           ", 21);
         header[24] = 0;
     }
-    CHECK(snes_power_cart(&s, rom, sizeof(rom), NULL, NULL, NULL) ==
+    CHECK(snes_power_cart(&s, rom, sizeof(rom), NULL, NULL) ==
           (hi ? SNES_CART_NEEDS_DSP1B : SNES_CART_NEEDS_DSP1));
-    CHECK(snes_power_cart(&s, rom, sizeof(rom), NULL, firmware, firmware) == SNES_CART_OK);
+    CHECK(snes_power_cart(&s, rom, sizeof(rom), firmware, firmware) == SNES_CART_OK);
     unsigned data = hi ? 0x006000 : 0x308000;
     unsigned status = hi ? 0x007000 : 0x30c000;
     CHECK(snes_read(&s, status | 0x800000) == 0x80);
@@ -221,9 +221,9 @@ static bool test_dsp1_board(bool hi)
     } else {
         CHECK(snes_read(&s, 0x008000) == 0x78);
         memcpy(header, "TOP GEAR 3000", 13);
-        CHECK(snes_power_cart(&s, rom, sizeof(rom), NULL, firmware, firmware) == SNES_CART_UNSUPPORTED);
+        CHECK(snes_power_cart(&s, rom, sizeof(rom), firmware, firmware) == SNES_CART_UNSUPPORTED);
         memcpy(header, "ROCKMAN X2           ", 21);
-        CHECK(snes_power_cart(&s, rom, sizeof(rom), NULL, firmware, firmware) == SNES_CART_UNSUPPORTED);
+        CHECK(snes_power_cart(&s, rom, sizeof(rom), firmware, firmware) == SNES_CART_UNSUPPORTED);
     }
     return true;
 }
@@ -235,13 +235,13 @@ static bool test_dsp1_lorom_sram_boards(void)
     dsp_fixture(firmware);
     make_rom(false);
     rom[0x7fd6] = 5;
-    CHECK(snes_power_cart(&s, rom, sizeof(rom), NULL, NULL, firmware) == SNES_CART_OK);
+    CHECK(snes_power_cart(&s, rom, sizeof(rom), NULL, firmware) == SNES_CART_OK);
     CHECK(snes_read(&s, 0x20c000) == 0x80 && snes_read(&s, 0xbfc000) == 0x80);
     snes_write(&s, 0x708123, 0x5a);
     CHECK(snes_read(&s, 0xf08123) == 0x5a);
 
     memcpy(large_rom, rom, sizeof(rom));
-    CHECK(snes_power_cart(&s, large_rom, sizeof(large_rom), NULL, NULL, firmware) == SNES_CART_OK);
+    CHECK(snes_power_cart(&s, large_rom, sizeof(large_rom), NULL, firmware) == SNES_CART_OK);
     CHECK(snes_read(&s, 0x604000) == 0x80 && snes_read(&s, 0xef4000) == 0x80);
     snes_write(&s, 0x600000, 0);
     snes_write(&s, 0xe00000, 0xc0);

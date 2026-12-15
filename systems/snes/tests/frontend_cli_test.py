@@ -10,11 +10,10 @@ from zipfile import ZIP_DEFLATED, ZipFile
 from zlib import crc32
 
 
-def run(exe, cart, ipl, *args, check=True):
+def run(exe, cart, *args, check=True):
     env = os.environ.copy()
-    env.pop("SNES_IPL", None)
     return subprocess.run(
-        [exe, "--headless", cart, "--frames", "4", "--set", f"ipl={ipl}", *args],
+        [exe, "--headless", cart, "--frames", "4", *args],
         check=check, env=env, capture_output=True, text=True, timeout=30,
     )
 
@@ -24,8 +23,6 @@ def check(exe, fixture):
     rom[0x7fdc:0x7fe0] = b"\xcb\xed\x34\x12"
     with TemporaryDirectory() as tmp:
         root = Path(tmp)
-        ipl = root / "fixture.ipl"
-        ipl.write_bytes(bytes(64))
         raw, copier, archive = (root / name for name in ("unlabelled.bin", "copier.smc", "one.zip"))
         raw.write_bytes(rom)
         copier.write_bytes(bytes(512) + rom)
@@ -35,7 +32,7 @@ def check(exe, fixture):
         pictures = []
         for i, cart in enumerate((raw, copier, archive)):
             ppm, audio = root / f"{i}.ppm", root / f"{i}.wav"
-            result = run(exe, cart, ipl, "--ppm", ppm, "--wav", audio)
+            result = run(exe, cart, "--ppm", ppm, "--wav", audio)
             assert "system=snes frames=4" in result.stdout, result.stdout
             pixels = ppm.read_bytes()
             assert pixels.startswith(b"P6\n512 478\n255\n")
@@ -49,16 +46,16 @@ def check(exe, fixture):
         unusual = bytearray(rom)
         unusual[0x7fd5] = 0x50
         raw.write_bytes(unusual)
-        assert "system=snes frames=4" in run(exe, raw, ipl).stdout
+        assert "system=snes frames=4" in run(exe, raw).stdout
 
         with ZipFile(archive, "w", ZIP_DEFLATED) as z:
             z.writestr("trimmed.bin", rom[:-23])
-        assert "system=snes frames=4" in run(exe, archive, ipl).stdout
+        assert "system=snes frames=4" in run(exe, archive).stdout
 
         pal = bytearray(rom)
         pal[0x7fd9] = 2
         raw.write_bytes(pal)
-        result = run(exe, raw, ipl, "--wav", root / "pal.wav")
+        result = run(exe, raw, "--wav", root / "pal.wav")
         assert "tag=PAL" in result.stdout
         with wave.open(str(root / "pal.wav"), "rb") as wav:
             assert 2540 <= wav.getnframes() <= 2580
@@ -69,12 +66,12 @@ def check(exe, fixture):
         resumed = root / "resumed.ppm"
         audio = root / "uninterrupted.wav"
         tail = root / "resumed.wav"
-        run(exe, raw, ipl, "--frames", "8", "--ppm", baseline, "--wav", audio)
-        run(exe, raw, ipl, "--save", state)
+        run(exe, raw, "--frames", "8", "--ppm", baseline, "--wav", audio)
+        run(exe, raw, "--save", state)
         assert state.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
         prefix = root / "prefix.wav"
-        run(exe, raw, ipl, "--wav", prefix)
-        run(exe, raw, ipl, "--load", state, "--ppm", resumed, "--wav", tail)
+        run(exe, raw, "--wav", prefix)
+        run(exe, raw, "--load", state, "--ppm", resumed, "--wav", tail)
         assert baseline.read_bytes() == resumed.read_bytes()
         with wave.open(str(prefix), "rb") as first, wave.open(str(audio), "rb") as full:
             full.readframes(first.getnframes())
@@ -82,13 +79,9 @@ def check(exe, fixture):
                 assert last.getnframes() == full.getnframes() - first.getnframes()
                 assert last.readframes(last.getnframes()) == full.readframes(full.getnframes())
         raw.write_bytes(rom[:-1] + bytes([rom[-1] ^ 1]))
-        result = run(exe, raw, ipl, "--load", state, check=False)
+        result = run(exe, raw, "--load", state, check=False)
         assert result.returncode == 1 and "another game" in result.stderr
         raw.write_bytes(rom)
-        ipl.write_bytes(bytes(63) + b"\x01")
-        result = run(exe, raw, ipl, "--load", state, check=False)
-        assert result.returncode == 1 and "different SNES firmware" in result.stderr
-        ipl.write_bytes(bytes(64))
         original = state.read_bytes()
         other_version = bytearray(original)
         chunk = original.index(b"rcSt")
@@ -97,18 +90,18 @@ def check(exe, fixture):
         other_version[chunk + 20] ^= 0x80
         other_version[crc_at:crc_at + 4] = crc32(other_version[chunk:crc_at]).to_bytes(4, "big")
         state.write_bytes(other_version)
-        result = run(exe, raw, ipl, "--load", state, check=False)
+        result = run(exe, raw, "--load", state, check=False)
         assert result.returncode == 1 and "another version" in result.stderr
         damaged = bytearray(original)
         damaged[damaged.index(b"rcSt") + 32] ^= 0x80
         state.write_bytes(damaged)
-        result = run(exe, raw, ipl, "--load", state, check=False)
+        result = run(exe, raw, "--load", state, check=False)
         assert result.returncode == 1 and "damaged" in result.stderr
 
         with ZipFile(archive, "w", ZIP_DEFLATED) as z:
             z.writestr("first.bin", rom)
             z.writestr("second.bin", pal)
-        result = run(exe, archive, ipl, check=False)
+        result = run(exe, archive, check=False)
         assert result.returncode == 1 and "expected one readable SNES cartridge" in result.stderr
 
         weak = bytearray(rom)
@@ -116,11 +109,11 @@ def check(exe, fixture):
         weak[0x7fdc:0x7fe0] = bytes(4)
         with ZipFile(archive, "w", ZIP_DEFLATED) as z:
             z.writestr("prototype.bin", weak)
-        result = run(exe, archive, ipl, "--system", "snes")
+        result = run(exe, archive, "--system", "snes")
         assert "system=snes frames=4" in result.stdout
 
         archive.write_bytes(b"PK\x03\x04\x00")
-        result = run(exe, archive, ipl, "--system", "snes", check=False)
+        result = run(exe, archive, "--system", "snes", check=False)
         assert result.returncode == 1 and "expected one readable SNES cartridge" in result.stderr
 
 

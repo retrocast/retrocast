@@ -58,7 +58,7 @@ bus cycle, including discarded reads and halted bus patterns.
 For `retrocast` and the two frontend tests, see the [SNES frontend](frontend.md).
 
 The standalone SNES build also provides `snes_headless`.
-Pass a raw cartridge image, a 64-byte SPC700 IPL, and one or more
+Pass a raw cartridge image and one or more
 increasing frame and output pairs.
 
 DSP cartridges need the matching user-supplied mask ROM. Set `SNES_DSP1`
@@ -70,8 +70,8 @@ The same environment variables enable the `snes_dsp1_firmware` test and
 apply to both `snes_headless` and `snes_recompiled_headless`.
 
 ```sh
-snes_headless game.sfc ipl.rom 120 frame120.ppm 600 frame600.ppm
-python tools/reference/snes_bsnes_sweep.py ROMS scratch/snes-sweep --headless PATH --ipl IPL --core BSNES --jobs 8
+snes_headless game.sfc 120 frame120.ppm 600 frame600.ppm
+python tools/reference/snes_bsnes_sweep.py ROMS scratch/snes-sweep --headless PATH --core BSNES --jobs 8
 ```
 
 The sweep opens raw cartridge files and single-cartridge ZIP archives.

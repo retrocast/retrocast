@@ -1,16 +1,16 @@
 /* snesrecomp: an SNES cartridge's code to guarded C blocks (blocks.inc,
  * compiled by recomp/compile.c).
  *
- *   snesrecomp [ROM] -o OUT [--frames N] [--ipl F] [--dsp1 F] [--dsp1b F] [--embed] [--trace F]...
+ *   snesrecomp [ROM] -o OUT [--frames N] [--dsp1 F] [--dsp1b F] [--embed] [--trace F]...
  *
  * The blocks are the instructions a run executed, by address and M/X mode:
  * the same bytes decode differently in each mode, so a trace says which
  * applies. With ROM: the reset and interrupt entries, then --frames N of
  * scripted play (runtime/play.h) in the interpreter, recording what ran;
  * --embed puts the cartridge in the program. --trace adds snes_headless
- * --trace files (alone, without ROM: their cartridge, no seeds). The IPL and
- * DSP-1 firmware: the option, else $SNES_IPL / $SNES_DSP1 / $SNES_DSP1B, else
- * ipl.rom, dsp1.rom or dsp1b.rom beside the ROM or in the current folder;
+ * --trace files (alone, without ROM: their cartridge, no seeds). The
+ * DSP-1 firmware: the option, else $SNES_DSP1 / $SNES_DSP1B, else
+ * dsp1.rom or dsp1b.rom beside the ROM or in the current folder;
  * without them a run cannot start, and only the entries are compiled. */
 #include "detect_snes.h"
 #include "play.h"
@@ -106,23 +106,21 @@ static bool seed(const uint8_t *rom, size_t size, const uint8_t *h, bool hirom)
 static snes_machine machine;
 
 static bool play(const uint8_t *rom, size_t size, const char *path, long frames,
-                 const char *ipl_option, const char *dsp1_option, const char *dsp1b_option)
+                 const char *dsp1_option, const char *dsp1b_option)
 {
-    uint8_t *ipl = support(ipl_option, "SNES_IPL", "ipl.rom", path, 64);
-    snes_cart_result cart = snes_power_cart(&machine, rom, size, ipl, NULL, NULL);
+    snes_cart_result cart = snes_power_cart(&machine, rom, size, NULL, NULL);
     uint8_t *firmware = NULL;
     if (cart == SNES_CART_NEEDS_DSP1 || cart == SNES_CART_NEEDS_DSP1B) {
         bool original = cart == SNES_CART_NEEDS_DSP1;
         firmware = original ? support(dsp1_option, "SNES_DSP1", "dsp1.rom", path, SNES_DSP1_FIRMWARE_SIZE)
                             : support(dsp1b_option, "SNES_DSP1B", "dsp1b.rom", path, SNES_DSP1_FIRMWARE_SIZE);
         if (firmware)
-            cart = snes_power_cart(&machine, rom, size, ipl, original ? firmware : NULL, original ? NULL : firmware);
+            cart = snes_power_cart(&machine, rom, size, original ? firmware : NULL, original ? NULL : firmware);
         else
             printf("snesrecomp: no %s firmware: only the entries are compiled\n", original ? "DSP-1" : "DSP-1B");
     }
     bool ok = true;
     if (cart == SNES_CART_OK) {
-        if (!ipl) printf("snesrecomp: no IPL: the sound CPU does not run in the trace\n");
         while (ok && machine.frames < (unsigned long)frames) {
             machine.joy[0] = (uint16_t)snes_play_pad(machine.frames);
             unsigned address, mode;
@@ -135,7 +133,6 @@ static bool play(const uint8_t *rom, size_t size, const char *path, long frames,
         ok = false;
     }
     free(firmware);
-    free(ipl);
     return ok;
 }
 
@@ -271,14 +268,14 @@ static bool generate(FILE *out, size_t size, uint64_t hash, unsigned hirom, cons
 
 static int usage(const char *message)
 {
-    fprintf(stderr, "snesrecomp: %s\nusage: snesrecomp [ROM] -o OUT [--frames N] [--ipl FILE] [--dsp1 FILE] "
+    fprintf(stderr, "snesrecomp: %s\nusage: snesrecomp [ROM] -o OUT [--frames N] [--dsp1 FILE] "
                     "[--dsp1b FILE] [--embed] [--trace FILE]...\n", message);
     return 2;
 }
 
 int main(int argc, char **argv)
 {
-    const char *rom_path = NULL, *out_path = NULL, *ipl = NULL, *dsp1 = NULL, *dsp1b = NULL;
+    const char *rom_path = NULL, *out_path = NULL, *dsp1 = NULL, *dsp1b = NULL;
     const char *traces[64];
     int ntraces = 0;
     long frames = 0;
@@ -294,7 +291,6 @@ int main(int argc, char **argv)
         if (!v) return usage(a);
         if (!strcmp(a, "-o")) out_path = v;
         else if (!strcmp(a, "--frames")) frames = strtol(v, NULL, 10);
-        else if (!strcmp(a, "--ipl")) ipl = v;
         else if (!strcmp(a, "--dsp1")) dsp1 = v;
         else if (!strcmp(a, "--dsp1b")) dsp1b = v;
         else if (!strcmp(a, "--trace") && ntraces < 64) traces[ntraces++] = v;
@@ -330,7 +326,7 @@ int main(int argc, char **argv)
         if (!h) return fprintf(stderr, "snesrecomp: %s: not an SNES cartridge\n", rom_path), 1;
         hirom = high;
         hash = rom_hash(rom, size);
-        ok = seed(rom, size, h, high) && play(rom, size, rom_path, frames, ipl, dsp1, dsp1b);
+        ok = seed(rom, size, h, high) && play(rom, size, rom_path, frames, dsp1, dsp1b);
     }
     for (int i = 0; ok && i < ntraces; ++i)
         ok = read_trace(traces[i], &size, &hash, &hirom, rom_path || i > 0);

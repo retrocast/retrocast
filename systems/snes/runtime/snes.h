@@ -51,12 +51,12 @@ typedef struct {
     void *audio_context;
 } snes_machine;
 
-/* ROM and optional 64-byte IPL remain owned by the caller. */
-bool snes_power(snes_machine *s, const uint8_t *rom, size_t size, const uint8_t *ipl);
+/* The ROM remains owned by the caller. */
+bool snes_power(snes_machine *s, const uint8_t *rom, size_t size);
 /* Firmware is copied at power-on. Pass the original and revised DSP-1 dumps
  * in their respective slots, each with SNES_DSP1_FIRMWARE_SIZE bytes. */
 snes_cart_result snes_power_cart(snes_machine *s, const uint8_t *rom, size_t size,
-                                 const uint8_t *ipl, const uint8_t *dsp1, const uint8_t *dsp1b);
+                                 const uint8_t *dsp1, const uint8_t *dsp1b);
 void snes_frame(snes_machine *s);
 void snes_frame_audio(snes_machine *s, snes_audio_sample emit, void *context);
 int snes_state_save(snes_machine *s, const char *path);

@@ -51,20 +51,16 @@ int main(int argc, char **argv)
 {
     CHECK(argc == 2);
     const System *system = &snes_system;
-    char game[768], save[800], ipl_path[512], err[256];
+    char game[768], save[800], err[256];
     CHECK(snprintf(game, sizeof game, "%s/snes-frontend-test.sfc", argv[1]) < (int)sizeof game);
     CHECK(snprintf(save, sizeof save, "%s.sav", game) < (int)sizeof save);
-    CHECK(snprintf(ipl_path, sizeof ipl_path, "%s/snes-frontend-test.ipl", argv[1]) < (int)sizeof ipl_path);
     fixture();
     CHECK(system->detector->score(rom, sizeof rom) >= DETECT_SURE);
     CHECK(system->detector->score(rom, 100) == 0);
-    uint8_t ipl[64] = {0};
     uint8_t sram[2048] = {0};
     sram[5] = 0xa6;
     CHECK(file_save(game, rom, sizeof rom));
     CHECK(file_save(save, sram, sizeof sram));
-    CHECK(file_save(ipl_path, ipl, sizeof ipl));
-    CHECK(system->setting("ipl", ipl_path));
     Settings config = {0};
     SysInfo info = {0};
     CHECK(system->open(game, &config, &info, err, sizeof err) == 0);
@@ -90,7 +86,6 @@ int main(int argc, char **argv)
     system->close();
     remove(save);
     remove(game);
-    remove(ipl_path);
     puts("SNES frontend: detection, picture, stereo timing, two pads and battery save passed");
     return 0;
 }

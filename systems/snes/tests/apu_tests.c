@@ -12,16 +12,57 @@
 
 static snes_apu apu;
 
+/* Runs the SPC700 until port 0 shows value: the CPU side of the boot handshake. */
+static bool until_port0(uint8_t value)
+{
+    for (unsigned i = 0; i < 100000; ++i) {
+        if (snes_apu_port_read(&apu, 0) == value) return true;
+        snes_apu_step(&apu, NULL, NULL);
+    }
+    return false;
+}
+
+/* Uploads size bytes to address as a game's loader does; the next kick follows. */
+static bool upload(uint8_t *kick, unsigned address, const uint8_t *data, unsigned size)
+{
+    snes_apu_port_write(&apu, 2, (uint8_t)address);
+    snes_apu_port_write(&apu, 3, (uint8_t)(address >> 8));
+    snes_apu_port_write(&apu, 1, 1);
+    snes_apu_port_write(&apu, 0, *kick);
+    CHECK(until_port0(*kick));
+    for (unsigned i = 0; i < size; ++i) {
+        snes_apu_port_write(&apu, 1, data[i]);
+        snes_apu_port_write(&apu, 0, (uint8_t)i);
+        CHECK(until_port0((uint8_t)i));
+    }
+    *kick = (uint8_t)(size + 2);
+    if (!*kick) *kick = 1;
+    return true;
+}
+
 static bool test_ipl_and_ports(void)
 {
-    uint8_t ipl[SNES_APU_IPL_SIZE] = {0};
-    ipl[0] = 0xe8; ipl[1] = 0x21; /* MOV A,#$21 */
-    ipl[62] = 0xc0; ipl[63] = 0xff;
-
-    snes_apu_power(&apu, ipl);
+    snes_apu_power(&apu, snes_apu_ipl);
     CHECK(apu.cpu.pc == 0xffc0);
-    CHECK(snes_apu_step(&apu, NULL, NULL) == 48);
-    CHECK(apu.cpu.a == 0x21);
+    CHECK(until_port0(0xaa));
+    for (unsigned i = 0; i < 4; ++i) snes_apu_step(&apu, NULL, NULL); /* port 1 follows port 0 */
+    CHECK(snes_apu_port_read(&apu, 1) == 0xbb);
+
+    /* two blocks (the second over a page) and a jump to the first */
+    static const uint8_t program[] = {0xe8, 0x21, 0x2f, 0xfe}; /* MOV A,#$21; BRA -2 */
+    uint8_t filler[300], kick = 0xcc;
+    for (unsigned i = 0; i < sizeof filler; ++i) filler[i] = (uint8_t)(i * 7);
+    CHECK(upload(&kick, 0x0300, program, sizeof program));
+    CHECK(upload(&kick, 0x0400, filler, sizeof filler));
+    snes_apu_port_write(&apu, 2, 0x00);
+    snes_apu_port_write(&apu, 3, 0x03);
+    snes_apu_port_write(&apu, 1, 0);
+    snes_apu_port_write(&apu, 0, kick);
+    CHECK(until_port0(kick));
+    for (unsigned i = 0; i < 20; ++i) snes_apu_step(&apu, NULL, NULL);
+    CHECK(apu.cpu.a == 0x21 && apu.cpu.pc >= 0x0302 && apu.cpu.pc <= 0x0303);
+    CHECK(!memcmp(&apu.ram[0x400], filler, sizeof filler));
+    for (unsigned i = 0x10; i < 0xf0; ++i) CHECK(apu.ram[i] == 0); /* the boot cleared the direct page */
 
     const uint8_t code[] = {
         0xe4, 0xf4,       /* MOV A,$F4 */

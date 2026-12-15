@@ -121,7 +121,6 @@ def games(out):
     total = sum(rom) + 0x1FE  # the checksum and its complement add 0x1FE
     rom[0x7FDC:0x7FE0] = ((total & 0xFFFF) ^ 0xFFFF).to_bytes(2, "little") + (total & 0xFFFF).to_bytes(2, "little")
     write("game.sfc", rom)
-    write("ipl.rom", b"\x2f\xfe" + bytes(60) + b"\xc0\xff")  # a stand-in SPC700 IPL: BRA -2, reset at $FFC0
 
 
 if __name__ == "__main__":

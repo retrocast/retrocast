@@ -12,19 +12,18 @@
 #endif
 
 static const SettingOption options[] = {
-    {"ipl", NULL, NULL, "ipl.rom", "64-byte SPC700 IPL file, or set SNES_IPL.", 0},
     {"dsp1", NULL, NULL, "dsp1.rom", "DSP-1 firmware for Pilotwings, or set SNES_DSP1.", 0},
     {"dsp1b", NULL, NULL, "dsp1b.rom", "Revised DSP-1 firmware, or set SNES_DSP1B.", 0},
     {NULL, NULL, NULL, NULL, NULL, 0},
 };
 
-static char support_names[][512] = {"ipl.rom", "dsp1.rom", "dsp1b.rom"};
-static const char *const support_env[] = {"SNES_IPL", "SNES_DSP1", "SNES_DSP1B"};
-enum { IPL, DSP1, DSP1B };
+static char support_names[][512] = {"dsp1.rom", "dsp1b.rom"};
+static const char *const support_env[] = {"SNES_DSP1", "SNES_DSP1B"};
+enum { DSP1, DSP1B };
 
 typedef struct {
     snes_machine machine;
-    uint8_t *rom, *support[3];
+    uint8_t *rom, *support[2];
     size_t rom_size;
     char save_path[1024];
     uint8_t saved[sizeof(((snes_machine *)0)->sram)];
@@ -92,8 +91,8 @@ static bool save(Cartridge *cart)
 
 static snes_cart_result power(Cartridge *cart)
 {
-    return snes_power_cart(&cart->machine, cart->rom, cart->rom_size, cart->support[IPL],
-                           cart->support[DSP1], cart->support[DSP1B]);
+    return snes_power_cart(&cart->machine, cart->rom, cart->rom_size, cart->support[DSP1],
+                           cart->support[DSP1B]);
 }
 
 static int open_game(const char *path, const Settings *cfg, SysInfo *info, char *err, size_t len)
@@ -150,11 +149,6 @@ static int open_game(const char *path, const Settings *cfg, SysInfo *info, char 
     snes_cart_result result = power(next);
     if (result == SNES_CART_UNSUPPORTED) {
         snprintf(err, len, "%s: unsupported cartridge header or coprocessor", path);
-        goto failed;
-    }
-    if (!read_support(next, IPL, SNES_APU_IPL_SIZE, path)) {
-        snprintf(err, len, "SNES needs a 64-byte SPC700 IPL. Set %s or place %s next to the game or program.",
-                 support_env[IPL], support_names[IPL]);
         goto failed;
     }
     if (result == SNES_CART_NEEDS_DSP1 || result == SNES_CART_NEEDS_DSP1B) {

@@ -5,8 +5,7 @@ What was checked, how, and the result. Newest first.
 ## 2026-12-15 · Release (issue #72 P9)
 
 - SNES joined the default `SYSTEMS`, the release kit, the docs and the
-  site. The kit check recompiles a made-up LoROM game on a stand-in IPL
-  and runs it in lockstep, then plays it in `retrocast`: both passed when
+  site. The kit check recompiles a made-up LoROM game and runs it in lockstep, then plays it in `retrocast`: both passed when
   run by hand with MSVC.
 - `snesrecomp` (C) replaced `recomp/generate.py` and `build.py`, and the
   `ROMS` rule moved from `cartridge.py` into `cmake/detect_system.cmake`,
@@ -21,6 +20,20 @@ What was checked, how, and the result. Newest first.
   Super Mario Kart zipped, and Contra III (both refuse it).
 - MSVC 12 of 12 and GCC standalone 6 of 6 CTest targets passed;
   `fuzz_snes` and `fuzz_state_snes` ran 20 seconds each, without a finding.
+- The sound CPU's 64-byte IPL is now built in (Nintendo's, as bsnes, ares
+  and snes9x carry it), and every IPL option, argument and file was
+  removed. A boot program of our own, written from the protocol, was
+  tried first: games booted, but its different timing per uploaded byte
+  shifted them against bsnes, and the full sweep lost 880 exact frames, so
+  it was dropped. With the built-in IPL the sweep of 4,123 games gave
+  6,487 exact frames of 7,913 (6,475 before) and no game changed status.
+  Bubsy (Steam) and Bastard!! changed in the sweep, but our frames were
+  byte-identical to the P8 build's and repeated runs were stable: the
+  difference is on bsnes's side. `snes_diff.py` matched the interpreter
+  on all 35 supported sample games. A new APU test uploads two blocks
+  through the IPL and runs them.
+- MSVC 7 of 7 SNES CTest targets, GCC standalone `-Werror` 6 of 6, and
+  Clang ASan 7 of 7 passed.
 - The full release script, the SNES showcase pictures and the site deploy
   were not run.
 

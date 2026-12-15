@@ -282,13 +282,12 @@ SUPER NINTENDO
 
 SNES and Super Famicom cartridges (.sfc, .smc, with or without a copier
 header, or a .zip holding one), LoROM and HiROM, NTSC and PAL, battery
-saves. They need the sound CPU's 64-byte IPL (not included): ipl.rom next to
-retrocast or the game, or ipl in [snes]. DSP-1 games (Pilotwings, Super Mario
-Kart and others) also need the DSP-1 firmware: dsp1.rom for Pilotwings,
-dsp1b.rom for the rest, or dsp1 and dsp1b in [snes]. The kit traces a game
-with the IPL beside the game or in SNES_IPL (and a DSP-1 game's firmware the
-same way); without it only the game's entry points are recompiled. No Super
-FX, SA-1 or other chips yet.
+saves; the sound CPU's boot program is built in. DSP-1 games (Pilotwings,
+Super Mario Kart and others) need the DSP-1 firmware: dsp1.rom for
+Pilotwings, dsp1b.rom for the rest, next to retrocast or the game, or dsp1
+and dsp1b in [snes]. The kit traces such a game with its firmware beside the
+game or in SNES_DSP1 / SNES_DSP1B; without it only the game's entry points
+are recompiled. No Super FX, SA-1 or other chips yet.
 More: systems/snes/README.md on the project page.
 
 

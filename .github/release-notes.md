@@ -4,7 +4,7 @@ Systems: NES and Famicom Disk System (6502), Game Boy and Game Boy Color (SM83),
 
 Double-click `retrocast` to open the start screen: Open game..., your recent games, and Settings for every system. A game can also be dropped on the window, even while another plays, and when a file's bytes don't tell the system, retrocast asks which. In a game, Esc (or Select+Start on a gamepad) opens the menu: save and load state, reset, open another game, quit, the system's settings, the controls and the video settings, by keys, gamepad or mouse. A video setting there applies to that system only; "Global (…)" means it follows the start screen's Settings. Changes are saved to `retrocast.ini` at once.
 
-No games are included: bring your own legally dumped ROMs and disk images (disk games also need the FDS BIOS, Atari 5200 and ColecoVision games the console's BIOS, MSX games an MSX BIOS such as the free C-BIOS, Super Nintendo games the sound CPU's 64-byte IPL (and DSP-1 games the DSP-1 firmware); Game Boy games need no BIOS). CPS-1 games are MAME / FBNeo ZIPs matched by chip CRC. CPS-2 uses named MAME set ZIPs and any required parent ZIPs. QSound games on both boards need `qsound.zip`.
+No games are included: bring your own legally dumped ROMs and disk images (disk games also need the FDS BIOS, Atari 5200 and ColecoVision games the console's BIOS, MSX games an MSX BIOS such as the free C-BIOS, Super Nintendo DSP-1 games the DSP-1 firmware; Game Boy games need no BIOS). CPS-1 games are MAME / FBNeo ZIPs matched by chip CRC. CPS-2 uses named MAME set ZIPs and any required parent ZIPs. QSound games on both boards need `qsound.zip`.
 
 ## Downloads
 
