@@ -105,7 +105,7 @@ jobs:
             d=$(dirname "$f")
             gcc -std=c11 -O2 -Wall -Wextra -Werror -c -o /dev/null -DAPP_NAME='"check"' \
               -Icore -Icore/frontend -Icore/audio -Icore/devices \
-              -Icpu/m68k -Icpu/z80 -Icpu/6502 -Icpu/sm83 -Icpu/huc6280 -I"$d/runtime" -I"$d" -Isystems/atari2600/runtime "$f"
+              -Icpu/m68k -Icpu/z80 -Icpu/6502 -Icpu/sm83 -Icpu/huc6280 -Icpu/65816 -Icpu/spc700 -I"$d/runtime" -I"$d" -Isystems/atari2600/runtime "$f"
           done
       # computed here once: Windows checkouts have CRLF line endings, so hashFiles differs there
       - id: key
@@ -208,6 +208,8 @@ jobs:
             echo "::group::$s"
             case $s in
               atari7800) ctest --test-dir build --output-on-failure --no-tests=error -R "^${s}_" ;;
+              # the CPUs' Python-loaded test libraries run in the changes job's standalone build
+              snes) ctest --test-dir build --output-on-failure --no-tests=error -R "^${s}_" ;;
               atari5200) ctest --test-dir build --output-on-failure --no-tests=error -R "^${s}_" &&
                          python -m unittest discover -s "tests/$s" -t . -v ;;
               *) python -m unittest discover -s "tests/$s" -t . -v ;;

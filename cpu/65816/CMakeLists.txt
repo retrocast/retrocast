@@ -8,7 +8,7 @@ add_library(cpu65816 STATIC cpu65816.c)
 target_compile_features(cpu65816 PUBLIC c_std_11)
 target_include_directories(cpu65816 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 
-if(BUILD_TESTING)
+if(TESTS OR BUILD_TESTING)
     find_package(Python3 REQUIRED COMPONENTS Interpreter)
     add_library(cpu65816_test_bus SHARED cpu65816.c)
     target_compile_features(cpu65816_test_bus PRIVATE c_std_11)

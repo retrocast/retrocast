@@ -26,6 +26,24 @@ static int header_score(const uint8_t *rom, size_t size, size_t at, bool hi)
     return score;
 }
 
+const uint8_t *snes_cart_header(const uint8_t **image, size_t *length, bool *hirom)
+{
+    const uint8_t *rom = *image;
+    size_t size = *length;
+    if (size > 512 && size % 32768 == 512) {
+        rom += 512;
+        size -= 512;
+    }
+    if (size < 32768 || size > 4194304) return NULL;
+    int lo = header_score(rom, size, 0x7fc0, false);
+    int hi = header_score(rom, size, 0xffc0, true);
+    if (lo <= 0 && hi <= 0) return NULL;
+    *image = rom;
+    *length = size;
+    *hirom = hi > lo;
+    return rom + (*hirom ? 0xffc0 : 0x7fc0);
+}
+
 static size_t mirror(size_t address, size_t size)
 {
     size_t base = 0;
@@ -110,7 +128,7 @@ static void advance_apu(snes_machine *s, unsigned clocks)
     s->apu_phase %= speed;
     while (cycles > s->apu_credit) {
         cycles -= s->apu_credit;
-        s->apu_credit = snes_apu_step(&s->apu, NULL, NULL);
+        s->apu_credit = snes_apu_step(&s->apu, s->audio_emit, s->audio_context);
     }
     s->apu_credit -= cycles;
 }
@@ -460,16 +478,9 @@ static uint8_t cpu_cycle(void *context, cpu65816_cycle kind, uint32_t address, u
 snes_cart_result snes_power_cart(snes_machine *s, const uint8_t *rom, size_t size,
                                  const uint8_t *ipl, const uint8_t *dsp1, const uint8_t *dsp1b)
 {
-    if (size > 512 && size % 32768 == 512) {
-        rom += 512;
-        size -= 512;
-    }
-    if (size < 32768 || size > 4194304) return SNES_CART_UNSUPPORTED;
-    int lo = header_score(rom, size, 0x7fc0, false);
-    int hi = header_score(rom, size, 0xffc0, true);
-    if (lo <= 0 && hi <= 0) return SNES_CART_UNSUPPORTED;
-    bool high = hi > lo;
-    const uint8_t *h = rom + (high ? 0xffc0 : 0x7fc0);
+    bool high;
+    const uint8_t *h = snes_cart_header(&rom, &size, &high);
+    if (!h) return SNES_CART_UNSUPPORTED;
     const uint8_t *firmware = NULL;
     if (h[22] > 2) {
         /* NEC boards share the type byte. Some Rockman X2 prototypes also
@@ -490,6 +501,7 @@ snes_cart_result snes_power_cart(snes_machine *s, const uint8_t *rom, size_t siz
     s->rom_size = size;
     s->hirom = high;
     s->pal = h[25] >= 2 && h[25] <= 12;
+    s->battery = h[22] == 2 || h[22] == 5;
     s->has_dsp1 = firmware != NULL;
     if (firmware) snes_dsp1_power(&s->dsp1, firmware);
     if (h[24] && h[24] <= 7) s->sram_size = (size_t)1024 << h[24];
@@ -520,6 +532,15 @@ void snes_frame(snes_machine *s)
 {
     unsigned frame = s->frames;
     while (s->frames == frame) snes_step(s);
+}
+
+void snes_frame_audio(snes_machine *s, snes_audio_sample emit, void *context)
+{
+    s->audio_emit = emit;
+    s->audio_context = context;
+    snes_frame(s);
+    s->audio_emit = NULL;
+    s->audio_context = NULL;
 }
 
 uint64_t snes_rom_hash(const snes_machine *s)

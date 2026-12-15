@@ -22,7 +22,7 @@ SANITIZER = ("runtime error:", "AddressSanitizer", "UndefinedBehaviorSanitizer")
 SYSTEMS = [("nes", "game.nes"), ("gb", "game.gb"), ("genesis", "game.md"), ("atari2600", "game.a26"),
            ("mastersystem", "game.sms"), ("gg", "game.gg"), ("pce", "game.pce"), ("atari7800", "game.a78"),
            ("atari5200", "game.a52"), ("cps1", "ffight.zip"), ("cps2", "ssf2t.zip"), ("neogeo", "mslug.zip"),
-           ("sg", "game.sg"), ("col", "game.col"), ("msx", "game.rom")]
+           ("sg", "game.sg"), ("col", "game.col"), ("msx", "game.rom"), ("snes", "game.sfc")]
 
 
 def noise(n, seed):
@@ -93,7 +93,7 @@ class Malformed(unittest.TestCase):
         return "not a system of this program" not in r.stderr
 
     def test_broken_games(self):
-        for bios, size in (("coleco.rom", 0x2000), ("msx.rom", 0x8000)):  # the BIOS settings' defaults, beside the game: noise
+        for bios, size in (("coleco.rom", 0x2000), ("msx.rom", 0x8000), ("ipl.rom", 64)):  # the BIOS settings' defaults, beside the game: noise
             with open(os.path.join(self.dir, bios), "wb") as f:
                 f.write(noise(size, 14))
         for system, file in SYSTEMS:
