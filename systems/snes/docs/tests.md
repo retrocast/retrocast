@@ -13,6 +13,7 @@ The latest totals and reference versions are recorded in the
 | SNES machine | In-tree | 6 of 6 | LoROM, HiROM, DMA/HDMA, frame timing, PPU latches, color math and a line shortened mid-line | 2026-12-15 |
 | Gilyon SNES test ROMs | v1.4 | 3 of 3 ROMs | On-screen success and bsnes 115 | 2026-12-15 |
 | SNES library sweep, frames 120 / 600 | 4,123 archives | 3,452 / 2,983 exact of 3,756 measured at each frame | bsnes 115 libretro, default viewport and palette | 2026-12-15 |
+| SNES recompiler lockstep, 1,800 frames | 39 games | 35 of 35 supported identical | The interpreter, per instruction and per frame | 2026-12-15 |
 | Blargg SPC test ROMs | `8223a080` archive | 4 of 4 ROMs | On-screen pass reports | 2026-12-15 |
 
 ## Running the 65816 tests

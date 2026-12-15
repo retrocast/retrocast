@@ -22,4 +22,18 @@ if(BUILD_TESTING)
     add_executable(snes_machine_tests tests/machine_tests.c)
     target_link_libraries(snes_machine_tests PRIVATE snes_machine)
     add_test(NAME snes_machine COMMAND snes_machine_tests)
+
+    find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    include(recomp/target.cmake)
+    set(recomp_test "${CMAKE_CURRENT_SOURCE_DIR}/tests/recomp_test.py")
+    set(test_rom "${CMAKE_CURRENT_BINARY_DIR}/snes-recomp-test.sfc")
+    set(test_trace "${CMAKE_CURRENT_BINARY_DIR}/snes-recomp-test.trace")
+    add_custom_command(OUTPUT "${test_trace}" "${test_rom}"
+        COMMAND "${Python3_EXECUTABLE}" "${recomp_test}" make
+            $<TARGET_FILE:snes_headless> "${test_rom}" "${test_trace}"
+        DEPENDS snes_headless "${recomp_test}"
+        VERBATIM)
+    snes_add_recompiled(snes_recomp_tests "${test_trace}")
+    add_test(NAME snes_recompiler COMMAND "${Python3_EXECUTABLE}" "${recomp_test}" check
+        $<TARGET_FILE:snes_headless> $<TARGET_FILE:snes_recomp_tests> "${test_rom}" "${test_trace}")
 endif()

@@ -325,13 +325,13 @@ static unsigned modify(cpu65816_state *cpu, enum operation op, unsigned value, u
     return value & mask;
 }
 
-static void execute_data(execution *run, instruction ins)
+static inline void execute_data(execution *run, instruction ins, unsigned width_flags)
 {
     cpu65816_state *cpu = run->cpu;
     enum operation op = (enum operation)ins.operation;
     enum address_mode mode = (enum address_mode)ins.mode;
     bool index = op >= STX && op <= CPY && op != STZ;
-    bool byte = (cpu->p & (index ? CPU65816_X : CPU65816_M)) != 0;
+    bool byte = (width_flags & (index ? CPU65816_X : CPU65816_M)) != 0;
     unsigned mask = byte ? 0xffu : 0xffffu;
     unsigned acc = cpu->a & mask;
     if (mode == ACCUMULATOR) {
@@ -805,6 +805,19 @@ void cpu65816_reset(cpu65816_state *cpu, cpu65816_bus bus, void *context)
     load_vector(&run, 0xfffc);
 }
 
+static inline void execute_opcode(execution *run, uint8_t opcode, instruction ins,
+                                  unsigned width_flags)
+{
+    if (ins.operation == SPECIAL)
+        execute_special(run, opcode);
+    else
+        execute_data(run, ins, width_flags);
+    /* Poll before the final clock. CLI/SEI/REP/SEP/PLP change I after
+     * that poll, while RTI supplies the restored I during its pulls. */
+    run->cpu->irq_latched = (run->signals_previous & SIGNAL_IRQ) != 0;
+    run->cpu->nmi_latched = (run->signals_previous & SIGNAL_NMI) != 0;
+}
+
 void cpu65816_step(cpu65816_state *cpu, cpu65816_bus bus, void *context)
 {
     execution run = {.cpu = cpu, .bus = bus, .context = context,
@@ -833,13 +846,27 @@ void cpu65816_step(cpu65816_state *cpu, cpu65816_bus bus, void *context)
     }
 
     uint8_t opcode = fetch(&run, CPU65816_OPCODE);
-    instruction ins = instructions[opcode];
-    if (ins.operation == SPECIAL)
-        execute_special(&run, opcode);
-    else
-        execute_data(&run, ins);
-    /* Poll before the final clock. CLI/SEI/REP/SEP/PLP change I after
-     * that poll, while RTI supplies the restored I during its pulls. */
-    cpu->irq_latched = (run.signals_previous & SIGNAL_IRQ) != 0;
-    cpu->nmi_latched = (run.signals_previous & SIGNAL_NMI) != 0;
+    execute_opcode(&run, opcode, instructions[opcode], cpu->p);
 }
+
+#ifdef CPU65816_ROM_BLOCKS
+/* The block guards the PC and widths. The real opcode read still drives the
+ * bus and samples interrupts. An unexpected byte uses the ordinary decoder. */
+static inline bool compiled_opcode(cpu65816_state *cpu, cpu65816_bus bus,
+                                   void *context, uint8_t expected, instruction ins,
+                                   unsigned width_flags)
+{
+    if (cpu->waiting || cpu->stopped || cpu->irq_latched || cpu->nmi_latched)
+        return false;
+    execution run = {.cpu = cpu, .bus = bus, .context = context,
+                     .irq_enabled = !(cpu->p & CPU65816_I)};
+    uint8_t opcode = fetch(&run, CPU65816_OPCODE);
+    if (opcode == expected)
+        execute_opcode(&run, expected, ins, width_flags);
+    else
+        execute_opcode(&run, opcode, instructions[opcode], cpu->p);
+    return true;
+}
+
+#include CPU65816_ROM_BLOCKS
+#endif
