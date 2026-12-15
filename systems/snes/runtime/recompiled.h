@@ -13,6 +13,7 @@ typedef struct {
     uint64_t rom_hash;
     bool hirom;
     snes_block run;
+    const uint8_t *rom;
 } snes_recompiled;
 
 static inline unsigned snes_cpu_mode(const cpu65816_state *cpu)

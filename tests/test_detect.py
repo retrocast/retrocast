@@ -18,7 +18,7 @@ BUILD = os.environ.get("RETROCAST_BUILD", os.path.join(ROOT, "build"))
 EXE = ".exe" if os.name == "nt" else ""
 RUNNER = os.path.join(BUILD, "system_detect" + EXE)
 CMAKE_ID = {"nes": "nes", "gb": "gb", "genesis": "md", "atari2600": "a26", "mastersystem": "sms", "gamegear": "gg", "cps1": "cps1", "pce": "pce", "atari7800": "a78", "atari5200": "a52",
-            "sg1000": "sg", "colecovision": "col", "msx": "msx"}
+            "sg1000": "sg", "colecovision": "col", "msx": "msx", "snes": "snes"}
 LOGO = bytes.fromhex("ceed6666cc0d000b03730083000c000d0008111f8889000edccc6ee6ddddd999"
                      "bbbb67636e0eecccdddc999fbbb9333e")
 
@@ -157,6 +157,36 @@ SG_MSX_CASES = [
 ]
 
 
+def snes(hirom=False, checksum=True, copier=False):
+    """A 64 KB cartridge with its header where the board puts it."""
+    rom = bytearray(0x10000)
+    h = 0xFFC0 if hirom else 0x7FC0
+    rom[h:h + 21] = b"RETROCAST TEST GAME  "
+    rom[h + 21], rom[h + 23] = 0x21 if hirom else 0x20, 6
+    rom[h + 60:h + 62] = b"\x00\x80"
+    rom[0x8000 if hirom else 0] = 0x78  # SEI
+    if checksum:
+        rom[h + 28:h + 32] = b"\xcb\xed\x34\x12"  # complement $EDCB, then checksum $1234
+    return (bytes(512) if copier else b"") + bytes(rom)
+
+
+def zipped(name, data):
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as z:
+        z.writestr(name, data)
+    return out.getvalue()
+
+
+SNES_CASES = [
+    ("game.sfc", snes(), "snes"),
+    ("game.sfc", snes(hirom=True), "snes"),
+    ("game.smc", snes(copier=True), "snes"),
+    ("game.sfc", snes(checksum=False), "snes"),  # a valid map, size and region: weaker, still SNES
+    ("game.zip", zipped("game.sfc", snes(hirom=True)), "snes"),
+    ("game.sfc", bytes(0x10000), None),
+]
+
+
 @built(RUNNER, "build system_detect first")
 class TestDetect(unittest.TestCase):
     @classmethod
@@ -195,6 +225,15 @@ class TestDetect(unittest.TestCase):
         for i, (name, data, want) in enumerate(SG_MSX_CASES):
             with self.subTest(file=name, want=want):
                 r = subprocess.run([RUNNER, self.write("sgmsx%d" % i, name, data)], capture_output=True, text=True)
+                self.assertEqual((r.returncode, r.stdout.strip()), (1, "") if want is None else (0, want), r.stderr)
+
+    def test_snes(self):  # not in CASES: opt-in, absent from most builds
+        built_ids = subprocess.run([RUNNER, "--systems"], capture_output=True, text=True).stdout.split()
+        if "snes" not in built_ids:
+            self.skipTest("needs SYSTEMS=snes")
+        for i, (name, data, want) in enumerate(SNES_CASES):
+            with self.subTest(file=name, want=want):
+                r = subprocess.run([RUNNER, self.write("snes%d" % i, name, data)], capture_output=True, text=True)
                 self.assertEqual((r.returncode, r.stdout.strip()), (1, "") if want is None else (0, want), r.stderr)
 
     def test_cps2_program_chip(self):
@@ -251,7 +290,7 @@ class TestDetect(unittest.TestCase):
     @unittest.skipUnless(shutil.which("cmake"), "no cmake")
     def test_cmake_rules_agree(self):
         script = os.path.join(ROOT, "cmake", "detect_system.cmake")
-        for i, (name, data, want) in enumerate(CASES + SG_MSX_CASES):
+        for i, (name, data, want) in enumerate(CASES + SG_MSX_CASES + SNES_CASES):
             with self.subTest(file=name, want=want):
                 r = subprocess.run(["cmake", "-DFILE=" + self.write(i, name, data), "-P", script],
                                    capture_output=True, text=True)

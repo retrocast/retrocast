@@ -2,6 +2,23 @@
 
 What was checked, how, and the result. Newest first.
 
+## 2026-12-15 · Build contract (issue #72 P8)
+
+- `-DSYSTEMS=snes -DROMS=smw.sfc` with `AUTO_HINTS` and `EMBED_ROM` on
+  built `smw` and `smw_headless` under MSVC with `WERROR`. From the
+  embedded cartridge, `smw_headless --diff` matched the interpreter for
+  1,800 frames (95.5% of instructions compiled), and frame 600 was
+  byte-identical to `snes_headless`. Another game (ActRaiser) and an
+  empty file were refused.
+- With `EMBED_ROM`, `AUTO_HINTS` and `FRONTEND` off, `smw_headless`
+  built, needed the game file, and matched for 1,800 frames; only the
+  vector entries were compiled.
+- `tests/test_detect.py` gained six SNES cases (LoROM, HiROM, copier
+  header, no checksum, ZIP, blank). The CMake rule and the C detector
+  agree on all of them. 12 of 12 CTest targets and the contract tests
+  passed.
+- The window programs were built but not opened.
+
 ## 2026-12-15 · SNES save states (issue #72 P7)
 
 - Wired F2 and F4 and the corresponding menu actions to version 1 SNES

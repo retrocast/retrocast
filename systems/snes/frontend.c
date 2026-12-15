@@ -99,10 +99,25 @@ static snes_cart_result power(Cartridge *cart)
 static int open_game(const char *path, const Settings *cfg, SysInfo *info, char *err, size_t len)
 {
     (void)cfg;
-    if (!path) return snprintf(err, len, "usage: retrocast game.sfc"), 2;
-    long long length = file_size(path);
-    if (length < 0 || length > 32LL * 1024 * 1024)
-        return snprintf(err, len, "%s: missing or too large to be an SNES cartridge archive", path), 1;
+    bool embedded = false;
+    char embedded_path[1024];
+#ifdef SNES_BUILD_CART
+    embedded = !path && snes_rom_code.rom;
+    if (embedded) {
+        if (snprintf(embedded_path, sizeof embedded_path, "%s%s", file_program_dir(), SNES_ROM_NAME)
+            >= (int)sizeof embedded_path)
+            return snprintf(err, len, "the program path is too long"), 1;
+        path = embedded_path;
+    }
+#else
+    (void)embedded_path;
+#endif
+    if (!path) return snprintf(err, len, "usage: pass an SNES cartridge path"), 2;
+    if (!embedded) {
+        long long length = file_size(path);
+        if (length < 0 || length > 32LL * 1024 * 1024)
+            return snprintf(err, len, "%s: missing or too large to be an SNES cartridge archive", path), 1;
+    }
     Cartridge *next = calloc(1, sizeof(*next));
     if (!next) return snprintf(err, len, "Could not allocate the SNES machine"), 1;
     if (strlen(path) + sizeof ".state.png" > sizeof info->state_path ||
@@ -110,7 +125,14 @@ static int open_game(const char *path, const Settings *cfg, SysInfo *info, char 
         snprintf(err, len, "%s: the path is too long", path);
         goto failed;
     }
-    next->rom = file_read(path, &next->rom_size);
+#ifdef SNES_BUILD_CART
+    if (embedded) {
+        next->rom_size = snes_rom_code.rom_size;
+        next->rom = malloc(next->rom_size);
+        if (next->rom) memcpy(next->rom, snes_rom_code.rom, next->rom_size);
+    } else
+#endif
+        next->rom = file_read(path, &next->rom_size);
     if (!next->rom) {
         snprintf(err, len, "%s: %s", path, strerror(errno));
         goto failed;
@@ -147,6 +169,12 @@ static int open_game(const char *path, const Settings *cfg, SysInfo *info, char 
         snprintf(err, len, "%s: could not power on cartridge", path);
         goto failed;
     }
+#ifdef SNES_BUILD_CART
+    if (!snes_recompiled_matches(&next->machine, &snes_rom_code)) {
+        snprintf(err, len, "%s: cartridge does not match the compiled ROM identity", path);
+        goto failed;
+    }
+#endif
     if (current && !save(current)) {
         snprintf(err, len, "%s: could not write cartridge save", current->save_path);
         goto failed;
@@ -225,7 +253,15 @@ static int frame(const InputFrame *in, uint32_t *rgb, float *samples, int max)
     machine->joy[0] = serial_pad(in->pad[0]);
     machine->joy[1] = serial_pad(in->pad[1]);
     Audio audio = {samples, 0, samples && max > 0 ? max : 0};
+#ifdef SNES_BUILD_CART
+    machine->audio_emit = sample;
+    machine->audio_context = &audio;
+    snes_frame_recompiled(machine, &snes_rom_code);
+    machine->audio_emit = NULL;
+    machine->audio_context = NULL;
+#else
     snes_frame_audio(machine, sample, &audio);
+#endif
     const snes_ppu *ppu = &machine->ppu;
     unsigned scale_x = SNES_WIDTH / ppu->width;
     unsigned scale_y = ppu->height <= 239 ? 2 : 1;

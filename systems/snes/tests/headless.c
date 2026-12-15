@@ -1,4 +1,9 @@
 #include "snes.h"
+#include "play.h"
+#ifdef SNES_BUILD_CART
+#include "detect_snes.h"
+#include "file.h"
+#endif
 
 #include <inttypes.h>
 #include <stdio.h>
@@ -79,6 +84,32 @@ int main(int argc, char **argv)
         argc -= 2;
         argv += 2;
     }
+    bool play = argc > 1 && !strcmp(argv[1], "--play");
+    if (play) { --argc; ++argv; }
+#ifdef SNES_BUILD_CART
+    char *named[5] = {argv[0], "-", "-", "60", "-"};
+    /* Keep the standalone positional interface, and allow the shared
+     * NAME_headless convention when the cartridge is embedded. */
+    bool automatic_ipl = false;
+    if (argc < 5 || (argc > 1 && !strncmp(argv[1], "--", 2)) ||
+        (argc > 2 && !strncmp(argv[2], "--", 2))) {
+        int i = 1;
+        automatic_ipl = true;
+        if (argc > 1 && strncmp(argv[1], "--", 2)) named[1] = argv[i++];
+        for (; i + 1 < argc; i += 2) {
+            if (!strcmp(argv[i], "--ipl")) { named[2] = argv[i + 1]; automatic_ipl = false; }
+            else if (!strcmp(argv[i], "--frames")) named[3] = argv[i + 1];
+            else if (!strcmp(argv[i], "--ppm")) named[4] = argv[i + 1];
+            else break;
+        }
+        if (i != argc) {
+            fprintf(stderr, "usage: %s [--diff] [ROM] [--ipl FILE] [--frames N] [--ppm FILE]\n", argv[0]);
+            return 2;
+        }
+        argv = named;
+        argc = 5;
+    }
+#endif
     if (argc < 5 || !(argc & 1)) {
         fprintf(stderr,
 #ifdef SNES_RECOMPILED_HEADLESS
@@ -90,9 +121,41 @@ int main(int argc, char **argv)
         return 2;
     }
     size_t size = 0, ipl_size = 0;
-    uint8_t *rom = load(argv[1], 4194304 + 512, &size);
-    uint8_t *ipl = strcmp(argv[2], "-") ? load(argv[2], 64, &ipl_size) : NULL;
-    if (!rom || (strcmp(argv[2], "-") && (!ipl || ipl_size != 64))) {
+    const char *rom_path = argv[1], *ipl_path = argv[2];
+    uint8_t *rom = NULL, *ipl = NULL;
+    bool need_ipl = strcmp(ipl_path, "-") != 0;
+#ifdef SNES_BUILD_CART
+    const char *beside = strcmp(rom_path, "-") ? rom_path : NULL;
+    if (!beside) {
+        if (snes_rom_code.rom) {
+            size = snes_rom_code.rom_size;
+            rom = malloc(size);
+            if (rom) memcpy(rom, snes_rom_code.rom, size);
+        } else {
+            fprintf(stderr, "cartridge path required for this build\n");
+            return 2;
+        }
+    } else {
+        long long bytes = file_size(rom_path);
+        if (bytes >= 0 && bytes <= 32LL * 1024 * 1024) rom = file_read(rom_path, &size);
+        if (rom && size >= 4 && !memcmp(rom, "PK\x03\x04", 4)) {
+            int confidence;
+            uint8_t *image = snes_zip_cartridge(rom, size, &size, &confidence, true);
+            free(rom);
+            rom = image;
+        }
+    }
+    if (automatic_ipl) {
+        const char *setting = getenv("SNES_IPL");
+        need_ipl = setting && *setting;
+        ipl = file_read_beside(need_ipl ? setting : "ipl.rom", beside, &ipl_size);
+        need_ipl |= ipl != NULL;
+    }
+#else
+    rom = load(rom_path, SNES_ROM_LIMIT, &size);
+#endif
+    if (!ipl && strcmp(ipl_path, "-")) ipl = load(ipl_path, 64, &ipl_size);
+    if (!rom || (need_ipl && (!ipl || ipl_size != 64))) {
         fprintf(stderr, "could not read ROM or 64-byte IPL\n");
         free(ipl);
         free(rom);
@@ -104,7 +167,12 @@ int main(int argc, char **argv)
         const char *name = original ? "SNES_DSP1" : "SNES_DSP1B";
         const char *path = getenv(name);
         size_t firmware_size = 0;
+#ifdef SNES_BUILD_CART
+        uint8_t *firmware = file_read_beside(path && *path ? path : original ? "dsp1.rom" : "dsp1b.rom",
+                                            beside, &firmware_size);
+#else
         uint8_t *firmware = path && *path ? load(path, SNES_DSP1_FIRMWARE_SIZE, &firmware_size) : NULL;
+#endif
         if (firmware && firmware_size == SNES_DSP1_FIRMWARE_SIZE)
             cart = snes_power_cart(&machine, rom, size, ipl, original ? firmware : NULL,
                                   original ? NULL : firmware);
@@ -146,9 +214,11 @@ int main(int argc, char **argv)
             break;
         }
         while (ok && machine.frames < frame) {
+            if (play) machine.joy[0] = (uint16_t)snes_play_pad(machine.frames);
             if (trace) ok = trace_frame(trace, seen);
 #ifdef SNES_RECOMPILED_HEADLESS
             else if (diff) {
+                if (play) reference.joy[0] = machine.joy[0];
                 uint32_t pc = 0;
                 ok = snes_diff_frame(&reference, &machine, &snes_rom_code, &pc, &compiled, &interpreted);
                 if (!ok) fprintf(stderr, "lockstep diverged at frame %u, PC %06" PRIx32 "\n",
