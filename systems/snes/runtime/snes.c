@@ -46,6 +46,8 @@ const uint8_t *snes_cart_header(const uint8_t **image, size_t *length, bool *hir
 
 static size_t mirror(size_t address, size_t size)
 {
+    if (address < size) return address;
+    if (!(size & (size - 1))) return address & (size - 1);
     size_t base = 0;
     while (address >= size) {
         size_t bit = 1;
@@ -122,10 +124,10 @@ static void hdma_line(snes_machine *s);
 
 static void advance_apu(snes_machine *s, unsigned clocks)
 {
-    unsigned speed = s->pal ? 21281370u : 21477272u;
-    s->apu_phase += (uint64_t)clocks * 24576000u;
-    unsigned cycles = (unsigned)(s->apu_phase / speed);
-    s->apu_phase %= speed;
+    uint64_t phase = s->apu_phase + (uint64_t)clocks * 24576000u;
+    /* Each region has a fixed divisor, so the compiler can use a reciprocal. */
+    unsigned cycles = (unsigned)(s->pal ? phase / 21281370u : phase / 21477272u);
+    s->apu_phase = phase - (uint64_t)cycles * (s->pal ? 21281370u : 21477272u);
     while (cycles > s->apu_credit) {
         cycles -= s->apu_credit;
         s->apu_credit = snes_apu_step(&s->apu, s->audio_emit, s->audio_context);
@@ -160,10 +162,10 @@ static void advance(snes_machine *s, unsigned clocks)
         clocks -= span;
         advance_apu(s, span);
         if (s->has_dsp1) {
-            unsigned speed = s->pal ? 21281370u : 21477272u;
             uint64_t phase = s->dsp1_phase + (uint64_t)span * SNES_DSP1_CLOCK;
-            s->dsp1_phase = (unsigned)(phase % speed);
-            snes_dsp1_run(&s->dsp1, (unsigned)(phase / speed));
+            unsigned ticks = (unsigned)(s->pal ? phase / 21281370u : phase / 21477272u);
+            s->dsp1_phase = (unsigned)(phase - (uint64_t)ticks * (s->pal ? 21281370u : 21477272u));
+            snes_dsp1_run(&s->dsp1, ticks);
         }
         interrupt_timer(s, old, s->clock);
         if (s->clock == refresh && old < refresh)

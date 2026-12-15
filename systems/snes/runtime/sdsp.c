@@ -17,6 +17,8 @@
  */
 #include "sdsp.h"
 
+#include <string.h>
+
 #include <stddef.h>
 
 enum {
@@ -59,7 +61,11 @@ static unsigned ram_word(const uint8_t *ram, uint16_t address)
 
 void snes_sdsp_reset(snes_sdsp *dsp)
 {
-    *dsp = (snes_sdsp){.noise = 0x4000, .key_sample = true, .echo_readonly = true};
+    /* memset, not a struct literal: MSVC copies a literal's stack padding,
+     * and save states hash the padding. */
+    memset(dsp, 0, sizeof *dsp);
+    dsp->noise = 0x4000;
+    dsp->key_sample = dsp->echo_readonly = true;
     dsp->registers[FLG] = 0xe0;
     for (unsigned i = 0; i < 8; ++i)
         dsp->voice[i].brr_offset = 1;
@@ -236,7 +242,7 @@ static void render_voice(snes_sdsp *dsp, unsigned index)
 enum { DIRECTORY, FETCH, PITCH_HI, BRR_BYTES, RENDER, ADVANCE, RIGHT,
        OUT_LATCH, ENV_LATCH, OUT_STORE, ENV_STORE, FETCH_RENDER };
 
-static void voice_phase(snes_sdsp *dsp, uint8_t *ram, unsigned phase, unsigned index)
+static inline void voice_phase(snes_sdsp *dsp, uint8_t *ram, unsigned phase, unsigned index)
 {
     sdsp_voice *v = &dsp->voice[index];
     uint8_t *reg = &dsp->registers[index * 16];
@@ -417,47 +423,43 @@ static void latch_registers(snes_sdsp *dsp)
 /* Shared BRR and envelope latches are used by several voices within one
  * phase. Keep their order explicit so a register write can land between
  * phases without moving the corresponding RAM access. */
-typedef struct { uint8_t stage, voice; } slot;
-#define V(stage, voice) {stage + 1, voice}
-static const slot schedule[32][3] = {
-    {V(RIGHT,0), V(FETCH,1)},
-    {V(OUT_LATCH,0), V(FETCH_RENDER,1)},
-    {V(ENV_LATCH,0), V(ADVANCE,1), V(DIRECTORY,3)},
-    {V(OUT_STORE,0), V(RIGHT,1), V(FETCH,2)},
-    {V(ENV_STORE,0), V(OUT_LATCH,1), V(FETCH_RENDER,2)},
-    {V(ENV_LATCH,1), V(ADVANCE,2), V(DIRECTORY,4)},
-    {V(OUT_STORE,1), V(RIGHT,2), V(FETCH,3)},
-    {V(ENV_STORE,1), V(OUT_LATCH,2), V(FETCH_RENDER,3)},
-    {V(ENV_LATCH,2), V(ADVANCE,3), V(DIRECTORY,5)},
-    {V(OUT_STORE,2), V(RIGHT,3), V(FETCH,4)},
-    {V(ENV_STORE,2), V(OUT_LATCH,3), V(FETCH_RENDER,4)},
-    {V(ENV_LATCH,3), V(ADVANCE,4), V(DIRECTORY,6)},
-    {V(OUT_STORE,3), V(RIGHT,4), V(FETCH,5)},
-    {V(ENV_STORE,3), V(OUT_LATCH,4), V(FETCH_RENDER,5)},
-    {V(ENV_LATCH,4), V(ADVANCE,5), V(DIRECTORY,7)},
-    {V(OUT_STORE,4), V(RIGHT,5), V(FETCH,6)},
-    {V(ENV_STORE,4), V(OUT_LATCH,5), V(FETCH_RENDER,6)},
-    {V(DIRECTORY,0), V(ENV_LATCH,5), V(ADVANCE,6)},
-    {V(OUT_STORE,5), V(RIGHT,6), V(FETCH,7)},
-    {V(ENV_STORE,5), V(OUT_LATCH,6), V(FETCH_RENDER,7)},
-    {V(DIRECTORY,1), V(ENV_LATCH,6), V(ADVANCE,7)},
-    {V(OUT_STORE,6), V(RIGHT,7), V(FETCH,0)},
-    {V(PITCH_HI,0), V(ENV_STORE,6), V(OUT_LATCH,7)},
-    {V(ENV_LATCH,7)},
-    {V(OUT_STORE,7)},
-    {V(BRR_BYTES,0), V(ENV_STORE,7)},
-    [30] = {V(RENDER,0)},
-    [31] = {V(ADVANCE,0), V(DIRECTORY,2)},
-};
-#undef V
-
 void snes_sdsp_tick(snes_sdsp *dsp, uint8_t *ram, snes_audio_sample emit, void *context)
 {
     if (dsp->phase >= 27)
         latch_registers(dsp);
-    const slot *slots = schedule[dsp->phase];
-    for (unsigned i = 0; i < 3 && slots[i].stage; ++i)
-        voice_phase(dsp, ram, slots[i].stage - 1u, slots[i].voice);
+    /* Each stage and voice is constant within its phase. */
+#define V(stage, voice) voice_phase(dsp, ram, stage, voice)
+    switch (dsp->phase) {
+    case  0: V(RIGHT, 0); V(FETCH, 1); break;
+    case  1: V(OUT_LATCH, 0); V(FETCH_RENDER, 1); break;
+    case  2: V(ENV_LATCH, 0); V(ADVANCE, 1); V(DIRECTORY, 3); break;
+    case  3: V(OUT_STORE, 0); V(RIGHT, 1); V(FETCH, 2); break;
+    case  4: V(ENV_STORE, 0); V(OUT_LATCH, 1); V(FETCH_RENDER, 2); break;
+    case  5: V(ENV_LATCH, 1); V(ADVANCE, 2); V(DIRECTORY, 4); break;
+    case  6: V(OUT_STORE, 1); V(RIGHT, 2); V(FETCH, 3); break;
+    case  7: V(ENV_STORE, 1); V(OUT_LATCH, 2); V(FETCH_RENDER, 3); break;
+    case  8: V(ENV_LATCH, 2); V(ADVANCE, 3); V(DIRECTORY, 5); break;
+    case  9: V(OUT_STORE, 2); V(RIGHT, 3); V(FETCH, 4); break;
+    case 10: V(ENV_STORE, 2); V(OUT_LATCH, 3); V(FETCH_RENDER, 4); break;
+    case 11: V(ENV_LATCH, 3); V(ADVANCE, 4); V(DIRECTORY, 6); break;
+    case 12: V(OUT_STORE, 3); V(RIGHT, 4); V(FETCH, 5); break;
+    case 13: V(ENV_STORE, 3); V(OUT_LATCH, 4); V(FETCH_RENDER, 5); break;
+    case 14: V(ENV_LATCH, 4); V(ADVANCE, 5); V(DIRECTORY, 7); break;
+    case 15: V(OUT_STORE, 4); V(RIGHT, 5); V(FETCH, 6); break;
+    case 16: V(ENV_STORE, 4); V(OUT_LATCH, 5); V(FETCH_RENDER, 6); break;
+    case 17: V(DIRECTORY, 0); V(ENV_LATCH, 5); V(ADVANCE, 6); break;
+    case 18: V(OUT_STORE, 5); V(RIGHT, 6); V(FETCH, 7); break;
+    case 19: V(ENV_STORE, 5); V(OUT_LATCH, 6); V(FETCH_RENDER, 7); break;
+    case 20: V(DIRECTORY, 1); V(ENV_LATCH, 6); V(ADVANCE, 7); break;
+    case 21: V(OUT_STORE, 6); V(RIGHT, 7); V(FETCH, 0); break;
+    case 22: V(PITCH_HI, 0); V(ENV_STORE, 6); V(OUT_LATCH, 7); break;
+    case 23: V(ENV_LATCH, 7); break;
+    case 24: V(OUT_STORE, 7); break;
+    case 25: V(BRR_BYTES, 0); V(ENV_STORE, 7); break;
+    case 30: V(RENDER, 0); break;
+    case 31: V(ADVANCE, 0); V(DIRECTORY, 2); break;
+    }
+#undef V
     if (dsp->phase >= 22 && dsp->phase < 31)
         echo_phase(dsp, ram, emit, context);
     dsp->phase = (dsp->phase + 1) & 31u;

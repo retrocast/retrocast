@@ -142,6 +142,43 @@ static bool test_ppu_latches_and_color(void)
     return true;
 }
 
+static bool test_ppu_tile_rows_and_windows(void)
+{
+    make_rom(false);
+    CHECK(snes_power(&s, rom, sizeof(rom)));
+    s.ppu.reg[0x00] = 15;
+    s.ppu.reg[0x05] = 1;
+    s.ppu.reg[0x0b] = 1;
+    s.ppu.reg[0x23] = 0x0a;
+    s.ppu.reg[0x26] = 2;
+    s.ppu.reg[0x27] = 4;
+    s.ppu.reg[0x28] = 4;
+    s.ppu.reg[0x29] = 5;
+    s.ppu.reg[0x2a] = 2; /* BG1 combines its two windows with XOR. */
+    s.ppu.reg[0x2c] = 1;
+    s.ppu.reg[0x2e] = 1;
+    s.ppu.color[1] = 1;
+    s.ppu.color[2] = 2;
+    s.ppu.color[4] = 4;
+    s.ppu.color[8] = 8;
+    s.ppu.vram[3] = 0x40; /* Second map entry uses the same tile, flipped. */
+    s.ppu.vram[8194] = 0x88;
+    s.ppu.vram[8195] = 0x44;
+    s.ppu.vram[8210] = 0x22;
+    s.ppu.vram[8211] = 0x11;
+    snes_render_line(&s.ppu, 0);
+    static const uint16_t expected[] = {1, 2, 0, 0, 1, 0, 4, 8, 8, 4, 2, 1, 8, 4, 2, 1};
+    CHECK(!memcmp(s.ppu.picture[0], expected, sizeof(expected)));
+
+    s.ppu.reg[0x2c] = 0;
+    s.ppu.reg[0x31] = 0xe0; /* Subtract fixed color from the backdrop and halve. */
+    s.ppu.color[0] = 28 | (5 << 5) | (19 << 10);
+    s.ppu.fixed = 1 | (12 << 5) | (3 << 10);
+    snes_render_line(&s.ppu, 0);
+    CHECK(s.ppu.picture[0][0] == (13 | (8 << 10)));
+    return true;
+}
+
 static void dsp_opcode(uint8_t *firmware, unsigned address, uint32_t opcode)
 {
     firmware[3 * address] = (uint8_t)opcode;
@@ -260,10 +297,11 @@ static bool test_dsp1_lorom_sram_boards(void)
 int main(void)
 {
     if (!test_maps(false) || !test_maps(true) || !test_dma_hdma() || !test_timing() ||
-        !test_ppu_latches_and_color() || !test_line_shortened_under_the_clock() ||
+        !test_ppu_latches_and_color() || !test_ppu_tile_rows_and_windows() ||
+        !test_line_shortened_under_the_clock() ||
         !test_dsp1_core() || !test_dsp1_board(false) || !test_dsp1_board(true) ||
         !test_dsp1_lorom_sram_boards())
         return 1;
-    puts("SNES machine: 10 checks passed");
+    puts("SNES machine: 11 checks passed");
     return 0;
 }

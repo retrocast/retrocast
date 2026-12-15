@@ -2,6 +2,56 @@
 
 What was checked, how, and the result. Newest first.
 
+## 2026-12-16 · Rendering and runtime speed
+
+- A GCC Release profile of 3,600 Super Mario World frames attributed 62%
+  of CPU time to scanline rendering and another 6% to window checks.
+  The renderer now decodes eight palette indices together, walks each
+  tile in spans bounded by mosaic and offset-per-tile changes, and
+  evaluates the windows between their endpoints. It skips unused
+  subscreen layers and handles RGB555 color math in parallel lanes.
+- The runtime also fast-paths common ROM mirrors, uses the fixed regional
+  clock divisors for APU and DSP-1 scheduling, and dispatches S-DSP voice
+  stages directly from the phase while preserving their order.
+- A seed-driven differential test matched all 8,000 scanlines against
+  Retrocast `7787115` across modes 0–7. The test varied VRAM, CGRAM, OAM,
+  windows, mosaic, offset-per-tile, interlace, hires, and color math, and
+  compared rendered pixels, dimensions, and sprite overflow flags.
+  The in-tree machine test also exercises flipped tile rows, overlapping
+  windows, and subtraction with a per-channel clamp and halving.
+- Windows x64, Clang Release, unpaced headless execution. Each time is the
+  median of three runs of 2,400 frames from power-on without input. Both
+  Retrocast builds discard the picture after rendering. The bsnes 115
+  libretro runner writes its final frame and RAM at the end of each run.
+  Super Mario Kart used DSP-1B firmware.
+
+  | Cartridge | Retrocast `7787115` | Updated Retrocast | bsnes 115 |
+  |---|---:|---:|---:|
+  | Super Mario World | 5.014 s | 3.423 s | 3.171 s |
+  | Super Metroid | 3.726 s | 2.856 s | 3.218 s |
+  | Final Fantasy III | 4.565 s | 2.912 s | 3.019 s |
+  | Super Mario Kart | 5.234 s | 3.232 s | 2.821 s |
+  | Donkey Kong Country | 4.332 s | 2.944 s | 2.948 s |
+  | F-Zero | 3.670 s | 2.947 s | 2.853 s |
+
+- The 4,123-archive library sweep matched all 3,790 accepted cartridges
+  for the first 120 frames, including PAL and NTSC. The other 322 images
+  returned the same refusal and 11 archives held only enhancement-chip
+  dumps. The comparison hashed every rendered frame and every stereo
+  PCM sample and checked WRAM and SPC RAM hashes at the checkpoint.
+  The six benchmark cartridges plus Pilotwings, Chrono Trigger, and
+  Mega Man 7 also matched for 1,800 frames, with RAM checkpoints at
+  frames 120, 600, and 1,800.
+- CTest passed all seven SNES targets with MSVC Release and again with
+  Clang ASan/UBSan, including the frontend and save states. The SNES
+  malformed-cartridge checks passed under Clang ASan/UBSan. Standalone
+  GCC ASan/UBSan passed all four SNES targets. Windows Clang passed
+  5,080,400 65816 cases (26,144,846 cycles) and 256,000 archived SPC700
+  cases (1,182,940 cycles).
+- Unchecked: paced frontend throughput and interactive gameplay timing
+  against bsnes. The library comparison used the previous Retrocast
+  build as the correctness reference.
+
 ## 2026-12-15 · Release (issue #72 P9)
 
 - SNES joined the default `SYSTEMS`, the release kit, the docs and the
