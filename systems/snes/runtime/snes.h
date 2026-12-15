@@ -4,6 +4,7 @@
 #include <stddef.h>
 #include "apu.h"
 #include "cpu65816.h"
+#include "recompiled.h"
 
 enum { SNES_WIDTH = 512, SNES_HEIGHT = 478 };
 
@@ -42,6 +43,14 @@ typedef struct {
 /* ROM and optional 64-byte IPL remain owned by the caller. */
 bool snes_power(snes_machine *s, const uint8_t *rom, size_t size, const uint8_t *ipl);
 void snes_frame(snes_machine *s);
+bool snes_recompiled_matches(const snes_machine *s, const snes_recompiled *code);
+uint64_t snes_rom_hash(const snes_machine *s);
+void snes_frame_recompiled(snes_machine *s, const snes_recompiled *code);
+bool snes_diff_frame(snes_machine *reference, snes_machine *candidate,
+                     const snes_recompiled *code, uint32_t *failure_pc, uint64_t *compiled,
+                     uint64_t *interpreted);
+bool snes_trace_opcode(const snes_machine *s, unsigned *address, unsigned *mode, uint8_t *opcode);
+void snes_step(snes_machine *s);
 uint8_t snes_read(snes_machine *s, uint32_t address);
 void snes_write(snes_machine *s, uint32_t address, uint8_t value);
 uint8_t snes_ppu_read(snes_machine *s, unsigned reg);

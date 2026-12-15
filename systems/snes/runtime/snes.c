@@ -464,11 +464,144 @@ bool snes_power(snes_machine *s, const uint8_t *rom, size_t size, const uint8_t 
     return true;
 }
 
+void snes_step(snes_machine *s)
+{
+    if (s->dma_enable) dma_step(s);
+    else cpu65816_step(&s->cpu, cpu_cycle, s);
+}
+
 void snes_frame(snes_machine *s)
 {
     unsigned frame = s->frames;
-    while (s->frames == frame) {
-        if (s->dma_enable) dma_step(s);
-        else cpu65816_step(&s->cpu, cpu_cycle, s);
+    while (s->frames == frame) snes_step(s);
+}
+
+uint64_t snes_rom_hash(const snes_machine *s)
+{
+    uint64_t hash = UINT64_C(14695981039346656037);
+    for (size_t i = 0; i < s->rom_size; ++i)
+        hash = (hash ^ s->rom[i]) * UINT64_C(1099511628211);
+    return hash;
+}
+
+bool snes_recompiled_matches(const snes_machine *s, const snes_recompiled *code)
+{
+    return code && code->rom_size == s->rom_size && code->hirom == s->hirom &&
+        code->rom_hash == snes_rom_hash(s);
+}
+
+bool snes_trace_opcode(const snes_machine *s, unsigned *address, unsigned *mode, uint8_t *opcode)
+{
+    const cpu65816_state *cpu = &s->cpu;
+    if (s->dma_enable || cpu->waiting || cpu->stopped || cpu->irq_latched || cpu->nmi_latched)
+        return false;
+    unsigned bank = cpu->pbr, pc = cpu->pc;
+    size_t at;
+    /* RAM code too (routines a game copies there): a compiled entry checks the opcode it
+     * fetches and reads its operands live, so code changed since the trace stays correct. */
+    if (bank == 0x7e || bank == 0x7f)
+        *opcode = s->wram[((bank & 1u) << 16) | pc];
+    else if (system_bank(bank) && pc < 0x2000)
+        *opcode = s->wram[pc];
+    else if (sram_address(s, bank, pc, &at))
+        *opcode = s->sram[at];
+    else if (system_bank(bank) && pc < 0x8000)
+        return false;  /* I/O registers and open bus: reading them has effects */
+    else {
+        at = s->hirom ? ((bank & 63u) << 16) | pc : ((bank & 127u) << 15) | (pc & 32767);
+        *opcode = s->rom[mirror(at, s->rom_size)];
     }
+    *address = (bank << 16) | pc;
+    *mode = snes_cpu_mode(cpu);
+    return true;
+}
+
+typedef struct {
+    snes_machine *machine;
+    unsigned frame;
+} frame_execution;
+
+static uint8_t frame_bus(void *context, cpu65816_cycle kind, uint32_t address, uint8_t data)
+{
+    frame_execution *run = context;
+    return cpu_cycle(run->machine, kind, address, data);
+}
+
+static bool frame_proceeds(void *context)
+{
+    const frame_execution *run = context;
+    return run->machine->frames == run->frame && !run->machine->dma_enable;
+}
+
+void snes_frame_recompiled(snes_machine *s, const snes_recompiled *code)
+{
+    frame_execution run = {s, s->frames};
+    while (s->frames == run.frame) {
+        if (s->dma_enable || !code->run(&s->cpu, frame_bus, &run, frame_proceeds))
+            snes_step(s);
+    }
+}
+
+typedef struct {
+    uint32_t address;
+    cpu65816_cycle kind;
+    uint8_t data, result;
+} bus_event;
+
+typedef struct {
+    snes_machine *machine;
+    bus_event events[32];
+    unsigned count;
+} bus_trace;
+
+static uint8_t trace_bus(void *context, cpu65816_cycle kind, uint32_t address, uint8_t data)
+{
+    bus_trace *trace = context;
+    uint8_t result = cpu_cycle(trace->machine, kind, address, data);
+    if (trace->count < sizeof(trace->events) / sizeof(*trace->events))
+        trace->events[trace->count] = (bus_event){address, kind, data, result};
+    ++trace->count;
+    return result;
+}
+
+static bool same_trace(const bus_trace *a, const bus_trace *b)
+{
+    if (a->count != b->count || a->count > sizeof(a->events) / sizeof(*a->events))
+        return false;
+    for (unsigned i = 0; i < a->count; ++i) {
+        bus_event x = a->events[i], y = b->events[i];
+        if (x.address != y.address || x.kind != y.kind || x.data != y.data || x.result != y.result)
+            return false;
+    }
+    return true;
+}
+
+bool snes_diff_frame(snes_machine *reference, snes_machine *candidate,
+                     const snes_recompiled *code, uint32_t *failure_pc, uint64_t *compiled,
+                     uint64_t *interpreted)
+{
+    unsigned frame = reference->frames;
+    bus_trace a = {.machine = reference}, b = {.machine = candidate};
+    while (reference->frames == frame) {
+        *failure_pc = ((uint32_t)reference->cpu.pbr << 16) | reference->cpu.pc;
+        if (reference->dma_enable != candidate->dma_enable) return false;
+        if (reference->dma_enable) {
+            dma_step(reference);
+            dma_step(candidate);
+        } else {
+            a.count = b.count = 0;
+            cpu65816_step(&reference->cpu, trace_bus, &a);
+            if (code->run(&candidate->cpu, trace_bus, &b, NULL)) ++*compiled;
+            else {
+                /* WAI/STP cycles and interrupt entries are not instructions */
+                const cpu65816_state *c = &candidate->cpu;
+                if (!c->waiting && !c->stopped && !c->irq_latched && !c->nmi_latched) ++*interpreted;
+                cpu65816_step(&candidate->cpu, trace_bus, &b);
+            }
+            if (!same_trace(&a, &b) || memcmp(&reference->cpu, &candidate->cpu, sizeof(reference->cpu)))
+                return false;
+        }
+        if (reference->frames != candidate->frames) return false;
+    }
+    return memcmp(reference, candidate, sizeof(*reference)) == 0;
 }

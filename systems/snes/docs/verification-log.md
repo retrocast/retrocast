@@ -2,6 +2,29 @@
 
 What was checked, how, and the result. Newest first.
 
+## 2026-12-15 · 65816 recompiler, lockstep against the interpreter
+
+- `snes_headless --trace` records each executed (address, mode, opcode),
+  RAM code in banks 7E/7F, low WRAM and SRAM included. `recomp/generate.py`
+  turns traces into guarded blocks; a changed byte or mode falls back to
+  the interpreter.
+- `snes_headless --diff` runs compiled and interpreted machines side by
+  side, comparing every instruction's bus trace and CPU state and the
+  whole machine each frame.
+- Super Mario World, 1,800 frames: every instruction compiled, no
+  difference, frame 1,800 identical in all three modes. Over 3,600
+  frames the compiled build took 9.9 s against the interpreter's 9.5 s:
+  no speedup yet.
+- `tools/reference/snes_diff.py` on 39 sample games, 1,800 frames each:
+  35 identical, 4 refused (coprocessor carts). Tracing RAM code raised
+  Secret of Mana, Final Fantasy III and Chrono Trigger from 5-25% to
+  over 99% compiled. Zombies Ate My Neighbors (14%) and both Donkey Kong
+  Country games (73-76%) only looked low: the counter took each `WAI`
+  wait cycle and interrupt entry as an interpreted instruction. Counting
+  instructions only, those, Mortal Kombat II and Super Mario World run
+  0 instructions interpreted in 1,800 frames.
+- Recompiler check passes in ctest with MSVC `-W4 -WX` and GCC (5 of 5).
+
 ## 2026-12-15 · SNES drift review, line length and region rows
 
 - Checked the sweep's palette against bsnes's `updateVideoPalette` at
