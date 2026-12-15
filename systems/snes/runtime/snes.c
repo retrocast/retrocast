@@ -592,7 +592,12 @@ bool snes_diff_frame(snes_machine *reference, snes_machine *candidate,
             a.count = b.count = 0;
             cpu65816_step(&reference->cpu, trace_bus, &a);
             if (code->run(&candidate->cpu, trace_bus, &b, NULL)) ++*compiled;
-            else cpu65816_step(&candidate->cpu, trace_bus, &b), ++*interpreted;
+            else {
+                /* WAI/STP cycles and interrupt entries are not instructions */
+                const cpu65816_state *c = &candidate->cpu;
+                if (!c->waiting && !c->stopped && !c->irq_latched && !c->nmi_latched) ++*interpreted;
+                cpu65816_step(&candidate->cpu, trace_bus, &b);
+            }
             if (!same_trace(&a, &b) || memcmp(&reference->cpu, &candidate->cpu, sizeof(reference->cpu)))
                 return false;
         }
