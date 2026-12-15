@@ -1,7 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 project(retrocast_snes_recompiled C)
 
-set(TRACE "" CACHE STRING "Semicolon-separated paths to SNES headless traces")
 if(NOT TRACE)
     message(FATAL_ERROR "Pass -DTRACE=<path to snes_headless --trace output>")
 endif()
