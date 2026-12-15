@@ -480,7 +480,10 @@ function(detect_system file out)
         string(MD5 key "${file}")
         set(unpacked "${CMAKE_CURRENT_BINARY_DIR}/detect-snes-${key}")
         file(REMOVE_RECURSE "${unpacked}")
-        file(ARCHIVE_EXTRACT INPUT "${file}" DESTINATION "${unpacked}")
+        file(MAKE_DIRECTORY "${unpacked}")
+        # a child process: an archive it cannot read is not SNES, not the end of detection
+        execute_process(COMMAND "${CMAKE_COMMAND}" -E tar xf "${file}" WORKING_DIRECTORY "${unpacked}"
+            RESULT_VARIABLE unpacked_result OUTPUT_QUIET ERROR_QUIET)
         file(GLOB_RECURSE inside LIST_DIRECTORIES false "${unpacked}/*")
         foreach(entry IN LISTS inside)
             file(SIZE "${entry}" entry_size)
