@@ -2,6 +2,44 @@
 
 What was checked, how, and the result. Newest first.
 
+## 2026-12-15 · Retrocast frontend (issue #72 P6)
+
+- Built `retrocast` with `-DSYSTEMS=snes -DTESTS=ON`. The frontend runs
+  both pads through the SNES serial and auto-read ports, presents the
+  active PPU frame, and sends 32 kHz stereo samples from the S-DSP to SDL.
+  Battery RAM is flushed on close and restored on the next open. F5
+  preserves cartridge RAM. ROM, IPL and DSP firmware loading share the
+  same machine code as the standalone runner.
+- The frontend CTest checks verified raw ROMs, copier headers, ZIPs,
+  trimmed dumps and refusal of ambiguous or truncated archives. The
+  tests also cover PAL and NTSC sample counts, the 512×478 framebuffer,
+  both controller ports, reset and `.sav` persistence. All 11 CTest
+  targets passed under Clang and MSVC. The Clang 22 build left the
+  pre-existing `core/input_log.c` allocation-size warning nonfatal.
+- Verified a 12-frame SDL window-loop run with dummy video and audio
+  drivers. Its RCIN recording carried the `snes` system identifier.
+  Retrocast's captured active frames matched the standalone runner
+  pixel for pixel in Super Mario World, Super Metroid, Pilotwings,
+  Zelda: A Link to the Past, Final Fantasy III and Super Mario Kart.
+  All six produced nonzero stereo WAV output during their runs.
+- The complete 65816 and archived SPC700 suites passed, with 5,080,400
+  and 256,000 cases respectively. All 11 CTest targets also passed in the
+  Linux Clang ASan and UBSan build, preloading the sanitizer runtime for
+  the two Python-driven shared libraries. Pilotwings and Super Mario Kart
+  repeated their 1,800-frame interpreter/recompiler lockstep runs.
+- Ran the [bsnes sweep](../../../tools/reference/snes_bsnes_sweep.py) on
+  all 4,123 archives. The run matched 3,478 of 3,790 measured captures at
+  frame 120 and 2,999 of 3,790 at frame 600. Load and comparison statuses
+  matched P5. For all 80 checkpoints whose bsnes scores changed, the P5
+  and P6 Retrocast captures were byte identical. The CSV is
+  `scratch/snes-frontend/sweep/sweep.csv`.
+- The detector audit identified 3,699 of 3,790 archives from the P5
+  comparable set. Explicit SNES selection opened all 91 inconclusive
+  archives, including two trimmed dumps after removing the ZIP entry's
+  bank-size restriction.
+- Physical controllers, display and speaker output, and sample-for-sample
+  audio parity with bsnes remain unverified.
+
 ## 2026-12-15 · DSP-1 and DSP-1B cartridges (issue #72 P5)
 
 - Added the µPD7725 cartridge processor at 7.6 MHz, with the original

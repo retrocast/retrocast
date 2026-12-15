@@ -7,7 +7,8 @@
 #include "dsp1.h"
 #include "recompiled.h"
 
-enum { SNES_WIDTH = 512, SNES_HEIGHT = 478 };
+enum { SNES_WIDTH = 512, SNES_HEIGHT = 478, SNES_SAMPLE_RATE = 32000,
+       SNES_ROM_LIMIT = 4194304 + 512 };
 
 typedef struct {
     uint8_t reg[64], vram[65536], oam[544];
@@ -28,7 +29,7 @@ typedef enum {
 typedef struct {
     const uint8_t *rom;
     size_t rom_size, sram_size;
-    bool hirom, pal;
+    bool hirom, pal, battery;
     uint8_t sram[131072];
     uint8_t wram[131072];
     cpu65816_state cpu;
@@ -46,6 +47,8 @@ typedef struct {
     uint16_t dividend, quotient, product, htimer, vtimer;
     uint16_t joy[2], joy_serial[2];
     bool joy_strobe;
+    snes_audio_sample audio_emit;
+    void *audio_context;
 } snes_machine;
 
 /* ROM and optional 64-byte IPL remain owned by the caller. */
@@ -55,6 +58,9 @@ bool snes_power(snes_machine *s, const uint8_t *rom, size_t size, const uint8_t 
 snes_cart_result snes_power_cart(snes_machine *s, const uint8_t *rom, size_t size,
                                  const uint8_t *ipl, const uint8_t *dsp1, const uint8_t *dsp1b);
 void snes_frame(snes_machine *s);
+void snes_frame_audio(snes_machine *s, snes_audio_sample emit, void *context);
+/* Locate the internal header, normalizing a copier header on success. */
+const uint8_t *snes_cart_header(const uint8_t **rom, size_t *size, bool *hirom);
 bool snes_recompiled_matches(const snes_machine *s, const snes_recompiled *code);
 uint64_t snes_rom_hash(const snes_machine *s);
 void snes_frame_recompiled(snes_machine *s, const snes_recompiled *code);

@@ -208,6 +208,8 @@ jobs:
             echo "::group::$s"
             case $s in
               atari7800) ctest --test-dir build --output-on-failure --no-tests=error -R "^${s}_" ;;
+              # the CPUs' Python-loaded test libraries run in the changes job's standalone build
+              snes) ctest --test-dir build --output-on-failure --no-tests=error -R "^${s}_" ;;
               atari5200) ctest --test-dir build --output-on-failure --no-tests=error -R "^${s}_" &&
                          python -m unittest discover -s "tests/$s" -t . -v ;;
               *) python -m unittest discover -s "tests/$s" -t . -v ;;
