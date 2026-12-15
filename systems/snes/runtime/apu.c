@@ -33,11 +33,15 @@ static void advance(apu_bus *bus, unsigned clocks, unsigned timer_clocks)
     static const unsigned divider[3] = {128, 128, 16};
     snes_apu *apu = bus->apu;
     bus->clocks += clocks * 12;
-    for (unsigned i = 0; i < clocks; ++i) {
-        apu->dsp_half = !apu->dsp_half;
-        if (!apu->dsp_half)
+    unsigned ticks = (clocks + apu->dsp_half) / 2;
+    bool half = apu->dsp_half != ((clocks & 1) != 0);
+    if (ticks) {
+        apu->dsp_half = false;
+        do {
             snes_sdsp_tick(&apu->dsp, apu->ram, bus->emit, bus->context);
+        } while (--ticks);
     }
+    apu->dsp_half = half;
 
     for (unsigned i = 0; i < 3; ++i) {
         snes_apu_timer *timer = &apu->timer[i];

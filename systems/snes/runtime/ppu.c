@@ -158,7 +158,11 @@ uint8_t snes_ppu_read(snes_machine *s, unsigned reg)
     }
 }
 typedef struct { uint16_t color; uint8_t priority, layer; } pixel;
-typedef struct { pixel main[512], sub[512]; } scanline;
+typedef struct {
+    pixel main[512], sub[512];
+    uint16_t enabled[256]; /* Main layers in the low byte, subscreen in the high byte. */
+    unsigned layers, unmasked_main;
+} scanline;
 
 static unsigned word(const uint8_t *vram, unsigned address)
 {
@@ -166,17 +170,24 @@ static unsigned word(const uint8_t *vram, unsigned address)
     return vram[address] | ((unsigned)vram[address + 1] << 8);
 }
 
-static unsigned planar(const snes_ppu *p, unsigned base, unsigned tile,
-                       unsigned bpp, unsigned x, unsigned y)
+static uint64_t spread(uint64_t bits)
+{
+    bits = (bits | bits << 28) & UINT64_C(0x0000000f0000000f);
+    bits = (bits | bits << 14) & UINT64_C(0x0003000300030003);
+    return (bits | bits << 7) & UINT64_C(0x0101010101010101);
+}
+
+/* Eight palette indices in one word, with the rightmost pixel in byte zero. */
+static uint64_t planar_row(const snes_ppu *p, unsigned base, unsigned tile,
+                           unsigned bpp, unsigned y)
 {
     unsigned addr = base + tile * bpp * 4 + y;
-    unsigned color = 0;
+    uint64_t colors = 0;
     for (unsigned plane = 0; plane < bpp; plane += 2) {
         unsigned data = word(p->vram, addr + 4 * plane);
-        color |= ((data >> (7 - x)) & 1u) << plane;
-        color |= ((data >> (15 - x)) & 1u) << (plane + 1);
+        colors |= (spread(data & 255) | spread(data >> 8) << 1) << plane;
     }
-    return color;
+    return colors;
 }
 
 static bool window(const snes_ppu *p, unsigned layer, unsigned x)
@@ -195,16 +206,52 @@ static bool window(const snes_ppu *p, unsigned layer, unsigned x)
     }
 }
 
-static void plot(const snes_ppu *p, scanline *line, unsigned x, unsigned wx,
+enum { SHOW_MAIN = 0x20, APPLY_MATH = 0x2000 };
+
+static bool color_gate(unsigned selection, bool in_window);
+
+static void line_windows(const snes_ppu *p, scanline *line, bool wide)
+{
+    unsigned main = p->reg[0x2c] & 31;
+    unsigned sub = (wide || ((p->reg[0x30] & 2) && (p->reg[0x31] & 63))) ? p->reg[0x2d] & 31 : 0;
+    unsigned active = main | sub << 8;
+    line->layers = main | sub;
+    line->unmasked_main = main & ~p->reg[0x2e] & ~sub;
+    unsigned masked = (main & p->reg[0x2e]) | ((sub & p->reg[0x2f]) << 8);
+    unsigned show = p->reg[0x30] >> 6, math = (p->reg[0x30] >> 4) & 3;
+    if (!masked && (show == 0 || show == 3) && (math == 0 || math == 3)) {
+        unsigned value = active | (show == 0 ? SHOW_MAIN : 0) | (math == 0 ? APPLY_MATH : 0);
+        for (unsigned x = 0; x < 256; ++x) line->enabled[x] = (uint16_t)value;
+        return;
+    }
+
+    /* No window predicate changes between these four endpoints. */
+    const unsigned edges[] = {p->reg[0x26], p->reg[0x27] + 1u,
+                              p->reg[0x28], p->reg[0x29] + 1u};
+    for (unsigned x = 0; x < 256;) {
+        unsigned end = 256;
+        for (unsigned i = 0; i < 4; ++i)
+            if (edges[i] > x && edges[i] < end) end = edges[i];
+        unsigned value = active;
+        for (unsigned layer = 0; layer < 5; ++layer) {
+            unsigned bits = 0x101u << layer;
+            if ((masked & bits) && window(p, layer, x)) value &= ~(masked & bits);
+        }
+        bool inside = window(p, 5, x);
+        if (color_gate(show, inside)) value |= SHOW_MAIN;
+        if (color_gate(math, inside)) value |= APPLY_MATH;
+        while (x < end) line->enabled[x++] = (uint16_t)value;
+    }
+}
+
+static void plot(scanline *line, unsigned x, unsigned wx,
                  unsigned layer, unsigned priority, unsigned color)
 {
-    unsigned bit = 1u << layer;
+    unsigned enabled = line->enabled[wx] >> layer;
     pixel value = {(uint16_t)color, (uint8_t)priority, (uint8_t)layer};
-    if ((p->reg[0x2c] & bit) && priority > line->main[x].priority &&
-        (!(p->reg[0x2e] & bit) || !window(p, layer, wx)))
+    if ((enabled & 1) && priority > line->main[x].priority)
         line->main[x] = value;
-    if ((p->reg[0x2d] & bit) && priority > line->sub[x].priority &&
-        (!(p->reg[0x2f] & bit) || !window(p, layer, wx)))
+    if ((enabled & 256) && priority > line->sub[x].priority)
         line->sub[x] = value;
 }
 
@@ -247,7 +294,7 @@ static void tiled(const snes_ppu *p, scanline *line, unsigned mode, unsigned y, 
     unsigned width = hires ? 512 : 256;
     for (unsigned bg = 0; bg < 4; ++bg) {
         unsigned bpp = depths[mode][bg];
-        if (!bpp || !((p->reg[0x2c] | p->reg[0x2d]) & (1u << bg)))
+        if (!bpp || !(line->layers & (1u << bg)))
             continue;
         unsigned base = ((p->reg[0x0b + bg / 2] >> ((bg & 1) * 4)) & 15) * 4096;
         unsigned large = (p->reg[5] >> (bg + 4)) & 1;
@@ -256,37 +303,72 @@ static void tiled(const snes_ppu *p, scanline *line, unsigned mode, unsigned y, 
         unsigned vscroll = p->scroll[2 * bg + 1];
         unsigned hscroll = p->scroll[2 * bg];
         unsigned mosaic = p->reg[6] & (1u << bg) ? 1 + (p->reg[6] >> 4) : 1;
-        for (unsigned x = 0; x < width; ++x) {
-            unsigned sx = x - x % (mosaic * (hires ? 2u : 1u)) + hscroll * (hires ? 2u : 1u);
-            unsigned sy = y - y % mosaic + vscroll;
-            if ((mode == 2 || mode == 4 || mode == 6) && bg < 2 && x >= 8) {
+        unsigned scale = hires ? 2 : 1;
+        unsigned unit = mosaic * scale;
+        unsigned base_y = y - y % mosaic + vscroll;
+        bool offsets = (mode == 2 || mode == 4 || mode == 6) && bg < 2;
+        bool direct = bpp == 8 && (p->reg[0x30] & 1);
+        bool main_only = !direct && (line->unmasked_main & (1u << bg));
+        for (unsigned x = 0; x < width;) {
+            unsigned remainder = unit > 1 ? x % unit : 0;
+            unsigned sx = x - remainder + hscroll * scale, sy = base_y;
+            unsigned step = unit == 1;
+            unsigned count = unit == 1 ? width - x : unit - remainder;
+            /* The offset lookup changes on screen tile boundaries. The
+             * decoded row changes on source tile boundaries below. */
+            if (offsets) {
+                unsigned group = 8 - (x & 7);
+                if (count > group) count = group;
+            }
+            if (offsets && x >= 8) {
                 unsigned lookup = (x - 8 + (p->scroll[4] & ~7u)) / 8;
                 unsigned row = p->scroll[5] / 8;
                 unsigned h = map_tile(p, 2, lookup, row);
                 unsigned v = mode == 4 ? h : map_tile(p, 2, lookup, row + 1);
                 unsigned valid = 0x2000u << bg;
-                if ((h & valid) && (mode != 4 || !(h & 0x8000)))
-                    sx = ((h & 0x3f8) + x + (hscroll & 7)) * (hires ? 2u : 1u);
+                if ((h & valid) && (mode != 4 || !(h & 0x8000))) {
+                    sx = ((h & 0x3f8) + x + (hscroll & 7)) * scale;
+                    step = scale;
+                }
                 if ((v & valid) && (mode != 4 || (v & 0x8000)))
                     sy = (v & 1023) + y;
             }
+            if (step) {
+                unsigned room = 8 - (sx & 7);
+                unsigned available = step == 2 ? (room + 1) / 2 : room;
+                if (count > available) count = available;
+            }
+            if (count > width - x) count = width - x;
             unsigned entry = map_tile(p, bg, sx / tile_x, sy / tile_y);
             unsigned px = sx & (tile_x - 1), py = sy & (tile_y - 1);
             if (entry & 0x4000) px ^= tile_x - 1;
             if (entry & 0x8000) py ^= tile_y - 1;
             unsigned tile = (entry + (px >> 3) + 16 * (py >> 3)) & 1023;
-            unsigned data = planar(p, base, tile, bpp, px & 7, py & 7);
-            if (!data) continue;
+            uint64_t indices = planar_row(p, base, tile, bpp, py & 7);
+            unsigned end = x + count;
+            if (!indices) { x = end; continue; }
             unsigned palette = (entry >> 10) & 7;
-            unsigned color = p->color[data + (bpp < 8 ? palette << bpp : 0) +
-                                      (mode == 0 ? bg * 32 : 0)];
-            if (bpp == 8 && (p->reg[0x30] & 1))
-                color = direct_color(data, palette);
+            unsigned color_base = (bpp < 8 ? palette << bpp : 0) + (mode == 0 ? bg * 32 : 0);
             unsigned high = (entry >> 13) & 1;
             unsigned rank = bg_rank[mode][bg][high];
             if (mode == 1 && bg == 2 && high && (p->reg[5] & 8))
                 rank = 11;
-            plot(p, line, x, hires ? x / 2 : x, bg, rank, color);
+            int advance = entry & 0x4000 ? -(int)step : (int)step;
+            if (main_only) {
+                const uint16_t *colors = p->color + color_base;
+                for (; x < end; ++x, px += (unsigned)advance) {
+                    unsigned data = (unsigned)(indices >> (8 * (7 - (px & 7)))) & 255;
+                    if (data && rank > line->main[x].priority)
+                        line->main[x] = (pixel){colors[data], (uint8_t)rank, (uint8_t)bg};
+                }
+                continue;
+            }
+            for (; x < end; ++x, px += (unsigned)advance) {
+                unsigned data = (unsigned)(indices >> (8 * (7 - (px & 7)))) & 255;
+                if (!data) continue;
+                unsigned color = direct ? direct_color(data, palette) : p->color[color_base + data];
+                plot(line, x, hires ? x / 2 : x, bg, rank, color);
+            }
         }
     }
 }
@@ -320,9 +402,9 @@ static void mode7(const snes_ppu *p, scanline *line, unsigned y)
             p->vram[(((sy >> 3) & 127) * 128 + ((sx >> 3) & 127)) * 2];
         unsigned data = p->vram[(tile * 64 + (sy & 7) * 8 + (sx & 7)) * 2 + 1];
         if (data)
-            plot(p, line, x, x, 0, 2, p->reg[0x30] & 1 ? direct_color(data, 0) : p->color[data]);
+            plot(line, x, x, 0, 2, p->reg[0x30] & 1 ? direct_color(data, 0) : p->color[data]);
         if ((p->reg[0x33] & 64) && (data & 127))
-            plot(p, line, x, x, 1, data & 128 ? 5 : 1, p->color[data & 127]);
+            plot(line, x, x, 1, data & 128 ? 5 : 1, p->color[data & 127]);
     }
 }
 
@@ -358,20 +440,22 @@ static void objects(snes_ppu *p, scanline *line, unsigned mode, unsigned y, bool
             int left = x + (int)col;
             if (left <= -8 || left >= 256) continue;
             if (++tiles > 34) { p->time_over = true; return; }
+            unsigned px = o[3] & 64 ? width - 1 - col : col;
+            unsigned tile = ((o[2] + (row & ~7u) * 2) & 240) | ((o[2] + px / 8) & 15);
+            uint64_t indices = planar_row(p, base, tile, 4, row & 7);
+            if (!indices) continue;
             for (unsigned i2 = 0; i2 < 8; ++i2) {
                 unsigned dest = (unsigned)(left + (int)i2);
                 if (dest >= 256 || covered[dest]) continue;
-                unsigned px = col + i2;
-                if (o[3] & 64) px = width - 1 - px;
-                unsigned tile = ((o[2] + (row & ~7u) * 2) & 240) | ((o[2] + px / 8) & 15);
-                unsigned data = planar(p, base, tile, 4, px & 7, row & 7);
+                unsigned shift = 8 * (o[3] & 64 ? i2 : 7 - i2);
+                unsigned data = (unsigned)(indices >> shift) & 255;
                 if (!data) continue;
                 covered[dest] = true;
                 unsigned palette = (o[3] >> 1) & 7;
                 unsigned color = p->color[128 + palette * 16 + data];
                 unsigned pos = hires ? dest * 2 : dest;
-                plot(p, line, pos, dest, 4, rank, color);
-                if (hires) plot(p, line, pos + 1, dest, 4, rank, color);
+                plot(line, pos, dest, 4, rank, color);
+                if (hires) plot(line, pos + 1, dest, 4, rank, color);
                 /* OBJ palettes 0-3 never participate in color math. */
                 if (palette < 4) {
                     for (unsigned pair = 0; pair <= (unsigned)hires; ++pair) {
@@ -389,22 +473,36 @@ static bool color_gate(unsigned selection, bool in_window)
     return selection == 0 || (selection == 1 && in_window) || (selection == 2 && !in_window);
 }
 
+/* Leave three spare bits between components for independent carries. */
+static unsigned color_lanes(unsigned color)
+{
+    return (color & 31) | ((color & 0x03e0) << 3) | ((color & 0x7c00) << 6);
+}
+
 static unsigned mix_color(unsigned a, unsigned b, bool subtract, bool half)
 {
-    unsigned color = 0;
-    for (unsigned pos = 0; pos < 15; pos += 5) {
-        int x = (int)((a >> pos) & 31), y = (int)((b >> pos) & 31);
-        int n = subtract ? x - y : x + y;
-        if (n < 0) n = 0;
-        if (half) n /= 2;
-        if (n > 31) n = 31;
-        color |= (unsigned)n << pos;
+    const unsigned guard = 0x202020;
+    a = color_lanes(a);
+    b = color_lanes(b);
+    unsigned result;
+    if (subtract) {
+        result = (a | guard) - b;
+        unsigned kept = result & guard;
+        result &= kept - (kept >> 5);
+    } else {
+        result = a + b;
+        if (!half) {
+            unsigned saturated = result & guard;
+            result |= saturated - (saturated >> 5);
+        }
     }
-    return color;
+    if (half) result >>= 1;
+    return (result & 31) | ((result >> 3) & 0x03e0) | ((result >> 6) & 0x7c00);
 }
 
 static unsigned bright(unsigned color, unsigned level)
 {
+    if (level == 15) return color & 0x7fff;
     unsigned result = 0;
     for (unsigned pos = 0; pos < 15; pos += 5)
         result |= ((((color >> pos) & 31) * level + 7) / 15) << pos;
@@ -452,21 +550,29 @@ void snes_render_line(snes_ppu *p, unsigned y)
         return;
     }
     scanline line;
+    line_windows(p, &line, wide);
     for (unsigned x = 0; x < width; ++x) {
         line.main[x] = (pixel){p->color[0], 0, 5};
         line.sub[x] = (pixel){wide ? p->color[0] : p->fixed, 0, 5};
     }
     unsigned sy = interlace && hires ? row + 2 : y + 1;
-    if (mode == 7) mode7(p, &line, sy);
+    if (mode == 7) {
+        if (line.layers & 3) mode7(p, &line, sy);
+    }
     else tiled(p, &line, mode, sy, hires);
     objects(p, &line, mode, y, hires);
+    if (p->width == 256 && level == 15 && !(p->reg[0x30] & 0xc0) &&
+        (!(p->reg[0x31] & 63) || (p->reg[0x30] & 0x30) == 0x30)) {
+        for (unsigned x = 0; x < 256; ++x)
+            out[x] = line.main[x].color & 0x7fff;
+        return;
+    }
     for (unsigned x = 0; x < 256; ++x) {
         unsigned mx = hires ? 2*x + 1 : x;
         unsigned sx = hires ? 2*x : x;
         pixel main = line.main[mx], sub = line.sub[sx];
-        bool in_window = window(p, 5, x);
-        bool show = color_gate(p->reg[0x30] >> 6, in_window);
-        bool math = color_gate((p->reg[0x30] >> 4) & 3, in_window);
+        bool show = (line.enabled[x] & SHOW_MAIN) != 0;
+        bool math = (line.enabled[x] & APPLY_MATH) != 0;
         unsigned color = screen_color(p, main, sub, show, math);
         if (p->width == 512) {
             unsigned left = wide ? screen_color(p, sub, main, show, math) : color;

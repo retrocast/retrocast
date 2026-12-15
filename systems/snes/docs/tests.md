@@ -5,19 +5,21 @@ The latest totals and reference versions are recorded in the
 
 | Suite | Version | Passed | Checked against | Date |
 |---|---|---|---|---|
-| 65816, all 256 opcodes in both modes | `307c63f5` | 5,080,400 of 5,080,400 | SingleStepTests/65816 v1 | 2026-12-15 |
-| 65816 boundary cases | In-tree | 8 of 8 | Expected state and bus trace | 2026-12-15 |
+| 65816, all 256 opcodes in both modes | `307c63f5` | 5,080,400 of 5,080,400 | SingleStepTests/65816 v1 | 2026-12-16 |
+| 65816 boundary cases | In-tree | 8 of 8 | Expected state and bus trace | 2026-12-16 |
 | SPC700, all 256 opcodes | `67d15f49` | 256,000 of 256,000 | SingleStepTests/spc700 v1 | 2026-12-15 |
-| SPC700, all 256 opcodes | `bb117564` | 256,000 of 256,000 | Archived ProcessorTests SPC700 v1 | 2026-12-15 |
-| SNES APU | In-tree | 3 of 3 | Expected timer and I/O behavior, bsnes `11fa5e76` DSP output | 2026-12-15 |
-| SNES machine | In-tree | 10 of 10 | LoROM, HiROM, DMA/HDMA, frame timing, PPU, and DSP-1 host and board behavior | 2026-12-15 |
-| DSP-1 and DSP-1B command responses | Both mask ROM revisions | 26 of 26 | bsnes 115, 13 commands per revision including a three-scanline raster stream | 2026-12-15 |
+| SPC700, all 256 opcodes | `bb117564` | 256,000 of 256,000 | Archived ProcessorTests SPC700 v1 | 2026-12-16 |
+| SNES APU | In-tree | 3 of 3 | Expected timer and I/O behavior, bsnes `11fa5e76` DSP output | 2026-12-16 |
+| SNES machine | In-tree | 11 of 11 | LoROM, HiROM, DMA/HDMA, frame timing, tile rows, overlapping PPU windows, color math, and DSP-1 host and board behavior | 2026-12-16 |
+| PPU scanline comparison | 8,000 randomized scanlines | 8,000 of 8,000 identical | Retrocast `7787115`, modes 0–7 | 2026-12-16 |
+| DSP-1 and DSP-1B command responses | Both mask ROM revisions | 26 of 26 | bsnes 115, 13 commands per revision including a three-scanline raster stream | 2026-12-16 |
 | Gilyon SNES test ROMs | v1.4 | 3 of 3 ROMs | On-screen success and bsnes 115 | 2026-12-15 |
 | SNES library sweep, frames 120 / 600 | 4,123 archives | 3,478 / 2,999 exact of 3,790 measured at each frame | bsnes 115 libretro, default viewport and palette | 2026-12-15 |
+| SNES optimization regression sweep, first 120 frames | 4,123 archives | 3,790 of 3,790 accepted cartridges matched | Video, stereo PCM, WRAM and SPC RAM against Retrocast `7787115` | 2026-12-16 |
 | SNES recompiler lockstep, 1,800 frames | 39 games | 35 of 35 supported identical | The interpreter, per instruction and per frame | 2026-12-15 |
 | DSP-1 cartridges in recompiler lockstep, 1,800 frames | Pilotwings and Super Mario Kart (USA) | 2 of 2 identical | The interpreter, per instruction and per frame | 2026-12-15 |
-| SNES frontend | In-tree | 2 of 2 | Detection, NTSC and PAL output, stereo sample timing, two pads, reset and cartridge saves | 2026-12-15 |
-| SNES save states | In-tree machine and frontend fixtures | 2 of 2 | Byte-identical run-on, SRAM, partial DSP-1 transfer, and rejection of invalid states | 2026-12-15 |
+| SNES frontend | In-tree | 2 of 2 | Detection, NTSC and PAL output, stereo sample timing, two pads, reset and cartridge saves | 2026-12-16 |
+| SNES save states | In-tree machine and frontend fixtures | 2 of 2 | Byte-identical run-on, SRAM, partial DSP-1 transfer, and rejection of invalid states | 2026-12-16 |
 | Blargg SPC test ROMs | `8223a080` archive | 4 of 4 ROMs | On-screen pass reports | 2026-12-15 |
 
 ## Running the 65816 tests
