@@ -54,11 +54,13 @@ void snes_ppu_write(snes_ppu *p, unsigned reg, uint8_t data)
             p->affine[reg - 0x0d + 4] = (uint16_t)((data << 8) | p->affine_latch);
             p->affine_latch = data;
         }
-        p->scroll[reg - 0x0d] = (uint16_t)(((data << 8) | (p->scroll_latch & 0xf8) |
-                                           (p->scroll_low & 7)) & 1023);
-        if (!(reg & 1))
+        if (reg & 1) {
+            p->scroll[reg - 0x0d] = (uint16_t)(((data << 8) | (p->scroll_latch & 0xf8) |
+                                               (p->scroll_low & 7)) & 1023);
+            p->scroll_low = data;
+        } else {
             p->scroll[reg - 0x0d] = (uint16_t)(((data << 8) | p->scroll_latch) & 1023);
-        p->scroll_low = data;
+        }
         p->scroll_latch = data;
         break;
     case 0x16: case 0x17:
@@ -409,6 +411,18 @@ static unsigned bright(unsigned color, unsigned level)
     return result;
 }
 
+static unsigned screen_color(const snes_ppu *p, pixel front, pixel back,
+                             bool show, bool math)
+{
+    unsigned color = show ? front.color : 0;
+    if (!math || front.layer >= 6 || !(p->reg[0x31] & (1u << front.layer)))
+        return color;
+    bool add_subscreen = (p->reg[0x30] & 2) != 0;
+    unsigned operand = add_subscreen ? back.color : p->fixed;
+    bool halve = (p->reg[0x31] & 64) && show && (!add_subscreen || back.priority);
+    return mix_color(color, operand, (p->reg[0x31] & 128) != 0, halve);
+}
+
 void snes_render_line(snes_ppu *p, unsigned y)
 {
     unsigned mode = p->reg[5] & 7;
@@ -438,8 +452,10 @@ void snes_render_line(snes_ppu *p, unsigned y)
         return;
     }
     scanline line;
-    for (unsigned x = 0; x < width; ++x)
-        line.main[x] = line.sub[x] = (pixel){p->color[0], 0, 5};
+    for (unsigned x = 0; x < width; ++x) {
+        line.main[x] = (pixel){p->color[0], 0, 5};
+        line.sub[x] = (pixel){wide ? p->color[0] : p->fixed, 0, 5};
+    }
     unsigned sy = interlace && hires ? row + 2 : y + 1;
     if (mode == 7) mode7(p, &line, sy);
     else tiled(p, &line, mode, sy, hires);
@@ -451,15 +467,10 @@ void snes_render_line(snes_ppu *p, unsigned y)
         bool in_window = window(p, 5, x);
         bool show = color_gate(p->reg[0x30] >> 6, in_window);
         bool math = color_gate((p->reg[0x30] >> 4) & 3, in_window);
-        unsigned color = show ? main.color : 0;
-        if (math && main.layer < 6 && (p->reg[0x31] & (1u << main.layer))) {
-            bool add_subscreen = (p->reg[0x30] & 2) != 0;
-            unsigned operand = add_subscreen && sub.priority ? sub.color : p->fixed;
-            bool halve = (p->reg[0x31] & 64) && show && (!add_subscreen || sub.priority);
-            color = mix_color(color, operand, (p->reg[0x31] & 128) != 0, halve);
-        }
+        unsigned color = screen_color(p, main, sub, show, math);
         if (p->width == 512) {
-            out[2*x] = (uint16_t)bright(wide ? (show ? sub.color : 0) : color, level);
+            unsigned left = wide ? screen_color(p, sub, main, show, math) : color;
+            out[2*x] = (uint16_t)bright(left, level);
             out[2*x+1] = (uint16_t)bright(color, level);
         } else
             out[x] = (uint16_t)bright(color, level);

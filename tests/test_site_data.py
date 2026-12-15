@@ -49,6 +49,8 @@ class Group(unittest.TestCase):
         self.assertEqual(sorted(g), ["Columns", "Tetris"])
         self.assertEqual(g["Tetris"][:2], ["Tetris (World)", "Tetris (World) (Rev 1)"])
         self.assertEqual(g["Tetris"][2], "Tetris (Japan)")
+        g = site_data.group(["Actraiser (Japan)", "ActRaiser (USA)", "ActRaiser (Europe)"])  # one game, not two rows
+        self.assertEqual(g, {"ActRaiser": ["ActRaiser (USA)", "ActRaiser (Europe)", "Actraiser (Japan)"]})
 
     def test_cps1_versions(self):
         g = site_data.cps1_groups()
@@ -126,7 +128,13 @@ class Compatibility(unittest.TestCase):
             finally:
                 site_data.ROOT = root
         self.assertTrue(text.startswith("# SNES / Super Famicom compatibility"))
-        self.assertIn("| F-Zero | ✅ boots | 100.0% |  |  |", text)
+        self.assertIn("| F-Zero (USA) | ✅ boots | 100.0% |  |  |", text)
+
+    def test_regions(self):  # every region a row covers, the common ones first
+        self.assertEqual(site_data.regions(["ActRaiser (USA)", "Actraiser (Japan)", "ActRaiser (Germany)",
+                                            "ActRaiser (Europe)", "ActRaiser (USA) (Arcade)"]), "USA, Europe, Japan, Germany")
+        self.assertEqual(site_data.regions(["Columns (USA, Europe)", "Columns (Japan) (En)"]), "USA, Europe, Japan")
+        self.assertEqual(site_data.regions(["homebrew"]), "")
 
     def test_rerun_keeps_reports_and_the_site_reads_them(self):
         import site_build
@@ -152,6 +160,7 @@ class Compatibility(unittest.TestCase):
                 site_data.ROOT, site_build.SOURCE = root, repo
         pick = lambda g: (g["status"], g["match"], g["report"], g["notes"])
         self.assertEqual(pick(got["Tetris"]), ("partial", "99.9%", "playable", "the ending flickers"))
+        self.assertEqual((got["Tetris"]["id"], got["A | B"]["id"]), ("World", "Japan"))  # the regions, beside the title
         self.assertEqual(pick(got["A | B"]), ("partial", "", "", ""))
 
 

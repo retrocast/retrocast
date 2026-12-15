@@ -236,12 +236,27 @@ def _region_first(name):
     return (0 if re.search(r"\((World|USA)", name) else 1, name)
 
 
+REGION_ORDER = ("World", "USA", "Europe", "Japan")
+
+
+def regions(versions):
+    """The regions a row's versions cover, from each No-Intro name's first group: "USA, Europe, Japan"."""
+    found = []
+    for v in versions:
+        m = re.search(r" \(([^()]+)\)", v)
+        for r in (m[1].split(", ") if m else ()):
+            if r not in found:
+                found.append(r)
+    return ", ".join(sorted(found, key=lambda r: (REGION_ORDER.index(r) if r in REGION_ORDER else len(REGION_ORDER), r)))
+
+
 def group(names):
-    """No-Intro names -> {title: [names]}, the World or USA versions first."""
+    """No-Intro names -> {title: [names]}, the World or USA versions first; titles that differ
+    only in case are one game ("ActRaiser (USA)", "Actraiser (Japan)"), spelled as the first."""
     out = {}
     for n in names:
-        out.setdefault(title_of(n), []).append(n)
-    return {t: sorted(v, key=_region_first) for t, v in out.items()}
+        out.setdefault(title_of(n).lower(), []).append(n)
+    return {title_of(v[0]): v for v in (sorted(v, key=_region_first) for v in out.values())}
 
 
 def cps1_names():
@@ -567,6 +582,7 @@ def write_compat(system, entries, match=None, reference="", aes=False):
                 cells = [c.strip() for c in line.strip().strip("|").split(" | ")]
                 if len(cells) == 5 and cells[0] not in ("Game", "---"):
                     kept[cells[0]] = cells[2:]
+                    kept.setdefault(title_of(cells[0]), cells[2:])  # a row written before regions were shown
     cell = lambda t: t.replace("|", "\\|")
     plan = PLANS.get(system)
     how = (f"{plan[0][0]} frames left alone, then {plan[1][0]} {PLAN_HOW[system]}" if plan
@@ -583,9 +599,11 @@ def write_compat(system, entries, match=None, reference="", aes=False):
              "| Game | Automatic | Match | Status | Notes |", "|---|---|---|---|---|"]
     for e in sorted(entries, key=lambda e: e["title"].lower()):
         m = next((match[v] for v in e["versions"] if match and v in match), None)
-        old, st, notes = kept.get(cell(e["title"]), ["", "", ""])
+        where = "" if system in ARCADE or aes else regions(e["versions"])  # arcade titles name their set
+        title = f"{e['title']} ({where})" if where else e["title"]
+        old, st, notes = kept.get(cell(title)) or kept.get(cell(e["title"]), ["", "", ""])
         shown = old if not match else "" if m is None else f"{100 * m:.1f}%"
-        lines.append(f"| {cell(e['title'])} | {AUTO[e['status']]} | {shown} | {st} | {notes} |")
+        lines.append(f"| {cell(title)} | {AUTO[e['status']]} | {shown} | {st} | {notes} |")
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(lines) + "\n")
     n = {k: sum(e["status"] == k for e in entries) for k in RANK}

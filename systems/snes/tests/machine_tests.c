@@ -2,6 +2,7 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 
 #define CHECK(condition) do { \
     if (!(condition)) { \
@@ -93,16 +94,59 @@ static bool test_timing(void)
     CHECK(snes_power(&s, rom, sizeof(rom), NULL));
     snes_write(&s, 0x4200, 0x80);
     snes_frame(&s);
+    CHECK(!s.refresh_early);
     snes_frame(&s);
+    CHECK(s.refresh_early);
     CHECK(s.wram[16] == 2);
     CHECK(s.frames == 2);
     return true;
 }
 
+static bool test_line_shortened_under_the_clock(void)
+{
+    /* Interlace off on line 240 of an odd field, past dot 1360: the line ends there, not
+     * after the clock wraps 2^32 master clocks later (seconds, the APU far ahead). */
+    make_rom(false);
+    CHECK(snes_power(&s, rom, sizeof(rom), NULL));
+    s.line = 240, s.clock = 1362, s.ppu.field = true;
+    s.ppu.reg[0x33] = 1;
+    snes_write(&s, 0x2133, 0);
+    unsigned frames = s.frames;
+    clock_t start = clock();
+    snes_frame(&s);
+    CHECK(s.frames == frames + 1);
+    CHECK(clock() - start < CLOCKS_PER_SEC / 2);  /* a frame takes milliseconds */
+    return true;
+}
+
+static bool test_ppu_latches_and_color(void)
+{
+    make_rom(false);
+    CHECK(snes_power(&s, rom, sizeof(rom), NULL));
+    snes_write(&s, 0x210d, 3);
+    snes_write(&s, 0x210e, 0x2d);
+    snes_write(&s, 0x210f, 1);
+    CHECK(s.ppu.scroll[2] == 0x12b);
+
+    snes_write(&s, 0x2100, 15);
+    snes_write(&s, 0x2130, 2);
+    snes_write(&s, 0x2131, 0x20);
+    snes_write(&s, 0x2132, 0x24);
+    s.ppu.color[0] = 3;
+    snes_render_line(&s.ppu, 0);
+    CHECK(s.ppu.picture[0][0] == 7);
+    snes_write(&s, 0x2133, 8);
+    snes_render_line(&s.ppu, 0);
+    CHECK(s.ppu.picture[0][0] == 6);
+    CHECK(s.ppu.picture[0][1] == 6);
+    return true;
+}
+
 int main(void)
 {
-    if (!test_maps(false) || !test_maps(true) || !test_dma_hdma() || !test_timing())
+    if (!test_maps(false) || !test_maps(true) || !test_dma_hdma() || !test_timing() ||
+        !test_ppu_latches_and_color() || !test_line_shortened_under_the_clock())
         return 1;
-    puts("SNES machine: 4 checks passed");
+    puts("SNES machine: 6 checks passed");
     return 0;
 }
