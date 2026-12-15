@@ -54,6 +54,7 @@ class TestCiSystems(unittest.TestCase):
         self.assertEqual(systems_for(["cpu/m68k/m68k.c"]), ["genesis", "cps1", "cps2", "neogeo"])
         self.assertEqual(systems_for(["cpu/huc6280/huc6280.c"]), ["pce"])
         self.assertEqual(systems_for(["cpu/65816/cpu65816.c"]), [])  # no system yet
+        self.assertEqual(systems_for(["cpu/spc700/spc700.c", "systems/snes/runtime/apu.c"]), [])
 
     def test_unknown_cpu_selects_every_system(self):
         for f in ("cpu/arm7/arm7.c", "cpu/CMakeLists.txt"):

@@ -7,6 +7,9 @@ The latest totals and reference versions are recorded in the
 |---|---|---|---|---|
 | 65816, all 256 opcodes in both modes | `307c63f5` | 5,080,400 of 5,080,400 | SingleStepTests/65816 v1 | 2026-12-15 |
 | 65816 boundary cases | In-tree | 7 of 7 | Expected state and bus trace | 2026-12-15 |
+| SPC700, all 256 opcodes | `67d15f49` | 256,000 of 256,000 | SingleStepTests/spc700 v1 | 2026-12-15 |
+| SPC700, all 256 opcodes | `bb117564` | 256,000 of 256,000 | Archived ProcessorTests SPC700 v1 | 2026-12-15 |
+| SNES APU | In-tree | 3 of 3 | Expected timer and I/O behavior, bsnes `11fa5e76` DSP output | 2026-12-15 |
 
 ## Running the 65816 tests
 
@@ -25,3 +28,18 @@ and one emulation file for each opcode. The four block-move files carry
 The runner checks final registers, RAM, the address and data buses, and the
 cycle qualifications represented in the corpus. Reset and external interrupt
 sequences are covered by standalone tests.
+
+## Running the SPC700 and S-DSP tests
+
+```sh
+cmake -S systems/snes -B build/snes-apu -DBUILD_TESTING=ON
+cmake --build build/snes-apu --config Release
+ctest --test-dir build/snes-apu -C Release --output-on-failure
+```
+
+Set `SPC700_SST` to the `v1` directory from
+[SingleStepTests/spc700](https://github.com/SingleStepTests/spc700/tree/67d15f492b2740964abd4efd1229e0ec9c342228/v1)
+or the archived
+[ProcessorTests SPC700 directory](https://github.com/SingleStepTests/ProcessorTests/tree/bb11756436da8fd16cce86aef63dc6725f48836f/spc700/v1)
+to include the full opcode suite. The runner compares final state and every
+bus cycle, including discarded reads and halted bus patterns.

@@ -2,6 +2,41 @@
 
 What was checked, how, and the result. Newest first.
 
+## 2026-12-15 · SPC700 and S-DSP review
+
+- Rebuilt with MSVC at `-W4 -WX` and with GCC at `-Wall -Wextra -Werror`
+  (WSL); both built without warnings and passed both CTest checks. On
+  the MSVC build the SPC700 suite passed 256,000 of 256,000 cases
+  across 1,182,940 bus cycles.
+- Rebuilt the bsnes `SPC_DSP` comparison against the current `sdsp.c`:
+  0 mismatches over 96,000 phases. Its hashes are the ones
+  `apu_tests` checks.
+- `sdsp_gaussian.inc`, built from ares's Gaussian construction, now
+  carries ares's ISC notice, as `spc700.c` and `sdsp.c` already did.
+
+## 2026-12-15 · SPC700 and S-DSP
+
+- Added all SPC700 opcodes and a standalone SNES APU. The SPC700 and S-DSP
+  share 64 KiB of audio RAM. The APU handles the I/O ports, three timers,
+  optional caller-supplied IPL overlay, clock division, and a stereo
+  sample callback. The DSP clocks its voice and echo stages in 32 phases.
+- Built with Clang 22.1.8 using warnings as errors and ran
+  `ctest --test-dir scratch/build-snes-apu --output-on-failure --verbose`
+  with `SPC700_SST` set to the pinned v1 directory. All 256,000
+  SingleStepTests passed across 1,182,940 bus cycles in each corpus
+  (`67d15f49` and archived ProcessorTests `bb117564`). Both sets of 256
+  files matched their pinned Git object IDs.
+- Compared 96,000 DSP phases with bsnes's `SPC_DSP` at `11fa5e76`
+  in Gaussian mode. All 3,000 stereo frames matched, as did the register
+  snapshots and final audio RAM. The fixture exercises BRR filters,
+  modulation, noise, ADSR, GAIN, key transitions and echo feedback.
+- All three in-tree APU checks also passed under UndefinedBehaviorSanitizer.
+  The CI changes job builds the standalone APU and runs these checks.
+- GCC 15.2 and MSVC 19.51 built with warnings as errors and passed the
+  APU checks and full SPC700 suite.
+- SNES test ROMs, full machine synchronization, and timing against a
+  physical S-SMP/S-DSP remain unchecked.
+
 ## 2026-12-15 · 65816 review
 
 - Rebuilt with MSVC at `-W4 -WX` and with GCC at `-Wall -Wextra -Werror`
