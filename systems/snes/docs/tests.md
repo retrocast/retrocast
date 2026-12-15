@@ -17,6 +17,7 @@ The latest totals and reference versions are recorded in the
 | SNES recompiler lockstep, 1,800 frames | 39 games | 35 of 35 supported identical | The interpreter, per instruction and per frame | 2026-12-15 |
 | DSP-1 cartridges in recompiler lockstep, 1,800 frames | Pilotwings and Super Mario Kart (USA) | 2 of 2 identical | The interpreter, per instruction and per frame | 2026-12-15 |
 | SNES frontend | In-tree | 2 of 2 | Detection, NTSC and PAL output, stereo sample timing, two pads, reset and cartridge saves | 2026-12-15 |
+| SNES save states | In-tree machine and frontend fixtures | 2 of 2 | Byte-identical run-on, SRAM, partial DSP-1 transfer, and rejection of invalid states | 2026-12-15 |
 | Blargg SPC test ROMs | `8223a080` archive | 4 of 4 ROMs | On-screen pass reports | 2026-12-15 |
 
 ## Running the 65816 tests

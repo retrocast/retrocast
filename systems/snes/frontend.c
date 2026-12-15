@@ -105,7 +105,8 @@ static int open_game(const char *path, const Settings *cfg, SysInfo *info, char 
         return snprintf(err, len, "%s: missing or too large to be an SNES cartridge archive", path), 1;
     Cartridge *next = calloc(1, sizeof(*next));
     if (!next) return snprintf(err, len, "Could not allocate the SNES machine"), 1;
-    if (snprintf(next->save_path, sizeof next->save_path, "%s.sav", path) >= (int)sizeof next->save_path) {
+    if (strlen(path) + sizeof ".state.png" > sizeof info->state_path ||
+        snprintf(next->save_path, sizeof next->save_path, "%s.sav", path) >= (int)sizeof next->save_path) {
         snprintf(err, len, "%s: the path is too long", path);
         goto failed;
     }
@@ -176,6 +177,7 @@ static int open_game(const char *path, const Settings *cfg, SysInfo *info, char 
     };
     snprintf(info->name, sizeof info->name, "%s", name);
     snprintf(info->tag, sizeof info->tag, "%s", next->machine.pal ? "PAL" : "NTSC");
+    snprintf(info->state_path, sizeof info->state_path, "%s.state.png", path);
     return 0;
 
 failed:
@@ -249,12 +251,10 @@ static const char *halted(char *buf, size_t size)
     return buf;
 }
 
-static int state_save(const char *path) { (void)path; return -1; }
+static int state_save(const char *path) { return snes_state_save(&current->machine, path); }
 static int state_load(const char *path, char *err, size_t size)
 {
-    (void)path;
-    snprintf(err, size, "SNES save states are unavailable");
-    return -1;
+    return snes_state_load(&current->machine, path, err, size);
 }
 
 static const char *key(int code, char *buf, size_t size)

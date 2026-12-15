@@ -2,6 +2,33 @@
 
 What was checked, how, and the result. Newest first.
 
+## 2026-12-15 · SNES save states (issue #72 P7)
+
+- Wired F2 and F4 and the corresponding menu actions to version 1 SNES
+  states in the shared PNG container. Saves include cartridge RAM, CPU
+  and APU state, PPU fields, DMA, controllers and DSP-1 progress. Firmware
+  and cartridge contents are matched to the open game. A failed load
+  leaves the live machine untouched.
+- The machine fixture saved during a two-byte DSP-1 exchange and
+  restored both that exchange and SRAM. It rejected invalid Boolean
+  encodings, frame dimensions and S-DSP phase. The frontend CLI fixture
+  compared uninterrupted and resumed PPM/WAV output and checked game,
+  firmware, version and checksum rejection.
+- Compared uninterrupted and resumed video and nonzero PCM for
+  Super Mario World (USA), Pilotwings (USA) and Super Mario Kart (USA).
+  All three matched byte for byte. A recorded-input PAL Super Mario
+  World run also matched across a split at frame 600. Clang and MSVC
+  generated identical Super Mario Kart state PNGs and loaded each
+  other's states with identical video and audio on resume.
+- Reran the full 65816 and archived SPC700 SingleStepTests. All
+  5,080,400 and 256,000 cases passed, respectively. All 12 CTest targets
+  passed under Windows Clang, MSVC and Linux Clang ASan/UBSan.
+- CI's same-bytes check now saves an SNES state too: a made-up LoROM
+  game and a stand-in IPL in `tests/fuzz/seeds.py`. MSVC, Clang ASan/UBSan
+  and GCC wrote the same state.
+- The save and load callbacks were exercised through Retrocast headless.
+  Physical F2/F4 input and the library-wide bsnes sweep were not retested.
+
 ## 2026-12-15 · Retrocast frontend (issue #72 P6)
 
 - Built `retrocast` with `-DSYSTEMS=snes -DTESTS=ON`. The frontend runs

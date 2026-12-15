@@ -7,6 +7,7 @@ import sys
 from tempfile import TemporaryDirectory
 import wave
 from zipfile import ZIP_DEFLATED, ZipFile
+from zlib import crc32
 
 
 def run(exe, cart, ipl, *args, check=True):
@@ -61,6 +62,48 @@ def check(exe, fixture):
         assert "tag=PAL" in result.stdout
         with wave.open(str(root / "pal.wav"), "rb") as wav:
             assert 2540 <= wav.getnframes() <= 2580
+
+        raw.write_bytes(rom)
+        state = root / "fixture.state.png"
+        baseline = root / "uninterrupted.ppm"
+        resumed = root / "resumed.ppm"
+        audio = root / "uninterrupted.wav"
+        tail = root / "resumed.wav"
+        run(exe, raw, ipl, "--frames", "8", "--ppm", baseline, "--wav", audio)
+        run(exe, raw, ipl, "--save", state)
+        assert state.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
+        prefix = root / "prefix.wav"
+        run(exe, raw, ipl, "--wav", prefix)
+        run(exe, raw, ipl, "--load", state, "--ppm", resumed, "--wav", tail)
+        assert baseline.read_bytes() == resumed.read_bytes()
+        with wave.open(str(prefix), "rb") as first, wave.open(str(audio), "rb") as full:
+            full.readframes(first.getnframes())
+            with wave.open(str(tail), "rb") as last:
+                assert last.getnframes() == full.getnframes() - first.getnframes()
+                assert last.readframes(last.getnframes()) == full.readframes(full.getnframes())
+        raw.write_bytes(rom[:-1] + bytes([rom[-1] ^ 1]))
+        result = run(exe, raw, ipl, "--load", state, check=False)
+        assert result.returncode == 1 and "another game" in result.stderr
+        raw.write_bytes(rom)
+        ipl.write_bytes(bytes(63) + b"\x01")
+        result = run(exe, raw, ipl, "--load", state, check=False)
+        assert result.returncode == 1 and "different SNES firmware" in result.stderr
+        ipl.write_bytes(bytes(64))
+        original = state.read_bytes()
+        other_version = bytearray(original)
+        chunk = original.index(b"rcSt")
+        length = int.from_bytes(original[chunk - 4:chunk], "big")
+        crc_at = chunk + 4 + length
+        other_version[chunk + 20] ^= 0x80
+        other_version[crc_at:crc_at + 4] = crc32(other_version[chunk:crc_at]).to_bytes(4, "big")
+        state.write_bytes(other_version)
+        result = run(exe, raw, ipl, "--load", state, check=False)
+        assert result.returncode == 1 and "another version" in result.stderr
+        damaged = bytearray(original)
+        damaged[damaged.index(b"rcSt") + 32] ^= 0x80
+        state.write_bytes(damaged)
+        result = run(exe, raw, ipl, "--load", state, check=False)
+        assert result.returncode == 1 and "damaged" in result.stderr
 
         with ZipFile(archive, "w", ZIP_DEFLATED) as z:
             z.writestr("first.bin", rom)

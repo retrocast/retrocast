@@ -27,6 +27,12 @@ It keeps battery-backed cartridge RAM in `game.sfc.sav`, or in
 `game.zip.sav` for an archive. F5 resets the console and retains
 cartridge RAM. Close the window to write a changed save.
 
+F2 saves the current state and F4 loads it. The menu offers the same
+actions. The state lives next to the game as `game.sfc.state.png` (or
+`game.zip.state.png`). Its preview opens in an image viewer, and the
+state includes cartridge RAM. Use the same game and firmware when
+loading. In headless mode, use `--save PATH` and `--load PATH`.
+
 Use the same frontend to capture video and audio without a window.
 
 ```sh
