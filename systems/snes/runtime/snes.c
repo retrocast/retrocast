@@ -476,7 +476,7 @@ static uint8_t cpu_cycle(void *context, cpu65816_cycle kind, uint32_t address, u
 }
 
 snes_cart_result snes_power_cart(snes_machine *s, const uint8_t *rom, size_t size,
-                                 const uint8_t *ipl, const uint8_t *dsp1, const uint8_t *dsp1b)
+                                 const uint8_t *dsp1, const uint8_t *dsp1b)
 {
     bool high;
     const uint8_t *h = snes_cart_header(&rom, &size, &high);
@@ -511,15 +511,15 @@ snes_cart_result snes_power_cart(snes_machine *s, const uint8_t *rom, size_t siz
     s->wrio = 255;
     s->htimer = s->vtimer = 511;
     memset(s->dma, 255, sizeof(s->dma));
-    snes_apu_power(&s->apu, ipl);
+    snes_apu_power(&s->apu, snes_apu_ipl);
     s->cpu.wrap_indirect_x = true;
     cpu65816_reset(&s->cpu, cpu_cycle, s);
     return SNES_CART_OK;
 }
 
-bool snes_power(snes_machine *s, const uint8_t *rom, size_t size, const uint8_t *ipl)
+bool snes_power(snes_machine *s, const uint8_t *rom, size_t size)
 {
-    return snes_power_cart(s, rom, size, ipl, NULL, NULL) == SNES_CART_OK;
+    return snes_power_cart(s, rom, size, NULL, NULL) == SNES_CART_OK;
 }
 
 void snes_step(snes_machine *s)

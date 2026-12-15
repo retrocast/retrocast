@@ -36,7 +36,7 @@ jobs:
         run: |
           python -m pip install --quiet pillow
           python -m unittest tests.test_ci_systems tests.test_build_contract tests.test_site_build tests.test_site_data tests.test_docs_facts tests.test_release_docs
-      # The standalone build covers the SNES machine and both CPUs.
+      # The standalone build: the 65816 and SPC700 suites, whose Python-loaded test libraries the per-system step leaves out
       - name: Test the SNES
         run: |
           cmake -S systems/snes -B "$RUNNER_TEMP/snes" -DBUILD_TESTING=ON "-DCMAKE_C_FLAGS=-Wall -Wextra -Werror"

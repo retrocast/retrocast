@@ -10,7 +10,7 @@
 } while (0)
 
 static snes_machine oracle, restored;
-static uint8_t rom[65536], firmware[SNES_DSP1_FIRMWARE_SIZE], ipl[64];
+static uint8_t rom[65536], firmware[SNES_DSP1_FIRMWARE_SIZE];
 
 int main(int argc, char **argv)
 {
@@ -27,8 +27,8 @@ int main(int argc, char **argv)
     rom[0x8001] = 0xcb; /* WAI */
     firmware[0] = 6; firmware[2] = 0xc0; /* LD 0,DR */
     firmware[3] = 4; firmware[4] = 0xc0; firmware[5] = 0x97; /* JRQM $1 */
-    CHECK(snes_power_cart(&oracle, rom, sizeof rom, ipl, NULL, firmware) == SNES_CART_OK);
-    CHECK(snes_power_cart(&restored, rom, sizeof rom, ipl, NULL, firmware) == SNES_CART_OK);
+    CHECK(snes_power_cart(&oracle, rom, sizeof rom, NULL, firmware) == SNES_CART_OK);
+    CHECK(snes_power_cart(&restored, rom, sizeof rom, NULL, firmware) == SNES_CART_OK);
     snes_write(&oracle, 0x006000, 0x34); /* First byte of a DSP host write. */
     snes_write(&oracle, 0x206123, 0x9e);
     snes_frame(&oracle);

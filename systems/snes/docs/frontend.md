@@ -14,11 +14,11 @@ header. It accepts a copier header and can open a ZIP containing one
 identifiable SNES cartridge. Use `--system snes` to select the system
 when automatic detection is inconclusive.
 
-Put a 64-byte SPC700 IPL dump named `ipl.rom` beside the program or
-the game. Use `SNES_IPL` to supply a different path, or set `ipl` in
-the SNES section of `retrocast.ini`. DSP-1 cartridges additionally use
-`dsp1.rom` or `dsp1b.rom`, configurable with `dsp1` or `dsp1b` in the
-same section, or with `SNES_DSP1` or `SNES_DSP1B`. Keep firmware dumps
+The SPC700's 64-byte boot program (IPL) is built in, as other SNES
+emulators carry it. DSP-1 cartridges use `dsp1.rom`
+or `dsp1b.rom` beside the program or the game, configurable with `dsp1`
+or `dsp1b` in the SNES section of `retrocast.ini`, or with `SNES_DSP1`
+or `SNES_DSP1B`. Keep firmware dumps
 outside tracked files.
 
 The Controls tab maps both SNES controllers. The frontend uses the
@@ -52,7 +52,7 @@ build-smw/smw_headless --diff --frames 1800
 
 `AUTO_HINTS` (on by default) plays the game in the interpreter for
 `AUTO_HINTS_FRAMES` with scripted input and compiles the code it ran.
-It needs the IPL as above, and a DSP-1 game its firmware; without them
+A DSP-1 game needs its firmware as above; without it
 only the reset and interrupt entries are compiled, and the rest runs in
 the interpreter. `EMBED_ROM` (on by default) puts the cartridge in the
 program, so it runs without the game file. A program refuses any other

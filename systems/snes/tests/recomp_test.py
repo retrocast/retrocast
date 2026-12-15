@@ -43,9 +43,9 @@ def check(interpreter, compiled, rom, trace):
     with TemporaryDirectory() as tmp:
         folder = Path(tmp)
         frames = [str(folder / name) for name in ("oracle.ppm", "blocks.ppm", "diff.ppm")]
-        run(interpreter, rom, "-", "3", frames[0])
-        run(compiled, rom, "-", "3", frames[1])
-        result = run(compiled, "--diff", rom, "-", "3", frames[2])
+        run(interpreter, rom, "3", frames[0])
+        run(compiled, rom, "3", frames[1])
+        result = run(compiled, "--diff", rom, "3", frames[2])
         count = int(re.search(r"lockstep compiled instructions=(\d+)", result.stdout)[1])
         assert count >= 40, result.stdout
         expected = Path(frames[0]).read_bytes()
@@ -54,7 +54,7 @@ def check(interpreter, compiled, rom, trace):
         data = bytearray(rom.read_bytes())
         data[-1] ^= 1
         wrong.write_bytes(data)
-        refused = run(compiled, wrong, "-", "3", "-", check=False)
+        refused = run(compiled, wrong, "3", "-", check=False)
         assert refused.returncode and "compiled ROM identity" in refused.stderr
         print(f"SNES recompiler: {count} compiled instructions in lockstep across 3 frames")
 
@@ -63,7 +63,7 @@ if __name__ == "__main__":
     if sys.argv[1] == "make":
         _, _, runner, rom, trace = sys.argv
         make_rom(Path(rom))
-        run(runner, "--trace", trace, rom, "-", "1", "-")
+        run(runner, "--trace", trace, rom, "1", "-")
     else:
         _, _, interpreter, compiled, rom, trace = sys.argv
         check(interpreter, compiled, Path(rom), Path(trace))

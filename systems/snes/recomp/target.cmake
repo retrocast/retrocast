@@ -1,10 +1,14 @@
 function(snes_add_recompiled target)
-    find_package(Python3 REQUIRED COMPONENTS Interpreter)
     set(recomp "${CMAKE_CURRENT_FUNCTION_LIST_DIR}")
     set(generated "${CMAKE_CURRENT_BINARY_DIR}/${target}-generated")
+    set(traces)
+    foreach(trace IN LISTS ARGN)
+        list(APPEND traces --trace "${trace}")
+    endforeach()
     add_custom_command(OUTPUT "${generated}/blocks.inc"
-        COMMAND "${Python3_EXECUTABLE}" "${recomp}/generate.py" "${generated}/blocks.inc" ${ARGN}
-        DEPENDS "${recomp}/generate.py" ${ARGN}
+        COMMAND "${CMAKE_COMMAND}" -E make_directory "${generated}"
+        COMMAND snesrecomp -o "${generated}/blocks.inc" ${traces}
+        DEPENDS snesrecomp ${ARGN}
         VERBATIM)
     add_executable(${target} "${recomp}/compile.c" "${recomp}/../tests/headless.c"
         "${generated}/blocks.inc")

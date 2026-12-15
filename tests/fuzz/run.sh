@@ -26,6 +26,7 @@ game_for() {
         pce) echo "$seeds/games/game.pce" ;;
         sg1000) echo "$seeds/games/game.sg" ;;
         msx) echo "$seeds/games/game.rom" ;;
+        snes) echo "$seeds/games/game.sfc" ;;
     esac
 }
 seeds=$(mktemp -d)

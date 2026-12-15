@@ -70,8 +70,7 @@ def save(build, out):
             if not os.path.exists(game):
                 sys.exit("%s: no game %s" % (system, game))
             folder = tempfile.mkdtemp(dir=tmp)  # the game, with the BIOS and DSP files it reads beside it
-            for f in [game, os.path.join(seeds, "qsound.zip"), os.path.join(seeds, "5200.rom"), os.path.join(seeds, "games", "msx.rom"),
-                      os.path.join(seeds, "games", "ipl.rom")]:
+            for f in [game, os.path.join(seeds, "qsound.zip"), os.path.join(seeds, "5200.rom"), os.path.join(seeds, "games", "msx.rom")]:
                 shutil.copy(f, folder)
             name = os.path.basename(game)
             state = os.path.join(folder, "s.state.png")

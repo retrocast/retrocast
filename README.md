@@ -28,6 +28,7 @@ bring your own.
 | Atari 5200 | 4 to 512 KB cartridges, sticks and keypads | needs your 5200 BIOS | [README](systems/atari5200/README.md) |
 | SG-1000 / SC-3000, ColecoVision | SG-1000 cartridges and their RAM; ColecoVision cartridges up to 32 KB, keypads | SC-3000 keyboard, MegaCart; the ColecoVision needs your BIOS | [README](systems/sg1000/README.md) |
 | MSX | MSX1 cartridges: plain, Konami, Konami SCC, ASCII 8 and 16 | MSX2, R-Type's and other special mappers; needs a BIOS (C-BIOS is free) | [README](systems/msx/README.md) |
+| Super Nintendo / Super Famicom | LoROM and HiROM, DSP-1 games, NTSC and PAL, battery saves; 2,194 of 2,363 titles boot | Super FX, SA-1 and other chips; DSP-1 games need its firmware | [README](systems/snes/README.md) |
 | CPS-1 (arcade) | 214 sets, up to 4 players | DIP switch settings | [README](systems/cps1/README.md) |
 | CPS-2 (arcade) | 323 of 324 game sets boot | | [README](systems/cps2/README.md) |
 | Neo Geo MVS and AES | 278 of 282 game sets boot, memory card on the AES | | [README](systems/neogeo/README.md) |

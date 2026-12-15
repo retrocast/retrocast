@@ -87,43 +87,39 @@ int main(int argc, char **argv)
     bool play = argc > 1 && !strcmp(argv[1], "--play");
     if (play) { --argc; ++argv; }
 #ifdef SNES_BUILD_CART
-    char *named[5] = {argv[0], "-", "-", "60", "-"};
+    char *named[4] = {argv[0], "-", "60", "-"};
     /* Keep the standalone positional interface, and allow the shared
      * NAME_headless convention when the cartridge is embedded. */
-    bool automatic_ipl = false;
-    if (argc < 5 || (argc > 1 && !strncmp(argv[1], "--", 2)) ||
+    if (argc < 4 || (argc > 1 && !strncmp(argv[1], "--", 2)) ||
         (argc > 2 && !strncmp(argv[2], "--", 2))) {
         int i = 1;
-        automatic_ipl = true;
         if (argc > 1 && strncmp(argv[1], "--", 2)) named[1] = argv[i++];
         for (; i + 1 < argc; i += 2) {
-            if (!strcmp(argv[i], "--ipl")) { named[2] = argv[i + 1]; automatic_ipl = false; }
-            else if (!strcmp(argv[i], "--frames")) named[3] = argv[i + 1];
-            else if (!strcmp(argv[i], "--ppm")) named[4] = argv[i + 1];
+            if (!strcmp(argv[i], "--frames")) named[2] = argv[i + 1];
+            else if (!strcmp(argv[i], "--ppm")) named[3] = argv[i + 1];
             else break;
         }
         if (i != argc) {
-            fprintf(stderr, "usage: %s [--diff] [ROM] [--ipl FILE] [--frames N] [--ppm FILE]\n", argv[0]);
+            fprintf(stderr, "usage: %s [--diff] [ROM] [--frames N] [--ppm FILE]\n", argv[0]);
             return 2;
         }
         argv = named;
-        argc = 5;
+        argc = 4;
     }
 #endif
-    if (argc < 5 || !(argc & 1)) {
+    if (argc < 4 || argc & 1) {
         fprintf(stderr,
 #ifdef SNES_RECOMPILED_HEADLESS
                 "usage: snes_recompiled_headless [--diff | --trace FILE] "
 #else
                 "usage: snes_headless [--trace FILE] "
 #endif
-                "ROM IPL|- FRAMES PPM|- [FRAMES PPM|- ...]\n");
+                "ROM FRAMES PPM|- [FRAMES PPM|- ...]\n");
         return 2;
     }
-    size_t size = 0, ipl_size = 0;
-    const char *rom_path = argv[1], *ipl_path = argv[2];
-    uint8_t *rom = NULL, *ipl = NULL;
-    bool need_ipl = strcmp(ipl_path, "-") != 0;
+    size_t size = 0;
+    const char *rom_path = argv[1];
+    uint8_t *rom = NULL;
 #ifdef SNES_BUILD_CART
     const char *beside = strcmp(rom_path, "-") ? rom_path : NULL;
     if (!beside) {
@@ -145,23 +141,15 @@ int main(int argc, char **argv)
             rom = image;
         }
     }
-    if (automatic_ipl) {
-        const char *setting = getenv("SNES_IPL");
-        need_ipl = setting && *setting;
-        ipl = file_read_beside(need_ipl ? setting : "ipl.rom", beside, &ipl_size);
-        need_ipl |= ipl != NULL;
-    }
 #else
     rom = load(rom_path, SNES_ROM_LIMIT, &size);
 #endif
-    if (!ipl && strcmp(ipl_path, "-")) ipl = load(ipl_path, 64, &ipl_size);
-    if (!rom || (need_ipl && (!ipl || ipl_size != 64))) {
-        fprintf(stderr, "could not read ROM or 64-byte IPL\n");
-        free(ipl);
+    if (!rom) {
+        fprintf(stderr, "could not read ROM\n");
         free(rom);
         return 2;
     }
-    snes_cart_result cart = snes_power_cart(&machine, rom, size, ipl, NULL, NULL);
+    snes_cart_result cart = snes_power_cart(&machine, rom, size, NULL, NULL);
     if (cart == SNES_CART_NEEDS_DSP1 || cart == SNES_CART_NEEDS_DSP1B) {
         bool original = cart == SNES_CART_NEEDS_DSP1;
         const char *name = original ? "SNES_DSP1" : "SNES_DSP1B";
@@ -174,7 +162,7 @@ int main(int argc, char **argv)
         uint8_t *firmware = path && *path ? load(path, SNES_DSP1_FIRMWARE_SIZE, &firmware_size) : NULL;
 #endif
         if (firmware && firmware_size == SNES_DSP1_FIRMWARE_SIZE)
-            cart = snes_power_cart(&machine, rom, size, ipl, original ? firmware : NULL,
+            cart = snes_power_cart(&machine, rom, size, original ? firmware : NULL,
                                   original ? NULL : firmware);
         else
             fprintf(stderr, "%s must point to an 8192-byte %s firmware dump\n",
@@ -184,7 +172,6 @@ int main(int argc, char **argv)
         fprintf(stderr, "unsupported cartridge header or coprocessor\n");
     }
     if (cart != SNES_CART_OK) {
-        free(ipl);
         free(rom);
         return 3;
     }
@@ -206,7 +193,7 @@ int main(int argc, char **argv)
         fprintf(stderr, "could not open or initialize trace: %s\n", trace_path);
         ok = false;
     }
-    for (int i = 3; ok && i < argc; i += 2) {
+    for (int i = 2; ok && i < argc; i += 2) {
         char *end;
         unsigned long frame = strtoul(argv[i], &end, 10);
         if (!argv[i][0] || *end || frame <= machine.frames || frame > 100000) {
@@ -245,7 +232,6 @@ int main(int argc, char **argv)
            machine.hirom ? "HiROM" : "LoROM", machine.pal ? "PAL" : "NTSC",
            machine.frames, machine.cpu.pbr, machine.cpu.pc, machine.apu.cpu.pc,
            (unsigned)machine.cpu.stopped);
-    free(ipl);
     free(rom);
     return ok ? 0 : 1;
 }

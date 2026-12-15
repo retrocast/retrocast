@@ -51,7 +51,7 @@ build/retrocast path/to/game
 
 The systems' short names: `nes`, `gb`, `genesis`, `atari2600`,
 `mastersystem`, `cps1`, `cps2`, `neogeo`, `pce`, `atari7800`, `atari5200`,
-`sg1000` (with the ColecoVision), `msx`.
+`sg1000` (with the ColecoVision), `msx`, `snes`.
 
 ## How `retrocast` knows the system
 
@@ -70,7 +70,8 @@ From the file's bytes, not its name:
 | SG-1000 | its size, with `.sg` or `.sc` |
 | ColecoVision | $AA55 or $55AA at its start |
 | MSX | "AB" at its start or at 16 KB |
+| Super Nintendo | its LoROM or HiROM header (title, map mode, checksum), also after a copier header or in a ZIP |
 | Arcade (CPS-1, CPS-2, Neo Geo) | the chips inside the ZIP |
 
-When a file is unclear it says so; `--system nes|gb|md|a26|sms|gg|pce|a78|a52|sg|col|msx`
+When a file is unclear it says so; `--system nes|gb|md|a26|sms|gg|pce|a78|a52|sg|col|msx|snes`
 picks one.

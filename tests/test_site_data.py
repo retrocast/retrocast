@@ -113,10 +113,10 @@ class Showcase(unittest.TestCase):
 
 
 class Compatibility(unittest.TestCase):
-    def test_snes_not_on_the_site_yet(self):  # its own runner, the IPL beside the game, its page all the same
+    def test_snes(self):  # its own runner, as the bsnes sweep measured
         cmd = site_data.command("snes", os.path.join("w", "g.sfc"), 300, "f.ppm")
         self.assertTrue(os.path.basename(cmd[0]).startswith("snes_headless"))
-        self.assertEqual(cmd[1:], [os.path.join("w", "g.sfc"), os.path.join("w", "ipl.rom"), "300", "f.ppm"])
+        self.assertEqual(cmd[1:], [os.path.join("w", "g.sfc"), "300", "f.ppm"])
         with tempfile.TemporaryDirectory() as d:
             os.makedirs(os.path.join(d, "systems", "snes", "docs"))
             root, site_data.ROOT = site_data.ROOT, d

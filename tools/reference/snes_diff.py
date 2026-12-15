@@ -1,10 +1,10 @@
 """Every SNES cartridge in a folder recompiled and run in lockstep with the interpreter.
 
-    python tools/reference/snes_diff.py FOLDER OUT --build DIR --ipl IPL [--cc gcc] [--frames N] [--jobs N]
+    python tools/reference/snes_diff.py FOLDER OUT --build DIR [--cc gcc] [--frames N] [--jobs N]
 
 DIR is a gcc or clang standalone SNES build (cmake -S systems/snes). Each game
 (.sfc/.smc, or a .zip holding one) is copied out of FOLDER, traced for N frames
-(snes_headless --trace), turned into C (systems/snes/recomp/generate.py),
+(snes_headless --trace), turned into C (the build's snesrecomp),
 compiled, and run for N frames with --diff: every instruction's bus cycles and
 CPU state, and the whole machine after every frame, against the interpreter.
 OUT/diff.csv: the result, where it diverged, and the share of instructions run
@@ -43,18 +43,17 @@ def main():
     ap.add_argument("folder")
     ap.add_argument("out")
     ap.add_argument("--build", required=True)
-    ap.add_argument("--ipl", required=True)
     ap.add_argument("--cc", default="gcc")
     ap.add_argument("--frames", type=int, default=1800)
     ap.add_argument("--jobs", type=int, default=4)
     a = ap.parse_args()
-    out, build, ipl = (os.path.abspath(p) for p in (a.out, a.build, a.ipl))
+    out, build = (os.path.abspath(p) for p in (a.out, a.build))
     os.makedirs(out, exist_ok=True)
     headless = os.path.join(build, "snes_headless" + EXE)
     inc = ["-I" + os.path.join(ROOT, d) for d in ("cpu/65816", "cpu/spc700", "systems/snes/runtime")]
     libs = [os.path.join(build, p) for p in ("libsnes_machine.a", "libsnes_apu.a", "cpu65816/libcpu65816.a",
                                              "spc700/libspc700.a")]
-    for path in [headless] + libs:
+    for path in [headless, os.path.join(build, "snesrecomp" + EXE)] + libs:
         if not os.path.isfile(path):
             sys.exit(f"{path}: not found (a gcc/clang build of systems/snes)")
 
@@ -71,15 +70,15 @@ def main():
                 with open(rom, "wb") as f:
                     f.write(rom_bytes(os.path.join(a.folder, name)))
                 frames = str(a.frames)
-                r = subprocess.run([headless, "--trace", trace, rom, ipl, frames, "-"],
+                r = subprocess.run([headless, "--trace", trace, rom, frames, "-"],
                                    capture_output=True, text=True, timeout=600)
                 if r.returncode:
                     row["result"] = "unsupported" if r.returncode == 3 else "trace failed"
                     row["detail"] = r.stderr.strip()[:200]
                 else:
                     blocks = os.path.join(work, "blocks.inc")
-                    subprocess.run([sys.executable, os.path.join(ROOT, "systems/snes/recomp/generate.py"),
-                                    blocks, trace], check=True, capture_output=True, timeout=600)
+                    subprocess.run([os.path.join(build, "snesrecomp" + EXE), "-o", blocks, "--trace", trace],
+                                   check=True, capture_output=True, timeout=600)
                     exe = os.path.join(work, "game" + EXE)
                     c = subprocess.run([a.cc, "-O1", "-std=c11", "-DSNES_RECOMPILED_HEADLESS", "-I" + work, *inc,
                                         os.path.join(ROOT, "systems/snes/recomp/compile.c"),
@@ -88,7 +87,7 @@ def main():
                     if c.returncode:
                         row["result"], row["detail"] = "compile failed", c.stderr.strip()[-200:]
                     else:
-                        r = subprocess.run([exe, "--diff", rom, ipl, frames, "-"],
+                        r = subprocess.run([exe, "--diff", rom, frames, "-"],
                                            capture_output=True, text=True, timeout=1800)
                         m = re.search(r"compiled instructions=(\d+) interpreted=(\d+)", r.stdout)
                         if m:

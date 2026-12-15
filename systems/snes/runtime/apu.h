@@ -22,7 +22,9 @@ typedef struct {
     bool has_ipl, dsp_half;
 } snes_apu;
 
-/* Optional 64-byte IPL supplied by the machine or loaded by its caller. */
+/* the console's boot program, built in */
+extern const uint8_t snes_apu_ipl[SNES_APU_IPL_SIZE];
+/* The machine passes snes_apu_ipl; NULL maps none (the APU's own tests). */
 void snes_apu_power(snes_apu *apu, const uint8_t *ipl);
 /* Run one SPC700 instruction or halted bus iteration. The return value
  * is elapsed APU oscillator clocks, independent of the main CPU clock. */

@@ -76,7 +76,7 @@ def check(path, args, reference):
             rom.write_bytes(rom_data(path))
             shots = [(frame, folder / f"ours-{frame}.ppm") for frame in args.frames]
             captures = [part for frame, path in shots for part in (str(frame), path)]
-            result = run([args.headless, rom, args.ipl, *captures], folder)
+            result = run([args.headless, rom, *captures], folder)
             if result.returncode:
                 status = "unsupported" if result.returncode == 3 else "headless error"
                 return [(path.name, "", status, "", "", "", "", result.stderr.strip()[:200])]
@@ -95,13 +95,12 @@ def main():
     parser.add_argument("out", type=Path)
     parser.add_argument("--headless", type=Path, required=True)
     parser.add_argument("--core", type=Path, required=True)
-    parser.add_argument("--ipl", type=Path, required=True)
     parser.add_argument("--frames", type=int, nargs="+", default=[120, 600])
     parser.add_argument("--jobs", type=int, default=min(8, os.cpu_count() or 1))
     args = parser.parse_args()
     if args.frames != sorted(set(args.frames)) or min(args.frames) < 1 or args.jobs < 1:
         parser.error("frames must be positive and increasing, and jobs must be positive")
-    for name in ("headless", "core", "ipl", "out"):
+    for name in ("headless", "core", "out"):
         setattr(args, name, getattr(args, name).resolve())
     args.out.mkdir(parents=True, exist_ok=True)
     reference = Path(build(str(args.core))).resolve()
