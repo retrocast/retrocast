@@ -2,6 +2,48 @@
 
 What was checked, how, and the result. Newest first.
 
+## 2026-12-15 · DSP-1 and DSP-1B cartridges (issue #72 P5)
+
+- Added the µPD7725 cartridge processor at 7.6 MHz, with the original
+  DSP-1 and revised DSP-1B mask ROMs supplied by the user. Both LoROM
+  register layouts and the HiROM register window are wired into the
+  cartridge bus. The runtime keeps the DSP state with the machine so both
+  CPU execution paths access the same registers and timing.
+- Ran a synthetic LoROM and HiROM cartridge against bsnes 115 and
+  compared the response bytes in WRAM. Thirteen commands matched for
+  each revision, including signed multiply, inverse, rotation, camera
+  projection, and a continuous three-scanline raster response. The
+  `snes_dsp1_firmware` test retains the expected response words. The
+  firmware-free machine tests also exercise word and byte handshakes,
+  mirrored registers, and concurrent DSP execution.
+- With the matching mask ROM supplied, Pilotwings (USA) matched bsnes
+  exactly at frames 120, 600, 900 and 1200. Super Mario Kart (USA) matched
+  frame 120 exactly and scored 93.20% exact at frame 600. Their later
+  attract sequences still differ at some checkpoints. Four Pilotwings
+  runs at frame 1800 gave identical Retrocast captures and three distinct
+  default bsnes captures. With the bsnes entropy option set to `None`,
+  Pilotwings matched frame 1800 exactly in both repeats.
+- Ran `snes_recompiled_headless --diff` for 1,800 frames per game after
+  tracing the first 600. Pilotwings matched for 24,616,285 compiled
+  instructions and Super Mario Kart for 26,147,241. The interpreter and
+  recompiler also agreed across all fallback instructions and frame states.
+- Ran the complete 65816 and archived SPC700 SingleStepTests. All
+  5,080,400 and 256,000 cases passed, respectively. All six CTest targets
+  passed with Clang Release, Clang UBSan and MSVC Release with both DSP
+  firmware dumps supplied. All three Gilyon and four blargg ROMs passed.
+- Swept 4,123 archives with both firmware dumps. Reran the Rockman X2
+  variants after excluding the Cx4 prototypes whose headers use the
+  generic coprocessor type. The final CSV at
+  `scratch/snes-dsp1/final/sweep.csv` has 3,790 comparable archives,
+  with 3,476 exact frames at 120 and 2,999 at 600. Of the 34 newly
+  comparable versions, 23 matched exactly at frame 600.
+- Regenerated the compatibility page from the sweep. The generator
+  ran fresh boot probes for the 34 newly comparable versions and used
+  the existing boot probes for unaffected versions. The page lists
+  2,363 titles, with 2,194 boots, 28 partial and 141 not yet supported.
+- Interactive play, audio parity, and DSP timing against physical
+  cartridges remain unchecked.
+
 ## 2026-12-15 · 65816 recompiler, lockstep against the interpreter
 
 - `snes_headless --trace` records each executed (address, mode, opcode),

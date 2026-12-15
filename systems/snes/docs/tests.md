@@ -10,10 +10,12 @@ The latest totals and reference versions are recorded in the
 | SPC700, all 256 opcodes | `67d15f49` | 256,000 of 256,000 | SingleStepTests/spc700 v1 | 2026-12-15 |
 | SPC700, all 256 opcodes | `bb117564` | 256,000 of 256,000 | Archived ProcessorTests SPC700 v1 | 2026-12-15 |
 | SNES APU | In-tree | 3 of 3 | Expected timer and I/O behavior, bsnes `11fa5e76` DSP output | 2026-12-15 |
-| SNES machine | In-tree | 6 of 6 | LoROM, HiROM, DMA/HDMA, frame timing, PPU latches, color math and a line shortened mid-line | 2026-12-15 |
+| SNES machine | In-tree | 10 of 10 | LoROM, HiROM, DMA/HDMA, frame timing, PPU, and DSP-1 host and board behavior | 2026-12-15 |
+| DSP-1 and DSP-1B command responses | Both mask ROM revisions | 26 of 26 | bsnes 115, 13 commands per revision including a three-scanline raster stream | 2026-12-15 |
 | Gilyon SNES test ROMs | v1.4 | 3 of 3 ROMs | On-screen success and bsnes 115 | 2026-12-15 |
-| SNES library sweep, frames 120 / 600 | 4,123 archives | 3,452 / 2,983 exact of 3,756 measured at each frame | bsnes 115 libretro, default viewport and palette | 2026-12-15 |
+| SNES library sweep, frames 120 / 600 | 4,123 archives | 3,476 / 2,999 exact of 3,790 measured at each frame | bsnes 115 libretro, default viewport and palette | 2026-12-15 |
 | SNES recompiler lockstep, 1,800 frames | 39 games | 35 of 35 supported identical | The interpreter, per instruction and per frame | 2026-12-15 |
+| DSP-1 cartridges in recompiler lockstep, 1,800 frames | Pilotwings and Super Mario Kart (USA) | 2 of 2 identical | The interpreter, per instruction and per frame | 2026-12-15 |
 | Blargg SPC test ROMs | `8223a080` archive | 4 of 4 ROMs | On-screen pass reports | 2026-12-15 |
 
 ## Running the 65816 tests
@@ -54,6 +56,14 @@ bus cycle, including discarded reads and halted bus patterns.
 The standalone SNES build also provides `snes_headless`.
 Pass a raw cartridge image, a 64-byte SPC700 IPL, and one or more
 increasing frame and output pairs.
+
+DSP cartridges need the matching user-supplied mask ROM. Set `SNES_DSP1`
+for the original DSP-1 dump used by Pilotwings and `SNES_DSP1B` for the
+revised dump used by Super Mario Kart. Use absolute paths when running
+the sweep. Each dump contains 2,048 little-endian 24-bit program words
+followed by 1,024 little-endian 16-bit data words, totaling 8,192 bytes.
+The same environment variables enable the `snes_dsp1_firmware` test and
+apply to both `snes_headless` and `snes_recompiled_headless`.
 
 ```sh
 snes_headless game.sfc ipl.rom 120 frame120.ppm 600 frame600.ppm

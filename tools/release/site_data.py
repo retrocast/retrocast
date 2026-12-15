@@ -326,7 +326,8 @@ def pick_rom(folder, exts):
 
 # the BIOS a system's games need: the name retrocast looks for beside the game, its size and CRC (found
 # in the game folders); the MSX's is $MSX_BIOS (C-BIOS: no dump of it sits in a set), the SNES's
-# sound IPL $SNES_IPL
+# sound IPL $SNES_IPL (DSP-1 games also need $SNES_DSP1 and $SNES_DSP1B, read by snes_headless,
+# or they show as not yet)
 BIOSES = {"atari5200": ("bios.bin", 2048, 0x4248D3E3), "colecovision": ("coleco.rom", 8192, 0x3AA93EF3),
           "msx": ("msx.rom", None, None), "snes": ("ipl.rom", 64, 0x44BB3A40)}
 BIOS_ENV = {"msx": "MSX_BIOS", "snes": "SNES_IPL"}

@@ -98,8 +98,24 @@ int main(int argc, char **argv)
         free(rom);
         return 2;
     }
-    if (!snes_power(&machine, rom, size, ipl)) {
+    snes_cart_result cart = snes_power_cart(&machine, rom, size, ipl, NULL, NULL);
+    if (cart == SNES_CART_NEEDS_DSP1 || cart == SNES_CART_NEEDS_DSP1B) {
+        bool original = cart == SNES_CART_NEEDS_DSP1;
+        const char *name = original ? "SNES_DSP1" : "SNES_DSP1B";
+        const char *path = getenv(name);
+        size_t firmware_size = 0;
+        uint8_t *firmware = path && *path ? load(path, SNES_DSP1_FIRMWARE_SIZE, &firmware_size) : NULL;
+        if (firmware && firmware_size == SNES_DSP1_FIRMWARE_SIZE)
+            cart = snes_power_cart(&machine, rom, size, ipl, original ? firmware : NULL,
+                                  original ? NULL : firmware);
+        else
+            fprintf(stderr, "%s must point to an 8192-byte %s firmware dump\n",
+                    name, original ? "DSP-1" : "DSP-1B");
+        free(firmware);
+    } else if (cart != SNES_CART_OK) {
         fprintf(stderr, "unsupported cartridge header or coprocessor\n");
+    }
+    if (cart != SNES_CART_OK) {
         free(ipl);
         free(rom);
         return 3;
