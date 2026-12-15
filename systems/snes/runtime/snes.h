@@ -29,7 +29,7 @@ typedef struct {
     snes_apu apu;
     snes_ppu ppu;
     uint8_t dma[8][16], dma_enable, hdma_enable, hdma_live;
-    bool hdma_transfer[8], in_dma;
+    bool hdma_transfer[8], in_dma, refresh_early;
     unsigned line, clock, frames, wram_port, apu_credit;
     unsigned dma_remaining, dma_index;
     uint64_t apu_phase;

@@ -14,6 +14,9 @@ from genesis_blastem import build
 ROM_SUFFIXES = {".sfc", ".smc", ".swc", ".fig"}
 FIELDS = ("game", "frame", "status", "exact", "within_8", "ours_colors",
           "reference_colors", "detail")
+# bsnes libretro's default video palette applies gamma 1.5 below the midpoint.
+BSNES_GAMMA = [int(32767 * (v * 257 / 32767) ** 1.5) >> 8 if v < 128 else v
+               for v in range(256)] * 3
 
 
 def run(command, cwd):
@@ -37,6 +40,13 @@ def rom_data(path):
 
 def compare(ours_path, ref_path):
     with Image.open(ours_path) as ours, Image.open(ref_path) as ref:
+        # The default libretro viewport crops overscan to the same scanlines
+        # as the 224-line mode. Retrocast's first stored row is scanline 1.
+        for scale in (1, 2):
+            if ours.height == 239 * scale and ref.height == 224 * scale:
+                top = 7 * scale
+                ours = ours.crop((0, top, ours.width, top + ref.height))
+                break
         if ours.size != ref.size:
             if ours.width * 2 == ref.width:
                 ours = ours.resize((ref.width, ours.height), Image.Resampling.NEAREST)
@@ -51,7 +61,7 @@ def compare(ours_path, ref_path):
         if ours.size != ref.size:
             return ("geometry differs", "", "", ours_colors, ref_colors,
                     f"{ours.width}x{ours.height} vs {ref.width}x{ref.height}")
-        r, g, b = ImageChops.difference(ours, ref).split()
+        r, g, b = ImageChops.difference(ours.point(BSNES_GAMMA), ref).split()
         error = ImageChops.lighter(r, ImageChops.lighter(g, b)).histogram()
         pixels = ours.width * ours.height
         return ("compared", error[0] / pixels, sum(error[:9]) / pixels,

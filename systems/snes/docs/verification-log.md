@@ -2,6 +2,65 @@
 
 What was checked, how, and the result. Newest first.
 
+## 2026-12-15 · SNES drift review, line length and region rows
+
+- Checked the sweep's palette against bsnes's `updateVideoPalette` at
+  `11fa5e76`: gamma 1.5 on 16-bit levels up to 32767, then the top
+  8 bits. The sweep's table reproduces it exactly.
+- The line end tested `clock == length`. A `$2133` write on line 240
+  after dot 1360 shortens the line below the clock, which then ran for
+  2^32 master clocks: a 7.6 s stall with the APU far ahead. The line now
+  ends at `clock >= length`. A machine check fails on the old code and
+  passes now (6 of 6).
+- Reran the full sweep from that build (`scratch/snes-sw3/sweep.csv`).
+  3,452 and 2,983 of 3,756 were exact at frames 120 and 600. 83
+  checkpoints moved by fractions of a percent in both directions. Three
+  identical runs of Apocalypse II gave three different bsnes scores,
+  while our captures are byte-identical, so bsnes runs vary.
+- `site_data.py` grouped titles by case-sensitive name, so ActRaiser and
+  ActRaiser 2 each had two rows. Titles now group regardless of case,
+  and each console row names its regions, e.g. `ActRaiser (USA, Europe,
+  Japan, France, Germany)`. The site shows the regions beside the title.
+  The NES, Game Gear and Atari 2600 pages have such pairs too. They merge
+  the next time their pages are made.
+- Regenerated `compatibility.md`: 2,363 titles, 2,173 boot, 28 partial,
+  162 not yet; 1,789 of 2,197 Match values at 99.9% or above.
+
+## 2026-12-15 · SNES frame drift against bsnes
+
+- The sweep now applies the default viewport and palette of
+  [bsnes 115 libretro](https://github.com/bsnes-emu/bsnes/blob/11fa5e7608b6cc887d900541feef38a5947a8c6f/bsnes/target-libretro/program.cpp).
+  Final Fantasy III (USA), Super Metroid (Japan, USA), F-Zero (USA), and
+  Mega Man X (USA) matched pixel for pixel at frames 600, 660, 720, 900,
+  1200, and 1800 after palette normalization. Bazooka Blitzkrieg (USA)
+  matched at frames 120 and 600 after overscan cropping.
+- Zelda: A Link to the Past (USA) matched at all six extended checkpoints
+  after correcting [WRAM refresh timing](https://snes.nesdev.org/wiki/Timing).
+  An isolated build with only that change matched the same checkpoints.
+  At frame 900 the normalized match rose from 51.79% to 100% exact.
+- Super Mario World (USA) first differed at frame 303 in the sampled
+  sequence. Retrocast frame 600 matched bsnes frame 599 pixel for pixel.
+  RAM snapshots at VBlank showed the game's frame counter one update
+  behind by frame 302. The sweep still scores same-numbered frames.
+  Both European releases matched at frames 120 and 600. Donkey Kong
+  Country and Chrono Trigger retained differences at some checkpoints.
+- All four CTest targets passed under Clang Release, Clang UBSan, and
+  MSVC Release. The machine checks cover the refresh phase across the
+  short NTSC scanline, mixed horizontal and vertical PPU writes, and
+  color math on both wide-output pixels. All three Gilyon v1.4 test ROMs
+  displayed success at frame 1800. All four archived blargg SPC ROMs
+  displayed `PASSED TESTS` at their previous checkpoints.
+- Swept all 4,123 archives at frames 120 and 600
+  (`scratch/snes-drift/full/sweep.csv`). Of 3,756 archives with both
+  frames scored, 3,451 and 2,981 matched exactly, respectively. All 326
+  checkpoints previously excluded for overscan geometry were comparable.
+  The remaining archive statuses were 336 unsupported cartridges, 18
+  headless load errors, and 13 unusable archives.
+- Regenerated [the compatibility page](compatibility.md) with
+  `tools/release/site_data.py` using 4,066 current-build boot probes.
+  The page lists 2,365 titles: 2,174 boot, 29 are partial, and 162 are
+  not yet supported. It displays frame 600 scores for 2,203 titles.
+
 ## 2026-12-15 · SNES machine review and compatibility
 
 - Rebuilt with MSVC at `-W4 -WX` and GCC at `-Wall -Wextra -Werror`

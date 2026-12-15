@@ -80,8 +80,13 @@ def rows(page):
                 continue
             auto = cells[1].lower()
             status = "ok" if "boots" in auto else "partial" if "partial" in auto else "no"
-            gid = re.search(r" \((\w+)\)$", cells[0])  # an arcade row, "Name (set)"
-            games.append({"title": cells[0], "id": gid[1] if gid else "", "status": status, "versions": [],
+            title, where = cells[0], ""
+            if page.get("id") in site_data.ARCADE:
+                gid = re.search(r" \((\w+)\)$", title)  # an arcade row, "Name (set)"
+                where = gid[1] if gid else ""
+            elif m := re.fullmatch(r"(.+?) \(([^()]+)\)", title):  # a console row, "Name (USA, Japan)"
+                title, where = m[1], m[2]
+            games.append({"title": title, "id": where, "status": status, "versions": [where] if where else [],
                           "match": cells[2], "report": next((r for r in REPORTS if r in cells[3].lower()), ""),
                           "notes": cells[4], "image": None})
     return made, games

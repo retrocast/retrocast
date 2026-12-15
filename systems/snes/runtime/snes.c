@@ -115,25 +115,29 @@ static void interrupt_timer(snes_machine *s, unsigned old, unsigned end)
 static void advance(snes_machine *s, unsigned clocks)
 {
     while (clocks) {
-        unsigned end = line_length(s);
+        unsigned length = line_length(s);
+        unsigned end = length;
+        unsigned refresh = s->refresh_early ? 534 : 538;
         bool draw = s->line > 0 && s->line < vblank_line(s);
-        if (s->clock < 538) end = 538;
+        if (s->clock < refresh) end = refresh;
         else if (s->clock < 1096 && s->line < vblank_line(s)) end = 1096;
-        unsigned span = end - s->clock;
+        unsigned span = end > s->clock ? end - s->clock : 0;  /* a $2133 write can shorten the line under it */
         if (span > clocks) span = clocks;
         unsigned old = s->clock;
         s->clock += span;
         clocks -= span;
         advance_apu(s, span);
         interrupt_timer(s, old, s->clock);
-        if (s->clock == 538 && old < 538 && !s->in_dma)
+        if (s->clock == refresh && old < refresh)
             clocks += 40;
         if (s->clock == 1096 && old < 1096 && s->line < vblank_line(s)) {
             if (draw) snes_render_line(&s->ppu, s->line - 1);
             if (!s->in_dma) hdma_line(s);
         }
-        if (s->clock >= line_length(s)) {
+        if (s->clock >= length) {
             s->clock = 0;
+            /* Refresh stays on the same eight-master-clock phase across lines. */
+            if (length & 4) s->refresh_early = !s->refresh_early;
             if (++s->line == vblank_line(s)) {
                 s->nmi_flag = 128;
                 update_nmi(s);
