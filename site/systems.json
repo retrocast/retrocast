@@ -13,5 +13,6 @@
   {"id": "atari5200", "name": "Atari 5200", "cpu": "6502 · ANTIC and GTIA · POKEY", "list": "systems/atari5200/docs/compatibility.md"},
   {"id": "sg1000", "name": "SG-1000 / SC-3000", "cpu": "Z80 · TMS9918A · SN76489", "list": "systems/sg1000/docs/compatibility.md"},
   {"id": "colecovision", "name": "ColecoVision", "cpu": "Z80 · the SG-1000's chips · keypads", "list": "systems/sg1000/docs/compatibility-coleco.md"},
-  {"id": "msx", "name": "MSX", "cpu": "Z80 · TMS9918A · AY-3-8910 and SCC", "list": "systems/msx/docs/compatibility.md"}
+  {"id": "msx", "name": "MSX", "cpu": "Z80 · TMS9918A · AY-3-8910 and SCC", "list": "systems/msx/docs/compatibility.md"},
+  {"id": "snes", "name": "SNES / Super Famicom", "cpu": "65816 · SPC700 and S-DSP · DSP-1", "list": "systems/snes/docs/compatibility.md"}
 ]

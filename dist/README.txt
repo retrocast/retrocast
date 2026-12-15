@@ -1,11 +1,11 @@
 retrocast - static recompiler for NES, Famicom Disk System, Game Boy, Game Boy Color,
 Genesis / Mega Drive, Atari 2600, 5200 and 7800, Master System, Game Gear, PC Engine /
-TurboGrafx-16, SG-1000, ColecoVision, MSX, Neo Geo and Capcom arcade games (CPS-1
-and CPS-2)
+TurboGrafx-16, SG-1000, ColecoVision, MSX, Super Nintendo, Neo Geo and Capcom arcade
+games (CPS-1 and CPS-2)
 https://github.com/retrocast/retrocast
 
 No games are included. Use your own legally dumped games (.nes, .fds, .gb, .gbc,
-.md, .a26, .sms, .gg, .pce, .a78, .a52, .sg, .sc, .col, .rom; CPS-1: the game's .zip as MAME and FBNeo name it).
+.md, .a26, .sms, .gg, .pce, .a78, .a52, .sg, .sc, .col, .rom, .sfc, .smc; CPS-1: the game's .zip as MAME and FBNeo name it).
 
 
 WHAT IS IN HERE
@@ -55,6 +55,7 @@ WHAT IS IN HERE
     Atari 5200                 atari5200recomp
     SG-1000, ColecoVision      sgrecomp
     MSX                        msxrecomp
+    Super Nintendo             snesrecomp
 
     The Neo Geo also runs as the AES home console: mode = aes in [neogeo]
     (beside retrocast), or --set mode=aes with retrocast --headless. It needs aes.zip
@@ -109,6 +110,8 @@ and # = Enter, Right Shift, S, A, Q and W, and every digit on the keyboard's.
 MSX: the pad is joystick 1 and the cursor keys; Z = Space (trigger A), X = M
 (trigger B), Enter = F1, Right Shift = F5; the keyboard's letters, digits,
 Space, Return, Esc and Backspace type on the MSX's.
+Super Nintendo: B, A = Z, X (gamepad South, East); Y, X = A, S (West, North);
+L, R = Q, W (shoulders); Start = Enter; Select = Right Shift.
 CPS-1: buttons 1, 2, 3 = Z, X, S (gamepad South, East, North); a coin =
 Right Shift (Back); Start = Enter; Street Fighter II's kicks = A, Q, W;
 Forgotten Worlds' dial = Q, W.
@@ -116,7 +119,7 @@ Settings are in retrocast.ini. Its [retrocast] section holds the window and
 picture settings shared by every system (scale, tv_frame, fullscreen, aspect,
 window_scale); a section per system ([nes], [gb], [genesis], [atari2600],
 [mastersystem], [gamegear], [cps1], [cps2], [neogeo], [pce], [atari7800],
-[atari5200], [sg1000], [colecovision], [msx]) holds its own, each written on first use with every setting's
+[atari5200], [sg1000], [colecovision], [msx], [snes]) holds its own, each written on first use with every setting's
 help. A shared setting written in a system's section applies to that system
 alone. The menu changes them and writes the file at once: the start screen's
 Settings tab the shared ones, a game's Video tab (Esc) that system's, where
@@ -273,6 +276,20 @@ and ASCII 16 boards. They need an MSX BIOS (32 KB), such as the free C-BIOS
 game, or bios in [msx]. The kit traces a game only with
 -DMSX_BIOS=/path/to/msx.rom. No MSX2 yet. More: systems/msx/README.md on the
 project page.
+
+
+SUPER NINTENDO
+
+SNES and Super Famicom cartridges (.sfc, .smc, with or without a copier
+header, or a .zip holding one), LoROM and HiROM, NTSC and PAL, battery
+saves. They need the sound CPU's 64-byte IPL (not included): ipl.rom next to
+retrocast or the game, or ipl in [snes]. DSP-1 games (Pilotwings, Super Mario
+Kart and others) also need the DSP-1 firmware: dsp1.rom for Pilotwings,
+dsp1b.rom for the rest, or dsp1 and dsp1b in [snes]. The kit traces a game
+with the IPL beside the game or in SNES_IPL (and a DSP-1 game's firmware the
+same way); without it only the game's entry points are recompiled. No Super
+FX, SA-1 or other chips yet.
+More: systems/snes/README.md on the project page.
 
 
 LICENSES

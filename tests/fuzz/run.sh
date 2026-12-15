@@ -26,6 +26,7 @@ game_for() {
         pce) echo "$seeds/games/game.pce" ;;
         sg1000) echo "$seeds/games/game.sg" ;;
         msx) echo "$seeds/games/game.rom" ;;
+        snes) echo "$seeds/games/game.sfc" ;;
     esac
 }
 seeds=$(mktemp -d)
@@ -35,7 +36,7 @@ for t in "$build"/fuzz_*; do
     corpus=${FUZZ_CORPUS:+$FUZZ_CORPUS/$name} folder=$(mktemp -d)
     corpus=${corpus:-$(mktemp -d)}
     mkdir -p "$corpus"
-    cp "$seeds/qsound.zip" "$seeds/5200.rom" "$seeds/games/msx.rom" "$folder/"  # the BIOSes, found beside the game
+    cp "$seeds/qsound.zip" "$seeds/5200.rom" "$seeds/games/msx.rom" "$seeds/games/ipl.rom" "$folder/"  # the BIOSes, found beside the game
     dirs=("$root/tests/roms")
     [ -d "$seeds/$name" ] && dirs+=("$seeds/$name")
     unset FUZZ_GAME FUZZ_SEEDS

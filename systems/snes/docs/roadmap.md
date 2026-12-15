@@ -1,0 +1,34 @@
+# Super Nintendo roadmap
+
+## Remaining
+
+In order of importance: the first item is the next one to do.
+
+| # | What | Why it matters |
+|---|---|---|
+| 1 | SA-1 (P5): a second 65816 at 10.74 MHz, its memory mapping, DMA and timers | Kirby Super Star, Super Mario RPG, Kirby's Dream Land 3 and about 30 more; reuses `cpu/65816` |
+| 2 | Super FX (GSU-1 and GSU-2) (P5) | Star Fox, Yoshi's Island, Stunt Race FX, Doom |
+| 3 | Picture speed: decode tiles and windows once per tile and line, not per pixel | the PPU is about 60% of the time; bsnes runs 2.4 times faster on Super Mario World |
+| 4 | Cx4 (P5) | Mega Man X2 and X3 |
+| 5 | S-DD1 (P5) | Star Ocean, Street Fighter Alpha 2 |
+| 6 | Contra III's header | refused as a coprocessor cartridge, but it has none |
+| 7 | DSP-2, DSP-3, DSP-4, ST010 and ST011 (P5): the same NEC DSP family as the DSP-1 | one game each (Dungeon Master, SD Gundam GX, Top Gear 3000, F1 ROC II, Morita Shogi) |
+| 8 | SPC7110 with its clock, OBC-1, S-RTC (P5) | Far East of Eden Zero and two Momotarou games, Metal Combat, Daikaijuu Monogatari II |
+| 9 | Audio compared with bsnes sample by sample, DSP-1 timing against a cartridge | not checked |
+| 10 | ST018 (P5): an ARM CPU | one game, Morita Shogi 2 |
+
+## Done
+
+| Milestone | Content | Exit test |
+|---|---|---|
+| P9 · release | in the default `SYSTEMS`, CI and the release kit (an SNES game on a stand-in IPL in its check); `snesrecomp` in C, replacing the Python scripts, and the `ROMS` rule in CMake, so a build needs no Python; the docs; the site's list (`site_data.py`, `SNES_IPL`) | the kit check's steps by hand; `tests/test_release_docs.py`, `tests/test_site_data.py` |
+| P8 · build contract | `-DROMS` takes SNES games (`cmake/detect_system.cmake`, the C detector's rule); `snes_recompile` builds `NAME` and `NAME_headless`; `AUTO_HINTS` traces with scripted input; `EMBED_ROM` | `tests/test_detect.py`; Super Mario World built: `--diff` matched for 1,800 frames |
+| P7 · save states | F2/F4 and the menu; the machine's state ranges, refused for another game or firmware, every index checked | `snes_state_tests`; the frontend's save, load and run-on test; the same bytes from every compiler |
+| P6 · window | `retrocast` plays it: the detector, two pads, 32 kHz stereo, battery saves, the IPL and firmware by settings | `snes_frontend_tests`, `tests/test_malformed.py`; six games' pictures equal to `snes_headless`'s |
+| P5 · DSP-1 | the µPD7725 with the DSP-1 and DSP-1B firmware, on the LoROM and HiROM boards | 13 commands per revision against bsnes; Pilotwings and Super Mario Kart in lockstep |
+| P4 · recompiler | traces to guarded C blocks (`recomp/`), RAM code included; `--diff` checks every instruction and frame | 35 of 35 supported sample games identical over 1,800 frames |
+| P3 · machine | the PPU, DMA/HDMA, LoROM and HiROM maps, timing on the line | the bsnes sweep over the whole library; Gilyon's test ROMs |
+| P2 · sound | the SPC700, the S-DSP and the APU's timers and ports | SingleStepTests spc700; blargg's SPC tests; the DSP against bsnes |
+| P1 · CPU | the 65816, both modes, interrupts | SingleStepTests 65816 (5,080,400 cases) |
+
+How each was checked: [verification log](verification-log.md).

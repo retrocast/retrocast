@@ -203,6 +203,23 @@ def tiny_z80_roms(work):
     return paths[0], paths[1], paths[2], paths[4]
 
 
+def tiny_snes_rom(work):
+    """A LoROM cartridge that loops, and a stand-in SPC700 IPL named as retrocast looks for it
+    beside a game. Returns (rom, ipl)."""
+    rom = bytearray(0x8000)
+    rom[0:3] = b"\x78\x80\xfe"  # at $8000: SEI; BRA -2
+    rom[0x7FC0:0x7FD5] = b"KIT CHECK            "
+    rom[0x7FD5], rom[0x7FD7], rom[0x7FD9] = 0x20, 5, 1  # LoROM, 32 KB, USA
+    rom[0x7FFC:0x7FFE] = b"\x00\x80"
+    total = (sum(rom) + 0x1FE) & 0xFFFF  # the checksum and its complement add 0x1FE
+    rom[0x7FDC:0x7FE0] = (total ^ 0xFFFF).to_bytes(2, "little") + total.to_bytes(2, "little")
+    paths = os.path.join(work, "kit_check_snes.sfc"), os.path.join(work, "ipl.rom")
+    for path, data in zip(paths, (rom, b"\x2f\xfe" + bytes(60) + b"\xc0\xff")):  # the IPL: BRA -2, reset at $FFC0
+        with open(path, "wb") as f:
+            f.write(data)
+    return paths
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--name", required=True, help="archive and folder name")
@@ -277,8 +294,9 @@ def main():
         f.write(bytes.fromhex("0010f30000000100").ljust(0x100, bytes(1)) + bytes.fromhex("702a60fe").ljust(0x100, bytes(1)))
     run(os.path.join(recompilers, "neogeorecomp" + EXE), neogeo_code, os.path.join(work, "kit_check_neogeo.c"))
     sg_rom, col_rom, msx_rom, msx_bios = tiny_z80_roms(work)
+    snes_rom, snes_ipl = tiny_snes_rom(work)
     cmake_build(kit, kit_build, "-DROMS=" + ";".join((rom, gb_rom, md_rom, atari_rom, sms_rom, gg_rom, pce_rom, a78_rom, a52_rom,
-                                                     sg_rom, col_rom, msx_rom)), "-DMSX_BIOS=" + msx_bios)
+                                                     sg_rom, col_rom, msx_rom, snes_rom)), "-DMSX_BIOS=" + msx_bios)
     run(os.path.join(kit_build, "kit_check_headless" + EXE), "--frames", "30")
     retrocast = os.path.join(stage, "retrocast" + EXE)  # the staged program plays each tiny ROM too, headless
     run(retrocast, "--headless", rom, "--frames", "30")
@@ -303,6 +321,8 @@ def main():
     run(retrocast, "--headless", col_rom, "--frames", "30")  # its BIOS beside it
     run(os.path.join(kit_build, "kit_check_msx_headless" + EXE), msx_rom, "--bios", msx_bios, "--frames", "30", "--diff")
     run(retrocast, "--headless", msx_rom, "--frames", "30")
+    run(os.path.join(kit_build, "kit_check_snes_headless" + EXE), "--diff", "--ipl", snes_ipl, "--frames", "30")
+    run(retrocast, "--headless", snes_rom, "--frames", "30")  # its IPL beside it
 
     # 5. archive
     os.makedirs(a.out, exist_ok=True)

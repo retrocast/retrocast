@@ -38,6 +38,7 @@ site shows it from the next build. Nothing is written to the list unchecked.
     python tools/release/site_data.py sg1000 "<ROM-FOLDER>"
     python tools/release/site_data.py colecovision "<ROM-FOLDER>"    (the BIOS in it)
     MSX_BIOS=cbios_msx1.rom python tools/release/site_data.py msx "<ROM-FOLDER>"
+    SNES_IPL=ipl.rom SNES_DSP1=dsp1.rom SNES_DSP1B=dsp1b.rom python tools/release/site_data.py snes "<ROM-FOLDER>" --match <sweep>/sweep.csv --reference "bsnes 115"
     python tools/release/site_data.py gb "<ROM-FOLDER>" --match <sweep>/sweep.csv --reference "SameBoy ea667ad"
 
 It runs every game in `retrocast --headless` and rewrites the system's

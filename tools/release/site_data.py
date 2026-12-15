@@ -37,7 +37,7 @@ SYSTEMS = {
     "sg1000": ((".sg", ".sc"), 600, True),
     "colecovision": ((".col",), 900, True),  # systems/sg1000's, its own list on the site
     "msx": ((".rom", ".mx1", ".mx2"), 900, True),
-    "snes": ((".sfc", ".smc", ".swc", ".fig"), 1200, False),  # not on the site yet: snes_headless, $SNES_IPL
+    "snes": ((".sfc", ".smc", ".swc", ".fig"), 1200, False),  # through snes_headless, as the bsnes sweep; $SNES_IPL
 }
 # SameBoy's automation (sameboy.github.io/automation): 40 seconds left alone, then
 # 120 seconds of Start and A taps; the first that shows a picture counts.
@@ -166,6 +166,16 @@ SHOWCASE = {
             "Road Fighter",
             "Penguin Adventure",
             "Yie Ar Kung-Fu"],
+    "snes": ["Super Mario World",
+             "Legend of Zelda, The - A Link to the Past",
+             "Super Metroid",
+             "F-Zero",
+             "Super Mario Kart",
+             "Donkey Kong Country",
+             "Street Fighter II Turbo",
+             "Chrono Trigger",
+             "ActRaiser",
+             "Donkey Kong Country 2 - Diddy's Kong Quest"],
     "cps1": ["Street Fighter II': Champion Edition",
              "Final Fight",
              "Street Fighter II': Hyper Fighting",
@@ -368,7 +378,7 @@ DETECTOR_ID = {"gamegear": "gg", "sg1000": "sg", "colecovision": "col"}  # --sys
 
 
 def command(system, rom, frames, ppm):
-    if system == "snes":  # no frontend yet: its own runner, the IPL beside the game (unpack)
+    if system == "snes":  # its own runner, as the bsnes sweep measured: the IPL beside the game (unpack)
         return [os.path.join(BUILD, "snes_headless" + EXE), rom, os.path.join(os.path.dirname(rom), "ipl.rom"),
                 str(frames), ppm]
     # the system named: its detector gives up on some unlicensed carts (Sachen, ...) the folder says are its
@@ -589,7 +599,7 @@ def write_compat(system, entries, match=None, reference="", aes=False):
     how = (f"{plan[0][0]} frames left alone, then {plan[1][0]} {PLAN_HOW[system]}" if plan
            else f"up to {SYSTEMS[system][1]} frames and longer while the screen stays blank")
     name = next((x["name"] for x in json.loads(Path(SYSTEMS_JSON).read_text(encoding="utf-8"))
-                 if x["id"] == system), {"snes": "SNES / Super Famicom"}.get(system, system))
+                 if x["id"] == system), system)
     lines = [f"# {'Neo Geo AES' if aes else name} compatibility", "",
              f"Made {datetime.date.today().isoformat()} by `tools/release/site_data.py`: each game runs {how}"
              + (" on the AES console (no memory card)." if aes else "."),

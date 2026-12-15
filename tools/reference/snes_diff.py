@@ -4,7 +4,7 @@
 
 DIR is a gcc or clang standalone SNES build (cmake -S systems/snes). Each game
 (.sfc/.smc, or a .zip holding one) is copied out of FOLDER, traced for N frames
-(snes_headless --trace), turned into C (systems/snes/recomp/generate.py),
+(snes_headless --trace), turned into C (the build's snesrecomp),
 compiled, and run for N frames with --diff: every instruction's bus cycles and
 CPU state, and the whole machine after every frame, against the interpreter.
 OUT/diff.csv: the result, where it diverged, and the share of instructions run
@@ -54,7 +54,7 @@ def main():
     inc = ["-I" + os.path.join(ROOT, d) for d in ("cpu/65816", "cpu/spc700", "systems/snes/runtime")]
     libs = [os.path.join(build, p) for p in ("libsnes_machine.a", "libsnes_apu.a", "cpu65816/libcpu65816.a",
                                              "spc700/libspc700.a")]
-    for path in [headless] + libs:
+    for path in [headless, os.path.join(build, "snesrecomp" + EXE)] + libs:
         if not os.path.isfile(path):
             sys.exit(f"{path}: not found (a gcc/clang build of systems/snes)")
 
@@ -78,8 +78,8 @@ def main():
                     row["detail"] = r.stderr.strip()[:200]
                 else:
                     blocks = os.path.join(work, "blocks.inc")
-                    subprocess.run([sys.executable, os.path.join(ROOT, "systems/snes/recomp/generate.py"),
-                                    blocks, trace], check=True, capture_output=True, timeout=600)
+                    subprocess.run([os.path.join(build, "snesrecomp" + EXE), "-o", blocks, "--trace", trace],
+                                   check=True, capture_output=True, timeout=600)
                     exe = os.path.join(work, "game" + EXE)
                     c = subprocess.run([a.cc, "-O1", "-std=c11", "-DSNES_RECOMPILED_HEADLESS", "-I" + work, *inc,
                                         os.path.join(ROOT, "systems/snes/recomp/compile.c"),
