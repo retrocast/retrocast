@@ -17,6 +17,8 @@
  */
 #include "sdsp.h"
 
+#include <string.h>
+
 #include <stddef.h>
 
 enum {
@@ -59,7 +61,11 @@ static unsigned ram_word(const uint8_t *ram, uint16_t address)
 
 void snes_sdsp_reset(snes_sdsp *dsp)
 {
-    *dsp = (snes_sdsp){.noise = 0x4000, .key_sample = true, .echo_readonly = true};
+    /* memset, not a struct literal: MSVC copies a literal's stack padding,
+     * and save states hash the padding. */
+    memset(dsp, 0, sizeof *dsp);
+    dsp->noise = 0x4000;
+    dsp->key_sample = dsp->echo_readonly = true;
     dsp->registers[FLG] = 0xe0;
     for (unsigned i = 0; i < 8; ++i)
         dsp->voice[i].brr_offset = 1;
