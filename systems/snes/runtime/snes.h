@@ -4,6 +4,7 @@
 #include <stddef.h>
 #include "apu.h"
 #include "cpu65816.h"
+#include "dsp1.h"
 #include "recompiled.h"
 
 enum { SNES_WIDTH = 512, SNES_HEIGHT = 478 };
@@ -20,6 +21,10 @@ typedef struct {
     uint16_t picture[SNES_HEIGHT][SNES_WIDTH];
 } snes_ppu;
 
+typedef enum {
+    SNES_CART_OK, SNES_CART_UNSUPPORTED, SNES_CART_NEEDS_DSP1, SNES_CART_NEEDS_DSP1B
+} snes_cart_result;
+
 typedef struct {
     const uint8_t *rom;
     size_t rom_size, sram_size;
@@ -29,11 +34,14 @@ typedef struct {
     cpu65816_state cpu;
     snes_apu apu;
     snes_ppu ppu;
+    snes_dsp1 dsp1;
     uint8_t dma[8][16], dma_enable, hdma_enable, hdma_live;
     bool hdma_transfer[8], in_dma, refresh_early;
     unsigned line, clock, frames, wram_port, apu_credit;
     unsigned dma_remaining, dma_index;
     uint64_t apu_phase;
+    unsigned dsp1_phase;
+    bool has_dsp1;
     uint8_t mdr, nmitimen, memsel, wrio, multiplicand, nmi_flag, irq_flag;
     uint16_t dividend, quotient, product, htimer, vtimer;
     uint16_t joy[2], joy_serial[2];
@@ -42,6 +50,10 @@ typedef struct {
 
 /* ROM and optional 64-byte IPL remain owned by the caller. */
 bool snes_power(snes_machine *s, const uint8_t *rom, size_t size, const uint8_t *ipl);
+/* Firmware is copied at power-on. Pass the original and revised DSP-1 dumps
+ * in their respective slots, each with SNES_DSP1_FIRMWARE_SIZE bytes. */
+snes_cart_result snes_power_cart(snes_machine *s, const uint8_t *rom, size_t size,
+                                 const uint8_t *ipl, const uint8_t *dsp1, const uint8_t *dsp1b);
 void snes_frame(snes_machine *s);
 bool snes_recompiled_matches(const snes_machine *s, const snes_recompiled *code);
 uint64_t snes_rom_hash(const snes_machine *s);

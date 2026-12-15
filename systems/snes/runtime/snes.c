@@ -54,10 +54,24 @@ static bool sram_address(const snes_machine *s, unsigned bank, unsigned address,
             return false;
         *at = (((bank & 31u) << 13) | (address & 8191)) & (s->sram_size - 1);
     } else {
-        if ((bank & 0x7f) < 0x70 || address >= 0x8000) return false;
-        *at = (((bank & 15u) << 15) | address) & (s->sram_size - 1);
+        bool full_bank = s->has_dsp1 && s->rom_size <= 0x100000;
+        if ((bank & 0x7f) < 0x70 || (address >= 0x8000 && !full_bank)) return false;
+        *at = (((bank & 15u) << (full_bank ? 16 : 15)) | address) & (s->sram_size - 1);
     }
     return true;
+}
+
+/* Return the selected register, or -1 outside the cartridge's DSP window. */
+static int dsp1_register(const snes_machine *s, unsigned bank, unsigned address)
+{
+    if (!s->has_dsp1) return -1;
+    bank &= 0x7f;
+    if (s->hirom)
+        return bank < 0x20 && address >= 0x6000 && address < 0x8000 ? address >= 0x7000 : -1;
+    if (s->rom_size > 0x100000)
+        return bank >= 0x60 && bank < 0x70 && address < 0x8000 ? address >= 0x4000 : -1;
+    unsigned first = s->sram_size ? 0x20 : 0x30;
+    return bank >= first && bank < 0x40 && address >= 0x8000 ? address >= 0xc000 : -1;
 }
 
 static unsigned vblank_line(const snes_machine *s)
@@ -127,6 +141,12 @@ static void advance(snes_machine *s, unsigned clocks)
         s->clock += span;
         clocks -= span;
         advance_apu(s, span);
+        if (s->has_dsp1) {
+            unsigned speed = s->pal ? 21281370u : 21477272u;
+            uint64_t phase = s->dsp1_phase + (uint64_t)span * SNES_DSP1_CLOCK;
+            s->dsp1_phase = (unsigned)(phase % speed);
+            snes_dsp1_run(&s->dsp1, (unsigned)(phase / speed));
+        }
         interrupt_timer(s, old, s->clock);
         if (s->clock == refresh && old < refresh)
             clocks += 40;
@@ -259,6 +279,8 @@ uint8_t snes_read(snes_machine *s, uint32_t full)
 {
     unsigned bank = (full >> 16) & 255, address = full & 65535;
     size_t at;
+    int dsp = dsp1_register(s, bank, address);
+    if (dsp >= 0) return snes_dsp1_read(&s->dsp1, dsp != 0);
     if (bank == 0x7e || bank == 0x7f)
         return s->wram[((bank & 1) << 16) | address];
     if (system_bank(bank)) {
@@ -275,7 +297,10 @@ void snes_write(snes_machine *s, uint32_t full, uint8_t data)
 {
     unsigned bank = (full >> 16) & 255, address = full & 65535;
     size_t at;
-    if (bank == 0x7e || bank == 0x7f)
+    int dsp = dsp1_register(s, bank, address);
+    if (dsp >= 0)
+        snes_dsp1_write(&s->dsp1, dsp != 0, data);
+    else if (bank == 0x7e || bank == 0x7f)
         s->wram[((bank & 1) << 16) | address] = data;
     else if (system_bank(bank) && address < 8192)
         s->wram[address] = data;
@@ -432,25 +457,41 @@ static uint8_t cpu_cycle(void *context, cpu65816_cycle kind, uint32_t address, u
     return s->mdr;
 }
 
-bool snes_power(snes_machine *s, const uint8_t *rom, size_t size, const uint8_t *ipl)
+snes_cart_result snes_power_cart(snes_machine *s, const uint8_t *rom, size_t size,
+                                 const uint8_t *ipl, const uint8_t *dsp1, const uint8_t *dsp1b)
 {
     if (size > 512 && size % 32768 == 512) {
         rom += 512;
         size -= 512;
     }
-    if (size < 32768 || size > 4194304) return false;
+    if (size < 32768 || size > 4194304) return SNES_CART_UNSUPPORTED;
     int lo = header_score(rom, size, 0x7fc0, false);
     int hi = header_score(rom, size, 0xffc0, true);
-    if (lo <= 0 && hi <= 0) return false;
+    if (lo <= 0 && hi <= 0) return SNES_CART_UNSUPPORTED;
     bool high = hi > lo;
     const uint8_t *h = rom + (high ? 0xffc0 : 0x7fc0);
-    if (h[22] > 2) return false;
+    const uint8_t *firmware = NULL;
+    if (h[22] > 2) {
+        /* NEC boards share the type byte. Some Rockman X2 prototypes also
+         * use the generic value for their Cx4. Use the internal title to
+         * distinguish these cartridges. */
+        if ((h[22] != 3 && h[22] != 5) || !memcmp(h, "DUNGEON MASTER", 14) ||
+            !memcmp(h, "SD\xb6\xde\xdd\xc0\xde\xd1GX", 10) ||
+            !memcmp(h, "TOP GEAR 3000", 13) || !memcmp(h, "PLANETS CHAMP TG3000", 20) ||
+            !memcmp(h, "ROCKMAN X2", 10))
+            return SNES_CART_UNSUPPORTED;
+        bool original = !memcmp(h, "PILOTWINGS", 10);
+        firmware = original ? dsp1 : dsp1b;
+        if (!firmware) return original ? SNES_CART_NEEDS_DSP1 : SNES_CART_NEEDS_DSP1B;
+    }
 
     memset(s, 0, sizeof(*s));
     s->rom = rom;
     s->rom_size = size;
     s->hirom = high;
     s->pal = h[25] >= 2 && h[25] <= 12;
+    s->has_dsp1 = firmware != NULL;
+    if (firmware) snes_dsp1_power(&s->dsp1, firmware);
     if (h[24] && h[24] <= 7) s->sram_size = (size_t)1024 << h[24];
     s->ppu.reg[0] = 128;
     s->ppu.width = 256;
@@ -461,7 +502,12 @@ bool snes_power(snes_machine *s, const uint8_t *rom, size_t size, const uint8_t 
     snes_apu_power(&s->apu, ipl);
     s->cpu.wrap_indirect_x = true;
     cpu65816_reset(&s->cpu, cpu_cycle, s);
-    return true;
+    return SNES_CART_OK;
+}
+
+bool snes_power(snes_machine *s, const uint8_t *rom, size_t size, const uint8_t *ipl)
+{
+    return snes_power_cart(s, rom, size, ipl, NULL, NULL) == SNES_CART_OK;
 }
 
 void snes_step(snes_machine *s)
@@ -496,6 +542,7 @@ bool snes_trace_opcode(const snes_machine *s, unsigned *address, unsigned *mode,
     if (s->dma_enable || cpu->waiting || cpu->stopped || cpu->irq_latched || cpu->nmi_latched)
         return false;
     unsigned bank = cpu->pbr, pc = cpu->pc;
+    if (dsp1_register(s, bank, pc) >= 0) return false;
     size_t at;
     /* RAM code too (routines a game copies there): a compiled entry checks the opcode it
      * fetches and reads its operands live, so code changed since the trace stays correct. */

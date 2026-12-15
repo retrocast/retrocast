@@ -142,11 +142,128 @@ static bool test_ppu_latches_and_color(void)
     return true;
 }
 
+static void dsp_opcode(uint8_t *firmware, unsigned address, uint32_t opcode)
+{
+    firmware[3 * address] = (uint8_t)opcode;
+    firmware[3 * address + 1] = (uint8_t)(opcode >> 8);
+    firmware[3 * address + 2] = (uint8_t)(opcode >> 16);
+}
+
+static void dsp_fixture(uint8_t *firmware)
+{
+    dsp_opcode(firmware, 0, 0xc00006); /* LD 0, DR */
+    dsp_opcode(firmware, 1, 0x97c004); /* JRQM 1 */
+    dsp_opcode(firmware, 2, 0x00009a); /* MOV DR, K without setting RQM */
+    dsp_opcode(firmware, 3, 0xd0000d); /* LD $4000, L */
+    dsp_opcode(firmware, 4, 0x210000); /* OR product high into A */
+    dsp_opcode(firmware, 5, 0x000016); /* MOV A, DR */
+    dsp_opcode(firmware, 6, 0x97c018); /* JRQM 6 */
+    dsp_opcode(firmware, 7, 0xc10007); /* LD $0400, SR (8-bit host mode) */
+    dsp_opcode(firmware, 8, 0xc01fc6); /* LD $007f, DR */
+    dsp_opcode(firmware, 9, 0x97c024); /* JRQM 9 */
+}
+
+static bool test_dsp1_core(void)
+{
+    uint8_t firmware[SNES_DSP1_FIRMWARE_SIZE] = {0};
+    dsp_fixture(firmware);
+    snes_dsp1 *d = &s.dsp1;
+    snes_dsp1_power(d, firmware);
+    snes_dsp1_run(d, 24);
+    CHECK(snes_dsp1_read(d, true) == 0x80 && d->pc == 1);
+    snes_dsp1_write(d, false, 0);
+    snes_dsp1_run(d, 24);
+    CHECK(snes_dsp1_read(d, true) == 0x90 && d->pc == 1);
+    snes_dsp1_write(d, false, 0xc0);
+    CHECK(snes_dsp1_read(d, true) == 0);
+    snes_dsp1_run(d, 4);
+    CHECK(snes_dsp1_read(d, true) == 0);
+    snes_dsp1_run(d, 1);
+    CHECK(snes_dsp1_read(d, true) == 0x80);
+    CHECK(snes_dsp1_read(d, false) == 0);
+    CHECK(snes_dsp1_read(d, true) == 0x90);
+    CHECK(snes_dsp1_read(d, false) == 0xe0);
+    snes_dsp1_run(d, 24);
+    CHECK(snes_dsp1_read(d, true) == 0x84);
+    CHECK(snes_dsp1_read(d, false) == 0x7f);
+    CHECK(snes_dsp1_read(d, true) == 4);
+    return true;
+}
+
+static bool test_dsp1_board(bool hi)
+{
+    uint8_t firmware[SNES_DSP1_FIRMWARE_SIZE] = {0};
+    dsp_fixture(firmware);
+    make_rom(hi);
+    uint8_t *header = rom + (hi ? 0xffc0 : 0x7fc0);
+    header[22] = hi ? 5 : 3;
+    if (!hi) {
+        memcpy(header, "PILOTWINGS           ", 21);
+        header[24] = 0;
+    }
+    CHECK(snes_power_cart(&s, rom, sizeof(rom), NULL, NULL, NULL) ==
+          (hi ? SNES_CART_NEEDS_DSP1B : SNES_CART_NEEDS_DSP1));
+    CHECK(snes_power_cart(&s, rom, sizeof(rom), NULL, firmware, firmware) == SNES_CART_OK);
+    unsigned data = hi ? 0x006000 : 0x308000;
+    unsigned status = hi ? 0x007000 : 0x30c000;
+    CHECK(snes_read(&s, status | 0x800000) == 0x80);
+    snes_write(&s, status, 0xff);
+    snes_write(&s, data, 0);
+    snes_write(&s, data | 0x800000, 0xc0);
+    CHECK(snes_read(&s, status) == 0);
+    snes_frame(&s);
+    CHECK(snes_read(&s, status) == 0x80);
+    CHECK(snes_read(&s, data) == 0);
+    CHECK(snes_read(&s, data | 0x800000) == 0xe0);
+    if (hi) {
+        snes_write(&s, 0x206123, 0x7e);
+        CHECK(snes_read(&s, 0xa06123) == 0x7e);
+    } else {
+        CHECK(snes_read(&s, 0x008000) == 0x78);
+        memcpy(header, "TOP GEAR 3000", 13);
+        CHECK(snes_power_cart(&s, rom, sizeof(rom), NULL, firmware, firmware) == SNES_CART_UNSUPPORTED);
+        memcpy(header, "ROCKMAN X2           ", 21);
+        CHECK(snes_power_cart(&s, rom, sizeof(rom), NULL, firmware, firmware) == SNES_CART_UNSUPPORTED);
+    }
+    return true;
+}
+
+static bool test_dsp1_lorom_sram_boards(void)
+{
+    static uint8_t large_rom[0x108000];
+    uint8_t firmware[SNES_DSP1_FIRMWARE_SIZE] = {0};
+    dsp_fixture(firmware);
+    make_rom(false);
+    rom[0x7fd6] = 5;
+    CHECK(snes_power_cart(&s, rom, sizeof(rom), NULL, NULL, firmware) == SNES_CART_OK);
+    CHECK(snes_read(&s, 0x20c000) == 0x80 && snes_read(&s, 0xbfc000) == 0x80);
+    snes_write(&s, 0x708123, 0x5a);
+    CHECK(snes_read(&s, 0xf08123) == 0x5a);
+
+    memcpy(large_rom, rom, sizeof(rom));
+    CHECK(snes_power_cart(&s, large_rom, sizeof(large_rom), NULL, NULL, firmware) == SNES_CART_OK);
+    CHECK(snes_read(&s, 0x604000) == 0x80 && snes_read(&s, 0xef4000) == 0x80);
+    snes_write(&s, 0x600000, 0);
+    snes_write(&s, 0xe00000, 0xc0);
+    snes_frame(&s);
+    CHECK(snes_read(&s, 0x604000) == 0x80);
+
+    /* Two reads at the fixed DSP address fill one CGRAM word. */
+    const uint8_t dma[] = {8, 0x22, 0, 0, 0x60, 2, 0};
+    for (unsigned i = 0; i < sizeof(dma); ++i) snes_write(&s, 0x4300 + i, dma[i]);
+    snes_write(&s, 0x420b, 1);
+    snes_frame(&s);
+    CHECK(s.ppu.color[0] == 0x6000);
+    return true;
+}
+
 int main(void)
 {
     if (!test_maps(false) || !test_maps(true) || !test_dma_hdma() || !test_timing() ||
-        !test_ppu_latches_and_color() || !test_line_shortened_under_the_clock())
+        !test_ppu_latches_and_color() || !test_line_shortened_under_the_clock() ||
+        !test_dsp1_core() || !test_dsp1_board(false) || !test_dsp1_board(true) ||
+        !test_dsp1_lorom_sram_boards())
         return 1;
-    puts("SNES machine: 6 checks passed");
+    puts("SNES machine: 10 checks passed");
     return 0;
 }
