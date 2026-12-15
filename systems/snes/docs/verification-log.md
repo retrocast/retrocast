@@ -2,6 +2,62 @@
 
 What was checked, how, and the result. Newest first.
 
+## 2026-12-15 · SNES machine review and compatibility
+
+- Rebuilt with MSVC at `-W4 -WX` and GCC at `-Wall -Wextra -Werror`
+  (WSL); both built without warnings and passed all four CTest checks.
+- Reran the full library sweep from a fresh build. Totals matched the
+  earlier report except one more exact match at frame 600 (644). 71
+  checkpoints scored differently from the earlier report, which may
+  have started before the last PPU change. Three runs of one of those
+  games gave byte-identical captures. The report is
+  `scratch/snes-sw2/sweep.csv`.
+- Wrote `compatibility.md` with `tools/release/site_data.py snes`, which
+  runs `snes_headless` with `$SNES_IPL` (CRC 44bb3a40) because SNES has
+  no frontend yet. The page is not on the site. Of 2,365 titles, 2,175
+  boot, 28 are partial and 162 are not yet supported. 2,106 titles have
+  a Match, and 440 of them are at 99.9% or above.
+- A BG scroll write takes its low three bits from the previous scroll
+  write rather than the layer's own value. The low-then-high order
+  games use gives the same result.
+
+
+- Added the standalone 5A22 machine with LoROM and HiROM mapping, WRAM
+  and SRAM, scanline timing, controllers, IRQ/NMI, DMA and HDMA. It drives
+  the SPC700, S-DSP and the PPU. The headless runner captures video with
+  tiled backgrounds in modes 0–6, Mode 7, sprites, windows and color math.
+- Ran Gilyon's three v1.4 ROMs with `snes_headless` and bsnes 115.
+  At frame 1800, the basic and full 65816 ROMs and the SPC700 ROM all
+  displayed success. The full ROM's test 0027 identified a pointer wrap
+  in 5A22 emulation mode. The machine selects that behavior and the
+  CPU's standalone bus test checks the wrapped read.
+- Verified the Super Mario World and F-Zero title screens on LoROM and
+  the Final Fantasy III title on HiROM. Donkey Kong Country and
+  Super Metroid also progressed into their attract sequences.
+- Four standalone tests cover LoROM, HiROM, DMA/HDMA and frame NMI.
+  The APU and machine checks passed in Clang Release, Clang UBSan and
+  MSVC Release builds.
+- Reran both CPU corpora in the standalone machine build. All 5,080,400
+  65816 cases and all 256,000 archived SPC700 cases passed, as did eight
+  standalone 65816 checks.
+- All four ROMs in the archived blargg SPC suite displayed `PASSED TESTS`.
+  `spc_mem_access_times` and `spc_timer` passed by frame 1800,
+  `spc_smp` by frame 7200, and `spc_dsp6` by frame 30000.
+- Swept all 4,123 archives in the local SNES library with
+  `tools/reference/snes_bsnes_sweep.py`, comparing frames 120 and 600
+  against bsnes libretro 115 (core SHA-256 `be84b8fb3befe13e9d24649d5ae91f14761ad63cdba375b05c7033c0cc96f973`).
+  The report is `scratch/snes-p3/final-sweep/sweep.csv`. It includes
+  7,186 measured checkpoints, 326 geometry differences, 336 rejected
+  headers or coprocessors, 18 images over 4 MiB and 13 archives with
+  no matching cartridge member.
+- The 3,604 measured frame-120 captures had 1,702 exact matches.
+  The 3,582 measured frame-600 captures had 643 exact matches. Median
+  agreement within eight RGB levels per channel was 99.88% at frame
+  120 and 91.52% at frame 600. For the 3,050 nonuniform reference
+  captures at frame 600 it was 85.80%.
+- Exact PPU, DMA contention, main CPU and APU clock alignment,
+  and timing on physical hardware remain unchecked.
+
 ## 2026-12-15 · SPC700 and S-DSP review
 
 - Rebuilt with MSVC at `-W4 -WX` and with GCC at `-Wall -Wextra -Werror`

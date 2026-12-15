@@ -23,6 +23,7 @@ class TestCiSystems(unittest.TestCase):
         self.assertEqual(systems_for(["systems/mastersystem/tests/random_rom.c"]), ["mastersystem", "sg1000", "msx"])
 
     def test_reference_tool_selects_its_system(self):
+        self.assertEqual(systems_for(["tools/reference/snes_bsnes_sweep.py"]), [])
         self.assertEqual(systems_for(["tools/reference/a2600_stella.py"]), ["atari2600"])
         self.assertEqual(systems_for(["tools/reference/SmsEmulicious.java"]), ["mastersystem"])
         self.assertEqual(systems_for(["tools/reference/coleco_gearcoleco.py"]), ["sg1000"])

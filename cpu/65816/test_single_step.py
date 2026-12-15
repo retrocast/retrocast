@@ -21,7 +21,7 @@ class State(c.Structure):
         [(name, c.c_uint16) for name in ("pc", "s", "a", "x", "y", "d")]
         + [(name, c.c_uint8) for name in ("p", "dbr", "pbr")]
         + [(name, c.c_bool) for name in ("e", "waiting", "stopped", "irq", "nmi",
-                                        "nmi_edge", "nmi_latched", "irq_latched")]
+                                        "nmi_edge", "nmi_latched", "irq_latched", "wrap_indirect_x")]
     )
 
 
@@ -121,6 +121,15 @@ class SingleStep(unittest.TestCase):
             "final": dict(initial, pc=1, a=0x5a80, p=0xb0),
             "cycles": [[0xfeffff, 0xa9, "dp-remx-"], [0xfe0000, 0x80, "-p-remx-"]],
         })
+
+    def test_5a22_indirect_x_pointer_wrap(self):
+        cpu = State(pc=0x8000, d=0x11a, x=0xee, s=0x1ff, dbr=0x7f,
+                    e=True, p=0x30, wrap_indirect_x=True)
+        bus = TestBus(self.core, cpu, {0x8000: 0xa1, 0x8001: 0xf7,
+                                     0x2ff: 0x34, 0x200: 0x12, 0x7f1234: 0x56})
+        bus.step()
+        self.assertEqual(cpu.a, 0x56)
+        self.assertEqual(bus.trace[-3:], [(READ, 0x2ff), (READ, 0x200), (READ, 0x7f1234)])
 
     def test_indexed_store_page_cross(self):
         initial = dict(pc=0x200, s=0x1ff, a=0x4321, x=1, y=0, d=0,

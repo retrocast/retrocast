@@ -29,8 +29,8 @@ def systems_for(files):
     for f in files:
         if f.endswith(".md") or f.startswith(DOCS) or f in ("LICENSE", ".gitignore"):
             continue
-        if f.startswith("systems/snes/"):
-            continue  # the changes job runs the standalone SNES APU tests
+        if f.startswith("systems/snes/") or f == "tools/reference/snes_bsnes_sweep.py":
+            continue  # the changes job runs the standalone SNES tests
         own = [s for s in SYSTEMS if f.startswith(("systems/%s/" % s, "tests/%s/" % s))]
         if f.startswith("tools/reference/"):  # a2600_stella.py: its system's tests use it
             own = [REFERENCE[k] for k in REFERENCE if f[16:].lower().startswith(k)]

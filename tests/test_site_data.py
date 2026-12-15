@@ -111,6 +111,23 @@ class Showcase(unittest.TestCase):
 
 
 class Compatibility(unittest.TestCase):
+    def test_snes_not_on_the_site_yet(self):  # its own runner, the IPL beside the game, its page all the same
+        cmd = site_data.command("snes", os.path.join("w", "g.sfc"), 300, "f.ppm")
+        self.assertTrue(os.path.basename(cmd[0]).startswith("snes_headless"))
+        self.assertEqual(cmd[1:], [os.path.join("w", "g.sfc"), os.path.join("w", "ipl.rom"), "300", "f.ppm"])
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, "systems", "snes", "docs"))
+            root, site_data.ROOT = site_data.ROOT, d
+            try:
+                site_data.write_compat("snes", [{"title": "F-Zero", "status": "ok", "versions": ["F-Zero (USA)"]}],
+                                       {"F-Zero (USA)": 1.0}, "bsnes 115")
+                with open(os.path.join(d, "systems", "snes", "docs", "compatibility.md"), encoding="utf-8") as f:
+                    text = f.read()
+            finally:
+                site_data.ROOT = root
+        self.assertTrue(text.startswith("# SNES / Super Famicom compatibility"))
+        self.assertIn("| F-Zero | ✅ boots | 100.0% |  |  |", text)
+
     def test_rerun_keeps_reports_and_the_site_reads_them(self):
         import site_build
         with tempfile.TemporaryDirectory() as d:
