@@ -1,0 +1,51 @@
+#ifndef SNES_MACHINE_H
+#define SNES_MACHINE_H
+
+#include <stddef.h>
+#include "apu.h"
+#include "cpu65816.h"
+
+enum { SNES_WIDTH = 512, SNES_HEIGHT = 478 };
+
+typedef struct {
+    uint8_t reg[64], vram[65536], oam[544];
+    uint16_t color[256], scroll[8], affine[8], fixed;
+    uint16_t vmain_addr, vram_latch, oam_addr, oam_reload;
+    uint8_t color_addr, color_latch, oam_latch, scroll_latch, scroll_low, affine_latch;
+    bool color_high, field, h_high, v_high, counter_latched;
+    uint16_t latched_h, latched_v;
+    unsigned width, height;
+    bool range_over, time_over;
+    uint16_t picture[SNES_HEIGHT][SNES_WIDTH];
+} snes_ppu;
+
+typedef struct {
+    const uint8_t *rom;
+    size_t rom_size, sram_size;
+    bool hirom, pal;
+    uint8_t sram[131072];
+    uint8_t wram[131072];
+    cpu65816_state cpu;
+    snes_apu apu;
+    snes_ppu ppu;
+    uint8_t dma[8][16], dma_enable, hdma_enable, hdma_live;
+    bool hdma_transfer[8], in_dma;
+    unsigned line, clock, frames, wram_port, apu_credit;
+    unsigned dma_remaining, dma_index;
+    uint64_t apu_phase;
+    uint8_t mdr, nmitimen, memsel, wrio, multiplicand, nmi_flag, irq_flag;
+    uint16_t dividend, quotient, product, htimer, vtimer;
+    uint16_t joy[2], joy_serial[2];
+    bool joy_strobe;
+} snes_machine;
+
+/* ROM and optional 64-byte IPL remain owned by the caller. */
+bool snes_power(snes_machine *s, const uint8_t *rom, size_t size, const uint8_t *ipl);
+void snes_frame(snes_machine *s);
+uint8_t snes_read(snes_machine *s, uint32_t address);
+void snes_write(snes_machine *s, uint32_t address, uint8_t value);
+uint8_t snes_ppu_read(snes_machine *s, unsigned reg);
+void snes_ppu_write(snes_ppu *p, unsigned reg, uint8_t value);
+void snes_render_line(snes_ppu *p, unsigned line);
+
+#endif

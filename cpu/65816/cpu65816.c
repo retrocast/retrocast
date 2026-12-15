@@ -175,7 +175,11 @@ static byte_addresses data_addresses(execution *run, enum address_mode mode, boo
                 address += cpu->y;
             break;
         }
-        base = read_pointer(run, direct(cpu, offset), direct(cpu, offset + 1));
+        uint16_t pointer = direct(cpu, offset);
+        uint16_t next = direct(cpu, offset + 1);
+        if (mode == INDIRECT_X && cpu->e && cpu->wrap_indirect_x)
+            next = (uint16_t)((pointer & 0xff00u) | (uint8_t)(pointer + 1));
+        base = read_pointer(run, pointer, next);
         address = bank + base;
         if (mode == INDIRECT_Y) {
             index_cycle(run, base, cpu->y, writing);

@@ -37,6 +37,7 @@ SYSTEMS = {
     "sg1000": ((".sg", ".sc"), 600, True),
     "colecovision": ((".col",), 900, True),  # systems/sg1000's, its own list on the site
     "msx": ((".rom", ".mx1", ".mx2"), 900, True),
+    "snes": ((".sfc", ".smc", ".swc", ".fig"), 1200, False),  # not on the site yet: snes_headless, $SNES_IPL
 }
 # SameBoy's automation (sameboy.github.io/automation): 40 seconds left alone, then
 # 120 seconds of Start and A taps; the first that shows a picture counts.
@@ -309,19 +310,26 @@ def pick_rom(folder, exts):
 
 
 # the BIOS a system's games need: the name retrocast looks for beside the game, its size and CRC (found
-# in the game folders); the MSX's is $MSX_BIOS (C-BIOS: no dump of it sits in a set)
+# in the game folders); the MSX's is $MSX_BIOS (C-BIOS: no dump of it sits in a set), the SNES's
+# sound IPL $SNES_IPL
 BIOSES = {"atari5200": ("bios.bin", 2048, 0x4248D3E3), "colecovision": ("coleco.rom", 8192, 0x3AA93EF3),
-          "msx": ("msx.rom", None, None)}
+          "msx": ("msx.rom", None, None), "snes": ("ipl.rom", 64, 0x44BB3A40)}
+BIOS_ENV = {"msx": "MSX_BIOS", "snes": "SNES_IPL"}
 BIOS = {"path": None}  # set by make()
 
 
 def find_bios(system, folders, tmp):
     """The system's BIOS in folders, by its CRC, also inside a .7z or .zip named as one; the MSX's from $MSX_BIOS."""
     name, size, crc = BIOSES[system]
-    if size is None:
-        path = os.environ.get("MSX_BIOS", "")
+    if system in BIOS_ENV:
+        path = os.environ.get(BIOS_ENV[system], "")
         if not os.path.isfile(path):
-            raise FileNotFoundError("set MSX_BIOS to an MSX BIOS (C-BIOS's cbios_msx1.rom, or 32 KB)")
+            raise FileNotFoundError("set %s to the %s's %s" % (BIOS_ENV[system], system,
+                                    "BIOS (C-BIOS's cbios_msx1.rom, or 32 KB)" if size is None else "%d-byte BIOS" % size))
+        if size is not None:
+            with open(path, "rb") as fh:
+                if zlib.crc32(fh.read()) != crc:
+                    raise FileNotFoundError("%s is not the %s's BIOS (CRC %08x)" % (path, system, crc))
         return path
     for folder in folders:
         for f in sorted(os.listdir(folder)):
@@ -344,6 +352,9 @@ DETECTOR_ID = {"gamegear": "gg", "sg1000": "sg", "colecovision": "col"}  # --sys
 
 
 def command(system, rom, frames, ppm):
+    if system == "snes":  # no frontend yet: its own runner, the IPL beside the game (unpack)
+        return [os.path.join(BUILD, "snes_headless" + EXE), rom, os.path.join(os.path.dirname(rom), "ipl.rom"),
+                str(frames), ppm]
     # the system named: its detector gives up on some unlicensed carts (Sachen, ...) the folder says are its
     return [os.path.join(BUILD, "retrocast" + EXE), "--headless", rom, "--system", DETECTOR_ID.get(system, system),
             "--frames", str(frames), "--ppm", ppm]
@@ -535,15 +546,17 @@ def match_of(csv_path):
     out = {}
     with open(csv_path, encoding="utf-8") as f:
         for r in csv.DictReader(f):
-            if r["pixels_mapped"]:
-                out[os.path.splitext(r["game"])[0]] = float(r["pixels_mapped"])  # later frames overwrite earlier
+            share = r.get("pixels_mapped", r.get("within_8"))  # snes_bsnes_sweep.py: within 8 levels
+            if share:
+                out[os.path.splitext(r["game"])[0]] = float(share)  # later frames overwrite earlier
     return out
 
 
 def write_compat(system, entries, match=None, reference="", aes=False):
     """systems/SYSTEM/docs/compatibility.md (aes: the Neo Geo's compatibility-aes.md): the automatic
     columns from this run, Status and Notes kept from the file as people reported them."""
-    page = next(x for x in json.loads(Path(SYSTEMS_JSON).read_text(encoding="utf-8")) if x["id"] == system)
+    page = next((x for x in json.loads(Path(SYSTEMS_JSON).read_text(encoding="utf-8")) if x["id"] == system),
+                {"list": f"systems/{system}/docs/compatibility.md"})  # a system not on the site yet
     path = os.path.join(ROOT, page["also"] if aes else page["list"])  # site/systems.json: the page's list
     kept, kept_match = {}, None  # Match too, without a new sweep
     if os.path.exists(path):
@@ -559,7 +572,7 @@ def write_compat(system, entries, match=None, reference="", aes=False):
     how = (f"{plan[0][0]} frames left alone, then {plan[1][0]} {PLAN_HOW[system]}" if plan
            else f"up to {SYSTEMS[system][1]} frames and longer while the screen stays blank")
     name = next((x["name"] for x in json.loads(Path(SYSTEMS_JSON).read_text(encoding="utf-8"))
-                 if x["id"] == system), system)
+                 if x["id"] == system), {"snes": "SNES / Super Famicom"}.get(system, system))
     lines = [f"# {'Neo Geo AES' if aes else name} compatibility", "",
              f"Made {datetime.date.today().isoformat()} by `tools/release/site_data.py`: each game runs {how}"
              + (" on the AES console (no memory card)." if aes else "."),

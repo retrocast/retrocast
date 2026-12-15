@@ -36,18 +36,12 @@ jobs:
         run: |
           python -m pip install --quiet pillow
           python -m unittest tests.test_ci_systems tests.test_build_contract tests.test_site_build tests.test_site_data tests.test_docs_facts tests.test_release_docs
-      # The 65816 has no system yet: its in-tree tests (the 3 GB SingleStepTests corpus is run by hand)
-      - name: Test the 65816
+      # The standalone build covers the SNES machine and both CPUs.
+      - name: Test the SNES
         run: |
-          cmake -S cpu/65816 -B "$RUNNER_TEMP/65816" -DBUILD_TESTING=ON "-DCMAKE_C_FLAGS=-Wall -Wextra -Werror"
-          cmake --build "$RUNNER_TEMP/65816"
-          ctest --test-dir "$RUNNER_TEMP/65816" --output-on-failure
-      # The SNES audio subsystem has its own build until machine integration.
-      - name: Test the SNES APU
-        run: |
-          cmake -S systems/snes -B "$RUNNER_TEMP/snes-apu" -DBUILD_TESTING=ON "-DCMAKE_C_FLAGS=-Wall -Wextra -Werror"
-          cmake --build "$RUNNER_TEMP/snes-apu"
-          ctest --test-dir "$RUNNER_TEMP/snes-apu" --output-on-failure
+          cmake -S systems/snes -B "$RUNNER_TEMP/snes" -DBUILD_TESTING=ON "-DCMAKE_C_FLAGS=-Wall -Wextra -Werror"
+          cmake --build "$RUNNER_TEMP/snes"
+          ctest --test-dir "$RUNNER_TEMP/snes" --output-on-failure
 
   data:
     needs: changes

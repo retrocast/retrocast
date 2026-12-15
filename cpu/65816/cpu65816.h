@@ -27,6 +27,8 @@ typedef struct {
     bool e;
     bool waiting, stopped;
     bool irq, nmi, nmi_edge, nmi_latched, irq_latched;
+    /* Ricoh 5A22 behavior verified by gilyon's cputest-full. */
+    bool wrap_indirect_x;
 } cpu65816_state;
 
 #if defined(_WIN32) && defined(CPU65816_TEST_DLL)
