@@ -10,9 +10,9 @@ The latest totals and reference versions are recorded in the
 | SPC700, all 256 opcodes | `67d15f49` | 256,000 of 256,000 | SingleStepTests/spc700 v1 | 2026-12-15 |
 | SPC700, all 256 opcodes | `bb117564` | 256,000 of 256,000 | Archived ProcessorTests SPC700 v1 | 2026-12-15 |
 | SNES APU | In-tree | 3 of 3 | Expected timer and I/O behavior, bsnes `11fa5e76` DSP output | 2026-12-15 |
-| SNES machine | In-tree | 6 of 6 | LoROM, HiROM, DMA/HDMA, frame timing, PPU latches and color math | 2026-12-15 |
+| SNES machine | In-tree | 6 of 6 | LoROM, HiROM, DMA/HDMA, frame timing, PPU latches, color math and a line shortened mid-line | 2026-12-15 |
 | Gilyon SNES test ROMs | v1.4 | 3 of 3 ROMs | On-screen success and bsnes 115 | 2026-12-15 |
-| SNES library sweep, frames 120 / 600 | 4,123 archives | 3,451 / 2,981 exact of 3,756 measured at each frame | bsnes 115 libretro, default viewport and palette | 2026-12-15 |
+| SNES library sweep, frames 120 / 600 | 4,123 archives | 3,452 / 2,983 exact of 3,756 measured at each frame | bsnes 115 libretro, default viewport and palette | 2026-12-15 |
 | Blargg SPC test ROMs | `8223a080` archive | 4 of 4 ROMs | On-screen pass reports | 2026-12-15 |
 
 ## Running the 65816 tests
