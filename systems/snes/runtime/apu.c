@@ -1,0 +1,172 @@
+#include "apu.h"
+
+#include <string.h>
+
+enum {
+    TEST_TIMERS_DISABLE = 0x01, TEST_RAM_WRITE = 0x02, TEST_RAM_DISABLE = 0x04,
+    TEST_TIMERS_ENABLE = 0x08, CONTROL_IPL = 0x80
+};
+
+typedef struct {
+    snes_apu *apu;
+    snes_audio_sample emit;
+    void *context;
+    unsigned clocks;
+} apu_bus;
+
+static void timer_line(snes_apu *apu, unsigned index)
+{
+    snes_apu_timer *timer = &apu->timer[index];
+    bool level = timer->stage && (apu->test & TEST_TIMERS_ENABLE) &&
+                 !(apu->test & TEST_TIMERS_DISABLE);
+    if (timer->line && !level && (apu->control & (1u << index))) {
+        if (++timer->count == timer->target) {
+            timer->count = 0;
+            timer->output = (uint8_t)((timer->output + 1u) & 15u);
+        }
+    }
+    timer->line = level;
+}
+
+static void advance(apu_bus *bus, unsigned clocks, unsigned timer_clocks)
+{
+    static const unsigned divider[3] = {128, 128, 16};
+    snes_apu *apu = bus->apu;
+    bus->clocks += clocks * 12;
+    for (unsigned i = 0; i < clocks; ++i) {
+        apu->dsp_half = !apu->dsp_half;
+        if (!apu->dsp_half)
+            snes_sdsp_tick(&apu->dsp, apu->ram, bus->emit, bus->context);
+    }
+
+    for (unsigned i = 0; i < 3; ++i) {
+        snes_apu_timer *timer = &apu->timer[i];
+        timer->divider += timer_clocks;
+        if (timer->divider >= divider[i]) {
+            timer->divider -= divider[i];
+            timer->stage = !timer->stage;
+            timer_line(apu, i);
+        }
+    }
+}
+
+static bool ipl_visible(const snes_apu *apu, uint16_t address)
+{
+    return address >= 0xffc0 && apu->has_ipl && (apu->control & CONTROL_IPL);
+}
+
+static uint8_t read_io(snes_apu *apu, uint16_t address)
+{
+    if (address == 0xf2)
+        return apu->dsp_address;
+    if (address == 0xf3)
+        return snes_sdsp_read(&apu->dsp, apu->dsp_address);
+    if (address >= 0xf4 && address <= 0xf7)
+        return apu->to_apu[address - 0xf4];
+    if (address == 0xf8 || address == 0xf9)
+        return apu->aux[address - 0xf8];
+    if (address >= 0xfd) {
+        snes_apu_timer *timer = &apu->timer[address - 0xfd];
+        uint8_t value = timer->output;
+        timer->output = 0;
+        return value;
+    }
+    return 0;
+}
+
+static void write_io(snes_apu *apu, uint16_t address, uint8_t value)
+{
+    if (address == 0xf0) {
+        if (!(apu->cpu.psw & 0x20)) {
+            apu->test = value;
+            for (unsigned i = 0; i < 3; ++i)
+                timer_line(apu, i);
+        }
+    } else if (address == 0xf1) {
+        unsigned enabled = value & ~apu->control;
+        for (unsigned i = 0; i < 3; ++i) {
+            if (enabled & (1u << i))
+                apu->timer[i].count = apu->timer[i].output = 0;
+        }
+        if (value & 0x10)
+            apu->to_apu[0] = apu->to_apu[1] = 0;
+        if (value & 0x20)
+            apu->to_apu[2] = apu->to_apu[3] = 0;
+        apu->control = value & 0x87;
+    } else if (address == 0xf2) {
+        apu->dsp_address = value;
+    } else if (address == 0xf3) {
+        snes_sdsp_write(&apu->dsp, apu->dsp_address, value);
+    } else if (address >= 0xf4 && address <= 0xf7) {
+        apu->from_apu[address - 0xf4] = value;
+    } else if (address == 0xf8 || address == 0xf9) {
+        apu->aux[address - 0xf8] = value;
+    } else if (address >= 0xfa && address <= 0xfc) {
+        apu->timer[address - 0xfa].target = value;
+    }
+}
+
+static uint8_t cycle(void *context, spc700_cycle kind, uint16_t address, uint8_t data)
+{
+    static const unsigned waits[4] = {2, 4, 10, 20};
+    apu_bus *bus = context;
+    snes_apu *apu = bus->apu;
+    bool io = (address & 0xfff0) == 0x00f0;
+    bool internal = kind == SPC700_IDLE || io || ipl_visible(apu, address);
+    unsigned speed = ((unsigned)apu->test >> (internal ? 6 : 4)) & 3u;
+    unsigned clocks = waits[speed], timer_clocks = 2u << speed;
+
+    if (kind == SPC700_READ && (address & 0xfffcu) == 0x00f4u) {
+        advance(bus, clocks / 2, timer_clocks / 2);
+        data = read_io(apu, address);
+        advance(bus, clocks / 2, timer_clocks / 2);
+        return data;
+    }
+
+    advance(bus, clocks, timer_clocks);
+    if (kind == SPC700_WRITE) {
+        if ((apu->test & (TEST_RAM_WRITE | TEST_RAM_DISABLE)) == TEST_RAM_WRITE)
+            apu->ram[address] = data;
+        if (io)
+            write_io(apu, address, data);
+    } else if (kind == SPC700_READ) {
+        if (io)
+            return read_io(apu, address);
+        if (ipl_visible(apu, address))
+            return apu->ipl[address - 0xffc0];
+        return apu->test & TEST_RAM_DISABLE ? 0x5a : apu->ram[address];
+    }
+    return 0;
+}
+
+void snes_apu_power(snes_apu *apu, const uint8_t *ipl)
+{
+    memset(apu, 0, sizeof(*apu));
+    apu->test = TEST_RAM_WRITE | TEST_TIMERS_ENABLE;
+    uint16_t entry = 0;
+    if (ipl) {
+        memcpy(apu->ipl, ipl, SNES_APU_IPL_SIZE);
+        apu->has_ipl = true;
+        apu->control = CONTROL_IPL;
+        entry = (uint16_t)(ipl[62] | ((unsigned)ipl[63] << 8));
+    }
+    spc700_reset(&apu->cpu, entry);
+    snes_sdsp_reset(&apu->dsp);
+}
+
+unsigned snes_apu_step(snes_apu *apu, snes_audio_sample emit, void *context)
+{
+    apu_bus bus = {.apu = apu, .emit = emit, .context = context};
+    spc700_step(&apu->cpu, cycle, &bus);
+    return bus.clocks;
+}
+
+uint8_t snes_apu_port_read(const snes_apu *apu, unsigned port)
+{
+    return apu->from_apu[port & 3u];
+}
+
+void snes_apu_port_write(snes_apu *apu, unsigned port, uint8_t value)
+{
+    apu->to_apu[port & 3u] = value;
+}

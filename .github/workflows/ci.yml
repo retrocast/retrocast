@@ -42,6 +42,12 @@ jobs:
           cmake -S cpu/65816 -B "$RUNNER_TEMP/65816" -DBUILD_TESTING=ON "-DCMAKE_C_FLAGS=-Wall -Wextra -Werror"
           cmake --build "$RUNNER_TEMP/65816"
           ctest --test-dir "$RUNNER_TEMP/65816" --output-on-failure
+      # The SNES audio subsystem has its own build until machine integration.
+      - name: Test the SNES APU
+        run: |
+          cmake -S systems/snes -B "$RUNNER_TEMP/snes-apu" -DBUILD_TESTING=ON "-DCMAKE_C_FLAGS=-Wall -Wextra -Werror"
+          cmake --build "$RUNNER_TEMP/snes-apu"
+          ctest --test-dir "$RUNNER_TEMP/snes-apu" --output-on-failure
 
   data:
     needs: changes

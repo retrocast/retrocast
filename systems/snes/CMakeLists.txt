@@ -1,0 +1,16 @@
+cmake_minimum_required(VERSION 3.20)
+if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
+    project(retrocast_snes_apu C)
+    include(CTest)
+    add_subdirectory(../../cpu/spc700 spc700)
+endif()
+
+add_library(snes_apu STATIC runtime/apu.c runtime/sdsp.c)
+target_include_directories(snes_apu PUBLIC runtime)
+target_link_libraries(snes_apu PUBLIC spc700)
+
+if(BUILD_TESTING)
+    add_executable(snes_apu_tests tests/apu_tests.c)
+    target_link_libraries(snes_apu_tests PRIVATE snes_apu)
+    add_test(NAME snes_apu COMMAND snes_apu_tests)
+endif()
