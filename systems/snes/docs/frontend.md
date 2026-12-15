@@ -38,3 +38,22 @@ Use the same frontend to capture video and audio without a window.
 ```sh
 build-snes/retrocast --headless game.sfc --frames 600 --ppm frame.ppm --wav audio.wav
 ```
+
+## A recompiled game
+
+`ROMS` takes the game (raw, copier-headed or a ZIP holding one cartridge)
+and builds `NAME`, the window, and `NAME_headless`, named after the file:
+
+```sh
+cmake -S . -B build-smw -DSYSTEMS=snes -DROMS=/path/to/smw.sfc
+cmake --build build-smw --config Release
+build-smw/smw_headless --diff --frames 1800
+```
+
+`AUTO_HINTS` (on by default) plays the game in the interpreter for
+`AUTO_HINTS_FRAMES` with scripted input and compiles the code it ran.
+It needs the IPL as above, and a DSP-1 game its firmware; without them
+only the reset and interrupt entries are compiled, and the rest runs in
+the interpreter. `EMBED_ROM` (on by default) puts the cartridge in the
+program, so it runs without the game file. A program refuses any other
+cartridge.

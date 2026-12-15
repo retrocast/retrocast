@@ -47,7 +47,7 @@ def blocks(entries):
         yield block
 
 
-def generate(out, identity, entries):
+def generate(out, identity, entries, embedded="NULL"):
     def emit(line=""):
         print(line, file=out)
 
@@ -112,7 +112,7 @@ def generate(out, identity, entries):
     emit("}")
     emit()
     size, rom_hash, hirom = identity
-    emit(f"const snes_recompiled snes_rom_code = {{{size}, UINT64_C(0x{rom_hash}), {hirom}, run_blocks}};")
+    emit(f"const snes_recompiled snes_rom_code = {{{size}, UINT64_C(0x{rom_hash}), {hirom}, run_blocks, {embedded}}};")
 
 
 def main():
