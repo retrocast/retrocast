@@ -113,6 +113,15 @@ def games(out):
     # a stand-in BIOS beside it, which starts the cartridge as the real one does: DI; slots BIOS,
     # cartridge, cartridge, RAM; LD SP,$F380; JP (the INIT address of its header, at $4002)
     write("msx.rom", b"\xf3\x3e\xd4\xd3\xa8\x31\x80\xf3\x2a\x02\x40\xe9" + bytes(0x8000 - 12))
+    rom = bytearray(0x8000)  # SNES LoROM, at $8000: SEI; BRA -2
+    rom[0:3] = b"\x78\x80\xfe"
+    rom[0x7FC0:0x7FD5] = b"RETROCAST TEST GAME  "
+    rom[0x7FD5], rom[0x7FD7], rom[0x7FD9] = 0x20, 5, 1  # LoROM, 32 KB, USA
+    rom[0x7FFC:0x7FFE] = b"\x00\x80"
+    total = sum(rom) + 0x1FE  # the checksum and its complement add 0x1FE
+    rom[0x7FDC:0x7FE0] = ((total & 0xFFFF) ^ 0xFFFF).to_bytes(2, "little") + (total & 0xFFFF).to_bytes(2, "little")
+    write("game.sfc", rom)
+    write("ipl.rom", b"\x2f\xfe" + bytes(60) + b"\xc0\xff")  # a stand-in SPC700 IPL: BRA -2, reset at $FFC0
 
 
 if __name__ == "__main__":

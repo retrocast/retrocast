@@ -59,6 +59,8 @@ snes_cart_result snes_power_cart(snes_machine *s, const uint8_t *rom, size_t siz
                                  const uint8_t *ipl, const uint8_t *dsp1, const uint8_t *dsp1b);
 void snes_frame(snes_machine *s);
 void snes_frame_audio(snes_machine *s, snes_audio_sample emit, void *context);
+int snes_state_save(snes_machine *s, const char *path);
+int snes_state_load(snes_machine *s, const char *path, char *error, size_t length);
 /* Locate the internal header, normalizing a copier header on success. */
 const uint8_t *snes_cart_header(const uint8_t **rom, size_t *size, bool *hirom);
 bool snes_recompiled_matches(const snes_machine *s, const snes_recompiled *code);

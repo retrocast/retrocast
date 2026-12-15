@@ -1,0 +1,148 @@
+#include "snes.h"
+#include "state_file.h"
+#include "zip.h"
+
+#include <limits.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+enum { SNES_STATE_VERSION = 1 };
+
+typedef struct {
+    uint64_t rom;
+    uint32_t ipl, dsp_program, dsp_data, chips;
+} StateIdentity;
+
+static StateIdentity identity(const snes_machine *s)
+{
+    StateIdentity id = {.rom = snes_rom_hash(s), .chips = s->apu.has_ipl | (s->has_dsp1 << 1)};
+    if (s->apu.has_ipl) id.ipl = zip_crc32(s->apu.ipl, sizeof s->apu.ipl);
+    if (s->has_dsp1) {
+        id.dsp_program = zip_crc32((const uint8_t *)s->dsp1.program, sizeof s->dsp1.program);
+        id.dsp_data = zip_crc32((const uint8_t *)s->dsp1.data, sizeof s->dsp1.data);
+    }
+    return id;
+}
+
+/* Preserve the current cartridge mappings, firmware and host callbacks.
+ * The ranges contain only machine state. Bump the version if they change. */
+#define RANGE(first, end) {(uint8_t *)s + offsetof(snes_machine, first), \
+                           offsetof(snes_machine, end) - offsetof(snes_machine, first)}
+static int state_file(const char *path, snes_machine *s, StateIdentity *id,
+                      uint32_t game, char *error, size_t length)
+{
+    const StatePart parts[] = {
+        {id, sizeof *id},
+        RANGE(sram, apu.cpu),
+        /* SPC reset assigns a struct literal. Its trailing padding can
+         * differ across compilers, even with identical register values. */
+        {&s->apu.cpu, offsetof(spc700_state, stopped) + sizeof s->apu.cpu.stopped},
+        RANGE(apu.dsp, apu.ipl),
+        RANGE(apu.to_apu, dsp1.program),
+        RANGE(dsp1.ram, audio_emit),
+    };
+    const int count = sizeof(parts) / sizeof(*parts);
+    return error ? state_file_load(path, "SNES", SNES_STATE_VERSION, game, parts, count, error, length)
+                 : state_file_save(path, "SNES", SNES_STATE_VERSION, game, parts, count);
+}
+#undef RANGE
+
+/* A byte-edited state can carry a valid CRC and still contain invalid
+ * representations of _Bool. Inspect their bytes before any typed read. */
+static bool bools_valid(const bool *const *fields, size_t count)
+{
+    const bool no = false, yes = true;
+    for (size_t i = 0; i < count; ++i)
+        if (memcmp(fields[i], &no, sizeof no) && memcmp(fields[i], &yes, sizeof yes))
+            return false;
+    return true;
+}
+
+#define CHECK_BOOLS(...) do { \
+    const bool *fields[] = {__VA_ARGS__}; \
+    if (!bools_valid(fields, sizeof fields / sizeof *fields)) return false; \
+} while (0)
+
+static bool valid(const snes_machine *s, const snes_machine *live)
+{
+    const cpu65816_state *c = &s->cpu;
+    const snes_apu *a = &s->apu;
+    const snes_ppu *p = &s->ppu;
+    const snes_sdsp *d = &a->dsp;
+    CHECK_BOOLS(&c->e, &c->waiting, &c->stopped, &c->irq, &c->nmi, &c->nmi_edge,
+                &c->nmi_latched, &c->irq_latched, &c->wrap_indirect_x,
+                &a->cpu.sleeping, &a->cpu.stopped, &a->has_ipl, &a->dsp_half,
+                &p->color_high, &p->field, &p->h_high, &p->v_high, &p->counter_latched,
+                &p->range_over, &p->time_over, &d->key_sample, &d->echo_readonly,
+                &s->in_dma, &s->refresh_early, &s->has_dsp1, &s->joy_strobe);
+    for (unsigned i = 0; i < 8; ++i) {
+        const sdsp_voice *v = &d->voice[i];
+        CHECK_BOOLS(&v->end, &v->looped, &s->hdma_transfer[i]);
+        if (v->write_index >= 12 || v->position > 0x7fff || v->envelope > 2047 ||
+            v->key_delay > 5 || v->envelope_mode > 3 || v->brr_offset > 8)
+            return false;
+    }
+    for (unsigned i = 0; i < 3; ++i) {
+        const snes_apu_timer *t = &a->timer[i];
+        CHECK_BOOLS(&t->stage, &t->line);
+        if (t->divider >= (i == 2 ? 16u : 128u) || t->output > 15) return false;
+    }
+    if (s->has_dsp1 != live->has_dsp1 || a->has_ipl != live->apu.has_ipl ||
+        c->wrap_indirect_x != live->cpu.wrap_indirect_x) return false;
+    for (unsigned i = 0; i < 2; ++i) {
+        const snes_dsp1_flags *f = &s->dsp1.flags[i];
+        CHECK_BOOLS(&f->carry, &f->zero, &f->sign, &f->saved_sign, &f->overflow, &f->sticky_overflow);
+        /* Bound intermediate signed products and additions in the mixer. */
+        if (d->main_mix[i] < INT16_MIN || d->main_mix[i] > INT16_MAX ||
+            d->echo_mix[i] < INT16_MIN || d->echo_mix[i] > INT16_MAX ||
+            d->echo_input[i] < -262144 || d->echo_input[i] > 262144) return false;
+    }
+    for (unsigned i = 0; i < 16; ++i)
+        if (s->dsp1.stack[i] >= 2048) return false;
+
+    unsigned speed = s->pal ? 21281370u : 21477272u;
+    return (p->width == 256 || p->width == 512) &&
+        (p->height == 224 || p->height == 239 || p->height == 448 || p->height == 478) &&
+        !s->in_dma && s->line <= (s->pal ? 312u : 262u) && s->clock < 1364 &&
+        s->apu_phase < speed && s->dsp1_phase < speed && s->dma_remaining <= 65536 &&
+        (!s->dma_remaining || s->dma_enable) &&
+        d->phase < 32 && d->echo_history_index < 8 && d->pitch <= 0x7fff &&
+        d->voice_output >= INT16_MIN && d->voice_output <= INT16_MAX &&
+        s->dsp1.pc < 2048 && s->dsp1.rp < 1024 && s->dsp1.sp < 16;
+}
+#undef CHECK_BOOLS
+
+int snes_state_save(snes_machine *s, const char *path)
+{
+    StateIdentity id = identity(s);
+    return state_file(path, s, &id, (uint32_t)id.rom, NULL, 0);
+}
+
+int snes_state_load(snes_machine *s, const char *path, char *error, size_t length)
+{
+    snes_machine *copy = malloc(sizeof *copy);
+    if (!copy) {
+        snprintf(error, length, "out of memory");
+        return -1;
+    }
+    memcpy(copy, s, sizeof *copy);
+    StateIdentity expected = identity(s), found;
+    int result = state_file(path, copy, &found, (uint32_t)expected.rom, error, length);
+    if (!result && found.rom != expected.rom) {
+        snprintf(error, length, "a state of another game");
+        result = -1;
+    }
+    if (!result && (found.chips != expected.chips || found.ipl != expected.ipl ||
+                    found.dsp_program != expected.dsp_program || found.dsp_data != expected.dsp_data)) {
+        snprintf(error, length, "a state made with different SNES firmware");
+        result = -1;
+    }
+    if (!result && !valid(copy, s)) {
+        snprintf(error, length, "invalid SNES machine state");
+        result = -1;
+    }
+    if (!result) memcpy(s, copy, sizeof *s);
+    free(copy);
+    return result;
+}
