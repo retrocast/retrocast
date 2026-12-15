@@ -110,7 +110,9 @@ def games(out):
     rom = bytearray(0x4000)  # MSX, at $4000: its header, then IN A,($99); JR -4
     rom[0:4], rom[16:20] = b"AB\x10\x40", b"\xdb\x99\x18\xfc"
     write("game.rom", rom)
-    write("msx.rom", b"\xf3\x18\xfe" + bytes(0x8000 - 3))  # a stand-in BIOS beside it: DI; JR -2
+    # a stand-in BIOS beside it, which starts the cartridge as the real one does: DI; slots BIOS,
+    # cartridge, cartridge, RAM; LD SP,$F380; JP (the INIT address of its header, at $4002)
+    write("msx.rom", b"\xf3\x3e\xd4\xd3\xa8\x31\x80\xf3\x2a\x02\x40\xe9" + bytes(0x8000 - 12))
 
 
 if __name__ == "__main__":
