@@ -15,7 +15,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
     const System *sys = &FUZZ_SYSTEM;
     static char path[128];
     if (!path[0]) {  /* in run.sh's folder for this target, or our own: close() writes saves beside the game */
-        const char *folder = getenv("FUZZ_FOLDER");  /* run.sh's: qsound.zip, 5200.rom, msx.rom */
+        const char *folder = getenv("FUZZ_FOLDER");  /* run.sh's: qsound.zip, 5200.rom, msx.rom, coleco.rom */
         if (folder) snprintf(path, sizeof path, "%s", folder);
         else snprintf(path, sizeof path, "/tmp/fuzz-%d", (int)getpid()), mkdir(path, 0700);
 #ifdef FUZZ_FILE  /* an arcade set, found by name, or a game whose BIOS sits beside it (tests/fuzz/seeds.py) */

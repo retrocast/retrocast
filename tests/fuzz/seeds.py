@@ -113,6 +113,11 @@ def games(out):
     # a stand-in BIOS beside it, which starts the cartridge as the real one does: DI; slots BIOS,
     # cartridge, cartridge, RAM; LD SP,$F380; JP (the INIT address of its header, at $4002)
     write("msx.rom", b"\xf3\x3e\xd4\xd3\xa8\x31\x80\xf3\x2a\x02\x40\xe9" + bytes(0x8000 - 12))
+    rom = bytearray(0x2000)  # ColecoVision, at $8000: its header (start at $800C), then IN A,($BF); JR -4
+    rom[0:2], rom[10:12], rom[12:16] = b"\xaa\x55", b"\x0c\x80", b"\xdb\xbf\x18\xfc"
+    write("game.col", rom)
+    # a stand-in BIOS beside it, which starts the cartridge as the real one does: DI; LD HL,($800A); JP (HL)
+    write("coleco.rom", b"\xf3\x2a\x0a\x80\xe9" + bytes(0x2000 - 5))
     rom = bytearray(0x8000)  # SNES LoROM, at $8000: SEI; BRA -2
     rom[0:3] = b"\x78\x80\xfe"
     rom[0x7FC0:0x7FD5] = b"RETROCAST TEST GAME  "
