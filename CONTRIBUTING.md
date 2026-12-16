@@ -25,7 +25,7 @@ them: run those with [uv](https://docs.astral.sh/uv/), e.g.
 |---|---|
 | `RETROCAST_BUILD=<dir>` | the build folder the tests use (default `build`) |
 | `RETROCAST_STRICT=1` | a test whose program wasn't built fails instead of skipping |
-| `NES_SST_REQUIRED=1`, `GB_SST_REQUIRED=1` | missing SingleStepTests files fail instead of skipping |
+| `NES_SST_REQUIRED=1`, `GB_SST_REQUIRED=1`, `SNES_SST_REQUIRED=1` | missing SingleStepTests files fail instead of skipping |
 | `RETROCAST_GAMES_DIR=<dir>` | where tests look for game ROMs |
 
 Tests are grouped by system (`tests/nes/`, `tests/gb/`, ...), with shared
@@ -44,7 +44,30 @@ build was configured with.
 CI (`.github/workflows/ci.yml`) builds and tests only the systems a change
 touches (`tools/release/ci_systems.py`): a change in `cpu/<x>/` tests the systems
 using that CPU, and shared code tests all of them. It builds with GCC, Clang
-and MSVC, warnings as errors.
+(macOS, and Linux with ASan and UBSan), MSVC and MinGW-w64 GCC, warnings as errors.
+
+### A new system or CPU
+
+CI has no steps for one system: it runs the same steps for every system,
+so a new one follows the same layout as the others. Work often starts in a
+CPU's folder with its own build; before the system is done, move its tests
+into this layout:
+
+- **Build:** `systems/<x>/` and `cpu/<cpu>/` build from the root
+  (`cmake -S . -DSYSTEMS=<x> -DTESTS=ON`). Add the system to
+  `CPU_<x>` in `CMakeLists.txt` and to `SYSTEMS` and `CPUS` in
+  `tools/release/ci_systems.py`.
+- **C tests:** register them with `add_test` under `if(TESTS OR BUILD_TESTING)`;
+  CI runs every CTest of the build. Name a system's `<x>_...`. A CPU's tests are
+  C programs that link the core, never a shared library loaded from Python:
+  they run under the sanitizers like the rest.
+- **Python tests:** put them in `tests/<x>/`; CI runs it for each picked system.
+- **Test data:** never commit it. Give it a flag in `tests/fetch_test_roms.py`
+  that packs it into a binary form C reads directly, add the flag to the `data`
+  job in `ci.yml`, and add a `<X>_SST_REQUIRED`-style setting that CI sets, so
+  missing data fails instead of skipping (CTest: `SKIP_RETURN_CODE 77`).
+- **Save states:** give `tests/fuzz/seeds.py` a game, so `tests/state_hashes.py`
+  checks that every compiler saves the same bytes.
 
 ## Rules
 

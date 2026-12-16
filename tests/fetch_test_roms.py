@@ -2,6 +2,7 @@
 
 Sources and licenses: docs/sources.md. Run: python tests/fetch_test_roms.py
 """
+import gzip
 import hashlib
 import json
 import os
@@ -297,6 +298,75 @@ def fetch_sst_huc6280(op):
     return path
 
 
+SNES_SST = {  # SingleStepTests repository: (commit, file names)
+    "65816": ("307c63f5673c8c6b861c52f71ddb89212a227480",
+              ["%02x.%s" % (op, m) for op in range(256) for m in "en"]),
+    "spc700": ("67d15f492b2740964abd4efd1229e0ec9c342228", ["%02x" % op for op in range(256)]),
+}
+
+
+# 65816 bus cycle types, as cpu65816.h numbers them, by the corpus's flags without m and x
+CYCLE_65816 = {"---r-": 0, "dp-r-": 1, "-p-r-": 2, "d--r-": 3, "d--w-": 4, "d-vr-": 5,
+               "d--rl": 6, "d--wl": 7, "---rl": 8, "---wl": 9, "-----": 10}
+SPC700_KINDS = {"read": 0, "write": 1, "wait": 2}  # spc700.h's spc700_cycle
+
+
+def _count(n):
+    return struct.pack("<H", n)  # struct refuses more than 65,535
+
+
+def pack_sst_65816(tests):
+    """Pack one 65816 file (format: see cpu/65816/cpu65816_tests.c)."""
+    out = [struct.pack("<I", len(tests))]
+    for t in tests:
+        for st in (t["initial"], t["final"]):
+            ram = dict(st["ram"])
+            out.append(struct.pack("<6H4B", st["pc"], st["s"], st["a"], st["x"], st["y"], st["d"],
+                                   st["p"], st["dbr"], st["pbr"], st["e"]) + _count(len(ram)))
+            out += [struct.pack("<I", a | v << 24) for a, v in ram.items()]
+        out.append(_count(len(t["cycles"])))
+        for a, v, fl in t["cycles"]:
+            kind = CYCLE_65816[fl[:4] + fl[7]]
+            if a is None and kind != 10:
+                raise ValueError("a 65816 cycle without an address that isn't a halt")
+            mx = (fl[4] == "e") | (fl[5] == "m") << 1 | (fl[6] == "x") << 2
+            out.append(struct.pack("<I", (a or 0) | kind << 24 | mx << 28 | (v is None) << 31) + struct.pack("<B", v or 0))
+    return b"".join(out)
+
+
+def pack_sst_spc700(tests):
+    """Pack one SPC700 file (format: see cpu/spc700/spc700_tests.c)."""
+    out = [struct.pack("<I", len(tests))]
+    for t in tests:
+        for st in (t["initial"], t["final"]):
+            ram = dict(st["ram"])
+            out.append(struct.pack("<H5B", st["pc"], st["a"], st["x"], st["y"], st["sp"], st["psw"]) + _count(len(ram)))
+            out += [struct.pack("<HB", a, v) for a, v in ram.items()]
+        out.append(_count(len(t["cycles"])))
+        out += [struct.pack("<HBB", a or 0, v or 0, SPC700_KINDS[k] | (v is None) << 2 | (a is None) << 3)
+                for a, v, k in t["cycles"]]
+    return b"".join(out)
+
+
+def fetch_sst_snes(cpu, name):
+    """Return the path of one SNES CPU test file (65816 or spc700), packed:
+    ~3.2 GB of JSON downloaded gzipped (~470 MB)."""
+    path = os.path.join(ROMS, "sst_" + cpu, name + ".bin")
+    if os.path.exists(path):
+        return path
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    url = "https://raw.githubusercontent.com/SingleStepTests/%s/%s/v1/%s.json" % (cpu, SNES_SST[cpu][0], name)
+    req = urllib.request.Request(url, headers={"User-Agent": "retrocast-tests", "Accept-Encoding": "gzip"})
+    data = urllib.request.urlopen(req, timeout=300).read()
+    if data.startswith(b"\x1f\x8b"):
+        data = gzip.decompress(data)
+    packed = (pack_sst_65816 if cpu == "65816" else pack_sst_spc700)(json.loads(data))
+    with open(path + ".tmp", "wb") as f:
+        f.write(packed)
+    os.replace(path + ".tmp", path)
+    return path
+
+
 GB_ROMS_URL = "https://github.com/c-sp/game-boy-test-roms/releases/download/v7.0/game-boy-test-roms-v7.0.zip"
 GB_ROMS_SHA = "b9a9d7a1075aa35a3d07c07c34974048672d8520dca9e07a50178f5860c3832c"
 
@@ -510,4 +580,9 @@ if __name__ == "__main__":
         from concurrent.futures import ThreadPoolExecutor
         with ThreadPoolExecutor(8) as ex:
             for p in ex.map(fetch_sst_huc6280, range(256)):
+                print(p)
+    if "--sst-snes" in sys.argv:  # 65816 and SPC700: ~470 MB download, ~465 MB packed
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(8) as ex:
+            for p in ex.map(fetch_sst_snes, *zip(*[(cpu, n) for cpu, (_, names) in SNES_SST.items() for n in names])):
                 print(p)

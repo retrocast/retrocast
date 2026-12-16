@@ -54,7 +54,8 @@ retrocast/
   dist/              README.txt for the release archives
   docs/              this: what is shared
 ```
-A new system is a new folder in `systems/`, beside the others, with the same parts.
+A new system is a new folder in `systems/`, beside the others, with the same parts
+and the same test layout ([CONTRIBUTING.md](../CONTRIBUTING.md#a-new-system-or-cpu)).
 A new CPU is a new folder in `cpu/` (see [cpu/README.md](../cpu/README.md)).
 `tools/release/ci_systems.py` has the table of which systems use each CPU, so a
 change under `cpu/6502/` tests the NES. Code moves to `core/` once a

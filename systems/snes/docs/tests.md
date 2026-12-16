@@ -5,9 +5,9 @@ The latest totals and reference versions are recorded in the
 
 | Suite | Version | Passed | Checked against | Date |
 |---|---|---|---|---|
-| 65816, all 256 opcodes in both modes | `307c63f5` | 5,080,400 of 5,080,400 | SingleStepTests/65816 v1 | 2026-12-16 |
-| 65816 boundary cases | In-tree | 8 of 8 | Expected state and bus trace | 2026-12-16 |
-| SPC700, all 256 opcodes | `67d15f49` | 256,000 of 256,000 | SingleStepTests/spc700 v1 | 2026-12-15 |
+| 65816, all 256 opcodes in both modes | `307c63f5` | 5,080,400 of 5,080,400 | SingleStepTests/65816 v1 | 2026-12-17 |
+| 65816 boundary cases | In-tree | 8 of 8 | Expected state and bus trace | 2026-12-17 |
+| SPC700, all 256 opcodes | `67d15f49` | 256,000 of 256,000 | SingleStepTests/spc700 v1 | 2026-12-17 |
 | SPC700, all 256 opcodes | `bb117564` | 256,000 of 256,000 | Archived ProcessorTests SPC700 v1 | 2026-12-16 |
 | SNES APU | In-tree | 3 of 3 | Expected timer and I/O behavior, bsnes `11fa5e76` DSP output | 2026-12-16 |
 | SNES machine | In-tree | 11 of 11 | LoROM, HiROM, DMA/HDMA, frame timing, tile rows, overlapping PPU windows, color math, and DSP-1 host and board behavior | 2026-12-16 |
@@ -25,14 +25,17 @@ The latest totals and reference versions are recorded in the
 ## Running the 65816 tests
 
 ```sh
-cmake -S cpu/65816 -B build/65816 -DBUILD_TESTING=ON
-cmake --build build/65816 --config Release
-ctest --test-dir build/65816 -C Release --output-on-failure
+cmake -S . -B build -DSYSTEMS=snes -DTESTS=ON
+cmake --build build --config Release
+ctest --test-dir build -C Release --output-on-failure -R cpu65816
 ```
 
-Set `CPU65816_SST` to the `v1` directory from
-[SingleStepTests/65816](https://github.com/SingleStepTests/65816/tree/307c63f5673c8c6b861c52f71ddb89212a227480/v1)
-and rerun CTest to include the reference traces. The suite expects one native
+`cpu65816` runs the hand-written checks. `cpu65816_single_step` runs
+[SingleStepTests/65816](https://github.com/SingleStepTests/65816/tree/307c63f5673c8c6b861c52f71ddb89212a227480/v1):
+`python tests/fetch_test_roms.py --sst-snes` downloads it for both SNES CPUs
+and packs it into `tests/roms/sst_65816` and `tests/roms/sst_spc700`
+(~465 MB). Without those files the suites are skipped; CI sets
+`SNES_SST_REQUIRED=1`, so there they fail instead. The suite expects one native
 and one emulation file for each opcode. The four block-move files carry
 100 cases each. Each of the other files carries 10,000 cases.
 
@@ -43,16 +46,14 @@ sequences are covered by standalone tests.
 ## Running the SPC700 and S-DSP tests
 
 ```sh
-cmake -S systems/snes -B build/snes-apu -DBUILD_TESTING=ON
-cmake --build build/snes-apu --config Release
-ctest --test-dir build/snes-apu -C Release --output-on-failure
+cmake -S . -B build -DSYSTEMS=snes -DTESTS=ON
+cmake --build build --config Release
+ctest --test-dir build -C Release --output-on-failure -R "spc700|snes_apu"
 ```
 
-Set `SPC700_SST` to the `v1` directory from
-[SingleStepTests/spc700](https://github.com/SingleStepTests/spc700/tree/67d15f492b2740964abd4efd1229e0ec9c342228/v1)
-or the archived
-[ProcessorTests SPC700 directory](https://github.com/SingleStepTests/ProcessorTests/tree/bb11756436da8fd16cce86aef63dc6725f48836f/spc700/v1)
-to include the full opcode suite. The runner compares final state and every
+`spc700_single_step` runs
+[SingleStepTests/spc700](https://github.com/SingleStepTests/spc700/tree/67d15f492b2740964abd4efd1229e0ec9c342228/v1),
+which `--sst-snes` (above) fetches too. The runner compares final state and every
 bus cycle, including discarded reads and halted bus patterns.
 
 ## Running the SNES machine and the library sweep

@@ -31,23 +31,15 @@ typedef struct {
     bool wrap_indirect_x;
 } cpu65816_state;
 
-#if defined(_WIN32) && defined(CPU65816_TEST_DLL)
-#define CPU65816_API __declspec(dllexport)
-#else
-#define CPU65816_API
-#endif
-
 /* Execute one instruction, interrupt entry, block-move byte, or WAI wake-up.
  * A halted CPU reports HALT and returns. Initialize register snapshots
  * with the hardware's width constraints (E forces M/X and page-one S,
  * and 8-bit X/Y have zero high bytes). */
-CPU65816_API void cpu65816_step(cpu65816_state *cpu, cpu65816_bus bus, void *context);
-CPU65816_API void cpu65816_reset(cpu65816_state *cpu, cpu65816_bus bus, void *context);
+void cpu65816_step(cpu65816_state *cpu, cpu65816_bus bus, void *context);
+void cpu65816_reset(cpu65816_state *cpu, cpu65816_bus bus, void *context);
 /* Signal inputs may be updated from the bus callback. IRQ is level-sensitive
  * and NMI latches the transition to asserted. */
-CPU65816_API void cpu65816_set_irq(cpu65816_state *cpu, bool asserted);
-CPU65816_API void cpu65816_set_nmi(cpu65816_state *cpu, bool asserted);
-
-#undef CPU65816_API
+void cpu65816_set_irq(cpu65816_state *cpu, bool asserted);
+void cpu65816_set_nmi(cpu65816_state *cpu, bool asserted);
 
 #endif

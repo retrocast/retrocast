@@ -9,11 +9,11 @@ target_compile_features(cpu65816 PUBLIC c_std_11)
 target_include_directories(cpu65816 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 
 if(TESTS OR BUILD_TESTING)
-    find_package(Python3 REQUIRED COMPONENTS Interpreter)
-    add_library(cpu65816_test_bus SHARED cpu65816.c)
-    target_compile_features(cpu65816_test_bus PRIVATE c_std_11)
-    target_compile_definitions(cpu65816_test_bus PRIVATE CPU65816_TEST_DLL)
-    add_test(NAME cpu65816
-        COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_single_step.py
-                $<TARGET_FILE:cpu65816_test_bus>)
+    add_executable(cpu65816_tests cpu65816_tests.c)
+    target_link_libraries(cpu65816_tests PRIVATE cpu65816)
+    add_test(NAME cpu65816 COMMAND cpu65816_tests)
+    # tests/fetch_test_roms.py --sst-snes; skipped without it
+    add_test(NAME cpu65816_single_step
+        COMMAND cpu65816_tests sst ${CMAKE_CURRENT_SOURCE_DIR}/../../tests/roms/sst_65816)
+    set_tests_properties(cpu65816_single_step PROPERTIES SKIP_RETURN_CODE 77)
 endif()
