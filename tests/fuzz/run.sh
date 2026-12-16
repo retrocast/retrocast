@@ -6,6 +6,7 @@
 # GCC each target replays the seeds once. Exit 1 if any target crashed.
 # fuzz_state_<sys> needs a game of the system: the one named in game_for
 # below, or it is skipped. FUZZ_CORPUS=DIR keeps what libFuzzer finds in DIR/<target> for the next run.
+# FUZZ_SHARD=I/N runs only every Nth target from the Ith (0-based), for parallel jobs.
 build=$1 seconds=${2:-60} failed=0
 export ASAN_OPTIONS=${ASAN_OPTIONS:-detect_leaks=0} UBSAN_OPTIONS=${UBSAN_OPTIONS:-print_stacktrace=1}
 root=$(cd "$(dirname "$0")/../.." && pwd)
@@ -31,8 +32,12 @@ game_for() {
 }
 seeds=$(mktemp -d)
 python3 "$root/tests/fuzz/seeds.py" "$seeds" || exit 1
+index=0
 for t in "$build"/fuzz_*; do
     name=$(basename "$t")
+    if [ -n "$FUZZ_SHARD" ]; then
+        (( index++ % ${FUZZ_SHARD#*/} == ${FUZZ_SHARD%/*} )) || continue
+    fi
     corpus=${FUZZ_CORPUS:+$FUZZ_CORPUS/$name} folder=$(mktemp -d)
     corpus=${corpus:-$(mktemp -d)}
     mkdir -p "$corpus"
