@@ -14,7 +14,7 @@ root=$(cd "$(dirname "$0")/../.." && pwd)
 game_for() {
     case $1 in
         nes) echo "$root/tests/roms/nestest.nes" ;;
-        gb) find "$root/tests/roms/gb" -name '*.gb' 2>/dev/null | sort | head -1 ;;
+        gb) find "$root/tests/roms/gb" -name '*.gb' 2>/dev/null | sort | sed -n 1p ;;  # reads it all: head would close the pipe on sort
         genesis) echo "$root/tests/roms/genesis/VDPFIFOTesting.bin" ;;
         atari5200) echo "$root/tests/roms/atari5200/acid5200/acid5200.rom" ;;
         cps1) echo "$seeds/fuzz_cps1/ffight.zip" ;;
