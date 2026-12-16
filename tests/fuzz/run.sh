@@ -37,8 +37,9 @@ python3 "$root/tests/fuzz/seeds.py" "$seeds" || exit 1
 index=0
 for t in "$build"/fuzz_*; do
     name=$(basename "$t")
-    if [ -n "$FUZZ_SHARD" ]; then
-        (( index++ % ${FUZZ_SHARD#*/} == ${FUZZ_SHARD%/*} )) || continue
+    if [ -n "$FUZZ_SHARD" ] && ! (( index++ % ${FUZZ_SHARD#*/} == ${FUZZ_SHARD%/*} )); then
+        [ -z "$FUZZ_CORPUS" ] || rm -rf "${FUZZ_CORPUS:?}/$name" "$FUZZ_CORPUS/$name.seeded"  # another shard's: not saved twice
+        continue
     fi
     corpus=${FUZZ_CORPUS:+$FUZZ_CORPUS/$name} folder=$(mktemp -d)
     corpus=${corpus:-$(mktemp -d)}
