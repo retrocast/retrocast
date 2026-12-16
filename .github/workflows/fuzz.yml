@@ -16,6 +16,7 @@ on:
 permissions:
   contents: read
   issues: write
+  actions: write  # each shard deletes its older corpus caches (the repository has 10 GB of cache)
 
 jobs:
   fuzz:
@@ -24,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3]  # each runs every 4th target: about 50 minutes at 300 s
+        shard: [0, 1, 2, 3]  # each runs the targets whose name hashes to it: 6 to 10, up to 50 minutes at 300 s
     env:
       ASAN_OPTIONS: detect_leaks=0
       UBSAN_OPTIONS: print_stacktrace=1
@@ -49,9 +50,7 @@ jobs:
         with:
           path: fuzz-corpus
           key: fuzz-corpus-${{ matrix.shard }}-${{ github.run_id }}
-          restore-keys: |
-            fuzz-corpus-${{ matrix.shard }}-
-            fuzz-corpus-
+          restore-keys: fuzz-corpus-${{ matrix.shard }}-
       - name: Fuzz
         id: fuzz
         run: FUZZ_CORPUS=fuzz-corpus FUZZ_SHARD=${{ matrix.shard }}/4 tests/fuzz/run.sh build ${{ inputs.seconds || '300' }}
@@ -60,6 +59,16 @@ jobs:
         with:
           path: fuzz-corpus
           key: fuzz-corpus-${{ matrix.shard }}-${{ github.run_id }}
+      - name: Delete older corpora  # this shard's earlier nights, and the corpus from before the shards
+        if: always() && steps.fuzz.outcome != 'skipped'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh cache list --limit 100 --key fuzz-corpus- --json key --jq '.[].key' |
+            grep -E -x 'fuzz-corpus-(${{ matrix.shard }}-[0-9]+|[0-9]+)' |
+            grep -v -x 'fuzz-corpus-${{ matrix.shard }}-${{ github.run_id }}' |
+            while read -r key; do gh cache delete "$key" || true; done  # another shard may delete an old one first
       - name: Crash inputs
         if: failure()
         uses: actions/upload-artifact@v7
