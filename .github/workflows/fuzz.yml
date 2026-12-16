@@ -25,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3]  # each runs every 4th target: about 50 minutes at 300 s
+        shard: [0, 1, 2, 3]  # each runs the targets whose name hashes to it: 6 to 10, up to 50 minutes at 300 s
     env:
       ASAN_OPTIONS: detect_leaks=0
       UBSAN_OPTIONS: print_stacktrace=1
