@@ -62,6 +62,8 @@ into this layout:
   C programs that link the core, never a shared library loaded from Python:
   they run under the sanitizers like the rest.
 - **Python tests:** put them in `tests/<x>/`; CI runs it for each picked system.
+- **Nothing built by hand in `ci.yml`:** a test program the build makes is a
+  CTest or run by a Python test, so every compiler checks it.
 - **Test data:** never commit it. Give it a flag in `tests/fetch_test_roms.py`
   that packs it into a binary form C reads directly, add the flag to the `data`
   job in `ci.yml`, and add a `<X>_SST_REQUIRED`-style setting that CI sets, so
