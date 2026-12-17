@@ -415,6 +415,8 @@ static const char *state_bad(const Md *m, Md *s) {
         scan->x > scan->fetched || scan->fetched > scan->width || (scan->fetched & 15))
         return "the raster out of range";
     if (s->line < 0 || s->line > (s->pal ? 312 : 261)) return "the line out of range";
+    s->vdp.fifo_w &= 3;
+    if (s->vdp.fifo_n > 4) return "the VDP FIFO out of range";
     /* run until (the 68000 to line_end, from frame_start) or caught up from (the Z80, the sound) one step
      * at a time: a frame's worth at most */
     uint64_t now = md_now(s), frame = (uint64_t)MD_LINE_CLOCKS * 313;

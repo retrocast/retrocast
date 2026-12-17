@@ -480,6 +480,12 @@ static void states(const char *path) {
     md_load(&other, rom, sizeof rom, err, sizeof err);
     CHECK(md_state_load(&other, path, err, sizeof err) != 0, "a state loaded into another game");
     md_free(&other);
+    static Vdp keep;
+    keep = m.vdp;
+    m.vdp.fifo_w = 255, m.vdp.fifo_n = 5;  /* a crafted state (issue 314) */
+    CHECK(md_state_save(&m, path) == 0, "save a crafted state");
+    m.vdp = keep;
+    CHECK(md_state_load(&m, path, err, sizeof err) != 0, "a state with 5 FIFO entries loaded");
     remove(path);
     uint16_t count = (uint16_t)r16(0xFF0010);
     md_reset(&m);
