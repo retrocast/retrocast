@@ -72,19 +72,17 @@ if(TESTS OR BUILD_TESTING)
     add_test(NAME snes_dsp1_firmware COMMAND snes_dsp1_firmware_tests)
     set_tests_properties(snes_dsp1_firmware PROPERTIES SKIP_RETURN_CODE 77)
 
-    find_package(Python3 REQUIRED COMPONENTS Interpreter)
     include(recomp/target.cmake)
-    set(recomp_test "${CMAKE_CURRENT_SOURCE_DIR}/tests/recomp_test.py")
+    # the synthetic cartridge, traced and recompiled; tests/snes/test_recomp.py checks it
+    add_executable(snes_recomp_rom tests/recomp_rom.c)
     set(test_rom "${CMAKE_CURRENT_BINARY_DIR}/snes-recomp-test.sfc")
     set(test_trace "${CMAKE_CURRENT_BINARY_DIR}/snes-recomp-test.trace")
     add_custom_command(OUTPUT "${test_trace}" "${test_rom}"
-        COMMAND "${Python3_EXECUTABLE}" "${recomp_test}" make
-            $<TARGET_FILE:snes_headless> "${test_rom}" "${test_trace}"
-        DEPENDS snes_headless "${recomp_test}"
+        COMMAND snes_recomp_rom "${test_rom}"
+        COMMAND snes_headless --trace "${test_trace}" "${test_rom}" 1 -
+        DEPENDS snes_headless snes_recomp_rom
         VERBATIM)
     snes_add_recompiled(snes_recomp_tests "${test_trace}")
-    add_test(NAME snes_recompiler COMMAND "${Python3_EXECUTABLE}" "${recomp_test}" check
-        $<TARGET_FILE:snes_headless> $<TARGET_FILE:snes_recomp_tests> "${test_rom}" "${test_trace}")
 endif()
 
 if(TARGET core)
@@ -106,8 +104,6 @@ if(TARGET core)
             target_include_directories(snes_frontend_tests PRIVATE ${CMAKE_SOURCE_DIR}/core/frontend)
             target_link_libraries(snes_frontend_tests PRIVATE snes_window)
             add_test(NAME snes_frontend COMMAND snes_frontend_tests "${CMAKE_CURRENT_BINARY_DIR}")
-            add_test(NAME snes_frontend_cli COMMAND "${Python3_EXECUTABLE}"
-                "${CMAKE_CURRENT_SOURCE_DIR}/tests/frontend_cli_test.py" $<TARGET_FILE:retrocast> "${test_rom}")
         endif()
     endif()
 endif()
