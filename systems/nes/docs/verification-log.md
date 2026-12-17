@@ -5,6 +5,36 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-17 · Kaijuu Monogatari's title logo
+
+- The CPU's IRQ line was `apu_irq() || cart_irq()` in `nes.c`. While the
+  APU frame IRQ was asserted, the `||` skipped `cart_irq()`, which runs the
+  mapper's CPU-cycle counter to now. A counter write then landed on a
+  counter that had not caught up, and the next catch-up charged the old
+  cycles to the new value. The cartridge now runs first at all three
+  sites. That covers every cycle-counting board (Namco 163, VRC4, FME-7,
+  Bandai FCG, NES-EVENT, FDS), not only the Namco 163.
+- Kaijuu Monogatari polls the Namco 163 counter with the frame IRQ left
+  asserted before it switches scrolling and CHR banks. A `$2000` write
+  trace put the old split at scanline 38 and MesenCE's at 93. The
+  synthetic mapper test leaves the frame IRQ asserted and reads the high
+  byte after resetting the counter. It reads `$FF` on `c76b9db` and the
+  expected `$80` after the fix.
+- `tools/reference/nes_mesen.py` with MesenCE 2.2.1, both the Japanese
+  cartridge and the Namcot Collection, frames 120, 300 and 600:
+  palette-mapped picture agreement went from 100%, 88.39% and 82.74% to
+  100% at all three. CPU RAM matched at frame 300. Only stack byte `$01FE`
+  differed at frames 120 and 600.
+- The whole library (4,026 archives, `.nes` and `.fds`), old (`c76b9db`)
+  against new `retrocast --headless`, picture and sound at frame 600 with
+  no input and at frame 800 after Start: 3,446 same, 578 same refusals,
+  and only the two Kaijuu Monogatari dumps differ.
+- The Windows Clang Release build passed all four CTests, and
+  `python -m unittest discover -s tests/nes -t .` passed with four skips.
+- The compatibility page still shows Kaijuu Monogatari at 82.7%: the
+  MesenCE library sweep it came from was not rerun. Physical hardware and
+  gameplay after the title were unchecked.
+
 ## 2026-12-11 · Board 547: VRC5 (Konami QTa adapter)
 - **How**: after nesdev's "NES 2.0 Mapper 547" (registers, QTRAM, the kanji
   ROM's wiring and its 256 KB to 128 KB address map) and FCEUX's vrc5.cpp

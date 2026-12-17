@@ -333,6 +333,16 @@ class TestMappers(unittest.TestCase):
         rom = self.n163(code)
         self.assertAlmostEqual(peek(rom, 0) + 256 * peek(rom, 1), 125, delta=2)
 
+    def test_19_n163_counter_write_with_apu_irq(self):
+        # Leave the frame IRQ asserted without servicing it. A counter write
+        # must discard the preceding elapsed cycles before the next read.
+        code = (bytes([0x78]) + lda_sta(0, 0x4017) + WAIT_VBLANK +
+                lda_sta(0x80, 0x5800) + lda_sta(0, 0x5000) +
+                lda_abs(0x5800) + bytes([0x85, 0x01]) + lda_abs(0x4015) + END)
+        rom = self.n163(code)
+        self.assertEqual(peek(rom, 0) & 0x40, 0x40)
+        self.assertEqual(peek(rom, 1), 0x80)
+
     # ---- MMC2 (9), MMC4 (10): CHR latches set by reading tile $FD/$FE patterns ----
     def test_9_10_chr_latch(self):
         """$B000 = 4 KB bank 1 (latch $FD), $C000 = bank 2 ($FE, power-on).
