@@ -1,9 +1,9 @@
 # Build and test the systems a change touches (tools/release/ci_systems.py: a
 # system's own folders and its CPU's (cpu/<cpu>/) select it, shared code
-# selects every system, docs none) in one job per compiler (GCC, Clang, MSVC, MinGW-w64 GCC),
-# warnings as errors. Test data (public test ROMs, nestest, SingleStepTests
-# 2A03, sm83, z80, m68000 and huc6280, Acid5200) is fetched once per version of tests/fetch_test_roms.py and
-# kept in the Actions cache; it is never committed. No game ROMs: the tests of recompiled
+# selects every system, docs none) in one job per compiler (GCC, Clang on macOS, Clang with
+# ASan and UBSan, MSVC, MinGW-w64 GCC), warnings as errors. Test data (public test ROMs, nestest,
+# SingleStepTests 2A03, sm83, z80, m68000, huc6280, 65816 and spc700, Acid5200) is fetched once
+# per version of tests/fetch_test_roms.py and kept in the Actions cache; it is never committed. No game ROMs: the tests of recompiled
 # games skip. The required check is ci-ok, which sums up the rest.
 name: ci
 # main, ci/** branches and pull requests: tags and PR branches were tested twice
@@ -36,12 +36,17 @@ jobs:
         run: |
           python -m pip install --quiet pillow
           python -m unittest tests.test_ci_systems tests.test_build_contract tests.test_site_build tests.test_site_data tests.test_docs_facts tests.test_release_docs
-      # The standalone build: the 65816 and SPC700 suites, whose Python-loaded test libraries the per-system step leaves out
-      - name: Test the SNES
+      # The window code (systems/*/frontend.c, no SDL) at -O2 with strict C11: GCC
+      # checks snprintf truncation only with the optimizer on
+      - name: Compile the window code with gcc, warnings as errors
+        if: steps.pick.outputs.systems != '[]'
         run: |
-          cmake -S systems/snes -B "$RUNNER_TEMP/snes" -DBUILD_TESTING=ON "-DCMAKE_C_FLAGS=-Wall -Wextra -Werror"
-          cmake --build "$RUNNER_TEMP/snes"
-          ctest --test-dir "$RUNNER_TEMP/snes" --output-on-failure
+          for f in systems/*/frontend.c; do
+            d=$(dirname "$f")
+            gcc -std=c11 -O2 -Wall -Wextra -Werror -c -o /dev/null -DAPP_NAME='"check"' \
+              -Icore -Icore/frontend -Icore/audio -Icore/devices \
+              -Icpu/m68k -Icpu/z80 -Icpu/6502 -Icpu/sm83 -Icpu/huc6280 -Icpu/65816 -Icpu/spc700 -I"$d/runtime" -I"$d" -Isystems/atari2600/runtime "$f"
+          done
 
   data:
     needs: changes
@@ -54,59 +59,6 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      # compiled objects kept between runs; the newest cache seeds the next run
-      - uses: hendrikmuhs/ccache-action@v1.2
-        with:
-          key: data
-          max-size: 200M
-          save: ${{ github.ref == 'refs/heads/main' }}  # PRs restore main's cache
-      - name: Build the CPS-2 opcode checker
-        run: |
-          gcc -std=c11 -Wall -Wextra -Werror systems/cps2/runtime/decrypt_main.c systems/cps2/runtime/cps2crypt.c -o "$RUNNER_TEMP/cps2-decrypt"
-      - name: Build and check the CPS-2 ROM loader
-        run: |
-          python -m unittest tests.cps2.test_rom_audit
-          gcc -std=c11 -Wall -Wextra -Werror -Icore -Isystems/cps2/runtime systems/cps2/tests/rom_check.c systems/cps2/runtime/games.c core/{zip,file,romset}.c -o "$RUNNER_TEMP/cps2-rom-check"
-          mkdir "$RUNNER_TEMP/empty-roms"
-          if "$RUNNER_TEMP/cps2-rom-check" "$RUNNER_TEMP/empty-roms" ssf2u 2>"$RUNNER_TEMP/cps2-error"; then exit 1; fi
-          grep -Fx 'ssf2u maincpu ssfu.03a: missing or damaged chip' "$RUNNER_TEMP/cps2-error"
-      - name: Build and check the shared and Neo Geo ROM loaders, and the settings file
-        run: |
-          python -m unittest tests.neogeo.test_rom_audit tests.neogeo.test_boot
-          gcc -std=c11 -Wall -Wextra -Werror -Icore core/romset_test.c core/{zip,file,romset}.c -o "$RUNNER_TEMP/romset-test"
-          "$RUNNER_TEMP/romset-test"
-          gcc -std=c11 -Wall -Wextra -Werror -Icore/frontend core/frontend/settings_test.c core/frontend/settings.c -o "$RUNNER_TEMP/settings-test"
-          "$RUNNER_TEMP/settings-test" "$RUNNER_TEMP"
-          gcc -std=c11 -Wall -Wextra -Werror -Icore -Isystems/neogeo/runtime systems/neogeo/tests/rom_check.c systems/neogeo/runtime/games.c core/{zip,file,romset}.c -o "$RUNNER_TEMP/neogeo-rom-check"
-          if "$RUNNER_TEMP/neogeo-rom-check" "$RUNNER_TEMP/empty-roms" mslug 2>"$RUNNER_TEMP/neogeo-error"; then exit 1; fi
-          grep -Fx 'mslug cslot1:maincpu 201-p1.p1: missing or damaged chip' "$RUNNER_TEMP/neogeo-error"
-      - name: Build and check the Neo Geo machine
-        run: |
-          cmake -S . -B "$RUNNER_TEMP/neogeo-build" -DCMAKE_C_COMPILER_LAUNCHER=ccache -DFRONTEND=OFF -DSYSTEMS=neogeo -DTESTS=ON -DWERROR=ON
-          cmake --build "$RUNNER_TEMP/neogeo-build" --target neogeo_headless neogeo_machine_test neogeo_cart_test ym2610_test --parallel 2
-          "$RUNNER_TEMP/neogeo-build/neogeo_machine_test"
-          "$RUNNER_TEMP/neogeo-build/neogeo_cart_test"
-          "$RUNNER_TEMP/neogeo-build/ym2610_test"
-      - name: Build and check the CPS-2 machine
-        run: |
-          cmake -S . -B "$RUNNER_TEMP/cps2-build" -DCMAKE_C_COMPILER_LAUNCHER=ccache -DFRONTEND=OFF -DSYSTEMS=cps2 -DTESTS=ON -DWERROR=ON
-          cmake --build "$RUNNER_TEMP/cps2-build" --target cps2_headless cps2recomp cps2_machine_test --parallel 2
-          "$RUNNER_TEMP/cps2-build/cps2_machine_test" "$RUNNER_TEMP/cps2-test.state"
-          python -c 'from pathlib import Path; import sys; code = bytes.fromhex("00fffffc00000100702a60fe"); Path(sys.argv[1]).write_bytes(code[:8].ljust(256, bytes(1)) + code[:8].ljust(256, bytes(1)) + code[8:])' "$RUNNER_TEMP/cps2.op"
-          "$RUNNER_TEMP/cps2-build/cps2recomp" "$RUNNER_TEMP/cps2.op" "$RUNNER_TEMP/cps2-native.c"
-          gcc -std=c11 -Wall -Wextra -Werror -DM68K_PREFIX=cps2_ -DZ80_PREFIX=cps2_ \
-            -Icore -Icore/audio -Icore/devices -Icpu/m68k -Icpu/z80 -Isystems/cps2/runtime \
-            -c "$RUNNER_TEMP/cps2-native.c" -o "$RUNNER_TEMP/cps2-native.o"
-      # The window code (systems/*/frontend.c, no SDL) at -O2 with strict C11: GCC
-      # checks snprintf truncation only with the optimizer on
-      - name: Compile the window code with gcc, warnings as errors
-        run: |
-          for f in systems/*/frontend.c; do
-            d=$(dirname "$f")
-            gcc -std=c11 -O2 -Wall -Wextra -Werror -c -o /dev/null -DAPP_NAME='"check"' \
-              -Icore -Icore/frontend -Icore/audio -Icore/devices \
-              -Icpu/m68k -Icpu/z80 -Icpu/6502 -Icpu/sm83 -Icpu/huc6280 -Icpu/65816 -Icpu/spc700 -I"$d/runtime" -I"$d" -Isystems/atari2600/runtime "$f"
-          done
       # computed here once: Windows checkouts have CRLF line endings, so hashFiles differs there
       - id: key
         run: echo "key=test-data-${{ hashFiles('tests/fetch_test_roms.py') }}" >> "$GITHUB_OUTPUT"
@@ -116,7 +68,7 @@ jobs:
           key: ${{ steps.key.outputs.key }}
           enableCrossOsArchive: true
       - name: Fetch test data (verified, or downloaded on a cache miss)
-        run: python tests/fetch_test_roms.py --sst --sst-sm83 --sst-z80 --sst-m68k --sst-huc6280
+        run: python tests/fetch_test_roms.py --sst --sst-sm83 --sst-z80 --sst-m68k --sst-huc6280 --sst-snes
 
   # One job per compiler: one build of every selected system, then each
   # system's tests in a group of the log (a failure is named at the end).
@@ -139,10 +91,7 @@ jobs:
       RETROCAST_STRICT: "1"   # a program the build should have made fails the tests, not skips them
       ASAN_OPTIONS: detect_leaks=0   # clang-asan: memory left at exit is no error; bad reads and writes are
       UBSAN_OPTIONS: print_stacktrace=1
-      NES_SST_REQUIRED: "1"
-      GB_SST_REQUIRED: "1"
-      GENESIS_SST_REQUIRED: "1"   # the genesis system's tests (tests/genesis)
-      PCE_SST_REQUIRED: "1"
+      SST_REQUIRED: "1"   # every CPU's SingleStepTests: missing files fail, not skip
       SYSTEMS: ${{ needs.changes.outputs.cmake }}
     steps:
       - uses: actions/checkout@v7
@@ -206,16 +155,16 @@ jobs:
           failed=""
           for s in ${SYSTEMS//;/ }; do
             echo "::group::$s"
-            case $s in
-              atari7800) ctest --test-dir build --output-on-failure --no-tests=error -R "^${s}_" ;;
-              # the CPUs' Python-loaded test libraries run in the changes job's standalone build
-              snes) ctest --test-dir build --output-on-failure --no-tests=error -R "^${s}_" ;;
-              atari5200) ctest --test-dir build --output-on-failure --no-tests=error -R "^${s}_" &&
-                         python -m unittest discover -s "tests/$s" -t . -v ;;
-              *) python -m unittest discover -s "tests/$s" -t . -v ;;
-            esac || { failed="$failed $s"; echo "::error title=$s::$s tests failed"; }
+            if [ -d "tests/$s" ]; then
+              python -m unittest discover -s "tests/$s" -t . -v || { failed="$failed $s"; echo "::error title=$s::$s tests failed"; }
+            fi
             echo "::endgroup::"
           done
+          # every CTest of the build: the systems' C tests, the shared ones (menu, settings, input logs)
+          # and the CPUs' SingleStepTests
+          echo "::group::ctest"
+          ctest --test-dir build --output-on-failure --no-tests=error || failed="$failed ctest"
+          echo "::endgroup::"
           # retrocast --headless (skipped when SYSTEMS has no NES)
           python -m unittest tests.test_headless -v || failed="$failed retrocast-headless"
           # broken games, ZIPs, states and recordings: refused or played, never a crash (or, on clang-asan, a memory error)

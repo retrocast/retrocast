@@ -236,6 +236,7 @@ if(TESTS)
     add_executable(zip_check core/zip_check.c)  # tests/test_zip.py
     add_executable(romset_test core/romset_test.c)  # core/romset.c: wirings, copies, BIOS options
     target_link_libraries(romset_test PRIVATE core)
+    add_test(NAME romset COMMAND romset_test)
     add_executable(settings_test core/frontend/settings_test.c core/frontend/settings.c)  # the menu's ini reads and writes
     target_include_directories(settings_test PRIVATE core/frontend)
     add_test(NAME settings COMMAND settings_test ${CMAKE_CURRENT_BINARY_DIR})

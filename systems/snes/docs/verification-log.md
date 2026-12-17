@@ -2,6 +2,22 @@
 
 What was checked, how, and the result. Newest first.
 
+## 2026-12-17 · The CPU tests in C, run by CI
+
+- The 65816 and SPC700 SingleStepTests runners moved from Python (which loaded
+  a test build of the core as a shared library) to C, like every other CPU's.
+  `tests/fetch_test_roms.py --sst-snes` downloads both corpora and packs them.
+  CI fetches them and runs every CTest with every compiler, sanitizers included;
+  until now it ran these suites without data, so they skipped.
+- With MSVC 19.51 (Release) and Clang 22.1.8 at `-Wall -Wextra -Werror`:
+  5,080,400 of 5,080,400 65816 cases across 26,144,846 cycles, and 256,000 of
+  256,000 SPC700 cases across 1,182,940 cycles, the same counts the Python
+  runners reported on the same data. Also passed under Clang's AddressSanitizer
+  and UndefinedBehaviorSanitizer. The eight hand-written 65816 checks passed.
+- To check that the runners fail: one changed register byte, one changed
+  cycle value and one changed RAM byte in the packed files were each reported.
+- Not checked locally: GCC, macOS and Linux; CI runs them there.
+
 ## 2026-12-16 · Rendering and runtime speed
 
 - A GCC Release profile of 3,600 Super Mario World frames attributed 62%

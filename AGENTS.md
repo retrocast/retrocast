@@ -14,7 +14,9 @@ This file adds what an agent working in this repo needs on top.
 | `tools/` | scripts by kind: `arcade/`, `reference/`, `release/`, `gen/` ([index](tools/README.md)) |
 | `site/` | the website templates |
 
-[docs/architecture.md](docs/architecture.md) explains the pipeline.
+[docs/architecture.md](docs/architecture.md) explains the pipeline. A new system or
+CPU follows the shared test layout ([CONTRIBUTING.md](CONTRIBUTING.md#a-new-system-or-cpu)):
+CI has no per-system steps, so don't add one.
 
 ## Working
 

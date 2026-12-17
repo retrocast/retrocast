@@ -14,9 +14,6 @@ typedef struct {
     bool sleeping, stopped;
 } spc700_state;
 
-#if defined(_WIN32) && defined(SPC700_TEST_DLL)
-__declspec(dllexport)
-#endif
 void spc700_step(spc700_state *cpu, spc700_bus bus, void *context);
 void spc700_reset(spc700_state *cpu, uint16_t entry);
 

@@ -2,7 +2,7 @@
 
 Needs the C build: cmake -S . -B build -G Ninja && cmake --build build
 SingleStepTests: python tests/fetch_test_roms.py --sst (opcodes not yet
-downloaded are skipped; set NES_SST_REQUIRED=1 to fail instead).
+downloaded are skipped; set SST_REQUIRED=1 to fail instead).
 """
 import os
 import re
@@ -48,7 +48,7 @@ SST_DISAGREE = {
 @built(RUNNER, "build the C runtime first (see module docstring)")
 class TestSingleStep(unittest.TestCase):
     def test_every_opcode(self):
-        required = os.environ.get("NES_SST_REQUIRED") == "1"
+        required = os.environ.get("SST_REQUIRED") == "1"
         self.assertTrue(BUILT, "nesrecomp (the opcode table) is built with the runtime")
         for op in ops():
             if op.mn == "KIL" or op.code in SST_DISAGREE:

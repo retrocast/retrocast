@@ -1,7 +1,7 @@
 """Game Boy SM83 interpreter vs SingleStepTests sm83 (cpu/sm83/sm83_tests.c).
 
 Needs the C build (gb_cpu_tests) and the tests: python tests/fetch_test_roms.py
---sst-sm83 (files not downloaded are skipped; set GB_SST_REQUIRED=1 to fail
+--sst-sm83 (files not downloaded are skipped; set SST_REQUIRED=1 to fail
 instead). Every opcode is checked on registers, RAM and each M-cycle's bus
 state; HALT and STOP only on registers and RAM (what they do next is the
 system's business).
@@ -24,7 +24,7 @@ END_ONLY = {"76", "10"}  # HALT, STOP
 @built(RUNNER, "build the C runtime first")
 class TestSingleStepSm83(unittest.TestCase):
     def test_every_opcode(self):
-        required = os.environ.get("GB_SST_REQUIRED") == "1"
+        required = os.environ.get("SST_REQUIRED") == "1"
         for name in SM83_FILES:
             path = os.path.join(ROMS, "sst_sm83", name.replace(" ", "_") + ".bin")
             with self.subTest(op=name):

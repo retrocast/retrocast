@@ -18,6 +18,20 @@ target_link_libraries(cps2recomp PRIVATE core m68k_templates)
 if(TESTS)
     add_executable(cps2_machine_test tests/machine_test.c)
     target_link_libraries(cps2_machine_test PRIVATE cps2core)
+    add_test(NAME cps2_machine COMMAND cps2_machine_test ${CMAKE_CURRENT_BINARY_DIR}/cps2_machine_test.state)
+    # the standalone opcode decryption checker (a key and program bytes on stdin)
+    add_executable(cps2_decrypt runtime/decrypt_main.c runtime/cps2crypt.c)
+    target_include_directories(cps2_decrypt PRIVATE runtime)
+    # the recompiler's output for a made-up program compiles, warnings as errors
+    find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    set(check_op "${CMAKE_CURRENT_BINARY_DIR}/recomp_check.op")
+    set(check_c "${CMAKE_CURRENT_BINARY_DIR}/recomp_check_cps2.c")
+    add_custom_command(OUTPUT "${check_c}"
+        COMMAND "${Python3_EXECUTABLE}" -c "import sys; c = bytes.fromhex('00fffffc00000100702a60fe'); open(sys.argv[1], 'wb').write(c[:8].ljust(256, bytes(1)) * 2 + c[8:])" "${check_op}"
+        COMMAND cps2recomp "${check_op}" "${check_c}"
+        DEPENDS cps2recomp VERBATIM)
+    add_library(cps2_recomp_check OBJECT "${check_c}")
+    target_link_libraries(cps2_recomp_check PRIVATE cps2core)
 endif()
 
 function(cps2_recompile name rom)
