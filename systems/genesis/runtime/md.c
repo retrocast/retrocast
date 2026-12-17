@@ -12,6 +12,7 @@
 
 enum { Z80_INT_CLOCKS = 2573 };  /* the Z80's INT pulse: BlastEm's measured 171.5 Z80 clocks (from memory) */
 enum { TH_TIMEOUT = 80540 }; /* 6-button pad: ~1.5 ms of master clocks without a TH rise resets its count */
+enum { TH_DONE = 8 }; /* four TH rises leave the pad in its ordinary button phase until the timeout */
 
 /* shortcut: open bus reads give the queued opcode word, not the last word on the bus; exact once a game needs it */
 static uint16_t open_bus(const Md *m) { return m->cpu.irc; }  /* the bus last held the prefetched word (Time Killers' $A11100 test) */
@@ -76,7 +77,7 @@ static void io_write(Md *m, int r, uint8_t v) {
     m->io[r] = v;
     if (p < 2 && !was && th_of(m, p) && m->pad6[p]) {
         if (md_now(m) - m->th_time[p] > TH_TIMEOUT) m->th_count[p] = 0;
-        m->th_count[p] = (uint8_t)((m->th_count[p] + 2) & 7);
+        if (m->th_count[p] < TH_DONE) m->th_count[p] += 2;
         m->th_time[p] = md_now(m);
     }
 }
@@ -402,7 +403,7 @@ static const char *state_bad(const Md *m, Md *s) {
     if (e->size) e->addr %= e->size;
     s->z80_bank &= 0x1FF;
     for (int i = 0; i < 2; i++)
-        if (s->th_count[i] > 6) s->th_count[i] = 0;
+        if (s->th_count[i] > TH_DONE || (s->th_count[i] & 1)) s->th_count[i] = 0;
     opn_state_fix(&s->snd.ym, &m->snd.ym);
     Psg *p = &s->snd.psg;
     for (int i = 0; i < 4; i++) p->vol[i] &= 15, p->out[i] &= 1;

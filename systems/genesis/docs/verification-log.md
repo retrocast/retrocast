@@ -5,6 +5,39 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-17 · Six-button pad polling in both TNN Bass games
+
+- The extended handshake used to repeat after every four TH rises during
+  continuous polling. After the last phase, reads now return ordinary
+  button values until the timeout rearms the handshake. `md_tests`
+  checks 20 extra transitions and a new handshake after a quiet frame.
+- Compared Windows Clang Release builds before and after the change with
+  `retrocast --headless ROM --frames 1800 --ppm TITLE`. Both TNN Bass
+  Tournament of Champions (USA, Rev 1) and TNN Outdoors Bass Tournament '96
+  (USA) were black on `067910e` with the default six-button pad. Both
+  reached their titles after the fix and opened their menus in a
+  2,200-frame run with `--press 1850:08`. The updated pictures were
+  byte-identical across the default, `--set pad=6`, and `--set pad=3`.
+- BlastEm 1.0.1-pre libretro reported six-button pads on ports 1 and 2.
+  At frame 1,800 the titles matched 100% and 99.74% of the reference
+  pixels after palette mapping. Both menus matched 100% at frame 2,200
+  after the same Start press, sent by `libretro_dump --press 1850`.
+- In a 37-ROM sample of other USA Genesis dumps, every frame-800 picture
+  matched `067910e` byte for byte with Start held from frame 550 for six
+  frames. All eight Python Genesis tests, all four SDL build CTests, and
+  the malformed-game check passed.
+- Over the whole library (2,613 archives), old against new `retrocast
+  --headless` at frame 600 with no input and at frame 800 after Start:
+  2,495 same, 35 same refusals, 1 skipped, 82 differ. 74 of them differ in
+  sound only. Eight differ in pictures. Against BlastEm (libretro_dump, same
+  frames and press), the two TNN games rose from 79.76% and 87.63% to 100%.
+  Bloodshot, Lobo (two dumps), The Ottifants and two X-Men 2 betas moved by
+  0.05 points or less. `genesis_headless`, which the compatibility sweep
+  uses, keeps the three-button pad, so the BlastEm sweep of the 82 scored
+  the same before and after, and the compatibility page is unchanged.
+- Physical controller and console timing, work RAM lockstep against
+  BlastEm, and full fishing sessions were unchecked.
+
 ## 2026-12-13 · Mid-line VDP changes
 
 - The raster emits the elapsed pixels before a visual register write

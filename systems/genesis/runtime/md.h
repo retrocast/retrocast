@@ -38,7 +38,7 @@ typedef struct Md {
     uint8_t io[16];
     uint16_t pad[2];        /* buttons held (core/input_log.h PAD_*) */
     uint8_t pad6[2];        /* a 6-button pad on this port, else 3 buttons */
-    uint8_t th_count[2];    /* 6-button pad: TH rises since the timeout, x2 (0-6) */
+    uint8_t th_count[2];    /* 6-button pad: TH rises since the timeout, x2, capped at 8 */
     uint64_t th_time[2];    /* master clock of the last TH rise */
     /* Z80 control: bus requested ($A11100), reset released ($A11200), bank ($6000) */
     uint8_t z80_busreq, z80_run;
