@@ -63,6 +63,14 @@ class BuildContract(unittest.TestCase):
                     self.assertRegex(command, r"\bVERBATIM\b", "%s: a command of %s is not VERBATIM" % (path, name))
         self.assertGreaterEqual(found, 16)  # a trace and a recompile in each of 8 systems
 
+    def test_no_python_beside_code(self):
+        """The code folders hold C only (CONTRIBUTING.md, "A new system or CPU"):
+        a Python test beside the code escapes CI's per-system runs (#310, #317)."""
+        found = subprocess.run(["git", "ls-files", "cpu/*.py", "core/*.py", "systems/*.py"], capture_output=True,
+                               text=True, check=True).stdout.split()
+        self.assertFalse(found, "Python in the code folders: tests go in tests/<x>/, "
+                                "comparisons and generators in tools/ (%s)" % found)
+
     def test_pattern(self):
         self.assertEqual(settings('option(CPS2_HEADLESS "x" OFF)\nset(X 1 CACHE STRING "")\n'
                                   'set(D ${d} CACHE INTERNAL "")\n'), {"CPS2_HEADLESS", "X"})
