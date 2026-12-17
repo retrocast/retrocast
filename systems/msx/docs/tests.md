@@ -5,7 +5,9 @@ The latest totals; how each was reached is in the [verification log](verificatio
 | Suite | Version | Passed | Checked against | Date | Log |
 |---|---|---|---|---|---|
 | MSX machine and frontend (CTest) | MSVC Release with SDL | 4 of 4 | | 2026-12-13 | R-Type and Cross Blaim |
-| MSX Python tests | C-BIOS and the ROM library | 5 of 6 (ZEXDOC/ZEXALL skipped) | | 2026-12-13 | R-Type and Cross Blaim |
+| MSX Python tests | C-BIOS and the ROM library | 5 of 6 (ZEXDOC/ZEXALL skipped) | | 2026-12-17 | TMS9918A 4K and 16K VRAM addressing |
+| TMS9918A 4K and 16K VRAM addressing | eight dumps, frames 300, 600 and 1200 | VRAM matched at 22 of 24 checkpoints | openMSX 22.0 | 2026-12-17 | TMS9918A 4K and 16K VRAM addressing |
+| MSX picture regression sweep | 949 dumps, frames 300 and 1200 | 949 of 949 pictures matched at both checkpoints | Retrocast `3f3db6b` | 2026-12-17 | TMS9918A 4K and 16K VRAM addressing |
 | R-Type and Cross Blaim | four dumps, frames 300 and 1200 | VRAM and VDP registers equal in all eight comparisons | openMSX 22.0 | 2026-12-13 | R-Type and Cross Blaim |
 | Mapper recompiler lockstep | the two main dumps, 1,800 frames with `--play` | both equal | the interpreter | 2026-12-13 | R-Type and Cross Blaim |
 | SingleStepTests z80 (the shared Z80) | commit ebe1875 | 1,604 of 1,604 files | its own expected states and bus cycles | 2026-11-22 | [Genesis: Z80 (C1)](../../genesis/docs/verification-log.md) |

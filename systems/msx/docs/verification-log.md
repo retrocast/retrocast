@@ -5,6 +5,39 @@ reproducible check is not "verified".
 
 Checks of shared parts (the TMS9918A, the AY-3-8910): [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-17 · TMS9918A 4K and 16K VRAM addressing
+
+- Changing register 1 bit 7 now changes the logical view of the existing
+  16 KiB of DRAM. The port read-ahead stays latched across a mode change.
+  The machine test writes all 16 KiB through the data port and checks
+  both directions, a same-mode register write, and a read through the
+  new mapping.
+- Ran `tools/reference/msx_openmsx.py GAME OUT --headless PATH --frames
+  300,600,1200` with openMSX 22.0, C-BIOS MSX1 NTSC, and Clang 22.1.8
+  Release on Windows. The reference harness pairs frames by work RAM
+  and excludes untouched power-on VRAM bytes.
+
+  | Cartridge | Before, differing VRAM bytes at frames 300 / 600 / 1200 | After |
+  |---|---:|---:|
+  | Ninjakun | 6787 / 6787 / 6787 | 0 / 0 / 0 |
+  | Juno First (both dumps) | 6355 / 6021 / 6007 | 0 / 0 / 6 |
+  | Mil Caras | 2829 / 2797 / 1717 | 0 / 0 / 0 |
+  | Chugaku Hisshu Eibunpo 1 | 5280 / 5280 / 5280 | 0 / 0 / 0 |
+  | Nihon-Shi Nenpyou | 5280 / 5280 / 5280 | 0 / 0 / 0 |
+  | Chack'n Pop (both dumps) | 510 / 510 / 510 | 0 / 0 / 0 |
+
+- In a 949-ROM interpreter sweep against Retrocast `3f3db6b`, all 949
+  rendered pictures were byte-identical at both frames 300 and 1200.
+  The same eight dumps in the table changed VRAM at both checkpoints.
+  The other 941 had identical VRAM and VDP registers. The result above
+  is a VRAM correction. The Juno First work RAM differences remain.
+- The MSX Python suites passed 5 of 6, using the headless build for
+  recompiler lockstep and the SDL build for the save-state check.
+  Loading a Ninjakun save from frame 300 also reproduced the picture
+  from running straight to frame 600.
+- ZEXDOC and ZEXALL, PAL reference timing, and input-driven reference
+  timing were unchecked.
+
 ## 2026-12-13 · R-Type and Cross Blaim
 
 - Added both cartridge mappers using openMSX 22.0's documented register

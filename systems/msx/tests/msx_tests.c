@@ -20,6 +20,33 @@ static uint8_t big[0x20000];
 
 static void psg_set(unsigned r, uint8_t v) { z80_out(&m.cpu, 0xA0, (uint8_t)r), z80_out(&m.cpu, 0xA1, v); }
 
+static void test_vram_addressing(void) {
+    static Tms9918 vdp;
+    tms9918_reset(&vdp);
+    tms9918_write_ctrl(&vdp, 0);
+    tms9918_write_ctrl(&vdp, 0x40);
+    for (unsigned addr = 0; addr < sizeof vdp.vram; ++addr)
+        tms9918_write_data(&vdp, (uint8_t)(addr / 64));
+
+    tms9918_write_ctrl(&vdp, 0x80);
+    tms9918_write_ctrl(&vdp, 0x81);
+    assert(vdp.buffer == 255);
+    assert(vdp.vram[0x0040] == 0x40 && vdp.vram[0x0080] == 1);
+    assert(vdp.vram[0x2000] == 0x80);
+
+    /* A register write that keeps the mode preserves the mapping. */
+    tms9918_write_ctrl(&vdp, 0xc0);
+    tms9918_write_ctrl(&vdp, 0x81);
+    tms9918_write_ctrl(&vdp, 0x40);
+    tms9918_write_ctrl(&vdp, 0);
+    assert(tms9918_read_data(&vdp) == 0x40);
+
+    tms9918_write_ctrl(&vdp, 0);
+    tms9918_write_ctrl(&vdp, 0x81);
+    for (unsigned addr = 0; addr < sizeof vdp.vram; ++addr)
+        assert(vdp.vram[addr] == (uint8_t)(addr / 64));
+}
+
 static void test_special_mappers(void) {
     static uint8_t cart[0x60000];
     for (unsigned i = 0; i < sizeof cart; i++) cart[i] = (uint8_t)(i >> 13);
@@ -146,6 +173,7 @@ static void test_msx(void) {
 }
 
 int main(void) {
+    test_vram_addressing();
     test_msx();
     test_special_mappers();
     puts("msx_tests: ok");

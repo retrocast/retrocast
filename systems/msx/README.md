@@ -11,7 +11,7 @@ game tested: [compatibility](docs/compatibility.md).
 | CPU (Z80) | ✅ works | the shared Z80; passes every SingleStepTests file, ZEXDOC and ZEXALL |
 | Memory | ✅ works | 64 KB RAM in slot 3, the BIOS in slot 0 (C-BIOS tested), the cartridge in slot 1 |
 | Cartridges | ✅ works | plain (up to 64 KB), Konami, Konami SCC, ASCII 8 and ASCII 16, plus R-Type and Cross Blaim |
-| Picture (TMS9918A) | 🟡 partial | the shared chip (`core/devices`); the 4K VRAM mode's remap not modelled |
+| Picture (TMS9918A) | 🟡 partial | the shared chip (`core/devices`), including 4K and 16K VRAM addressing |
 | Sound (AY-3-8910, SCC) | 🟡 partial | the PSG (`core/audio`) and Konami's SCC; no key click or SCC deformation |
 | Input | 🟡 partial | two joysticks; pad 1 also presses the cursor keys and a few others |
 | Games | 🟡 partial | checked against openMSX: [tests.md](docs/tests.md) |

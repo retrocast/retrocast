@@ -8,16 +8,16 @@ In order of importance: the first item is the next one to do.
 |---|---|---|
 | 1 | The whole keyboard: Shift, Ctrl, Graph, the symbols, keys held together, and typed keys in recordings | letters, digits, Space, Return, Esc and Backspace type one at a time, not recorded |
 | 2 | Special mappers (Harry Fox, Game Master 2, Koei, MSX-Write, Synthesizer, Playball) and the ASCII boards' SRAM | other cartridges with dedicated banking or battery RAM |
-| 3 | VRAM in the TMS9918's 4K mode: openMSX moves the bytes a game wrote in 16K mode | 6 games' VRAM differs from openMSX's (Ninjakun, Juno First, Mil Caras, ...) |
-| 4 | Interrupt timing within the frame | C-BIOS's stack bytes and games seeding from timing drift from openMSX (Fa Tetris, Mr. Do, Thunder Ball after frame 140-230) |
-| 5 | Key click, cassette, SCC deformation register, PAL MSX, a real MSX BIOS | none checked |
-| 6 | MSX2: the V9938, memory mappers, the sub-ROM | the MSX2 set doesn't run |
-| 7 | Recompile the BIOS too, when the player's matches | C-BIOS's routines run in the interpreter: 49-90% of most games' time is recompiled |
+| 3 | Interrupt timing within the frame | C-BIOS's stack bytes and games seeding from timing drift from openMSX (Fa Tetris, Mr. Do, Thunder Ball after frame 140-230) |
+| 4 | Key click, cassette, SCC deformation register, PAL MSX, a real MSX BIOS | none checked |
+| 5 | MSX2: the V9938, memory mappers, the sub-ROM | the MSX2 set doesn't run |
+| 6 | Recompile the BIOS too, when the player's matches | C-BIOS's routines run in the interpreter: 49-90% of most games' time is recompiled |
 
 ## Done
 
 | Milestone | Content | Exit test |
 |---|---|---|
+| TMS9918A VRAM addressing | Switching register 1 bit 7 changes how the VDP addresses the installed 16 KiB | Ninjakun, Juno First, Mil Caras and the other affected dumps checked against openMSX |
 | P8 · release | in the default `SYSTEMS`; `msxrecomp` in the release and the kit (an MSX game on a stand-in BIOS in its check); the site's list (`site_data.py`, `MSX_BIOS`) | every cartridge through `retrocast`; the kit check's steps by hand |
 | P7 · build contract | `-DROMS` takes MSX games (`cmake/detect_system.cmake`); `msx_recompile` builds the window program with `FRONTEND`; the window keeps `NAME.misses`; a recompiled game's states next to the program | `tests/test_detect.py`; Nemesis 2 built: the program's picture equal to `retrocast`'s at frame 1800, `NAME.misses` written |
 | P6 · save states | `msx_save`/`msx_load`: the machine's struct (the SCC's included), refused for another game, its registers cut to their bits and its clocks checked; `fuzz_state_msx` | saved at frame 300, loaded and run on: the picture and sound of 600 straight frames, for every cartridge `retrocast` opens; `tests/msx/test_msx.py` |
