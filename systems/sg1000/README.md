@@ -13,7 +13,7 @@ tests and scripts. The MSX1 is its own system:
 | CPU (Z80) | ✅ works | the shared Z80; passes every SingleStepTests file |
 | SG-1000 cartridges | ✅ works | up to 48 KB; the RAM of The Castle, Othello and the Taiwanese RAM adapters, by CRC |
 | ColecoVision | ✅ works | its BIOS, cartridges up to 32 KB, Lord of the Dungeon's RAM, both controllers (keypad and joystick), the NMI |
-| Picture (TMS9918A) | 🟡 partial | Graphics I and II, multicolour, text, 32 sprites 4 to a line; VRAM access timing not modelled |
+| Picture (TMS9918A) | 🟡 partial | Graphics I and II, multicolour, text, 32 sprites 4 to a line, 4K and 16K addressing; VRAM access timing not modelled |
 | Sound (SN76489) | 🟡 partial | 44,100 Hz, mono; Sega's noise register, not TI's |
 | Games | 🟡 partial | checked against Emulicious (SG-1000) and Gearcoleco (ColecoVision): [tests.md](docs/tests.md) |
 | SC-3000 keyboard, Terebi Oekaki tablet | ❌ missing | |
