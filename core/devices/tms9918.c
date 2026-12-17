@@ -2,6 +2,7 @@
  * low byte, then its high six bits with bit 6 set for a write; bit 7 set
  * writes the first byte to register (second & 7) instead. Data reads go
  * through a one-byte read-ahead, refilled after each access. */
+#include <stdbool.h>
 #include <string.h>
 
 #include "tms9918.h"
@@ -39,6 +40,22 @@ void tms9918_fix(Tms9918 *v) {
     v->addr &= 0x3FFF, v->latch &= 1, v->fifth &= 31;
 }
 
+static void remap_vram(Tms9918 *v, bool mode16k) {
+    uint8_t previous[sizeof v->vram];
+    memcpy(previous, v->vram, sizeof previous);
+    /* On 16 KiB DRAM the row and column each have seven pins. In 4K
+     * mode the column's seventh pin gets A12 instead of A6. Keep VRAM
+     * in the current logical order for both port access and rendering. */
+    for (unsigned row = 0; row < 128; ++row) {
+        for (unsigned column_half = 0; column_half < 2; ++column_half) {
+            unsigned addr16 = row * 128 + column_half * 64;
+            unsigned addr4 = (row % 64) * 64 + column_half * 4096 + (row / 64) * 8192;
+            memcpy(v->vram + (mode16k ? addr16 : addr4),
+                   previous + (mode16k ? addr4 : addr16), 64);
+        }
+    }
+}
+
 void tms9918_write_ctrl(Tms9918 *v, uint8_t val) {
     if (!v->latch) {
         v->addr = (uint16_t)((v->addr & 0x3F00) | val);
@@ -47,8 +64,13 @@ void tms9918_write_ctrl(Tms9918 *v, uint8_t val) {
     }
     v->latch = 0;
     v->addr = (uint16_t)((val & 0x3F) << 8 | (v->addr & 0xFF));
-    if (val & 0x80) v->reg[val & 7] = (uint8_t)(v->addr & used[val & 7]);
-    else if (!(val & 0x40)) tms9918_read_data(v);  /* a read address: the read-ahead is filled at once */
+    if (val & 0x80) {
+        unsigned reg = val & 7;
+        uint8_t data = (uint8_t)(v->addr & used[reg]);
+        if (reg == 1 && ((v->reg[1] ^ data) & 0x80))
+            remap_vram(v, (data & 0x80) != 0);
+        v->reg[reg] = data;
+    } else if (!(val & 0x40)) tms9918_read_data(v);  /* a read address: the read-ahead is filled at once */
 }
 
 /* The 16 colours (MAME's, from the data sheet's voltages); 0 is transparent, shown black. */

@@ -16,6 +16,36 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
 [Atari 5200](../systems/atari5200/docs/verification-log.md),
 [SG-1000](../systems/sg1000/docs/verification-log.md).
 
+## 2026-12-17 · TMS9918A VRAM addressing
+
+- Register 1 bit 7 changes the DRAM address wiring on the shared VDP.
+  The new machine test exercises both directions of the switch and checks
+  the data port. OpenMSX 22.0 matched the updated MSX VRAM at 22 of 24
+  checkpoints across eight affected dumps. [MSX verification](../systems/msx/docs/verification-log.md)
+- All six CTests passed in a Windows Clang Release build with SDL for
+  `msx;sg1000`. All six SG-1000 and ColecoVision Python tests passed,
+  including game boot, save-state and SG-1000 recompiler checks.
+  The malformed-game test `tests.test_malformed.Malformed.test_broken_games`
+  passed on the same MSX, SG-1000 and ColecoVision build.
+- All five headless CTests passed under Clang ASan and UBSan on WSL
+  with leak detection disabled.
+- `sg_headless` from `3f3db6b` and from this change (MSVC 19.51 Release)
+  ran all 448 SG-1000 and ColecoVision archives to frames 120 and 1,200,
+  comparing the picture, VRAM and VDP registers, the audio and the status
+  line. 436 matched; 9 were skipped (BIOS or no single image). Three
+  changed at frame 120 and matched again at 1,200:
+  - The Castle and Magical Kid Wiz (Taiwan, Aaronix) now show brick pyramids
+    around the publisher's logo; before, the logo stood on black. The game
+    writes those tiles in 4K mode, then switches to 16K.
+  - Smurfs Save the Day (ColecoVision demo): VRAM differs, the picture does not.
+- No SG-1000 reference models the switch: MAME 0.289's TMS9928A stores
+  register 1 bit 7 without using it (its source lists 4K address scrambling
+  as to do) and shows the logo on black, and Emulicious runs `.sg` games on
+  the Master System VDP, which always addresses 16K. Against Emulicious, both
+  Taiwan games scored 1.0000 at frames 120 and 600 before and after: its
+  colour mapping puts the new white bricks on black, so their status in the
+  SG-1000 compatibility list is unchanged.
+
 ## 2026-12-12 · The SN76489 and the TMS9918A in core/
 - The Master System's SN76489 moved from `systems/mastersystem/runtime/psg.c`
   to `core/audio/sn76489.c` (`Sn76489`, `sn76489_*`), unchanged, for the
