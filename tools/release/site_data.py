@@ -26,7 +26,7 @@ SYSTEMS = {
     "gb": ((".gb", ".gbc"), 900, True),
     "genesis": ((".md", ".gen", ".bin", ".smd"), 1200, True),
     "mastersystem": ((".sms",), 600, True),
-    "gamegear": ((".gg",), 600, True),  # the Master System's, its own list on the site
+    "gamegear": ((".gg", ".sms"), 600, True),  # the Master System's, its own list; some of its dumps are .sms
     "atari2600": ((".a26", ".bin"), 300, True),
     "cps1": ((".zip",), 1200, True),
     "cps2": ((".zip",), 1950, False),
