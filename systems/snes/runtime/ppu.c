@@ -170,12 +170,25 @@ static unsigned word(const uint8_t *vram, unsigned address)
     return vram[address] | ((unsigned)vram[address + 1] << 8);
 }
 
-static uint64_t spread(uint64_t bits)
-{
-    bits = (bits | bits << 28) & UINT64_C(0x0000000f0000000f);
-    bits = (bits | bits << 14) & UINT64_C(0x0003000300030003);
-    return (bits | bits << 7) & UINT64_C(0x0101010101010101);
-}
+/* Expand the eight bits of one bitplane to the low bits of eight bytes. */
+#define PLANE_PAIR(bits, bit) (bits), ((bits) | (bit))
+#define PLANE_4(bits, bit) PLANE_PAIR(bits, bit), PLANE_PAIR((bits) | ((bit) << 8), bit)
+#define PLANE_16(bits, bit) PLANE_4(bits, bit), PLANE_4((bits) | ((bit) << 16), bit), \
+                            PLANE_4((bits) | ((bit) << 24), bit), \
+                            PLANE_4((bits) | ((bit) << 24) | ((bit) << 16), bit)
+#define PLANE_64(bits, bit) PLANE_16(bits, bit), PLANE_16((bits) | ((bit) << 32), bit), \
+                            PLANE_16((bits) | ((bit) << 40), bit), \
+                            PLANE_16((bits) | ((bit) << 40) | ((bit) << 32), bit)
+static const uint64_t plane_pixels[256] = {
+    PLANE_64(0, UINT64_C(1)),
+    PLANE_64(UINT64_C(1) << 48, UINT64_C(1)),
+    PLANE_64(UINT64_C(1) << 56, UINT64_C(1)),
+    PLANE_64((UINT64_C(1) << 56) | (UINT64_C(1) << 48), UINT64_C(1))
+};
+#undef PLANE_64
+#undef PLANE_16
+#undef PLANE_4
+#undef PLANE_PAIR
 
 /* Eight palette indices in one word, with the rightmost pixel in byte zero. */
 static uint64_t planar_row(const snes_ppu *p, unsigned base, unsigned tile,
@@ -185,7 +198,7 @@ static uint64_t planar_row(const snes_ppu *p, unsigned base, unsigned tile,
     uint64_t colors = 0;
     for (unsigned plane = 0; plane < bpp; plane += 2) {
         unsigned data = word(p->vram, addr + 4 * plane);
-        colors |= (spread(data & 255) | spread(data >> 8) << 1) << plane;
+        colors |= (plane_pixels[data & 255] | plane_pixels[data >> 8] << 1) << plane;
     }
     return colors;
 }
@@ -298,8 +311,9 @@ static void tiled(const snes_ppu *p, scanline *line, unsigned mode, unsigned y, 
             continue;
         unsigned base = ((p->reg[0x0b + bg / 2] >> ((bg & 1) * 4)) & 15) * 4096;
         unsigned large = (p->reg[5] >> (bg + 4)) & 1;
-        unsigned tile_x = hires || large ? 16 : 8;
-        unsigned tile_y = large ? 16 : 8;
+        unsigned x_shift = hires || large ? 4 : 3;
+        unsigned y_shift = 3 + large;
+        unsigned x_mask = (1u << x_shift) - 1, y_mask = (1u << y_shift) - 1;
         unsigned vscroll = p->scroll[2 * bg + 1];
         unsigned hscroll = p->scroll[2 * bg];
         unsigned mosaic = p->reg[6] & (1u << bg) ? 1 + (p->reg[6] >> 4) : 1;
@@ -339,10 +353,10 @@ static void tiled(const snes_ppu *p, scanline *line, unsigned mode, unsigned y, 
                 if (count > available) count = available;
             }
             if (count > width - x) count = width - x;
-            unsigned entry = map_tile(p, bg, sx / tile_x, sy / tile_y);
-            unsigned px = sx & (tile_x - 1), py = sy & (tile_y - 1);
-            if (entry & 0x4000) px ^= tile_x - 1;
-            if (entry & 0x8000) py ^= tile_y - 1;
+            unsigned entry = map_tile(p, bg, sx >> x_shift, sy >> y_shift);
+            unsigned px = sx & x_mask, py = sy & y_mask;
+            if (entry & 0x4000) px ^= x_mask;
+            if (entry & 0x8000) py ^= y_mask;
             unsigned tile = (entry + (px >> 3) + 16 * (py >> 3)) & 1023;
             uint64_t indices = planar_row(p, base, tile, bpp, py & 7);
             unsigned end = x + count;
@@ -419,21 +433,24 @@ static void objects(snes_ppu *p, scanline *line, unsigned mode, unsigned y, bool
     unsigned count = 0, tiles = 0;
     bool covered[256] = {false};
     unsigned start = p->reg[3] & 128 ? (p->oam_reload >> 2) & 127 : 0;
+    const uint8_t *dimensions = sizes[p->reg[1] >> 5];
+    unsigned tile_base = (p->reg[1] & 7) * 8192u;
+    unsigned name_offset = (1 + ((p->reg[1] >> 3) & 3)) * 4096u;
     for (unsigned i = 0; i < 128; ++i) {
         unsigned n = (i + start) & 127;
         const uint8_t *o = p->oam + n * 4;
-        unsigned extra = p->oam[512 + n / 4] >> ((n & 3) * 2);
-        unsigned size = ((extra >> 1) & 1) * 2;
-        unsigned width = sizes[p->reg[1] >> 5][size];
-        unsigned height = sizes[p->reg[1] >> 5][size + 1];
         unsigned row = (y - o[1]) & 255;
+        if (row >= dimensions[3]) continue;
+        unsigned extra = p->oam[512 + n / 4] >> ((n & 3) * 2);
+        unsigned size = extra & 2;
+        unsigned height = dimensions[size + 1];
+        if (row >= height) continue;
+        unsigned width = dimensions[size];
         int x = signed_bits(o[0] | ((extra & 1) << 8), 9);
-        if (row >= height || x <= -(int)width)
-            continue;
+        if (x <= -(int)width) continue;
         if (++count > 32) { p->range_over = true; break; }
         if (o[3] & 128) row = height - 1 - row;
-        unsigned base = (p->reg[1] & 7) * 8192u;
-        if (o[3] & 1) base += (1 + ((p->reg[1] >> 3) & 3)) * 4096u;
+        unsigned base = tile_base + (o[3] & 1 ? name_offset : 0);
         unsigned rank = obj_rank[mode][(o[3] >> 4) & 3];
         if (mode == 7 && (p->reg[0x33] & 64) && rank == 1) rank = 2;
         for (unsigned col = 0; col < width; col += 8) {

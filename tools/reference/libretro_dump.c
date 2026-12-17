@@ -4,8 +4,9 @@
  * 16-bit word's bytes, for cores that keep it as host-order words) and
  * OUT/NNNNN.ppm (the frame the core last showed) at the given frames; --press F
  * holds Start on pad 1 for 6 frames from frame F (as genesis_headless --press);
- * --replay FILE plays a retrocast --record file's pads instead.
- *   libretro_dump CORE.dll ROM FRAMES(a,b,...) OUT [--swap16] [--press F]... [--replay FILE]
+ * --replay FILE plays a retrocast --record file's pads instead. Use
+ * --bench to discard the core's output and use OUT only for system files.
+ *   libretro_dump CORE.dll ROM FRAMES(a,b,...) OUT [--bench] [--swap16] [--press F]... [--replay FILE]
  * Built with gcc by the harness (a .dll on Windows, a .so elsewhere);
  * libretro.h's few definitions are below. */
 #include <stdarg.h>
@@ -61,6 +62,9 @@ static void video(const void *px, unsigned w, unsigned h, size_t pitch) {
         }
 }
 static void audio(int16_t l, int16_t r) { (void)l; (void)r; }
+static void discard_video(const void *px, unsigned w, unsigned h, size_t pitch) {
+    (void)px; (void)w; (void)h; (void)pitch;
+}
 static size_t audio_batch(const int16_t *d, size_t n) { (void)d; return n; }
 static void poll(void) {}
 static long now, press[64];
@@ -122,10 +126,11 @@ static int load_replay(const char *path) {
 }
 
 int main(int argc, char **argv) {
-    if (argc < 5) { fprintf(stderr, "usage: libretro_dump CORE ROM FRAMES OUT [--swap16]\n"); return 2; }
-    int swap = 0;
+    if (argc < 5) { fprintf(stderr, "usage: libretro_dump CORE ROM FRAMES OUT [--bench] [--swap16]\n"); return 2; }
+    int swap = 0, bench = 0;
     for (int i = 5; i < argc; i++)
         if (!strcmp(argv[i], "--swap16")) swap = 1;
+        else if (!strcmp(argv[i], "--bench")) bench = 1;
         else if (!strcmp(argv[i], "--press") && i + 1 < argc && npress < 64) press[npress++] = strtol(argv[++i], NULL, 10);
         else if (!strcmp(argv[i], "--replay") && i + 1 < argc && load_replay(argv[++i])) return 2;
     dir = argv[4];
@@ -144,7 +149,8 @@ int main(int argc, char **argv) {
     SYM(size_t (*)(unsigned), retro_get_memory_size)
     retro_set_environment(env);
     retro_init();
-    retro_set_video_refresh(video), retro_set_audio_sample(audio), retro_set_audio_sample_batch(audio_batch);
+    retro_set_video_refresh(bench ? discard_video : video);
+    retro_set_audio_sample(audio), retro_set_audio_sample_batch(audio_batch);
     retro_set_input_poll(poll), retro_set_input_state(input);
     FILE *f = fopen(argv[2], "rb");
     if (!f) { perror(argv[2]); return 2; }
@@ -166,6 +172,7 @@ int main(int argc, char **argv) {
     for (long n = 1; n <= last; n++) {
         now = n - 1;  /* frames before this one, as genesis_headless counts */
         retro_run();
+        if (bench) continue;
         int hit = 0;
         for (char *p = argv[3]; *p; p++)
             if ((p == argv[3] || p[-1] == ',') && strtol(p, NULL, 10) == n) hit = 1;

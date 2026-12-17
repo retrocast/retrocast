@@ -146,8 +146,31 @@ static void interrupt_timer(snes_machine *s, unsigned old, unsigned end)
     }
 }
 
+static void advance_span(snes_machine *s, unsigned span)
+{
+    unsigned old = s->clock;
+    s->clock += span;
+    advance_apu(s, span);
+    if (s->has_dsp1) {
+        uint64_t phase = s->dsp1_phase + (uint64_t)span * SNES_DSP1_CLOCK;
+        unsigned ticks = (unsigned)(s->pal ? phase / 21281370u : phase / 21477272u);
+        s->dsp1_phase = (unsigned)(phase - (uint64_t)ticks * (s->pal ? 21281370u : 21477272u));
+        snes_dsp1_run(&s->dsp1, ticks);
+    }
+    interrupt_timer(s, old, s->clock);
+}
+
 static void advance(snes_machine *s, unsigned clocks)
 {
+    unsigned refresh_clock = s->refresh_early ? 534 : 538;
+    unsigned end_clock = s->clock + clocks;
+    /* A bus access usually stays between scanline events. Use the shortest
+     * line length here since $2133 can change the length mid-line. */
+    if (end_clock < (s->clock < refresh_clock ? refresh_clock :
+                     s->clock < 1096 ? 1096 : 1360)) {
+        advance_span(s, clocks);
+        return;
+    }
     while (clocks) {
         unsigned length = line_length(s);
         unsigned end = length;
@@ -158,16 +181,8 @@ static void advance(snes_machine *s, unsigned clocks)
         unsigned span = end > s->clock ? end - s->clock : 0;  /* a $2133 write can shorten the line under it */
         if (span > clocks) span = clocks;
         unsigned old = s->clock;
-        s->clock += span;
         clocks -= span;
-        advance_apu(s, span);
-        if (s->has_dsp1) {
-            uint64_t phase = s->dsp1_phase + (uint64_t)span * SNES_DSP1_CLOCK;
-            unsigned ticks = (unsigned)(s->pal ? phase / 21281370u : phase / 21477272u);
-            s->dsp1_phase = (unsigned)(phase - (uint64_t)ticks * (s->pal ? 21281370u : 21477272u));
-            snes_dsp1_run(&s->dsp1, ticks);
-        }
-        interrupt_timer(s, old, s->clock);
+        advance_span(s, span);
         if (s->clock == refresh && old < refresh)
             clocks += 40;
         if (s->clock == 1096 && old < 1096 && s->line < vblank_line(s)) {
