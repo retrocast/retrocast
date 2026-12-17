@@ -16,6 +16,34 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
 [Atari 5200](../systems/atari5200/docs/verification-log.md),
 [SG-1000](../systems/sg1000/docs/verification-log.md).
 
+## 2026-12-18 · Compatibility pages with region names
+
+- `tools/release/site_data.py` regenerated the 11 non-arcade pages built
+  before rows carried regions (2026-12-15): Atari 2600, 5200 and 7800,
+  Game Boy, Genesis, Master System, Game Gear, MSX, PC Engine, SG-1000 and
+  ColecoVision, with a full Release build of `main` (`c76b9db`) over the
+  No-Intro sets in the ROM collection. No reference sweep was rerun: each
+  game keeps its Match, and Status and Notes carry over by title.
+- Compared each page with its previous version by title: no row lost, no
+  Match changed, and the Atari 2600 (666 to 663) and Game Gear (426 to 425)
+  merged titles that differ only in case. Status changes: the two TNN Bass
+  games on the Genesis (partial to boots, the six-button pad fix) and
+  Backgammon on the MSX (partial to boots, the VRAM addressing fix).
+- The Game Gear list took only `.gg` since it was split from the Master
+  System's (#245), and 22 Game Gear releases are `.sms` dumps (Master
+  System mode). They showed as not yet; the Game Gear list now takes `.sms`
+  too, and `retrocast` detects them as Game Gear games from the header.
+- Four titles that were one row with their other system's version before
+  the split now stand alone and read partial (a blank screen at every
+  attempt): Land of Illusion, Mortal Kombat II and RoboCop Versus The
+  Terminator on the Game Gear (Mortal Kombat II's frame 600 matches
+  Emulicious), and The Excellent Dizzy Collection on the Master System,
+  which shows its menu when left alone but goes black under `--play`.
+- The MSX page stays the MSX1 set: MSX2 is not emulated yet.
+- `test_site_data`, `test_site_build` and `test_docs_facts` passed. The
+  arcade pages (names are MAME sets) and the SNES and NES pages (already
+  regenerated) were not part of this.
+
 ## 2026-12-17 · TMS9918A VRAM addressing
 
 - Register 1 bit 7 changes the DRAM address wiring on the shared VDP.

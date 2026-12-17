@@ -1,109 +1,109 @@
 # SG-1000 / SC-3000 compatibility
 
-Made 2026-12-13 by `tools/release/site_data.py`: each game runs up to 600 frames and longer while the screen stays blank.
+Made 2026-12-18 by `tools/release/site_data.py`: each game runs up to 600 frames and longer while the screen stays blank.
 **Automatic**: boots (a picture, the CPU running), partial (runs, blank screen), not yet (fails to load or halts).
 **Match**: the share of the last frame that agrees with Emulicious (build of 2026-03-27), frame 600.
 **Status** and **Notes**: from players' reports (the game report issue form); empty until someone reports.
 
 | Game | Automatic | Match | Status | Notes |
 |---|---|---|---|---|
-| 007 James Bond | ✅ boots | 100.0% |  |  |
-| Arno Dash | ✅ boots | 71.3% |  |  |
-| Bank Panic | ✅ boots | 100.0% |  |  |
-| Black Onyx, The | ✅ boots | 100.0% |  |  |
-| Bomb Jack | ✅ boots | 100.0% |  |  |
-| Bomberman Special | ✅ boots | 100.0% |  |  |
-| Borderline | ✅ boots | 100.0% |  |  |
-| C_So! | ✅ boots | 99.0% |  |  |
-| Cabbage Patch Kids | ✅ boots | 100.0% |  |  |
-| Castle, The | ✅ boots | 66.7% |  |  |
-| Chack'n Pop | ✅ boots | 100.0% |  |  |
-| Challenge Derby | ✅ boots | 100.0% |  |  |
-| Champion Baseball | ✅ boots | 100.0% |  |  |
-| Champion Billiards | ✅ boots | 100.0% |  |  |
-| Champion Boxing | ✅ boots | 97.0% |  |  |
-| Champion Golf | ✅ boots | 100.0% |  |  |
-| Champion Ice Hockey | ✅ boots | 100.0% |  |  |
-| Champion Kendou | ✅ boots | 100.0% |  |  |
-| Champion Pro Wrestling | ✅ boots | 93.8% |  |  |
-| Champion Soccer | ✅ boots | 100.0% |  |  |
-| Champion Tennis | ✅ boots | 100.0% |  |  |
-| Championship Lode Runner | ✅ boots | 100.0% |  |  |
-| Cheril Perils Classic | ✅ boots | 100.0% |  |  |
-| Choplifter | ✅ boots | 100.0% |  |  |
-| Circus Charlie | ✅ boots | 99.8% |  |  |
-| Complete Arcade Pack Collection, The | ❌ not yet |  |  |  |
-| Congo Bongo | ✅ boots | 94.3% |  |  |
-| Doki Doki Penguin Land | ✅ boots | 99.9% |  |  |
-| Dragon Wang | ✅ boots | 100.0% |  |  |
-| Drol | ✅ boots | 99.9% |  |  |
-| Elevator Action | ✅ boots | 100.0% |  |  |
-| Exerion | ✅ boots | 100.0% |  |  |
-| Flicky | ✅ boots | 100.0% |  |  |
-| Girl's Garden | ✅ boots | 100.0% |  |  |
-| Golgo 13 | ✅ boots | 99.6% |  |  |
-| GP World | ✅ boots | 100.0% |  |  |
-| Gulkave | ✅ boots | 100.0% |  |  |
-| Guzzler | ✅ boots | 100.0% |  |  |
-| H.E.R.O. | ✅ boots | 100.0% |  |  |
-| Hang On II | ✅ boots | 100.0% |  |  |
-| Home Mahjong | ✅ boots | 100.0% |  |  |
-| Hustle Chumy | ✅ boots | 97.4% |  |  |
-| Hyper Sports | ✅ boots | 100.0% |  |  |
-| Hyper Sports 2 | ✅ boots | 100.0% |  |  |
-| I.Q. | ✅ boots | 100.0% |  |  |
-| Kamikaze | ❌ not yet |  |  |  |
-| King's Valley | ✅ boots | 100.0% |  |  |
-| Knightmare | 🟡 partial | 100.0% |  |  |
-| Legend of Kage, The | ✅ boots | 100.0% |  |  |
-| Lode Runner | ✅ boots | 100.0% |  |  |
-| Magical Kid Wiz | ✅ boots | 100.0% |  |  |
-| Magical Tree | ✅ boots | 100.0% |  |  |
-| Mahjong | ✅ boots | 100.0% |  |  |
-| Monaco GP | ✅ boots | 100.0% |  |  |
-| N-Sub | ✅ boots | 100.0% |  |  |
-| Ninja Princess | ✅ boots | 100.0% |  |  |
-| Okamoto Ayako no Match Play Golf | ✅ boots | 100.0% |  |  |
-| Orguss | ✅ boots | 98.0% |  |  |
-| Othello | ✅ boots | 100.0% |  |  |
-| Pacar | ✅ boots | 100.0% |  |  |
-| Pachinko | ✅ boots | 100.0% |  |  |
-| Pachinko II | ✅ boots | 99.3% |  |  |
-| Ping Pong | ✅ boots | 100.0% |  |  |
-| Pippols | ✅ boots | 93.3% |  |  |
-| Pitfall II | ✅ boots | 100.0% |  |  |
-| Pitfall II - The Lost Caverns | ✅ boots | 100.0% |  |  |
-| Pop Flamer | ✅ boots | 100.0% |  |  |
-| Poseidon Wars + Space Panic + Rambo | ❌ not yet |  |  |  |
-| Q-bert | ✅ boots | 100.0% |  |  |
-| Rally-X | ✅ boots | 93.3% |  |  |
-| Road Fighter | ✅ boots | 93.3% |  |  |
-| Rock n' Bolt | ✅ boots | 100.0% |  |  |
-| Safari Hunting | ✅ boots | 100.0% |  |  |
-| Safari Race | ✅ boots | 98.3% |  |  |
-| San-nin Mahjong | ✅ boots | 100.0% |  |  |
-| Sega Flipper | ✅ boots | 100.0% |  |  |
-| Sega-Galaga | ✅ boots | 100.0% |  |  |
-| Serizawa Hachidan no Tsumeshougi | ✅ boots | 100.0% |  |  |
-| SG-1000 M2 Test Cartridge | 🟡 partial | 100.0% |  |  |
-| Shinnyushain Tooru-kun | ✅ boots | 100.0% |  |  |
-| Sindbad Mystery | ✅ boots | 100.0% |  |  |
-| Soukoban | ✅ boots | 100.0% |  |  |
-| Space Armor | ✅ boots | 100.0% |  |  |
-| Space Invaders | ✅ boots | 100.0% |  |  |
-| Space Mountain | ✅ boots | 100.0% |  |  |
-| Space Slalom | ✅ boots | 99.9% |  |  |
-| Star Force | ✅ boots | 100.0% |  |  |
-| Star Jacker | ✅ boots | 100.0% |  |  |
-| Star Soldier | ✅ boots | 100.0% |  |  |
-| Super Tank | ✅ boots | 100.0% |  |  |
-| Tank Battalion | ✅ boots | 93.3% |  |  |
-| TwinBee | ✅ boots | 100.0% |  |  |
-| Vexed | ✅ boots | 100.0% |  |  |
-| Wonder Boy | ✅ boots | 100.0% |  |  |
-| Yamato | ✅ boots | 100.0% |  |  |
-| Yie Ar Kung-Fu | ✅ boots | 100.0% |  |  |
-| Yie Ar Kung-Fu II | ✅ boots | 100.0% |  |  |
-| Zaxxon | ✅ boots | 100.0% |  |  |
-| Zippy Race | ✅ boots | 100.0% |  |  |
-| Zoom 909 | ✅ boots | 100.0% |  |  |
+| 007 James Bond (Japan, Taiwan) | ✅ boots | 100.0% |  |  |
+| Arno Dash (World) | ✅ boots | 71.3% |  |  |
+| Bank Panic (Japan, Taiwan) | ✅ boots | 100.0% |  |  |
+| Black Onyx, The (Japan) | ✅ boots | 100.0% |  |  |
+| Bomb Jack (Japan, Australia, Korea, Taiwan) | ✅ boots | 100.0% |  |  |
+| Bomberman Special (Taiwan) | ✅ boots | 100.0% |  |  |
+| Borderline (Europe, Japan, Australia, New Zealand) | ✅ boots | 100.0% |  |  |
+| C_So! (Japan, Taiwan) | ✅ boots | 99.0% |  |  |
+| Cabbage Patch Kids (Taiwan) | ✅ boots | 100.0% |  |  |
+| Castle, The (Japan, Taiwan) | ✅ boots | 66.7% |  |  |
+| Chack'n Pop (Japan, Taiwan) | ✅ boots | 100.0% |  |  |
+| Challenge Derby (Japan) | ✅ boots | 100.0% |  |  |
+| Champion Baseball (Japan, Australia, New Zealand, Taiwan) | ✅ boots | 100.0% |  |  |
+| Champion Billiards (Japan, Taiwan) | ✅ boots | 100.0% |  |  |
+| Champion Boxing (Japan, New Zealand, Taiwan) | ✅ boots | 97.0% |  |  |
+| Champion Golf (Europe, Japan, Australia, Korea, New Zealand) | ✅ boots | 100.0% |  |  |
+| Champion Ice Hockey (Japan, Korea, Taiwan) | ✅ boots | 100.0% |  |  |
+| Champion Kendou (Japan, Taiwan) | ✅ boots | 100.0% |  |  |
+| Champion Pro Wrestling (Japan) | ✅ boots | 93.8% |  |  |
+| Champion Soccer (Europe, Japan, Taiwan) | ✅ boots | 100.0% |  |  |
+| Champion Tennis (Europe, Japan, Australia, New Zealand) | ✅ boots | 100.0% |  |  |
+| Championship Lode Runner (Japan, Australia, Taiwan) | ✅ boots | 100.0% |  |  |
+| Cheril Perils Classic (World) | ✅ boots | 100.0% |  |  |
+| Choplifter (Japan, Australia, Korea, Taiwan) | ✅ boots | 100.0% |  |  |
+| Circus Charlie (Korea, Taiwan) | ✅ boots | 99.8% |  |  |
+| Complete Arcade Pack Collection, The (New Zealand) | ❌ not yet |  |  |  |
+| Congo Bongo (Europe, Japan, Australia, New Zealand, Taiwan) | ✅ boots | 94.3% |  |  |
+| Doki Doki Penguin Land (Japan, Taiwan) | ✅ boots | 99.9% |  |  |
+| Dragon Wang (Japan, Taiwan) | ✅ boots | 100.0% |  |  |
+| Drol (Japan, Australia, Korea, Taiwan) | ✅ boots | 99.9% |  |  |
+| Elevator Action (Japan, Taiwan) | ✅ boots | 100.0% |  |  |
+| Exerion (Europe, Japan, Australia, Korea, New Zealand, Taiwan) | ✅ boots | 100.0% |  |  |
+| Flicky (Japan, New Zealand, Taiwan) | ✅ boots | 100.0% |  |  |
+| Girl's Garden (Japan, Australia, Taiwan) | ✅ boots | 100.0% |  |  |
+| Golgo 13 (Japan) | ✅ boots | 99.6% |  |  |
+| GP World (Japan, Taiwan) | ✅ boots | 100.0% |  |  |
+| Gulkave (Japan, Korea) | ✅ boots | 100.0% |  |  |
+| Guzzler (Japan, Taiwan) | ✅ boots | 100.0% |  |  |
+| H.E.R.O. (Japan, Taiwan) | ✅ boots | 100.0% |  |  |
+| Hang On II (Japan, Australia, Taiwan) | ✅ boots | 100.0% |  |  |
+| Home Mahjong (Japan, Taiwan) | ✅ boots | 100.0% |  |  |
+| Hustle Chumy (Japan, Taiwan) | ✅ boots | 97.4% |  |  |
+| Hyper Sports (Japan, Korea, Taiwan) | ✅ boots | 100.0% |  |  |
+| Hyper Sports 2 (Taiwan) | ✅ boots | 100.0% |  |  |
+| I.Q. (Korea) | ✅ boots | 100.0% |  |  |
+| Kamikaze (France) | ❌ not yet |  |  |  |
+| King's Valley (Taiwan) | ✅ boots | 100.0% |  |  |
+| Knightmare (Taiwan) | 🟡 partial | 100.0% |  |  |
+| Legend of Kage, The (Taiwan) | ✅ boots | 100.0% |  |  |
+| Lode Runner (Europe, Japan, Australia, Korea, Taiwan) | ✅ boots | 100.0% |  |  |
+| Magical Kid Wiz (Taiwan) | ✅ boots | 100.0% |  |  |
+| Magical Tree (Taiwan) | ✅ boots | 100.0% |  |  |
+| Mahjong (Japan, Taiwan) | ✅ boots | 100.0% |  |  |
+| Monaco GP (Europe, Japan, Australia, New Zealand, Taiwan) | ✅ boots | 100.0% |  |  |
+| N-Sub (Europe, Japan, Australia, New Zealand, Taiwan) | ✅ boots | 100.0% |  |  |
+| Ninja Princess (Japan, Australia, Taiwan) | ✅ boots | 100.0% |  |  |
+| Okamoto Ayako no Match Play Golf (Japan, Taiwan) | ✅ boots | 100.0% |  |  |
+| Orguss (Europe, Japan, Australia, New Zealand) | ✅ boots | 98.0% |  |  |
+| Othello (Japan, Taiwan) | ✅ boots | 100.0% |  |  |
+| Pacar (Europe, Japan, Australia, New Zealand, Taiwan) | ✅ boots | 100.0% |  |  |
+| Pachinko (Japan) | ✅ boots | 100.0% |  |  |
+| Pachinko II (Japan, Taiwan) | ✅ boots | 99.3% |  |  |
+| Ping Pong (Taiwan) | ✅ boots | 100.0% |  |  |
+| Pippols (Taiwan) | ✅ boots | 93.3% |  |  |
+| Pitfall II (Taiwan) | ✅ boots | 100.0% |  |  |
+| Pitfall II - The Lost Caverns (Japan) | ✅ boots | 100.0% |  |  |
+| Pop Flamer (Europe, Japan, Australia, New Zealand, Taiwan) | ✅ boots | 100.0% |  |  |
+| Poseidon Wars + Space Panic + Rambo (France) | ❌ not yet |  |  |  |
+| Q-bert (Japan) | ✅ boots | 100.0% |  |  |
+| Rally-X (Taiwan) | ✅ boots | 93.3% |  |  |
+| Road Fighter (Taiwan) | ✅ boots | 93.3% |  |  |
+| Rock n' Bolt (Japan, Taiwan) | ✅ boots | 100.0% |  |  |
+| Safari Hunting (Europe, Japan, Australia, New Zealand, Taiwan) | ✅ boots | 100.0% |  |  |
+| Safari Race (Europe, Japan, Australia, New Zealand, Taiwan) | ✅ boots | 98.3% |  |  |
+| San-nin Mahjong (Japan, Taiwan) | ✅ boots | 100.0% |  |  |
+| Sega Flipper (Europe, Japan, Australia, New Zealand, Taiwan) | ✅ boots | 100.0% |  |  |
+| Sega-Galaga (Japan, Australia, Taiwan) | ✅ boots | 100.0% |  |  |
+| Serizawa Hachidan no Tsumeshougi (Japan) | ✅ boots | 100.0% |  |  |
+| SG-1000 M2 Test Cartridge (Japan) | 🟡 partial | 100.0% |  |  |
+| Shinnyushain Tooru-kun (Japan, Taiwan) | ✅ boots | 100.0% |  |  |
+| Sindbad Mystery (Europe, Japan, Australia, New Zealand, Taiwan) | ✅ boots | 100.0% |  |  |
+| Soukoban (Japan, Australia, Korea, Taiwan) | ✅ boots | 100.0% |  |  |
+| Space Armor (Japan) | ✅ boots | 100.0% |  |  |
+| Space Invaders (Japan, Taiwan) | ✅ boots | 100.0% |  |  |
+| Space Mountain (Japan) | ✅ boots | 100.0% |  |  |
+| Space Slalom (Japan) | ✅ boots | 99.9% |  |  |
+| Star Force (Japan, Australia, Taiwan) | ✅ boots | 100.0% |  |  |
+| Star Jacker (Europe, Japan, Australia, New Zealand, Taiwan) | ✅ boots | 100.0% |  |  |
+| Star Soldier (Taiwan) | ✅ boots | 100.0% |  |  |
+| Super Tank (Japan, Korea, Taiwan) | ✅ boots | 100.0% |  |  |
+| Tank Battalion (Taiwan) | ✅ boots | 93.3% |  |  |
+| TwinBee (Taiwan) | ✅ boots | 100.0% |  |  |
+| Vexed (World) | ✅ boots | 100.0% |  |  |
+| Wonder Boy (Japan, Australia, Taiwan) | ✅ boots | 100.0% |  |  |
+| Yamato (Europe, Japan, Australia, New Zealand, Taiwan) | ✅ boots | 100.0% |  |  |
+| Yie Ar Kung-Fu (Taiwan) | ✅ boots | 100.0% |  |  |
+| Yie Ar Kung-Fu II (Taiwan) | ✅ boots | 100.0% |  |  |
+| Zaxxon (Japan, Taiwan) | ✅ boots | 100.0% |  |  |
+| Zippy Race (Japan, Australia, Taiwan) | ✅ boots | 100.0% |  |  |
+| Zoom 909 (Japan, Taiwan) | ✅ boots | 100.0% |  |  |
