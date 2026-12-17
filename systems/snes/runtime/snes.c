@@ -7,11 +7,20 @@ static unsigned read16(const uint8_t *data)
     return data[0] | ((unsigned)data[1] << 8);
 }
 
+unsigned snes_cart_map_mode(const uint8_t *header)
+{
+    /* Contra III's 22-character title overwrote the mode byte with 'S'. */
+    if (header[21] == 'S' && header[22] == 0 &&
+        !memcmp(header, "CONTRA3 THE ALIEN WARS", 22))
+        return 0x20;
+    return header[21];
+}
+
 static int header_score(const uint8_t *rom, size_t size, size_t at, bool hi)
 {
     if (at + 64 > size) return -100;
     const uint8_t *h = rom + at;
-    unsigned map = h[21] & 15, pc = read16(h + 60);
+    unsigned map = snes_cart_map_mode(h) & 15, pc = read16(h + 60);
     if (pc < 0x8000 || map != (hi ? 1u : 0u)) return -100;
     unsigned entry = hi ? pc : pc & 32767;
     if (entry >= size) return -100;

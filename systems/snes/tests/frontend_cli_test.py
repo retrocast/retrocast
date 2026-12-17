@@ -48,6 +48,19 @@ def check(exe, fixture):
         raw.write_bytes(unusual)
         assert "system=snes frames=4" in run(exe, raw).stdout
 
+        overflow = bytearray(rom)
+        overflow[0x7fc0:0x7fd6] = b"CONTRA3 THE ALIEN WARS"
+        raw.write_bytes(overflow)
+        with ZipFile(archive, "w", ZIP_DEFLATED) as z:
+            z.writestr("renamed.bin", overflow)
+        for cart in (raw, archive):
+            ppm = root / "overflow.ppm"
+            assert "system=snes frames=4" in run(exe, cart, "--ppm", ppm).stdout
+            assert ppm.read_bytes() == pictures[0]
+        overflow[0x7fd6] = 3  # a non-ROM-only cartridge cannot use the exception
+        raw.write_bytes(overflow)
+        assert run(exe, raw, "--system", "snes", check=False).returncode
+
         with ZipFile(archive, "w", ZIP_DEFLATED) as z:
             z.writestr("trimmed.bin", rom[:-23])
         assert "system=snes frames=4" in run(exe, archive).stdout

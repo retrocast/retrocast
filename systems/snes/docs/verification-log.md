@@ -2,6 +2,38 @@
 
 What was checked, how, and the result. Newest first.
 
+## 2026-12-17 · Contra III boots with its original header
+
+- The US title occupies 22 bytes and overwrites the map mode with `$53`.
+  The runtime and CMake resolve that specific ROM-only header to SlowROM
+  LoROM. The bytes read from the cartridge are preserved.
+- The US retail, beta, Virtual Console, and Contra Anniversary Collection
+  dumps all returned an unsupported-cartridge error on `b7e49ce`. All
+  four ran after the fix. For the retail dump, an unlabelled raw image,
+  a copier-header copy, and a ZIP produced identical frontend captures
+  at frame 600. Both the C and CMake detectors identified all three.
+- `snes_bsnes_sweep.py` with bsnes 115 compared frames 120, 600, 1,200,
+  and 1,800. For all four dumps the palette-adjusted pixel matches were
+  100%, 100%, 94.89%, and 98.77%. The Japanese and PAL control dumps
+  produced identical frame-1,800 pictures before and after the change.
+- In the US retail game, Start pulses every 90 frames from frame 940
+  reached stage 1. `retrocast --headless --press FRAME:08` and
+  `libretro_dump --press FRAME` produced matching visible pictures at
+  frames 1,400, 1,750, and 2,150 after viewport and palette normalization.
+- Configured the retail ZIP via `-DROMS` with `-DAUTO_HINTS_FRAMES=1800`.
+  The resulting `contra3_headless --diff --frames 1800` matched the
+  interpreter for all 1,800 frames, executing 19,193,638 recompiled
+  instructions and 504,574 interpreted instructions.
+- All 14 Windows Clang Release CTests and all 11 WSL Clang ASan/UBSan
+  headless CTests passed. The Python SNES detector, CMake detection
+  agreement, and malformed-game tests passed.
+- Regenerated the compatibility page with `site_data.py` over 2,363 games:
+  2,195 boot, 28 partial, 140 not yet. Contra III moved from not yet to
+  boots; no other row changed. Its Match, 100.0%, is from the sweep above
+  at frame 600, merged into the library sweep of 2026-12-16 (sound IPL).
+- Work RAM lockstep against bsnes and gameplay beyond early stage 1 were
+  unchecked.
+
 ## 2026-12-17 · Faster SNES scanlines and bus timing
 
 - The PPU now expands bitplanes through a 2 KiB lookup table, uses shifts
