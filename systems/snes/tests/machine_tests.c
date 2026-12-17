@@ -102,6 +102,32 @@ static bool test_timing(void)
     return true;
 }
 
+static bool test_bus_span_events(void)
+{
+    make_rom(false);
+    CHECK(snes_power(&s, rom, sizeof(rom)));
+    s.cpu.stopped = true; /* Each step advances one six-clock bus cycle. */
+    snes_write(&s, 0x4207, 0);
+    snes_write(&s, 0x4208, 0);
+    snes_write(&s, 0x4200, 0x10);
+    s.clock = 12;
+    snes_step(&s);
+    CHECK(s.clock == 18 && s.irq_flag == 128 && s.cpu.irq);
+
+    s.refresh_early = false;
+    s.clock = 532;
+    snes_step(&s);
+    CHECK(s.clock == 578);
+
+    s.line = 1;
+    s.clock = 1090;
+    s.ppu.reg[0] = 15;
+    s.ppu.color[0] = 31;
+    snes_step(&s);
+    CHECK(s.clock == 1096 && s.ppu.picture[0][0] == 31);
+    return true;
+}
+
 static bool test_line_shortened_under_the_clock(void)
 {
     /* Interlace off on line 240 of an odd field, past dot 1360: the line ends there, not
@@ -297,11 +323,12 @@ static bool test_dsp1_lorom_sram_boards(void)
 int main(void)
 {
     if (!test_maps(false) || !test_maps(true) || !test_dma_hdma() || !test_timing() ||
+        !test_bus_span_events() ||
         !test_ppu_latches_and_color() || !test_ppu_tile_rows_and_windows() ||
         !test_line_shortened_under_the_clock() ||
         !test_dsp1_core() || !test_dsp1_board(false) || !test_dsp1_board(true) ||
         !test_dsp1_lorom_sram_boards())
         return 1;
-    puts("SNES machine: 11 checks passed");
+    puts("SNES machine: 12 checks passed");
     return 0;
 }

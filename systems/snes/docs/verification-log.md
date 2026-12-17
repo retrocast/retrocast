@@ -2,6 +2,63 @@
 
 What was checked, how, and the result. Newest first.
 
+## 2026-12-17 · Faster SNES scanlines and bus timing
+
+- The PPU now expands bitplanes through a 2 KiB lookup table, uses shifts
+  for tile map coordinates, and rejects vertically out-of-range sprites before
+  decoding their OAM high bits. A bus cycle that stays between scanline
+  events skips scanline boundary processing while still advancing the APU,
+  DSP-1, and IRQ timer.
+- Windows x64, Ryzen 9 9950X, Clang 22.1.8 Release. Retrocast `8b2bbff` and
+  the updated build ran `snes_headless ROM 2400 -`. The reference ran
+  `libretro_dump bsnes_libretro.dll ROM 2400 OUT --bench` with bsnes 115
+  libretro defaults. This runs 2,400 unpaced frames from power-on without
+  input. Both runners discard the output while emulating video and audio.
+  Retrocast used the DSP-1B firmware for Super Mario Kart. The reference
+  runner was built with `clang -O2 tools/reference/libretro_dump.c`.
+- Each batch interleaved three runs of each executable per cartridge and
+  used the median elapsed time. The first batch gave Retrocast five wins,
+  at 896.5 frames/s across the set versus 837.7 before and 909.6 for bsnes.
+  Super Mario Kart varied the most, with updated runs from 2.945 to 4.348 s.
+- The repeat also measured process CPU time with Windows `GetProcessTimes`.
+  The updated build consumed 16.500 s of CPU time across the six games,
+  down from 17.953 s. bsnes consumed 31.032 s across its threads. The repeat
+  came to 869.5 frames/s for updated Retrocast, 801.1 before, and 774.5 for
+  bsnes. The table gives the repeat's median elapsed times.
+
+  | Cartridge | Retrocast `8b2bbff` | Updated Retrocast | bsnes 115 |
+  |---|---:|---:|---:|
+  | Super Mario World | 3.212 s | 2.870 s | 3.004 s |
+  | Super Metroid | 2.784 s | 2.559 s | 3.121 s |
+  | Final Fantasy III | 2.667 s | 2.379 s | 2.906 s |
+  | Super Mario Kart | 3.549 s | 3.265 s | 3.382 s |
+  | Donkey Kong Country | 2.963 s | 2.681 s | 3.126 s |
+  | F-Zero | 2.800 s | 2.808 s | 3.053 s |
+
+- All 11 headless CTest targets passed with both SingleStepTests corpora
+  required and both DSP firmware revisions supplied. The machine test now
+  checks an IRQ inside a short bus span and spans ending exactly at refresh
+  and visible HBlank. The scanline comparison matched all 8,000 randomized
+  cases across modes 0–7 against `8b2bbff`. At frame 120 of Super Mario
+  World, normal libretro capture mode produced identical PPM and RAM
+  files before and after the harness change. Benchmark mode wrote neither.
+- The six benchmark games, Pilotwings, Chrono Trigger, Mega Man X and PAL
+  copies of Super Mario World and F-Zero matched `8b2bbff` over 1,800
+  frames each. The check hashed all video frames and stereo PCM samples,
+  with WRAM and SPC RAM hashes at frames 120, 600, and 1,800.
+- Across the 4,123-archive library, `snes_headless` from `8b2bbff` and from
+  this change (MSVC 19.51 Release, both DSP-1 firmware revisions supplied)
+  wrote identical pictures at frames 120, 600 and 1,800 and the same final
+  CPU and APU program counters for all 3,789 accepted cartridges. The other
+  323 images were refused the same way by both, and 11 archives held no
+  single cartridge image.
+- Both Windows frontend CTests and the SNES cases in
+  `python -m unittest tests.test_malformed.Malformed.test_broken_games`
+  passed. All 11 headless CTest targets also passed on WSL with Clang
+  21.1.8 AddressSanitizer and UndefinedBehaviorSanitizer.
+- Paced frontend throughput, input-driven gameplay throughput, and
+  frame-by-frame or sample-by-sample accuracy against bsnes were unchecked.
+
 ## 2026-12-17 · The CPU tests in C, run by CI
 
 - The 65816 and SPC700 SingleStepTests runners moved from Python (which loaded
