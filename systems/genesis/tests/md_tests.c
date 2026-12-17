@@ -134,6 +134,15 @@ static void pads(void) {
         w8(0xA10003, i & 1 ? 0x40 : 0x00);
         CHECK((r8(0xA10003) & 0x7F) == want[i], "6-button step %d: $%02X, want $%02X", i, r8(0xA10003) & 0x7F, want[i]);
     }
+    for (int i = 0; i < 20; i++) {  /* continuous polling must never repeat the ID or extra buttons */
+        w8(0xA10003, i & 1 ? 0x40 : 0x00);
+        CHECK((r8(0xA10003) & 0x7F) == (i & 1 ? 0x5F : 0x33), "handshake repeated at step %d", i);
+    }
+    md_run_frame(&m);
+    for (int i = 0; i < 6; i++) {
+        w8(0xA10003, i & 1 ? 0x40 : 0x00);
+        CHECK((r8(0xA10003) & 0x7F) == want[i], "handshake did not restart after timeout, step %d", i);
+    }
 }
 
 static void sram(void) {

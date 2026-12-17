@@ -7,20 +7,20 @@ In order of importance: the first item is the next one to do.
 | # | What | Why it matters |
 |---|---|---|
 | 1 | Arcade Legends (black where BlastEm shows the Radica logo), The Lawnmower Man, X-Men, Side Pocket | licensed games far from BlastEm's picture early, or with RAM close to it |
-| 2 | The TNN Bass games stay black with the six-button pad, `retrocast`'s default; they run with `pad=3` | find whether they misread the pad on the console too, or choose the pad per game |
-| 3 | Public test ROMs: the 240p Test Suite, Nemesis' sprite tests, flamewing's 68k-bcd-verifier | more hardware coverage beyond Nemesis' VDP test ROM; licences to check first |
-| 4 | Compare sound with a reference (Genesis Plus GX or a console recording) | FM matches ymfm through the shared core; the whole mix isn't compared |
-| 5 | SSG-EG, CSM, the busy flag, the DAC's ladder effect | games that use them sound off |
-| 6 | The VDP's exact slot timing: blanking and DMA access timing, per-byte VRAM writes, exact H counter positions, the sprite attribute cache | timing-sensitive games |
-| 7 | The console's colour levels, CRAM dots, the low-pass filter | small picture and sound differences |
-| 8 | Codemasters' J-Cart EEPROM | a few Codemasters games don't save |
-| 9 | Mode 4 (Master System mode) | Master System games run in `retrocast` as Master System games |
-| 10 | Recompiled speed | the sound chips and the Z80 take most of the time |
+| 2 | Public test ROMs: the 240p Test Suite, Nemesis' sprite tests, flamewing's 68k-bcd-verifier | more hardware coverage beyond Nemesis' VDP test ROM; licences to check first |
+| 3 | Compare sound with a reference (Genesis Plus GX or a console recording) | FM matches ymfm through the shared core; the whole mix isn't compared |
+| 4 | SSG-EG, CSM, the busy flag, the DAC's ladder effect | games that use them sound off |
+| 5 | The VDP's exact slot timing: blanking and DMA access timing, per-byte VRAM writes, exact H counter positions, the sprite attribute cache | timing-sensitive games |
+| 6 | The console's colour levels, CRAM dots, the low-pass filter | small picture and sound differences |
+| 7 | Codemasters' J-Cart EEPROM | a few Codemasters games don't save |
+| 8 | Mode 4 (Master System mode) | Master System games run in `retrocast` as Master System games |
+| 9 | Recompiled speed | the sound chips and the Z80 take most of the time |
 
 ## Done
 
 | Milestone | Content | Exit test |
 |---|---|---|
+| Six-button pad polling | The handshake ends after its last TH phase and rearms after the timeout | Both TNN Bass games reach their titles and menus with the default six-button pad, matching BlastEm |
 | C1 · Z80 | Templates and interpreter (`cpu/z80`), all opcodes | SingleStepTests z80, every file |
 | C2 · 68000 | Templates and interpreter (`cpu/m68k`), exceptions | SingleStepTests m68000, all 127 families |
 | D1 · The machine | Memory maps, I/O, pads, Z80 bus, cartridges, TMSS, EEPROM saves | `md_tests`; 1,556 of 1,566 games start |
