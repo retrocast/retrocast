@@ -1,7 +1,7 @@
 """68000 interpreter vs SingleStepTests m68000 (cpu/m68k/m68k_tests.c).
 
 Needs the C build (m68k_tests) and the tests: python tests/fetch_test_roms.py
---sst-m68k (files not downloaded are skipped; GENESIS_SST_REQUIRED=1 fails
+--sst-m68k (files not downloaded are skipped; SST_REQUIRED=1 fails
 instead). Every family is checked on registers, SR, PC, the prefetch queue,
 RAM and every bus transaction with its clocks; TAS and TRAPV on state only
 (the corpus' README: their transaction logs are not reliable). Every family
@@ -25,7 +25,7 @@ END_ONLY = {"TAS", "TRAPV"}
 @built(RUNNER, "build the C runtime first")
 class TestSingleStepM68k(unittest.TestCase):
     def test_every_family(self):
-        required = os.environ.get("GENESIS_SST_REQUIRED") == "1"
+        required = os.environ.get("SST_REQUIRED") == "1"
         for name in M68K_FILES:
             path = os.path.join(ROMS, "sst_m68000", name + ".bin")
             with self.subTest(family=name):

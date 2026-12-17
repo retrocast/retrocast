@@ -1,7 +1,7 @@
 """Genesis Z80 interpreter vs SingleStepTests z80 (cpu/z80/z80_tests.c).
 
 Needs the C build (z80_tests) and the tests: python tests/fetch_test_roms.py
---sst-z80 (files not downloaded are skipped; set GENESIS_SST_REQUIRED=1 to
+--sst-z80 (files not downloaded are skipped; set SST_REQUIRED=1 to
 fail instead). Every opcode is checked on registers (WZ, R, IFF, the shadow
 set, Q), RAM, port accesses and each T-state's bus state.
 """
@@ -22,7 +22,7 @@ MAGIC = b"Z80S\x01"  # tests/fetch_test_roms.py: files of the first converter (n
 @built(RUNNER, "build the C runtime first")
 class TestSingleStepZ80(unittest.TestCase):
     def test_every_opcode(self):
-        required = os.environ.get("GENESIS_SST_REQUIRED") == "1"
+        required = os.environ.get("SST_REQUIRED") == "1"
         for name in Z80_FILES:
             path = os.path.join(ROMS, "sst_z80", name.replace(" ", "_") + ".bin")
             with self.subTest(op=name):

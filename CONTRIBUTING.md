@@ -25,7 +25,7 @@ them: run those with [uv](https://docs.astral.sh/uv/), e.g.
 |---|---|
 | `RETROCAST_BUILD=<dir>` | the build folder the tests use (default `build`) |
 | `RETROCAST_STRICT=1` | a test whose program wasn't built fails instead of skipping |
-| `NES_SST_REQUIRED=1`, `GB_SST_REQUIRED=1`, `SNES_SST_REQUIRED=1` | missing SingleStepTests files fail instead of skipping |
+| `SST_REQUIRED=1` | missing SingleStepTests files fail instead of skipping |
 | `RETROCAST_GAMES_DIR=<dir>` | where tests look for game ROMs |
 
 Tests are grouped by system (`tests/nes/`, `tests/gb/`, ...), with shared
@@ -66,7 +66,7 @@ into this layout:
   CTest or run by a Python test, so every compiler checks it.
 - **Test data:** never commit it. Give it a flag in `tests/fetch_test_roms.py`
   that packs it into a binary form C reads directly, add the flag to the `data`
-  job in `ci.yml`, and add a `<X>_SST_REQUIRED`-style setting that CI sets, so
+  job in `ci.yml`, and have its test read `SST_REQUIRED` (CI sets it), so
   missing data fails instead of skipping (CTest: `SKIP_RETURN_CODE 77`).
 - **Save states:** give `tests/fuzz/seeds.py` a game, so `tests/state_hashes.py`
   checks that every compiler saves the same bytes.

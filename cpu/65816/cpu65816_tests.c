@@ -4,7 +4,7 @@
  *                            wrap, reset, IRQ and NMI entry, WAI
  *   cpu65816_tests sst DIR   SingleStepTests/65816 v1, every opcode's file in DIR
  *                            (tests/fetch_test_roms.py --sst-snes); exits 77
- *                            (skipped) when DIR has none, unless SNES_SST_REQUIRED is set
+ *                            (skipped) when DIR has none, unless SST_REQUIRED is set
  *
  * Packed format (little endian): u32 count; per test: initial and final state,
  * each u16 pc, s, a, x, y, d, u8 p, dbr, pbr, e, u16 nram, nram x u32
@@ -207,7 +207,7 @@ static int single_step(const char *dir) {
             else bad += r;
         }
     }
-    if (missing == 512 && !getenv("SNES_SST_REQUIRED")) {
+    if (missing == 512 && !getenv("SST_REQUIRED")) {
         printf("no SingleStepTests in %s: run tests/fetch_test_roms.py --sst-snes\n", dir);
         return 77;
     }

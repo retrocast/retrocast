@@ -91,11 +91,7 @@ jobs:
       RETROCAST_STRICT: "1"   # a program the build should have made fails the tests, not skips them
       ASAN_OPTIONS: detect_leaks=0   # clang-asan: memory left at exit is no error; bad reads and writes are
       UBSAN_OPTIONS: print_stacktrace=1
-      NES_SST_REQUIRED: "1"
-      GB_SST_REQUIRED: "1"
-      GENESIS_SST_REQUIRED: "1"   # the genesis system's tests (tests/genesis)
-      PCE_SST_REQUIRED: "1"
-      SNES_SST_REQUIRED: "1"   # the 65816 and SPC700 suites (CTest's cpu65816_single_step, spc700_single_step)
+      SST_REQUIRED: "1"   # every CPU's SingleStepTests: missing files fail, not skip
       SYSTEMS: ${{ needs.changes.outputs.cmake }}
     steps:
       - uses: actions/checkout@v7

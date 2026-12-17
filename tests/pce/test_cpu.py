@@ -1,7 +1,7 @@
 """HuC6280 interpreter vs SingleStepTests huc6280 (cpu/huc6280/huc6280_tests.c).
 
 Needs the C build (huc6280_tests) and the tests: python tests/fetch_test_roms.py
---sst-huc6280 (files not downloaded are skipped; PCE_SST_REQUIRED=1 fails
+--sst-huc6280 (files not downloaded are skipped; SST_REQUIRED=1 fails
 instead). Every opcode is checked on registers, MPRs, RAM, the cycle count
 and every cycle's bus access; all 2,500 tests of each are expected to pass.
 """
@@ -20,7 +20,7 @@ RUNNER = os.path.join(BUILD, "huc6280_tests" + EXE)
 @built(RUNNER, "build with SYSTEMS=pce and TESTS=ON first")
 class TestSingleStepHuc6280(unittest.TestCase):
     def test_every_opcode(self):
-        required = os.environ.get("PCE_SST_REQUIRED") == "1"
+        required = os.environ.get("SST_REQUIRED") == "1"
         paths = [os.path.join(ROMS, "sst_huc6280", "%02x.bin" % op) for op in range(256)]
         missing = [p for p in paths if not os.path.exists(p)]
         if missing and required:

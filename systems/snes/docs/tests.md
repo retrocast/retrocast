@@ -35,7 +35,7 @@ ctest --test-dir build -C Release --output-on-failure -R cpu65816
 `python tests/fetch_test_roms.py --sst-snes` downloads it for both SNES CPUs
 and packs it into `tests/roms/sst_65816` and `tests/roms/sst_spc700`
 (~465 MB). Without those files the suites are skipped; CI sets
-`SNES_SST_REQUIRED=1`, so there they fail instead. The suite expects one native
+`SST_REQUIRED=1`, so there they fail instead. The suite expects one native
 and one emulation file for each opcode. The four block-move files carry
 100 cases each. Each of the other files carries 10,000 cases.
 

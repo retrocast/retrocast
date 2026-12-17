@@ -2,7 +2,7 @@
  *
  *   spc700_tests sst DIR   every opcode's file in DIR (tests/fetch_test_roms.py
  *                          --sst-snes); exits 77 (skipped) when DIR has none,
- *                          unless SNES_SST_REQUIRED is set
+ *                          unless SST_REQUIRED is set
  *
  * Packed format (little endian): u32 count; per test: initial and final state,
  * each u16 pc, u8 a, x, y, sp, psw, u16 nram, nram x (u16 address, u8 value);
@@ -168,7 +168,7 @@ int main(int argc, char **argv) {
         if (r < 0) missing++;
         else bad += r;
     }
-    if (missing == 256 && !getenv("SNES_SST_REQUIRED")) {
+    if (missing == 256 && !getenv("SST_REQUIRED")) {
         printf("no SingleStepTests in %s: run tests/fetch_test_roms.py --sst-snes\n", argv[2]);
         return 77;
     }
