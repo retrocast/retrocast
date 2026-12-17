@@ -200,10 +200,13 @@ static void present(SDL_Renderer *ren, SDL_Texture *pic, SDL_Texture *frame, int
     SDL_RenderClear(ren);
     SDL_RenderTexture(ren, pic, &src, &picture);
     if (frame) SDL_RenderTexture(ren, frame, NULL, &content);
-    const float k = SDL_max(1.0f, SDL_floorf(sy));
+    size_t longest = 0;
+    for (int i = 0; banner && banner[i]; i++) longest = SDL_max(longest, SDL_strlen(banner[i]));
+    /* as large as the picture's zoom, but never wider than the picture (a Game Boy screen is 160 wide) */
+    const float k = SDL_max(1.0f, SDL_floorf(SDL_min(sy, picture.w / (longest * 8.0f + 16))));
     SDL_SetRenderScale(ren, k, k);
     for (int i = 0; banner && banner[i]; i++) {
-        float x = picture.x / k + 16, y = picture.y / k + 16 + i * 12;
+        float x = picture.x / k + 8, y = picture.y / k + 8 + i * 12;
         SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
         SDL_RenderFillRect(ren, &(SDL_FRect){x - 2, y - 2, SDL_strlen(banner[i]) * 8.0f + 4, 12});
         SDL_SetRenderDrawColor(ren, 255, 255, 255, 255);
