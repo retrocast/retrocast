@@ -77,7 +77,7 @@ static void plan_next_event(Nes *n) {
 }
 
 /* The cartridge's IRQ line, its cycle counter (VRC4) run to now. */
-static int cart_irq(Nes *n) {
+static int cart_irq(Nes *n) {  /* first in an ||: it must run even while the APU IRQ is asserted */
     cart_run(&n->cart, n->cpu.cycles);
     return n->cart.irq_line;
 }
@@ -87,7 +87,7 @@ static int cart_irq(Nes *n) {
  * to N-1, and every slow-path access finishes with sync_apu() (through N). */
 static void sync_apu(Nes *n) {
     apu_run(&n->apu, n->cpu.cycles - 1);
-    n->cpu.irq = apu_irq(&n->apu) || cart_irq(n);  /* APU IRQ lags one cycle, like $4015 */
+    n->cpu.irq = cart_irq(n) || apu_irq(&n->apu);  /* APU IRQ lags one cycle, like $4015 */
     apu_run(&n->apu, n->cpu.cycles);
 }
 
@@ -104,7 +104,7 @@ static void catch_up(Nes *n) {
     n->nmi_prev = n->ppu.nmi_out;
     n->cpu.bus_pending = 0;
     apu_run(&n->apu, n->cpu.cycles - 1);
-    n->cpu.irq = apu_irq(&n->apu) || cart_irq(n);
+    n->cpu.irq = cart_irq(n) || apu_irq(&n->apu);
     plan_next_event(n);
 }
 
@@ -242,7 +242,7 @@ static void run_dma(Nes *n, uint16_t a) {
         if (get && ready) {
             uint8_t v = dma_read(n, n->apu.dmc.addr, a);
             apu_dmc_fill(&n->apu, v);
-            n->cpu.irq = apu_irq(&n->apu) || cart_irq(n);
+            n->cpu.irq = cart_irq(n) || apu_irq(&n->apu);
             plan_next_event(n);
             dmc = 0;
         } else if (get && oam) {

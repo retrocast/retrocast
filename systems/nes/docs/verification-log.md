@@ -5,6 +5,49 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-17 · Kaijuu Monogatari's title logo
+
+- The CPU's IRQ line was `apu_irq() || cart_irq()` in `nes.c`. While the
+  APU frame IRQ was asserted, the `||` skipped `cart_irq()`, which runs the
+  mapper's CPU-cycle counter to now. A counter write then landed on a
+  counter that had not caught up, and the next catch-up charged the old
+  cycles to the new value. The cartridge now runs first at all three
+  sites. That covers every cycle-counting board (Namco 163, VRC4, FME-7,
+  Bandai FCG, NES-EVENT, FDS), not only the Namco 163.
+- Kaijuu Monogatari polls the Namco 163 counter with the frame IRQ left
+  asserted before it switches scrolling and CHR banks. A `$2000` write
+  trace put the old split at scanline 38 and MesenCE's at 93. The
+  synthetic mapper test leaves the frame IRQ asserted and reads the high
+  byte after resetting the counter. It reads `$FF` on `c76b9db` and the
+  expected `$80` after the fix.
+- `tools/reference/nes_mesen.py` with MesenCE 2.2.1, both the Japanese
+  cartridge and the Namcot Collection, frames 120, 300 and 600:
+  palette-mapped picture agreement went from 100%, 88.39% and 82.74% to
+  100% at all three. CPU RAM matched at frame 300. Only stack byte `$01FE`
+  differed at frames 120 and 600.
+- The whole library (4,026 archives, `.nes` and `.fds`), old (`c76b9db`)
+  against new `retrocast --headless`, picture and sound at frame 600 with
+  no input and at frame 800 after Start: 3,446 same, 578 same refusals,
+  and only the two Kaijuu Monogatari dumps differ.
+- The Windows Clang Release build passed all four CTests, and
+  `python -m unittest discover -s tests/nes -t .` passed with four skips.
+- `tools/reference/nes_mesen.py` now deletes the game's saves in MesenCE's
+  `Saves/` before each run. MesenCE had kept 521 battery and EEPROM saves
+  from earlier runs and loaded them, so a battery game started from the
+  previous run's save while ours started from power-on. A sweep with the
+  saves in place put Famicom Jump II, Nantettatte!! Baseball, Megami Tensei
+  II and Tecmo Super Bowl at 61-87%; with them cleared, all four match
+  100% at frame 600. Tecmo Super Bowl's "black at frame 600" roadmap entry
+  came from such a run and is removed.
+- The full MesenCE sweep with the fixed harness, 4,026 files, 3,444
+  compared, regenerated the compatibility page (now with region names, and
+  two titles that differ only in case merged: 2,195 rows). No status
+  changed; Kaijuu Monogatari's Match went from 82.7% to 100.0% and no other
+  Match changed by 1 point or more. Bionic Commando (Capcom Classics Mini
+  Mix) and Ganbare Goemon Gaiden (Virtual Console) still stop before frame
+  120 on our side.
+- Physical hardware and gameplay after the title were unchecked.
+
 ## 2026-12-11 · Board 547: VRC5 (Konami QTa adapter)
 - **How**: after nesdev's "NES 2.0 Mapper 547" (registers, QTRAM, the kanji
   ROM's wiring and its 256 KB to 128 KB address map) and FCEUX's vrc5.cpp
