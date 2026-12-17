@@ -116,6 +116,7 @@ def main():
 
     exe = os.path.join(os.path.abspath(a.a7800), "a7800.exe" if os.name == "nt" else "a7800")
     subprocess.run([exe, driver, "-cart", game, "-rompath", rom, "-snapshot_directory", theirs,
+                    "-nvram_directory", theirs,  # emptied above: each run from power-on, no saved cartridge RAM
                     "-autoboot_script", os.path.join(HERE, "a7800.lua"), "-video", "none", "-sound", "none",
                     "-nothrottle", "-skip_gameinfo", "-seconds_to_run", str(max(frames) // 50 + 30)],
                    cwd=out, env={**os.environ, "A7800_FRAMES": ",".join(map(str, frames))},

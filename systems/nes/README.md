@@ -92,7 +92,7 @@ See the [root guide](../../docs/recompiling.md). For the NES:
 - Oeka Kids games boot, but can't be drawn in (no tablet).
 - Datach games run, but cards can't be scanned (no barcode reader).
 - Many unlicensed and pirate boards are refused.
-- Tecmo Super Bowl and Family BASIC don't reach Mesen2's picture.
+- Family BASIC doesn't reach Mesen2's picture.
 
 The [roadmap](docs/roadmap.md) lists everything left, in order.
 

@@ -21,6 +21,7 @@ a frame earlier.
 """
 import argparse
 import csv
+import glob
 import json
 import os
 import shutil
@@ -78,6 +79,10 @@ def main():
     if not our_ram:
         raise SystemExit("ours ran no frame")
 
+    # power-on, as ours: Mesen keeps battery and EEPROM saves in Saves/ and loads them on the next run
+    stem = os.path.splitext(os.path.basename(game))[0]
+    for old in glob.glob(os.path.join(glob.escape(os.path.join(mesen, "Saves")), glob.escape(stem) + ".*")):
+        os.remove(old)
     subprocess.run([os.path.join(mesen, "Mesen.exe"), "--testrunner", game, os.path.join(HERE, "nes_mesen.lua")],
                    cwd=theirs, env={**os.environ, "NES_FRAMES": ",".join(map(str, frames)), "NES_OUT": theirs},
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=300)

@@ -21,6 +21,7 @@ import argparse
 import csv
 import os
 import re
+import shutil
 import subprocess
 import time
 
@@ -45,6 +46,8 @@ def stella(rom, frames, out, folder, timeout=60, timer=None):
         last = f
     with open(os.path.join(folder, "autoexec.script"), "w") as s:
         s.write("\n".join(lines) + "\n")
+    # a SaveKey or AtariVox EEPROM from an earlier run (Stella keeps it in its own nvram/): power-on, as ours
+    shutil.rmtree(os.path.join(folder, "nvram"), ignore_errors=True)
     # RAM and A/X/Y/P zero at power-on, as ours (Stella's player defaults randomise them)
     p = subprocess.Popen([os.path.join(folder, "Stella.exe"), "-baseinappdir", "-debug",
                           "-plr.ramrandom", "false", "-plr.cpurandom", "0",

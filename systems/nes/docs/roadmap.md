@@ -8,7 +8,7 @@ In order of importance: the first item is the next one to do.
 |---|---|---|
 | 1 | The last licensed board: 555 (Nintendo Campus Challenge 1991; the only dump is marked bad) | the only licensed game that doesn't load |
 | 2 | NMI a few cycles off Mesen2: stack bytes $1E0-$1FF differ in about half the games (1-16 bytes) | timing; pictures agree |
-| 3 | Tecmo Super Bowl black at frame 600 (148 RAM bytes off); Family BASIC grey; Bionic Commando in Capcom Classics Mini Mix jams (header says mapper 0, 256 KB); Ganbare Goemon Gaiden (Virtual Console, mapper 25) jams at frame 7 | the other licensed games far from Mesen2 |
+| 3 | Family BASIC grey; Bionic Commando in Capcom Classics Mini Mix jams (header says mapper 0, 256 KB); Ganbare Goemon Gaiden (Virtual Console, mapper 25) jams at frame 7 | the other licensed games far from Mesen2 |
 | 4 | Test ROMs still open: `double_2007_read`, `mmc3_test_2` #6 (MMC3 rev A) | known timing differences, 1-2 clocks |
 | 5 | The Datach barcode reader | Datach games run, but cards can't be scanned |
 | 6 | The Oeka Kids tablet ($4016/$4017, nesdev "Oeka Kids tablet"): a pointer input, in recordings too | the two Oeka Kids games (96) boot but can't be drawn in |

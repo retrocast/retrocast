@@ -31,9 +31,22 @@ Checks of shared parts: [docs/verification-log.md](../../../docs/verification-lo
   and only the two Kaijuu Monogatari dumps differ.
 - The Windows Clang Release build passed all four CTests, and
   `python -m unittest discover -s tests/nes -t .` passed with four skips.
-- The compatibility page still shows Kaijuu Monogatari at 82.7%: the
-  MesenCE library sweep it came from was not rerun. Physical hardware and
-  gameplay after the title were unchecked.
+- `tools/reference/nes_mesen.py` now deletes the game's saves in MesenCE's
+  `Saves/` before each run. MesenCE had kept 521 battery and EEPROM saves
+  from earlier runs and loaded them, so a battery game started from the
+  previous run's save while ours started from power-on. A sweep with the
+  saves in place put Famicom Jump II, Nantettatte!! Baseball, Megami Tensei
+  II and Tecmo Super Bowl at 61-87%; with them cleared, all four match
+  100% at frame 600. Tecmo Super Bowl's "black at frame 600" roadmap entry
+  came from such a run and is removed.
+- The full MesenCE sweep with the fixed harness, 4,026 files, 3,444
+  compared, regenerated the compatibility page (now with region names, and
+  two titles that differ only in case merged: 2,195 rows). No status
+  changed; Kaijuu Monogatari's Match went from 82.7% to 100.0% and no other
+  Match changed by 1 point or more. Bionic Commando (Capcom Classics Mini
+  Mix) and Ganbare Goemon Gaiden (Virtual Console) still stop before frame
+  120 on our side.
+- Physical hardware and gameplay after the title were unchecked.
 
 ## 2026-12-11 · Board 547: VRC5 (Konami QTa adapter)
 - **How**: after nesdev's "NES 2.0 Mapper 547" (registers, QTRAM, the kanji
