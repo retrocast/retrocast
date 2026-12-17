@@ -1,13 +1,21 @@
-"""Exercise the normal retrocast detector and frontend without starting SDL."""
+"""The retrocast frontend with an SNES game, without starting SDL: detection of
+raw, copier and ZIP images, pictures, sound, PAL, states and refusals, on the
+build's synthetic cartridge (sys_snes/snes-recomp-test.sfc)."""
 
 import os
 from pathlib import Path
 import subprocess
-import sys
+import unittest
 from tempfile import TemporaryDirectory
 import wave
 from zipfile import ZIP_DEFLATED, ZipFile
 from zlib import crc32
+
+from tests.games import ROOT, built
+
+BUILD = os.environ.get("RETROCAST_BUILD", os.path.join(ROOT, "build"))
+EXE = os.path.join(BUILD, "retrocast" + (".exe" if os.name == "nt" else ""))
+FIXTURE = os.path.join(BUILD, "sys_snes", "snes-recomp-test.sfc")
 
 
 def run(exe, cart, *args, check=True):
@@ -130,5 +138,8 @@ def check(exe, fixture):
         assert result.returncode == 1 and "expected one readable SNES cartridge" in result.stderr
 
 
-if __name__ == "__main__":
-    check(*sys.argv[1:])
+class TestFrontend(unittest.TestCase):
+    @built(EXE, "build with SYSTEMS=snes, TESTS=ON and the frontend first")
+    @built(FIXTURE, "build with SYSTEMS=snes and TESTS=ON first")
+    def test_frontend(self):
+        check(EXE, FIXTURE)

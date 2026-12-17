@@ -106,8 +106,6 @@ if(TARGET core)
             target_include_directories(snes_frontend_tests PRIVATE ${CMAKE_SOURCE_DIR}/core/frontend)
             target_link_libraries(snes_frontend_tests PRIVATE snes_window)
             add_test(NAME snes_frontend COMMAND snes_frontend_tests "${CMAKE_CURRENT_BINARY_DIR}")
-            add_test(NAME snes_frontend_cli COMMAND "${Python3_EXECUTABLE}"
-                "${CMAKE_CURRENT_SOURCE_DIR}/tests/frontend_cli_test.py" $<TARGET_FILE:retrocast> "${test_rom}")
         endif()
     endif()
 endif()
