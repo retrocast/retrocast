@@ -29,7 +29,8 @@ What was checked, how, and the result. Newest first.
   agreement, and malformed-game tests passed.
 - Regenerated the compatibility page with `site_data.py` over 2,363 games:
   2,195 boot, 28 partial, 140 not yet. Contra III moved from not yet to
-  boots; no other row changed.
+  boots; no other row changed. Its Match, 100.0%, is from the sweep above
+  at frame 600, merged into the library sweep of 2026-12-16 (sound IPL).
 - Work RAM lockstep against bsnes and gameplay beyond early stage 1 were
   unchecked.
 

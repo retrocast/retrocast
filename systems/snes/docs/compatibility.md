@@ -304,7 +304,7 @@ Made 2026-12-17 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Computer Nouryoku Kaiseki - Ultra Baken (Japan) | ✅ boots | 100.0% |  |  |
 | Congo - The Movie - Secret of Zinj (USA) | ✅ boots | 100.0% |  |  |
 | Congo's Caper (USA, Europe) | ✅ boots | 100.0% |  |  |
-| Contra III - The Alien Wars (World, USA) | ✅ boots |  |  |  |
+| Contra III - The Alien Wars (World, USA) | ✅ boots | 100.0% |  |  |
 | Contra IV - The Alien Wars (USA) | ❌ not yet |  |  |  |
 | Contra Spirits (World, Japan) | ✅ boots | 100.0% |  |  |
 | Controller Test Cassette (Japan) | ✅ boots | 100.0% |  |  |
