@@ -63,6 +63,8 @@ int snes_state_save(snes_machine *s, const char *path);
 int snes_state_load(snes_machine *s, const char *path, char *error, size_t length);
 /* Locate the internal header, normalizing a copier header on success. */
 const uint8_t *snes_cart_header(const uint8_t **rom, size_t *size, bool *hirom);
+/* Effective map mode of a complete internal header. */
+unsigned snes_cart_map_mode(const uint8_t *header);
 bool snes_recompiled_matches(const snes_machine *s, const snes_recompiled *code);
 uint64_t snes_rom_hash(const snes_machine *s);
 void snes_frame_recompiled(snes_machine *s, const snes_recompiled *code);

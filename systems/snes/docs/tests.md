@@ -5,6 +5,8 @@ The latest totals and reference versions are recorded in the
 
 | Suite | Version | Passed | Checked against | Date |
 |---|---|---|---|---|
+| Contra III header | Four US-derived dumps, raw/copier/ZIP inputs for retail | Four booted. Retail reached stage 1 and recompiled in lockstep for 1,800 frames. | bsnes 115 pictures and Retrocast interpreter | 2026-12-17 |
+| SNES CTests | Windows Clang Release with SDL, WSL Clang ASan/UBSan headless | 14 of 14 and 11 of 11 | Synthetic fixtures and both SingleStepTests corpora | 2026-12-17 |
 | 65816, all 256 opcodes in both modes | `307c63f5` | 5,080,400 of 5,080,400 | SingleStepTests/65816 v1 | 2026-12-17 |
 | 65816 boundary cases | In-tree | 8 of 8 | Expected state and bus trace | 2026-12-17 |
 | SPC700, all 256 opcodes | `67d15f49` | 256,000 of 256,000 | SingleStepTests/spc700 v1 | 2026-12-17 |

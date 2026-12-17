@@ -157,12 +157,12 @@ SG_MSX_CASES = [
 ]
 
 
-def snes(hirom=False, checksum=True, copier=False):
+def snes(hirom=False, checksum=True, copier=False, title=b"RETROCAST TEST GAME  "):
     """A 64 KB cartridge with its header where the board puts it."""
     rom = bytearray(0x10000)
     h = 0xFFC0 if hirom else 0x7FC0
-    rom[h:h + 21] = b"RETROCAST TEST GAME  "
     rom[h + 21], rom[h + 23] = 0x21 if hirom else 0x20, 6
+    rom[h:h + len(title)] = title
     rom[h + 60:h + 62] = b"\x00\x80"
     rom[0x8000 if hirom else 0] = 0x78  # SEI
     if checksum:
@@ -183,6 +183,10 @@ SNES_CASES = [
     ("game.smc", snes(copier=True), "snes"),
     ("game.sfc", snes(checksum=False), "snes"),  # a valid map, size and region: weaker, still SNES
     ("game.zip", zipped("game.sfc", snes(hirom=True)), "snes"),
+    ("unlabelled.bin", snes(checksum=False, title=b"CONTRA3 THE ALIEN WARS"), "snes"),
+    ("game.smc", snes(copier=True, title=b"CONTRA3 THE ALIEN WARS"), "snes"),
+    ("game.zip", zipped("game.sfc", snes(title=b"CONTRA3 THE ALIEN WARS")), "snes"),
+    ("game.sfc", snes(title=b"RETROCAST TEST GAME  S"), None),
     ("game.sfc", bytes(0x10000), None),
 ]
 

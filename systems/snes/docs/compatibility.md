@@ -1,6 +1,6 @@
 # SNES / Super Famicom compatibility
 
-Made 2026-12-16 by `tools/release/site_data.py`: each game runs up to 1200 frames and longer while the screen stays blank.
+Made 2026-12-17 by `tools/release/site_data.py`: each game runs up to 1200 frames and longer while the screen stays blank.
 **Automatic**: boots (a picture, the CPU running), partial (runs, blank screen), not yet (fails to load or halts).
 **Match**: the share of the last frame that agrees with bsnes 115 at frame 600 (libretro default viewport and palette, within 8 levels per channel).
 **Status** and **Notes**: from players' reports (the game report issue form); empty until someone reports.
@@ -304,7 +304,7 @@ Made 2026-12-16 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Computer Nouryoku Kaiseki - Ultra Baken (Japan) | ✅ boots | 100.0% |  |  |
 | Congo - The Movie - Secret of Zinj (USA) | ✅ boots | 100.0% |  |  |
 | Congo's Caper (USA, Europe) | ✅ boots | 100.0% |  |  |
-| Contra III - The Alien Wars (World, USA) | ❌ not yet |  |  |  |
+| Contra III - The Alien Wars (World, USA) | ✅ boots |  |  |  |
 | Contra IV - The Alien Wars (USA) | ❌ not yet |  |  |  |
 | Contra Spirits (World, Japan) | ✅ boots | 100.0% |  |  |
 | Controller Test Cassette (Japan) | ✅ boots | 100.0% |  |  |
