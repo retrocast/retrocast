@@ -17,6 +17,7 @@ The same in every window program: `retrocast` and recompiled games.
 | Esc | the menu (pause, states, reset, quit, settings) |
 | F2, F4 | save and load state (one slot, `ROM.state.png`: a picture of the game, the state inside) |
 | F5 | reset |
+| F10 | on-screen stats on or off (the `osd` setting, for gamepads) |
 | F11 or Alt+Enter | fullscreen on or off |
 
 Other keys, gamepad buttons and players are set in the menu's Controls tab.
@@ -57,7 +58,7 @@ Esc (Select + Start on a pad) pauses the game and opens the menu.
 | Game | resume, save and load state, reset, quit |
 | *the system's name* | that system's settings |
 | Controls | each button, with the console's pad drawn beside it |
-| Video | scale, shader, GPU driver, fullscreen, pixel shape, window size |
+| Video | scale, shader, GPU driver, on-screen stats, fullscreen, pixel shape, window size |
 
 | Key | Pad | Does |
 |---|---|---|
@@ -76,7 +77,7 @@ dimmed, with the reason.
 
 - **Set a button:** pick its row, press Enter, then a key or a pad button
   (Esc keeps the old one). A button that had it takes the old one. Esc, F2,
-  F4, F5, F11 and the pad's guide button can't be given.
+  F4, F5, F10, F11 and the pad's guide button can't be given.
 - **Gamepads** use one map for every pad, by position (South, East, ...);
   the pad's own labels are shown.
 - **Players:** Left and Right pick one. Player 2 has a second set of keys,

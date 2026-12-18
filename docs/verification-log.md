@@ -16,6 +16,38 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
 [Atari 5200](../systems/atari5200/docs/verification-log.md),
 [SG-1000](../systems/sg1000/docs/verification-log.md).
 
+
+## 2026-12-19 · A system's own `gpu_driver` from the start screen (`core/frontend`)
+
+- A game opened from the start screen, or after another game, kept the
+  window's renderer, so `gpu_driver` in its own section was ignored: with
+  `[snes] gpu_driver = vulkan` the on-screen stats rightly said
+  direct3d12. Now a game whose driver setting differs gets a new window
+  (still fullscreen if the last was); the same setting keeps the window.
+- Windows, temporary hooks opening the games: start screen, Super Mario
+  World (vulkan), Super Mario Land (auto), Super Mario World again ran on
+  vulkan, direct3d12, vulkan, with the SNES's shader omniscale and none,
+  the menu opened in each, exit code 0. With vulkan for all, one window
+  served the three. From the command line the setting already worked.
+- Not checked: the switch in fullscreen, Linux, macOS.
+
+## 2026-12-18 · On-screen stats and messages (`core/frontend`)
+
+- `osd = 1` (Video tab) or F10 shows over the picture's top left: frames
+  per second, speed and the slowest frame's time in the last second, and
+  the GPU driver. Messages (state saved, ...) show there for 2 seconds
+  either way, as well as in the title bar, so they are seen in fullscreen.
+- Windows, Direct3D 12, with the crt shader on: Super Mario Land showed
+  "59.7 fps 100% 18 ms", "direct3d12" and an injected "State saved" (a
+  temporary hook); Super Mario World "60.1 fps 100% 17 ms". The text sits
+  in the menu's font (Roboto) on dark boxes, sized from the picture's
+  height (a long line, such as a halt message, is drawn smaller to fit),
+  and fits the Game Boy's 160-wide picture at 3x. The halt banner uses it
+  too, in place of SDL's 8x8 debug font. It is drawn after the shader, so the shader never touches it. States,
+  recordings and headless runs take the game's frame before it.
+- F10 is the window's own key again (the Controls tab refuses it): menu
+  test. ctest 23/23.
+- Not checked: Vulkan, Linux, macOS; F10 pressed by hand.
 ## 2026-12-18 · Shaders freed at exit; tool versions recorded (`core/frontend`)
 
 - `shaders_quit` frees the shader states, their shaders and the shrink

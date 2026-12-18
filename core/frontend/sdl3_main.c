@@ -15,7 +15,7 @@
  * pad has; other keys in the menu's Controls tab), F5 = reset, Esc = the menu (menu.h: the game pauses; resume,
  * states, reset, quit, settings; on a gamepad Select+Start, then the D-pad,
  * A, B or Start = back, L/R = tabs). F2 = save state, F4 = load state,
- * F11 or Alt+Enter = fullscreen on/off; other keys
+ * F10 = on-screen stats on/off, F11 or Alt+Enter = fullscreen on/off; other keys
  * go to the system (NES: F6 = next disk side).
  * Settings (settings.c): a recompiled game's <program>.ini next to it; retrocast's retrocast.ini, a section per
  * system ([nes], [gb], ...), next to it while portable.txt is there, else in the user's folder (settings_dir).
@@ -165,8 +165,8 @@ static void gamepad_event(const SDL_Event *e) {
  * pixel aspect: NES 256 square pixels, 293 for 8:7, 355 for PAL), scaled
  * into the output. Integer scaling applies to the
  * lines; with 8:7 pixels the width follows (the pixel-art scale mode keeps
- * the uneven columns sharp). banner: NULL-terminated lines of text drawn
- * over the picture in SDL's built-in 8x8 font, one font pixel per game pixel.
+ * the uneven columns sharp). banner: NULL-terminated lines of text (the
+ * on-screen stats, a message, a halt) drawn over the picture (menu_lines).
  * The caller presents it (the menu goes over it first). */
 static void present(SDL_Renderer *ren, SDL_Texture *pic, int scale, int shader, const int grid[4], int width, int cols,
                     int lines, const char *const *banner) {
@@ -183,19 +183,7 @@ static void present(SDL_Renderer *ren, SDL_Texture *pic, int scale, int shader, 
     SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
     SDL_RenderClear(ren);
     shaders_draw(ren, shader, pic, &src, &picture, grid);
-    size_t longest = 0;
-    for (int i = 0; banner && banner[i]; i++) longest = SDL_max(longest, SDL_strlen(banner[i]));
-    /* as large as the picture's zoom, but never wider than the picture (a Game Boy screen is 160 wide) */
-    const float k = SDL_max(1.0f, SDL_floorf(SDL_min(sy, picture.w / (longest * 8.0f + 16))));
-    SDL_SetRenderScale(ren, k, k);
-    for (int i = 0; banner && banner[i]; i++) {
-        float x = picture.x / k + 8, y = picture.y / k + 8 + i * 12;
-        SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
-        SDL_RenderFillRect(ren, &(SDL_FRect){x - 2, y - 2, SDL_strlen(banner[i]) * 8.0f + 4, 12});
-        SDL_SetRenderDrawColor(ren, 255, 255, 255, 255);
-        SDL_RenderDebugText(ren, x, y, banner[i]);
-    }
-    SDL_SetRenderScale(ren, 1, 1);
+    if (banner) menu_lines(ren, &picture, banner);
 }
 
 /* The emulator runs on its own thread, paced to the game's frame rate and
@@ -619,6 +607,7 @@ int main(int argc, char **argv) {
     Settings cfg;
     SDL_Window *win = NULL;  /* the start screen's, kept for the game, and from game to game */
     SDL_Renderer *ren = NULL;
+    char driver[16] = "auto";  /* the gpu_driver ren was made with */
     const int several = system_list[0] && system_list[1];  /* retrocast: games can be opened from the window */
     int start = !rom_path && !wanted && several;  /* no game: the start screen; a game that fails goes back to it */
     static char next[1024];  /* the game to open next: dropped on the window, or Open game... in the menu */
@@ -630,7 +619,7 @@ next_game:
     for (;;) {
         if (start && !rom_path) {
             if (!win) {
-                char driver[16] = "auto";  /* no game's settings yet: [retrocast]'s, as every game uses this window */
+                /* no game's settings yet: [retrocast]'s */
                 SDL_snprintf(ini_path, sizeof ini_path, "%sretrocast.ini", settings_dir());
                 settings_value(ini_path, SETTINGS_GLOBAL, NULL, "gpu_driver", driver, sizeof driver);
                 if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD) ||
@@ -707,11 +696,19 @@ next_game:
     char heading[300], title[512];
     SDL_snprintf(heading, sizeof heading, "%s (%s)", info.name, info.tag);
     SDL_snprintf(title, sizeof title, "%s", heading);
-    if (win) SDL_SetWindowTitle(win, title), SDL_SetWindowSize(win, cw * k, ch * k);  /* the start screen's */
+    int fullscreen = cfg.fullscreen;
+    if (win && strcmp(driver, cfg.gpu_driver)) {  /* this game's section names another driver: a new window, as one API's can't always go to another */
+        fullscreen |= (SDL_GetWindowFlags(win) & SDL_WINDOW_FULLSCREEN) != 0;
+        menu_free(), shaders_quit(ren);
+        SDL_DestroyRenderer(ren), SDL_DestroyWindow(win);
+        ren = NULL, win = NULL;
+    }
+    if (win) SDL_SetWindowTitle(win, title), SDL_SetWindowSize(win, cw * k, ch * k);  /* the start screen's, or the last game's */
     else if (!(win = SDL_CreateWindow(title, cw * k, ch * k, SDL_WINDOW_RESIZABLE)) || !(ren = shaders_renderer(win, cfg.gpu_driver))) {
         SDL_Log("window: %s", SDL_GetError());
         return 1;
     } else set_icon(win);
+    SDL_strlcpy(driver, cfg.gpu_driver, sizeof driver);
     /* vsync, so scrolling does not tear; the pacing below (60.1 Hz, PAL 50 Hz)
      * still sets the speed. Not on displays slower than the game: waiting for
      * them would slow it down.
@@ -719,8 +716,13 @@ next_game:
     const SDL_DisplayMode *mode = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(win));
     const double fps = info.fps;
     SDL_SetRenderVSync(ren, !mode || mode->refresh_rate == 0 || mode->refresh_rate >= fps - 1);
-    if (cfg.fullscreen) SDL_SetWindowFullscreen(win, true);
-    uint64_t message_until = 0;  /* a short message in the title bar */
+    if (fullscreen) SDL_SetWindowFullscreen(win, true);
+    uint64_t message_until = 0;  /* a short message in the title bar and over the picture */
+    char message[160] = "";
+    char stats[64] = "";  /* the on-screen stats: the last second's frames, speed and slowest frame */
+    uint64_t second_start = SDL_GetTicksNS(), last_frame = 0, slowest = 0;
+    int frames_in_second = 0;
+    const char *gpu = SDL_GetGPURendererDevice(ren) ? SDL_GetGPUDeviceDriver(SDL_GetGPURendererDevice(ren)) : SDL_GetRendererName(ren);
     int grid[4] = {1, 1, 0, 0}, coarser[2] = {1, 1}, coarser_frames[2] = {0, 0};  /* shaders_grid: texels a game pixel, and the offset */
     SDL_Texture *tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_XRGB8888,
                                          SDL_TEXTUREACCESS_STREAMING, info.width, info.height);
@@ -801,7 +803,8 @@ next_game:
                     if (!strcmp(key, "scale")) cfg.scale = !strcmp(value, "integer") ? SCALE_INTEGER : !strcmp(value, "stretch") ? SCALE_STRETCH : SCALE_FIT;
                     else if (!strcmp(key, "fullscreen") && settings_bool(value, &on)) SDL_SetWindowFullscreen(win, on);
                     else if (!strcmp(key, "shader")) cfg.shader = SDL_max(settings_shader(value), 0);
-                    else if (strcmp(key, "aspect") && strcmp(key, "window_scale") && strcmp(key, "gpu_driver")) {  /* not the window's: the system's */
+                    else if (!strcmp(key, "osd")) settings_bool(value, &cfg.osd);
+                    else if (strcmp(key, "aspect") && strcmp(key, "window_scale") && strcmp(key, "gpu_driver") && strcmp(key, "osd")) {  /* not the window's: the system's */
                         SDL_LockMutex(emu.lock);
                         sys->setting(key, value);
                         if (menu.changed->live && emu.n_changed < 16)  /* recorded with the next frame */
@@ -824,6 +827,7 @@ next_game:
                 const char *msg = NULL;
                 char text[160];
                 if (e.key.key == SDLK_F5) SDL_SetAtomicInt(&emu.reset, 1);
+                if (e.key.key == SDLK_F10) cfg.osd = !cfg.osd;  /* for this session; the menu's setting is saved */
                 if (e.key.key == SDLK_F11 || (e.key.key == SDLK_RETURN && (e.key.mod & SDL_KMOD_ALT)))
                     SDL_SetWindowFullscreen(win, !(SDL_GetWindowFlags(win) & SDL_WINDOW_FULLSCREEN));
                 if (e.key.key == SDLK_F2 || e.key.key == SDLK_F4) msg = state(&emu, e.key.key == SDLK_F4, text, sizeof text);
@@ -833,6 +837,7 @@ next_game:
                 if (msg) {
                     SDL_snprintf(title, sizeof title, "%s - %s", heading, msg);
                     SDL_SetWindowTitle(win, title);
+                    SDL_strlcpy(message, msg, sizeof message);
                     message_until = SDL_GetTicks() + 2000;
                 }
             }
@@ -865,9 +870,22 @@ next_game:
             continue;
         }
         if (!fresh) SDL_Delay(10);  /* the menu over a still picture: no need to draw at full speed */
-        const char *banner[8] = {NULL};  /* the halt message, a line each */
+        if (fresh) {  /* the stats, once a second */
+            const uint64_t now = SDL_GetTicksNS();
+            if (last_frame) slowest = SDL_max(slowest, now - last_frame);
+            last_frame = now, frames_in_second++;
+            if (now - second_start >= SDL_NS_PER_SECOND) {
+                const double fps = frames_in_second * 1e9 / (double)(now - second_start);
+                SDL_snprintf(stats, sizeof stats, "%.1f fps %d%% %.0f ms", fps, (int)(fps * 100 / info.fps + 0.5), slowest / 1e6);
+                second_start = now, frames_in_second = 0, slowest = 0;
+            }
+        }
+        const char *banner[10] = {NULL};  /* the stats, a message, the halt message: a line each */
+        int n = 0;
+        if (cfg.osd) banner[n++] = stats[0] ? stats : "...", banner[n++] = gpu;
+        if (message_until) banner[n++] = message;
         char *p = halt;
-        for (int n = 0; *p && n < 7; n++) {
+        for (; *p && n < 9; n++) {
             banner[n] = p;
             char *nl = SDL_strchr(p, '\n');
             if (!nl) break;
@@ -883,7 +901,7 @@ next_game:
                 if (g[a] == grid[a]) grid[a + 2] = g[a + 2];  /* where the blocks start may move (a game's scroll) */
             }
         }
-        present(ren, tex, cfg.scale, cfg.shader, grid, width, cols, lines, halt[0] ? banner : NULL);
+        present(ren, tex, cfg.scale, cfg.shader, grid, width, cols, lines, n || halt[0] ? banner : NULL);
         if (menu.open) menu_draw(&menu, ren);
         SDL_RenderPresent(ren);
         if (message_until && SDL_GetTicks() > message_until) {

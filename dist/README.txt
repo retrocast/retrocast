@@ -81,7 +81,7 @@ PLAYING
 Keyboard: arrows, X = A, Z = B, (S = X, A = Y, Q = L, W = R for pads
 that have them), Enter = Start, Right Shift = Select,
 F5 = reset, F2 / F4 = save / load state, F6 = next disk side (FDS),
-F11 or Alt+Enter = fullscreen, Esc = the menu (the game
+F10 = on-screen stats, F11 or Alt+Enter = fullscreen, Esc = the menu (the game
 pauses: resume, save and load state, reset, quit; the settings, saved to
 retrocast.ini at once).
 Gamepads work too: players 1-4 in the order connected (3 and 4 in the
@@ -116,7 +116,7 @@ CPS-1: buttons 1, 2, 3 = Z, X, S (gamepad South, East, North); a coin =
 Right Shift (Back); Start = Enter; Street Fighter II's kicks = A, Q, W;
 Forgotten Worlds' dial = Q, W.
 Settings are in retrocast.ini. Its [retrocast] section holds the window and
-picture settings shared by every system (scale, shader, gpu_driver,
+picture settings shared by every system (scale, shader, gpu_driver, osd,
 fullscreen, aspect, window_scale); a section per system ([nes], [gb], [genesis], [atari2600],
 [mastersystem], [gamegear], [cps1], [cps2], [neogeo], [pce], [atari7800],
 [atari5200], [sg1000], [colecovision], [msx], [snes]) holds its own, each written on first use with every setting's
