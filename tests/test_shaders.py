@@ -24,7 +24,7 @@ class TestShaders(unittest.TestCase):
             with open(stem + ".hlsl", "rb") as f:
                 digest = hashlib.sha256(f.read().replace(b"\r\n", b"\n")).hexdigest()
             with open(stem + ".sha256") as f:
-                self.assertEqual(f.read(), digest + "  shader.hlsl\n",
+                self.assertEqual(f.readline(), digest + "  shader.hlsl\n",
                                  name + " changed: run python tools/gen/shaders.py")
             for ext in ("spv", "dxil", "msl"):
                 self.assertGreater(os.path.getsize(stem + "." + ext), 0, stem + "." + ext)

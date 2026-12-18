@@ -26,6 +26,8 @@ typedef struct {
     double fps;               /* frames per second the game runs at */
     double aspect;            /* shown pixel width / height (1 = square) */
     int dot;                  /* columns that make up one pixel of the game, for square pixels (0 is taken as 1) */
+    int block[2];             /* the most texels across and down one game pixel can be drawn as, in a mode
+                               * that doubles them (SNES 2 x 2): the shaders look for it each frame (0 is taken as 1) */
     int sample_rate;          /* float samples a second, per channel */
     int channels;             /* 1 = mono, 2 = stereo (samples interleaved, left first) */
     int players;              /* pads the game reads: 2 (0 is taken as 2) or 4 */

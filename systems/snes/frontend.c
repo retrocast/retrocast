@@ -195,6 +195,7 @@ static int open_game(const char *path, const Settings *cfg, SysInfo *info, char 
     *info = (SysInfo){
         .width = SNES_WIDTH, .height = SNES_HEIGHT, .cols = SNES_WIDTH, .lines = SNES_HEIGHT,
         .fps = next->machine.pal ? 21281370.0 / (312 * 1364) : 21477272.0 / (262 * 1364 - 2),
+        .block = {2, 2},  /* 256 wide and 239 lines doubled into the 512 x 478 buffer */
         .aspect = 8.0 / 7.0, .sample_rate = SNES_SAMPLE_RATE, .channels = 2, .players = 2,
     };
     snprintf(info->name, sizeof info->name, "%s", name);

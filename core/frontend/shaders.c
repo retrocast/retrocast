@@ -17,6 +17,7 @@ static const Code CODES[SHADER_COUNT] = {SHADER_LIST(CODE_AT)};
 
 static SDL_Renderer *made_for;  /* the renderer the states below belong to */
 static SDL_GPURenderState *states[SHADER_COUNT];
+static SDL_GPUShader *shaders[SHADER_COUNT];  /* kept with their states: a state holds only a pointer, and SDL builds its pipeline at draw time */
 
 SDL_Renderer *shaders_renderer(SDL_Window *win, const char *gpu_driver) {
     SDL_Renderer *ren = NULL;
@@ -44,8 +45,8 @@ SDL_Renderer *shaders_renderer(SDL_Window *win, const char *gpu_driver) {
 /* The states for ren, made once: none when it is not the GPU renderer. */
 static void make_states(SDL_Renderer *ren) {
     if (made_for == ren) return;
+    if (made_for) shaders_quit(made_for);
     made_for = ren;
-    SDL_memset(states, 0, sizeof states);  /* shortcut: the last renderer's states and shaders leak (a few bytes per new window); free them if windows are remade often */
     SDL_GPUDevice *device = SDL_GetGPURendererDevice(ren);
     if (!device) return;
     SDL_GPUShaderFormat formats = SDL_GetGPUShaderFormats(device);
@@ -70,8 +71,8 @@ static void make_states(SDL_Renderer *ren) {
         create.fragment_shader = shader;
         states[i] = SDL_CreateGPURenderState(ren, &create);
         if (!states[i]) SDL_Log("shader %d: %s", i, SDL_GetError());
-        if (!states[i]) SDL_ReleaseGPUShader(device, shader);
-        /* else kept: the state holds only a pointer, and SDL builds its pipeline at draw time */
+        if (states[i]) shaders[i] = shader;
+        else SDL_ReleaseGPUShader(device, shader);
     }
 }
 
@@ -96,9 +97,10 @@ void shaders_draw(SDL_Renderer *ren, int which, SDL_Texture *tex, const SDL_FRec
         }
         if (small) {
             SDL_SetTextureScaleMode(tex, SDL_SCALEMODE_NEAREST);
+            SDL_Texture *target = SDL_GetRenderTarget(ren);  /* the window's, or a caller's */
             SDL_SetRenderTarget(ren, small);
             SDL_RenderTexture(ren, tex, &blocks, NULL);
-            SDL_SetRenderTarget(ren, NULL);
+            SDL_SetRenderTarget(ren, target);
             whole = (SDL_FRect){0, 0, (float)w, (float)h};
             tex = small, src = &whole;
         }
@@ -127,12 +129,24 @@ static int blocks(const uint32_t *px, int stride, int x0, int y0, int w, int h, 
     return 1;
 }
 
-void shaders_grid(const uint32_t *px, int stride, int x0, int y0, int w, int h, int grid[4]) {
+void shaders_grid(const uint32_t *px, int stride, int x0, int y0, int w, int h, const int most[2], int grid[4]) {
     static const int ACROSS[] = {4, 3, 2, 1};  /* the PC Engine's dot clocks; 2 the SNES's and 7800's */
     grid[0] = grid[1] = 1, grid[2] = grid[3] = 0;
     for (int i = 0; i < 4 && grid[0] == 1; i++)
         for (int ox = 0; ox < ACROSS[i] && grid[0] == 1; ox++)
-            if (ACROSS[i] > 1 && blocks(px, stride, x0, y0, w, h, ACROSS[i], 1, ox, 0)) grid[0] = ACROSS[i], grid[2] = ox;
-    for (int oy = 0; oy < 2 && grid[1] == 1; oy++)
+            if (ACROSS[i] > 1 && ACROSS[i] <= most[0] && blocks(px, stride, x0, y0, w, h, ACROSS[i], 1, ox, 0)) grid[0] = ACROSS[i], grid[2] = ox;
+    for (int oy = 0; oy < 2 && most[1] >= 2 && grid[1] == 1; oy++)
         if (blocks(px, stride, x0 + grid[2], y0, w - grid[2], h, grid[0], 2, 0, oy)) grid[1] = 2, grid[3] = oy;
+}
+
+void shaders_quit(SDL_Renderer *ren) {
+    if (small && small_for == ren) SDL_DestroyTexture(small), small = NULL, small_for = NULL;
+    if (made_for != ren) return;
+    SDL_GPUDevice *device = SDL_GetGPURendererDevice(ren);
+    for (int i = 0; i < SHADER_COUNT; i++) {
+        if (states[i]) SDL_DestroyGPURenderState(states[i]);  /* before its shader */
+        if (shaders[i]) SDL_ReleaseGPUShader(device, shaders[i]);
+        states[i] = NULL, shaders[i] = NULL;
+    }
+    made_for = NULL;
 }

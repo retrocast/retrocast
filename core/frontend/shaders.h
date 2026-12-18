@@ -28,9 +28,13 @@ void shaders_draw(SDL_Renderer *ren, int which, SDL_Texture *tex, const SDL_FRec
 
 /* The block each game pixel is drawn as in this frame (px: XRGB, `stride`
  * texels a row; the picture w x h at x0, y0): grid[0] 4, 3, 2 or 1 texels
- * across, grid[1] 2 or 1 down, the largest every whole block fits, and
+ * across, grid[1] 2 or 1 down (at most `most`), the largest every whole block fits, and
  * grid[2], grid[3] the first block's offset in the picture. A SNES at 256
  * wide gives 2 x 2, at 512 (hi-res) 1 across. */
-void shaders_grid(const uint32_t *px, int stride, int x0, int y0, int w, int h, int grid[4]);
+void shaders_grid(const uint32_t *px, int stride, int x0, int y0, int w, int h, const int most[2], int grid[4]);
+
+/* Frees what the shaders made for ren (their states, shaders and texture):
+ * before SDL_DestroyRenderer, while its GPU device is there. */
+void shaders_quit(SDL_Renderer *ren);
 
 #endif

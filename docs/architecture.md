@@ -206,6 +206,11 @@ that are its own. The frontend does the rest.
   (`zip.c`), recordings (`input_log.c`), detection (`detect.c`). A
   recompiled 68000 game's `NAME.misses` is written by
   `cpu/m68k/m68k_misses.c`, for the Genesis, CPS-1, CPS-2 and Neo Geo.
+- **Picture**: a system whose frame buffer draws a game pixel as a block
+  of texels in some modes (SNES 2x2, PC Engine up to 4 wide, Atari 7800
+  2 wide) says how large it can be (`SysInfo.block`); the window's
+  shaders then look for the block each frame and work on the game's own
+  pixels. Any other system leaves it 0.
 - **Sound**: the system names its rate and channels (`SysInfo`: the NES
   mono, the Game Boy stereo) and returns sample frames, interleaved.
 - **Input**: one set of 16-bit buttons per player for every system (A, B,

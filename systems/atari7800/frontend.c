@@ -112,6 +112,7 @@ static int sys_open(const char *path, const Settings *settings, SysInfo *info, c
     info->width = info->cols = A78_WIDTH;
     /* the lines MAME shows, centred in a few more */
     info->height = pal ? 276 : 240;
+    info->block[0] = 2;  /* the 160-wide modes, drawn 2 wide in the 320 buffer */
     info->lines = pal ? 260 : 224;
     info->fps = pal ? 7093788.0 / (454 * 313) : 7159090.0 / (454 * 263);
     info->aspect = pal ? 26.0 / 25 : 6.0 / 7;

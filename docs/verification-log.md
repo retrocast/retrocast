@@ -16,6 +16,50 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
 [Atari 5200](../systems/atari5200/docs/verification-log.md),
 [SG-1000](../systems/sg1000/docs/verification-log.md).
 
+## 2026-12-18 · Shaders freed at exit; tool versions recorded (`core/frontend`)
+
+- `shaders_quit` frees the shader states, their shaders and the shrink
+  texture before the renderer goes, where they used to be left to SDL.
+  Super Mario World ran 300 frames to a normal exit (code 0) with
+  omniscale, crt_geom and none.
+- Each `shader.sha256` now also names the DXC and SPIRV-Cross versions.
+  Regenerating with the same tools gave the same compiled files. ctest
+  23/23; `test_shaders` OK.
+- Each system now states the largest block a game pixel can be
+  (`SysInfo.block`: SNES 2x2, PC Engine 4x1, Atari 7800 2x1; others none),
+  and the window looks only up to it. Before this, Super Mario World's
+  title screen at frame 300 was found as 4x2, its content happening to
+  fall in 4-wide blocks, so the shaders would have drawn it at half its
+  width. Now it is 2x2. Bonk's Adventure is still 4x1 and Food Fight 2x1.
+  The other systems skip the check. `shaders_test` checks the limit.
+- Cost, measured with a temporary benchmark on Windows, Direct3D 12.
+  The check takes 0.18 ms per frame on the SNES's 512x478 picture,
+  0.07 ms on the PC Engine's and 0.03 ms on the 7800's. One frame drawn
+  into 720p / 1080p / 1440p / 4K targets from Super Mario World, in ms
+  (104 draws, waiting for the GPU every 4: a 4K crt_lottes queued 100
+  deep set off Windows' 2-second GPU watchdog on the integrated GPU).
+  "plain" is a draw with no shader at all; none is SDL's pixel-art
+  scaling, itself a shader. At 60 fps a frame has 16.7 ms.
+
+  | shader | RTX 4080 | AMD Radeon integrated (Ryzen 9 9950X's 2 compute units, a worst case) |
+  |---|---|---|
+  | plain (nearest) | 0.08 / 0.08 / 0.09 / 0.28 | 0.14 / 0.23 / 0.35 / 0.70 |
+  | none | 0.20 / 0.26 / 0.32 / 0.62 | 0.34 / 0.65 / 1.08 / 2.31 |
+  | sharp | 0.20 / 0.45 / 0.32 / 0.80 | 0.27 / 0.49 / 0.79 / 1.60 |
+  | crt | 0.15 / 0.28 / 0.40 / 0.62 | 0.65 / 1.32 / 2.26 / 4.93 |
+  | lcd | 0.12 / 0.12 / 0.32 / 0.22 | 0.28 / 0.50 / 0.80 / 1.67 |
+  | zfast_crt | 0.08 / 0.10 / 0.10 / 0.14 | 0.31 / 0.57 / 0.95 / 1.97 |
+  | omniscale | 0.13 / 0.31 / 0.28 / 0.55 | 1.88 / 4.08 / 7.12 / 15.8 |
+  | crt_geom | 0.32 / 0.28 / 0.47 / 1.05 | 2.83 / 6.20 / 10.9 / 24.4 |
+  | crt_lottes | 0.41 / 0.81 / 0.89 / 1.66 | 4.46 / 9.77 / 17.2 / 38.4 |
+
+  On the RTX every shader is near the fixed cost of a draw. On the
+  integrated GPU everything fits a frame at 1080p. Above it, crt_lottes
+  misses 60 fps from 1440p, and crt_geom and omniscale at 4K. The help
+  text and docs/controls.md say so. In normal play (not the benchmark),
+  crt_geom ran 300 frames on the integrated GPU with Direct3D 12 and
+  Vulkan. Not measured: Metal, Linux.
+
 ## 2026-12-18 · Display shaders and SDL 3.4.22 (`core/frontend`)
 
 - The window draws through SDL's GPU renderer and offers `shader = sharp`,
