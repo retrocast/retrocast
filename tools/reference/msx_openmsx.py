@@ -4,6 +4,7 @@ power-on with no input, compared at given frames: the 64 KB of RAM, the
 
     python tools/reference/msx_openmsx.py GAME OUT --headless PATH [--frames 300,1200] [--openmsx DIR]
 
+GAME may be a .zip: its largest file is unpacked into OUT/ours and both run that.
 openMSX (default DIR .tools/openmsx: the release's Windows zip unpacked,
 openmsx.exe at its top, or Linux's openmsx; C-BIOS comes with it in
 share/machines) runs unthrottled under a Tcl script in a home of its own,
@@ -30,6 +31,7 @@ import os
 import shutil
 import subprocess
 import sys
+import zipfile
 
 import numpy as np
 from PIL import Image
@@ -97,6 +99,12 @@ def main():
         os.makedirs(d)
     d = os.path.abspath(a.openmsx)
     game = os.path.abspath(a.game)
+    if zipfile.is_zipfile(game):  # ours runs raw files only: both get the dump inside
+        with zipfile.ZipFile(game) as z:
+            entry = max(z.infolist(), key=lambda i: i.file_size)
+            game = os.path.join(ours, "game" + (os.path.splitext(entry.filename)[1] or ".rom"))
+            with open(game, "wb") as fh:
+                fh.write(z.read(entry))
 
     script = SCRIPT.replace("{OUT}", "{" + theirs + "}")
     want = frames

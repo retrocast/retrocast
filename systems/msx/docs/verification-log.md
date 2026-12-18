@@ -5,6 +5,37 @@ reproducible check is not "verified".
 
 Checks of shared parts (the TMS9918A, the AY-3-8910): [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-18 · Game Master II ROM banking and battery SRAM
+
+- Both known dumps select the Game Master II board by ROM contents. It
+  has one fixed and three switchable 8 KB windows. The switchable
+  windows can mirror either 4 KB SRAM page. The last window enables
+  writes at `$B000–$BFFF`, which use the most recently selected SRAM
+  page. [OpenMSX mapper reference](https://github.com/openMSX/openMSX/blob/master/src/memory/RomGameMaster2.cc)
+- `tools/reference/msx_openmsx.py` compared both Japanese dumps with
+  openMSX 22.0 and C-BIOS MSX1 NTSC at frames 300 and 1,200. All four
+  VRAM and VDP-register captures matched, and all four mapped pictures
+  matched. Work RAM differed by two and three bytes at those checkpoints,
+  as before.
+- A synthetic board probe ran with `-romtype GameMaster2` in openMSX
+  and through the Retrocast frontend. Its seven result bytes matched
+  (`0F FF FF 78 78 56 00`), covering ROM banking, blank SRAM, mirrored
+  reads, the shared write-page latch, and disabled writes. Reopening the
+  probe recovered `$56` and `$78` from its two battery pages.
+- The frontend replaces `ROM.sav` only after writing the complete
+  8 KB to a temporary file. Game Master II save states include SRAM and
+  its write-page latch in version 2. States made with the old fallback
+  mapper are incompatible. The probe's state saved and loaded, and a
+  version 1 Ninjakun state from `fc727bb` still reproduced frame 600.
+- The original Game Master II dump built via `-DROMS` and passed
+  `gm2_headless --diff --play --frames 1200 --coverage`.
+  Recompiled code covered 22.38% of the run with C-BIOS.
+- Windows Clang Release passed all five CTests, five MSX Python tests,
+  and the malformed-game check. The MSX machine CTest also passed under
+  Clang ASan and UBSan on WSL with leak detection disabled.
+- Dual-cartridge use, physical hardware, and ZEXDOC/ZEXALL were
+  unchecked.
+
 ## 2026-12-17 · TMS9918A 4K and 16K VRAM addressing
 
 - Changing register 1 bit 7 now changes the logical view of the existing

@@ -81,6 +81,37 @@ static void test_special_mappers(void) {
     assert(msx_code_bank(&m, 0x8000) == 2 && msx_code_bank(&m, 0x0000) == 2);
 }
 
+static void test_game_master2(void) {
+    static uint8_t cart[0x20000];
+    for (unsigned i = 0; i < sizeof cart; ++i) cart[i] = (uint8_t)(i >> 13);
+    assert(!msx_init(&m, cart, sizeof cart, msx_bios, sizeof msx_bios, 0));
+    m.mapper = MSX_GAMEMASTER2;
+    msx_reset(&m);
+    z80_out(&m.cpu, 0xA8, 0x55);
+    assert(z80_read(&m.cpu, 0x3FFF) == 0xFF && z80_read(&m.cpu, 0xC000) == 0xFF);
+    assert(z80_read(&m.cpu, 0x4000) == 0 && z80_read(&m.cpu, 0x6000) == 1);
+    assert(z80_read(&m.cpu, 0x8000) == 2 && z80_read(&m.cpu, 0xA000) == 3);
+    z80_write(&m.cpu, 0x6FFF, 0xCF);
+    z80_write(&m.cpu, 0x7000, 0x02);
+    assert(z80_read(&m.cpu, 0x6000) == 15 && msx_code_bank(&m, 0x6000) == 15);
+
+    z80_write(&m.cpu, 0xA000, 0x10);  /* SRAM page 0, writable at $B000 */
+    z80_write(&m.cpu, 0xB123, 0x56);
+    assert(z80_read(&m.cpu, 0xA123) == 0x56 && z80_read(&m.cpu, 0xB123) == 0x56);
+    z80_write(&m.cpu, 0x8000, 0x30);  /* SRAM page 1 becomes the write page */
+    z80_write(&m.cpu, 0xB123, 0x78);
+    z80_write(&m.cpu, 0x9123, 0xFF);  /* SRAM reads in this window only */
+    assert(z80_read(&m.cpu, 0x8123) == 0x78 && z80_read(&m.cpu, 0x9123) == 0x78);
+    assert(z80_read(&m.cpu, 0xA123) == 0x56 && msx_code_bank(&m, 0x8123) == -1);
+    z80_write(&m.cpu, 0xA000, 3);
+    z80_write(&m.cpu, 0xB123, 0xFF);
+    msx_reset(&m);
+    z80_out(&m.cpu, 0xA8, 0x55);
+    assert(z80_read(&m.cpu, 0x8000) == 2);
+    z80_write(&m.cpu, 0x8000, 0x30);
+    assert(z80_read(&m.cpu, 0x8123) == 0x78);
+}
+
 static void test_msx(void) {
     /* a 16 KB plain cartridge with its start in page 1: repeated through the slot */
     memset(rom, 0, 0x4000);
@@ -173,6 +204,7 @@ static void test_msx(void) {
 }
 
 int main(void) {
+    test_game_master2();
     test_vram_addressing();
     test_msx();
     test_special_mappers();

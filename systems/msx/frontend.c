@@ -3,13 +3,18 @@
  * KB, or C-BIOS's main and logo ROMs joined), the pads as the two joysticks
  * (pad 1 also the cursor keys, Space, M, Return, Esc, F1 and F5), and the
  * keyboard's letters, digits, Space, Return, Esc and Backspace typed on the
- * MSX's. No cartridge this version plays keeps a save of its own. A
+ * MSX's. Game Master II's battery SRAM is saved beside its cartridge. A
  * recompiled game plays its embedded ROM when started without one, and notes
  * the ROM code it had to interpret in NAME.misses for the next build. */
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef _WIN32
+#include <windows.h>
+#else
+#include <unistd.h>
+#endif
 
 #include "file.h"
 #include "input_log.h"
@@ -47,7 +52,8 @@ static int sys_setting(const char *key, const char *value) {
     return 1;
 }
 
-static char misses_path[1024];
+static char misses_path[1024], save_path[1024];
+static uint8_t saved_sram[sizeof machine.sram];
 
 /* a recompiled game: the ROM code it had to interpret, kept for the next build */
 static void misses_flush(void) {
@@ -55,7 +61,34 @@ static void misses_flush(void) {
     free(machine.misses), machine.misses = NULL;
 }
 
+static int save_battery(void) {
+    if (!*save_path || !memcmp(machine.sram, saved_sram, sizeof saved_sram)) return 1;
+    char temp[sizeof save_path + 32];
+#ifdef _WIN32
+    unsigned long process = (unsigned long)GetCurrentProcessId();
+#else
+    unsigned long process = (unsigned long)getpid();
+#endif
+    snprintf(temp, sizeof temp, "%s.%lu.tmp", save_path, process);
+    int ok = file_save(temp, machine.sram, sizeof machine.sram);
+    if (ok) {
+#ifdef _WIN32
+        ok = MoveFileExA(temp, save_path, MOVEFILE_REPLACE_EXISTING) != 0;
+#else
+        ok = rename(temp, save_path) == 0;
+#endif
+    }
+    if (!ok) {
+        remove(temp);
+        return 0;
+    }
+    memcpy(saved_sram, machine.sram, sizeof saved_sram);
+    return 1;
+}
+
 static void sys_close(void) {
+    if (!save_battery()) fprintf(stderr, "%s: cannot write battery SRAM\n", save_path);
+    save_path[0] = 0;
     misses_flush();
     free(rom), rom = NULL;
     free(bios), bios = NULL;
@@ -84,12 +117,36 @@ static int sys_open(const char *path, const Settings *settings, SysInfo *info, c
         return snprintf(err, errlen, "The MSX needs a BIOS (32 KB, or C-BIOS's main and logo joined): put it next to\n"
                                      "the program as %s, or set bios in retrocast.ini's [msx].", bios_name), 1;
     }
+    char next_save[sizeof save_path] = "";
+    if (msx_special_mapper(new_rom, size) == MSX_GAMEMASTER2 &&
+        snprintf(next_save, sizeof next_save, "%s%s.sav", embedded ? file_program_dir() : "", path) >= (int)sizeof next_save) {
+        free(new_rom), free(new_bios);
+        return snprintf(err, errlen, "%s: the battery save path is too long", path), 1;
+    }
+    if (!save_battery()) {
+        free(new_rom), free(new_bios);
+        return snprintf(err, errlen, "%s: cannot write battery SRAM", save_path), 1;
+    }
     if (msx_init(&machine, new_rom, size, new_bios, bios_size, pal)) {
         free(new_rom), free(new_bios);
         return snprintf(err, errlen, "%s: not an MSX cartridge (up to 4 MB)", path), 1;
     }
-    sys_close();
+    free(rom), free(bios);
     rom = new_rom, bios = new_bios;
+    strcpy(save_path, next_save);
+    long long saved_length = *save_path ? file_size(save_path) : -1;
+    if (saved_length >= 0) {
+        size_t saved_size = 0;
+        uint8_t *saved = saved_length == (long long)sizeof machine.sram ? file_read(save_path, &saved_size) : NULL;
+        if (saved && saved_size == sizeof machine.sram) {
+            memcpy(machine.sram, saved, saved_size);
+        } else {
+            fprintf(stderr, "%s: cannot read 8 KB of battery SRAM\n", save_path);
+            save_path[0] = 0;
+        }
+        free(saved);
+    }
+    memcpy(saved_sram, machine.sram, sizeof saved_sram);
     typed = -1, typed_left = 0;
     const char *name = path;
     for (const char *p = path; *p; p++)

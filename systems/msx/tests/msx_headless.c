@@ -76,6 +76,7 @@ static const char *differs(const Msx *a, const Msx *b) {
          "interrupt state");
     DIFF(x->q != y->q || x->qprev != y->qprev || x->p != y->p, "Q or P");
     DIFF(memcmp(a->ram, b->ram, sizeof a->ram), "RAM");
+    DIFF(memcmp(a->sram, b->sram, sizeof a->sram) || a->sram_write_page != b->sram_write_page, "cartridge SRAM");
     DIFF(a->slots != b->slots || a->ppi_c != b->ppi_c || memcmp(a->bank, b->bank, sizeof a->bank) || a->scc_on != b->scc_on,
          "slots, PPI or banks");
     DIFF(memcmp(a->vdp.vram, b->vdp.vram, sizeof a->vdp.vram) || memcmp(a->vdp.reg, b->vdp.reg, sizeof a->vdp.reg), "VRAM or VDP registers");
@@ -178,7 +179,7 @@ int main(int argc, char **argv) {
         rgb[i] = tms9918_rgb(c);
         colours += !seen[c ? c : 1], seen[c ? c : 1] = 1;  /* 0 and 1 are both black */
     }
-    static const char *const mappers[] = {"plain", "konami", "konami-scc", "ascii8", "ascii16", "rtype", "crossblaim"};
+    static const char *const mappers[] = {"plain", "konami", "konami-scc", "ascii8", "ascii16", "rtype", "crossblaim", "gamemaster2"};
     printf("frames=%u pc=%04X colours=%u mapper=%s\n", m.frames, m.cpu.pc, colours, mappers[m.mapper]);
     if (diff && !failed) printf("diff: %u frames, no difference\n", m.frames);
     if (coverage) {

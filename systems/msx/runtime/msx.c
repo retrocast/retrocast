@@ -82,7 +82,12 @@ static long cart_offset(const Msx *m, uint16_t a) {
     }
     if (a < 0x4000 || a >= 0xC000) return -1;  /* shortcut: nothing outside $4000-$BFFF; some boards repeat their banks there */
     if (m->mapper == MSX_ASCII16 || m->mapper == MSX_RTYPE) return bank_offset(m, m->bank[(a - 0x4000) >> 13 & 2], 14, a);
-    return bank_offset(m, m->bank[(a - 0x4000) >> 13], 13, a);
+    unsigned bank = m->bank[(a - 0x4000) >> 13];
+    if (m->mapper == MSX_GAMEMASTER2) {
+        if (bank & 0x10) return -1;  /* SRAM code runs through the interpreter */
+        bank &= 15;
+    }
+    return bank_offset(m, bank, 13, a);
 }
 
 static int scc_at(const Msx *m, uint16_t a) {
@@ -90,6 +95,10 @@ static int scc_at(const Msx *m, uint16_t a) {
 }
 
 static uint8_t cart_read(Msx *m, uint16_t a) {
+    if (m->mapper == MSX_GAMEMASTER2 && a >= 0x6000 && a < 0xC000) {
+        unsigned bank = m->bank[(a - 0x4000) >> 13];
+        if (bank & 0x10) return m->sram[((bank & 0x20) << 7) | (a & 0x0FFF)];
+    }
     if (scc_at(m, a)) {
         unsigned off = a & 0xFF;
         if (off < 0x80) return (uint8_t)m->scc.wave[off >> 5][off & 31];
@@ -134,6 +143,15 @@ static void cart_write(Msx *m, uint16_t a, uint8_t v) {
         break;
     case MSX_CROSSBLAIM:
         m->bank[2] = v & 3;
+        break;
+    case MSX_GAMEMASTER2:
+        if (a >= 0x6000 && a < 0xB000 && !(a & 0x1000)) {
+            m->bank[(a - 0x4000) >> 13] = v & 0x3F;
+            if (v & 0x10) m->sram_write_page = (v >> 5) & 1;
+        } else if (a >= 0xB000 && a < 0xC000 && (m->bank[3] & 0x10)) {
+            /* The last window enables writes, using the last selected SRAM page. */
+            m->sram[(m->sram_write_page << 12) | (a & 0x0FFF)] = v;
+        }
         break;
     default: break;
     }
@@ -252,11 +270,13 @@ void msx_reset(Msx *m) {
     m->slots = 0;
     m->ppi_c = 0;
     m->scc_on = 0;
+    m->sram_write_page = 0;
     memset(&m->scc, 0, sizeof m->scc);
     m->scc.next = SCC_STEP;
     for (int i = 0; i < 5; i++) m->scc.count[i] = 1;
     for (int i = 0; i < 4; i++)  /* Konami's boards start on banks 0-3, ASCII's on 0 */
-        m->bank[i] = (uint8_t)(m->mapper == MSX_KONAMI || m->mapper == MSX_KONAMI_SCC ? i : 0);
+        m->bank[i] = (uint8_t)(m->mapper == MSX_KONAMI || m->mapper == MSX_KONAMI_SCC ||
+                              m->mapper == MSX_GAMEMASTER2 ? i : 0);
     if (m->mapper == MSX_RTYPE) m->bank[0] = 0x17;
     ay8910_reset(&m->psg);
 }
@@ -343,6 +363,7 @@ int msx_init(Msx *m, const uint8_t *rom, size_t size, const uint8_t *bios, size_
     m->bios_size = bios_size;
     m->pal = pal;
     m->mapper = (uint8_t)msx_mapper(rom, size);
+    if (m->mapper == MSX_GAMEMASTER2) memset(m->sram, 0xFF, sizeof m->sram);
     m->base = plain_base(rom, size);
     m->recomp_on = msx_recomp_program && msx_recomp_program->rom_hash == msx_rom_hash(rom, size);
     msx_reset(m);
@@ -373,7 +394,16 @@ void msx_frame(Msx *m, uint16_t pad0, uint16_t pad1) {
 }
 
 /* ---- save states ---- */
-#define STATE_VERSION 1  /* raised when what a state holds changes */
+enum { STATE_VERSION = 1, GAMEMASTER2_STATE_VERSION = 2 };
+
+static size_t state_size(const Msx *m) {
+    /* Preserve the original state layout for cartridges without SRAM. */
+    return m->mapper == MSX_GAMEMASTER2 ? sizeof *m : offsetof(Msx, sram);
+}
+
+static unsigned state_version(const Msx *m) {
+    return m->mapper == MSX_GAMEMASTER2 ? GAMEMASTER2_STATE_VERSION : STATE_VERSION;
+}
 
 static uint32_t game(const Msx *m) { return zip_crc32(m->rom, m->size); }
 
@@ -381,15 +411,19 @@ int msx_save(const Msx *m, const char *path) {
     static Msx copy;
     copy = *m;
     copy.rom = NULL, copy.bios = NULL, copy.cpu.bus = NULL, copy.misses = NULL;
-    return state_file_save(path, "MSX", STATE_VERSION, game(m), &(StatePart){&copy, sizeof copy}, 1) != 0;
+    return state_file_save(path, "MSX", state_version(m), game(m), &(StatePart){&copy, state_size(m)}, 1) != 0;
 }
 
 /* Why the loaded state l cannot run on m's game, or NULL, as the SG-1000's
  * (tests/fuzz: fuzz_state_msx). */
 static const char *state_bad(const Msx *m, Msx *l) {
-    if ((m->mapper == MSX_RTYPE || m->mapper == MSX_CROSSBLAIM) && l->mapper != m->mapper)
+    if ((m->mapper == MSX_RTYPE || m->mapper == MSX_CROSSBLAIM || m->mapper == MSX_GAMEMASTER2) && l->mapper != m->mapper)
         return "saved with a different cartridge mapper";
     l->mapper = m->mapper, l->base = m->base, l->bios_size = m->bios_size, l->pal = m->pal;
+    if (m->mapper == MSX_GAMEMASTER2) {
+        l->bank[0] = 0;
+        l->sram_write_page &= 1;
+    }
     l->scc_on &= 1;
     tms9918_fix(&l->vdp);
     ay8910_fix(&l->psg);
@@ -414,14 +448,14 @@ static const char *state_bad(const Msx *m, Msx *l) {
 
 int msx_load(Msx *m, const char *path, char *err, size_t errlen) {
     static Msx loaded;
-    if (state_file_load(path, "MSX", STATE_VERSION, game(m), &(StatePart){&loaded, sizeof loaded}, 1, err, errlen)) return 1;
+    if (state_file_load(path, "MSX", state_version(m), game(m), &(StatePart){&loaded, state_size(m)}, 1, err, errlen)) return 1;
     const char *bad = state_bad(m, &loaded);
     if (bad) { snprintf(err, errlen, "damaged: %s", bad); return 1; }
     const uint8_t *rom = m->rom, *bios = m->bios;
     size_t size = m->size;
     uint8_t *misses = m->misses;
     int recomp_on = m->recomp_on;
-    *m = loaded;
+    memcpy(m, &loaded, state_size(m));
     m->rom = rom, m->size = size, m->bios = bios;
     m->misses = misses;
     m->recomp_on = recomp_on;

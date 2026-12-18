@@ -4,8 +4,9 @@ The latest totals; how each was reached is in the [verification log](verificatio
 
 | Suite | Version | Passed | Checked against | Date | Log |
 |---|---|---|---|---|---|
-| MSX machine and frontend (CTest) | MSVC Release with SDL | 4 of 4 | | 2026-12-13 | R-Type and Cross Blaim |
-| MSX Python tests | C-BIOS and the ROM library | 5 of 6 (ZEXDOC/ZEXALL skipped) | | 2026-12-17 | TMS9918A 4K and 16K VRAM addressing |
+| Game Master II mapper | Both Japanese dumps and a synthetic banking probe | Four VRAM and VDP-register checkpoints matched. All seven probe bytes matched and both SRAM pages survived reopening. | openMSX 22.0 | 2026-12-18 | Game Master II ROM banking and battery SRAM |
+| MSX CTests | Windows Clang Release with SDL, Clang ASan/UBSan machine test | 5 of 5 and 1 of 1 | In-tree tests | 2026-12-18 | Game Master II ROM banking and battery SRAM |
+| MSX Python tests | C-BIOS and the ROM library | 5 of 6 (ZEXDOC/ZEXALL skipped) | | 2026-12-18 | Game Master II ROM banking and battery SRAM |
 | TMS9918A 4K and 16K VRAM addressing | eight dumps, frames 300, 600 and 1200 | VRAM matched at 22 of 24 checkpoints | openMSX 22.0 | 2026-12-17 | TMS9918A 4K and 16K VRAM addressing |
 | MSX picture regression sweep | 949 dumps, frames 300 and 1200 | 949 of 949 pictures matched at both checkpoints | Retrocast `3f3db6b` | 2026-12-17 | TMS9918A 4K and 16K VRAM addressing |
 | R-Type and Cross Blaim | four dumps, frames 300 and 1200 | VRAM and VDP registers equal in all eight comparisons | openMSX 22.0 | 2026-12-13 | R-Type and Cross Blaim |
