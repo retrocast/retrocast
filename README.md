@@ -16,22 +16,25 @@ bring your own.
 
 ## Systems
 
-| System | Plays | Not yet | Details |
-|---|---|---|---|
-| NES, Famicom Disk System | 74 mappers (99.7% of licensed games), FDS, NTSC, PAL, Dendy | a few rare mappers | [README](systems/nes/README.md) |
-| Game Boy, Game Boy Color | MBC1, 2, 3 (with clock), 5 | boot-ROM palette choice, some mid-line picture tricks | [README](systems/gb/README.md) |
-| Sega Genesis / Mega Drive | 3- and 6-button pads, battery saves | Sega CD, 32X | [README](systems/genesis/README.md) |
-| Master System, Game Gear | Sega and Codemasters cartridges, NTSC and PAL | FM sound unit, Game Gear stereo | [README](systems/mastersystem/README.md) |
-| PC Engine / TurboGrafx-16 | 378 of 379 HuCards boot, up to 4 players | CD-ROM², SuperGrafx | [README](systems/pce/README.md) |
-| Atari 2600 | most cartridge types (Pitfall II's DPC, Supercharger), joysticks and paddles, NTSC and PAL | DPC+, CDF, driving controller, SECAM | [README](systems/atari2600/README.md) |
-| Atari 7800 | SuperGame, Absolute, Activision cartridges, NTSC and PAL | light gun, paddles | [README](systems/atari7800/README.md) |
-| Atari 5200 | 4 to 512 KB cartridges, sticks and keypads | needs your 5200 BIOS | [README](systems/atari5200/README.md) |
-| SG-1000 / SC-3000, ColecoVision | SG-1000 cartridges and their RAM; ColecoVision cartridges up to 32 KB, keypads | SC-3000 keyboard, MegaCart; the ColecoVision needs your BIOS | [README](systems/sg1000/README.md) |
-| MSX | MSX1 cartridges: plain, Konami, Konami SCC, ASCII 8 and 16 | MSX2, R-Type's and other special mappers; needs a BIOS (C-BIOS is free) | [README](systems/msx/README.md) |
-| Super Nintendo / Super Famicom | LoROM and HiROM, DSP-1 games, NTSC and PAL, battery saves; 2,194 of 2,363 titles boot | Super FX, SA-1 and other chips; DSP-1 games need its firmware | [README](systems/snes/README.md) |
-| CPS-1 (arcade) | 214 sets, up to 4 players | DIP switch settings | [README](systems/cps1/README.md) |
-| CPS-2 (arcade) | 323 of 324 game sets boot | | [README](systems/cps2/README.md) |
-| Neo Geo MVS and AES | 278 of 282 game sets boot, memory card on the AES | | [README](systems/neogeo/README.md) |
+| System | Plays | Details |
+|---|---|---|
+| NES, Famicom Disk System | most mappers, FDS, NTSC, PAL, Dendy | [README](systems/nes/README.md) |
+| Game Boy, Game Boy Color | MBC1 to MBC7, HuC1, HuC3, TAMA5, the Pocket Camera | [README](systems/gb/README.md) |
+| Sega Genesis / Mega Drive | 3- and 6-button pads, battery and EEPROM saves | [README](systems/genesis/README.md) |
+| Master System, Game Gear | Sega and Codemasters cartridges, NTSC and PAL | [README](systems/mastersystem/README.md) |
+| PC Engine / TurboGrafx-16 | HuCards, up to 4 players | [README](systems/pce/README.md) |
+| Atari 2600 | most cartridge types (Pitfall II's DPC, Supercharger), joysticks and paddles, NTSC and PAL | [README](systems/atari2600/README.md) |
+| Atari 7800 | SuperGame, Absolute, Activision cartridges, NTSC and PAL | [README](systems/atari7800/README.md) |
+| Atari 5200 | 4 to 512 KB cartridges, sticks and keypads; needs your BIOS | [README](systems/atari5200/README.md) |
+| SG-1000 / SC-3000, ColecoVision | SG-1000 cartridges and their RAM; ColecoVision cartridges, keypads; the ColecoVision needs your BIOS | [README](systems/sg1000/README.md) |
+| MSX | MSX1 cartridges, Konami SCC sound; needs a BIOS (C-BIOS is free) | [README](systems/msx/README.md) |
+| Super Nintendo / Super Famicom | LoROM and HiROM, DSP-1 games, NTSC and PAL, battery saves | [README](systems/snes/README.md) |
+| CPS-1 (arcade) | Capcom's CPS-1 boards, up to 4 players | [README](systems/cps1/README.md) |
+| CPS-2 (arcade) | Capcom's CPS-2 boards | [README](systems/cps2/README.md) |
+| Neo Geo MVS and AES | MVS and AES sets, memory card on the AES | [README](systems/neogeo/README.md) |
+
+What each system lacks is in its README; every game tested is on the
+[website](https://retrocast.github.io).
 
 Every system can also be recompiled.
 
@@ -93,7 +96,7 @@ More: [docs/architecture.md](docs/architecture.md).
 | [docs/building.md](docs/building.md) | Requirements, build options, how the system is recognised |
 | [docs/recompiling.md](docs/recompiling.md) | Turning a game into a native program |
 | [docs/architecture.md](docs/architecture.md) | How the parts fit: pipeline, templates, recompiled code, frontend |
-| [cpu/README.md](cpu/README.md) | The shared CPUs: 6502 (and the 2600's 6507), SM83, Z80, 68000, HuC6280 |
+| [cpu/README.md](cpu/README.md) | The shared CPUs: 6502 (and the 2600's 6507), SM83, Z80, 68000, HuC6280, 65816, SPC700 |
 | [docs/roadmap.md](docs/roadmap.md) | The systems' order, and what comes later |
 | [docs/verification-log.md](docs/verification-log.md) | Checks of the shared parts |
 | [docs/templates.md](docs/templates.md) | The shape of each system's docs |
