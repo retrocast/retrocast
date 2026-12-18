@@ -63,13 +63,13 @@ option(FRONTEND "Build the SDL3 frontend" ON)
 set(SDL3_PREFIX "${CMAKE_SOURCE_DIR}/sdl3" CACHE PATH "Prebuilt static SDL3 (install prefix)")
 if(FRONTEND)
     # only this prefix: a system SDL3 (often shared-only) is never picked up
-    find_package(SDL3 CONFIG QUIET COMPONENTS SDL3-static PATHS "${SDL3_PREFIX}" NO_DEFAULT_PATH)
+    find_package(SDL3 3.4.22 CONFIG QUIET COMPONENTS SDL3-static PATHS "${SDL3_PREFIX}" NO_DEFAULT_PATH)  # as GIT_TAG below: an older prefix is skipped
     if(NOT SDL3_FOUND)
         include(FetchContent)
         include(cmake/sdl3_options.cmake)
         FetchContent_Declare(SDL3
             GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
-            GIT_TAG release-3.4.20
+            GIT_TAG release-3.4.22
             GIT_SHALLOW TRUE)
         FetchContent_MakeAvailable(SDL3)
     endif()
@@ -89,6 +89,14 @@ if(FRONTEND)
     endfunction()
     embed_file(${CMAKE_SOURCE_DIR}/core/frontend/font/Roboto-Menu.ttf menu_font)
     embed_file(${CMAKE_SOURCE_DIR}/core/frontend/icon/retrocast-64.png window_icon)
+    # the display shaders, compiled for each GPU API (core/frontend/shaders, tools/gen/shaders.py)
+    set(shader_code "")
+    foreach(shader sharp crt lcd)
+        foreach(format spv dxil msl)
+            embed_file(${CMAKE_SOURCE_DIR}/core/frontend/shaders/${shader}.frag.${format} shader_${shader}_${format})
+            list(APPEND shader_code ${GEN_DIR}/shader_${shader}_${format}.c)
+        endforeach()
+    endforeach()
     if(WIN32)
         enable_language(RC)  # the programs' icon in Explorer and the taskbar
         set(program_icon ${CMAKE_SOURCE_DIR}/core/frontend/icon/retrocast.rc)
@@ -108,7 +116,8 @@ if(FRONTEND)
         file(CONFIGURE OUTPUT ${list} CONTENT "${text}")
         add_executable(${target} WIN32 ${CMAKE_SOURCE_DIR}/core/frontend/sdl3_main.c ${CMAKE_SOURCE_DIR}/core/frontend/headless_main.c
             ${CMAKE_SOURCE_DIR}/core/frontend/settings.c ${CMAKE_SOURCE_DIR}/core/frontend/tv_frame.c
-            ${CMAKE_SOURCE_DIR}/core/frontend/menu.c ${GEN_DIR}/menu_font.c ${GEN_DIR}/window_icon.c ${program_icon} ${list})
+            ${CMAKE_SOURCE_DIR}/core/frontend/menu.c ${CMAKE_SOURCE_DIR}/core/frontend/shaders.c ${GEN_DIR}/menu_font.c ${GEN_DIR}/window_icon.c
+            ${shader_code} ${program_icon} ${list})
         target_include_directories(${target} PRIVATE ${CMAKE_SOURCE_DIR}/core/frontend)
         target_compile_definitions(${target} PRIVATE APP_NAME="${target}")
         target_link_libraries(${target} PRIVATE core SDL3::SDL3-static)

@@ -14,6 +14,11 @@ const SettingOption settings_options[] = {
      "aspect ratio kept; integer = whole multiples only, sharpest pixels, may\n"
      "leave a border; stretch = fill everything, aspect ratio not kept.", 1},
     {"tv_frame", "TV frame", "0=Off|1=On", "0", "Show the picture inside a TV-like frame (F10 while playing).", 1},
+    {"shader", "Shader", "none=None|sharp=Sharp|crt=CRT|lcd=LCD", "none",
+     "How the picture's pixels are drawn: none = square blocks, as they are;\n"
+     "sharp = even blocks at any size, edges smoothed by one screen pixel;\n"
+     "crt = a TV's scanlines and colour mask; lcd = a handheld's pixel grid.\n"
+     "Needs a graphics card the GPU renderer can use (Direct3D 12, Vulkan, Metal).", 1},
     {"fullscreen", "Fullscreen", "0=Off|1=On", "0",
      "Start in fullscreen, at the desktop's resolution (F11 or Alt+Enter while playing).", 1},
     {"aspect", "Pixel shape", "tv=As on a TV|square=Square", "tv",
@@ -190,6 +195,13 @@ int settings_import(const char *path, const char *section, const SettingOption *
     return failed;
 }
 
+int settings_shader(const char *v) {
+    static const char *const NAMES[] = {"none", "sharp", "crt", "lcd"};  /* shaders.h's order */
+    for (int i = 0; i < 4; i++)
+        if (!strcmp(v, NAMES[i])) return i;
+    return -1;
+}
+
 int settings_bool(const char *v, int *out) {
     if (!strcmp(v, "1") || !strcmp(v, "on") || !strcmp(v, "yes") || !strcmp(v, "true")) return *out = 1, 1;
     if (!strcmp(v, "0") || !strcmp(v, "off") || !strcmp(v, "no") || !strcmp(v, "false")) return *out = 0, 1;
@@ -214,6 +226,10 @@ static void load_lines(Settings *s, const char *path, const char *section, int o
         int ok = 0;
         if (!strcmp(key, "fullscreen")) ok = settings_bool(val, &s->fullscreen);
         else if (!strcmp(key, "tv_frame")) ok = settings_bool(val, &s->tv_frame);
+        else if (!strcmp(key, "shader")) {
+            int k = settings_shader(val);
+            if (k >= 0) s->shader = k, ok = 1;
+        }
         else if (!strcmp(key, "record_misses")) ok = settings_bool(val, &s->record_misses);
         else if (!strcmp(key, "aspect")) {
             if (!strcmp(val, "tv")) s->aspect_tv = 1, ok = 1;

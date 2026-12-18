@@ -22,6 +22,7 @@ typedef struct {
     int fullscreen;    /* 0/1 */
     int scale;         /* SCALE_* */
     int tv_frame;      /* 0/1 */
+    int shader;        /* SHADER_* (shaders.h) */
     int window_scale;  /* starting window size, multiples of the content size */
     int record_misses; /* recompiled games: keep interpreted ROM code in <program>.misses */
     int aspect_tv;     /* 1: pixels as on a TV (the system's aspect); 0: square */
@@ -60,6 +61,8 @@ void settings_load(Settings *s, const char *path, const char *section, const Set
 
 /* "1"/"on"/"yes"/"true" or "0"/"off"/"no"/"false" into *out; 0 if neither. */
 int settings_bool(const char *value, int *out);
+/* "none", "sharp", "crt", "lcd" as SHADER_* (shaders.h), or -1 */
+int settings_shader(const char *value);
 
 /* A key's value: from the file (the section, then for a frontend setting [retrocast]), else its default
  * (sys: the system's). 1 if found. */

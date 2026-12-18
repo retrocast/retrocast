@@ -58,7 +58,7 @@ Esc (Select + Start on a pad) pauses the game and opens the menu.
 | Game | resume, save and load state, reset, quit |
 | *the system's name* | that system's settings |
 | Controls | each button, with the console's pad drawn beside it |
-| Video | scale, TV frame, fullscreen, pixel shape, window size |
+| Video | scale, TV frame, shader, fullscreen, pixel shape, window size |
 
 | Key | Pad | Does |
 |---|---|---|
@@ -105,6 +105,13 @@ you can edit it by hand (then restart the game):
 # values: fit integer stretch
 scale = fit
 ```
+
+`shader = none` (the plain pixels), `sharp` (smooth edges, sharp pixels),
+`crt` (scanlines and an RGB mask) or `lcd` (a pixel grid) draws the picture
+through a GPU shader. It needs the GPU renderer (Vulkan, Direct3D 12 or
+Metal); without one the window falls back to plain pixels. CRT and LCD show
+at 3x and up. States, recordings and headless runs never pass
+through a shader.
 
 Controls are saved as `key_<button> = <key>`, `key2_<button>` (player 2),
 `pad_<button> = south` (or `east`, `leftshoulder`, `lefttrigger`, `back`,

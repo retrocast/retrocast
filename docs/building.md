@@ -53,6 +53,11 @@ The systems' short names: `nes`, `gb`, `genesis`, `atari2600`,
 `mastersystem`, `cps1`, `cps2`, `neogeo`, `pce`, `atari7800`, `atari5200`,
 `sg1000` (with the ColecoVision), `msx`, `snes`.
 
+The display shaders (`core/frontend/shaders/*.frag.hlsl`) are compiled
+ahead of time and committed. After changing one, run
+`python tools/gen/shaders.py` (it needs DXC and SPIRV-Cross);
+`tests/test_shaders.py` fails until you do.
+
 ## How `retrocast` knows the system
 
 From the file's bytes, not its name:

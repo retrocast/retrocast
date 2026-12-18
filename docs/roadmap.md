@@ -40,7 +40,7 @@ with that CPU (the list: [cpu/README.md](../cpu/README.md)).
 
 | # | Item | Why |
 |---|---|---|
-| 1 | **Shaders**: a GPU output stage in the window with our own shaders, chosen per system in the menu and `retrocast.ini`: none (today's look), sharp bilinear, CRT (scanlines and a mask), LCD grid (Game Boy, Game Gear). Through SDL's GPU renderer, compiled ahead of time for Vulkan, Direct3D 12 and Metal and embedded, falling back to today's path when the GPU backend can't start. Only the window's picture: states, recordings, headless runs and reference checks never pass through them. | players expect display shaders from a finished emulator |
+| 1 | **Shaders** (done): a GPU output stage in the window with our own shaders, chosen per system in the menu and `retrocast.ini`: none (today's look), sharp bilinear, CRT (scanlines and a mask), LCD grid (Game Boy, Game Gear). Through SDL's GPU renderer, compiled ahead of time for Vulkan, Direct3D 12 and Metal and embedded, falling back to today's path when the GPU backend can't start. Only the window's picture: states, recordings, headless runs and reference checks never pass through them. | players expect display shaders from a finished emulator |
 | 2 | Cheats: to decide | a common expectation |
 
 ## Next systems

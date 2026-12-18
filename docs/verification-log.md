@@ -16,6 +16,27 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
 [Atari 5200](../systems/atari5200/docs/verification-log.md),
 [SG-1000](../systems/sg1000/docs/verification-log.md).
 
+## 2026-12-18 · Display shaders and SDL 3.4.22 (`core/frontend`)
+
+- The window draws through SDL's GPU renderer and offers `shader = sharp`,
+  `crt` and `lcd`. Each is compiled ahead of time to SPIR-V, DXIL and MSL
+  and embedded.
+- Windows 11, MSVC Release (`nes;gb`): with each shader, Super Mario Land
+  ran 400 frames on Direct3D 12 and the window was captured; zoomed crops
+  show sharp pixels, scanlines with an RGB mask, and a pixel grid. CRT
+  also ran on Vulkan (`SDL_GPU_DRIVER=vulkan`). With
+  `SDL_RENDER_DRIVER=direct3d11` or `opengl`, the game ran with plain
+  pixels and no crash.
+- A crash on Direct3D 12 came from releasing the shader after creating
+  its render state. SDL keeps only a pointer and builds the pipeline at
+  draw time, so the shaders now live as long as their states. The pixel
+  inputs are named `TEXCOORD0`/`TEXCOORD1`, as SDL's vertex shader
+  outputs them.
+- `tests/test_shaders.py` checks that the committed outputs match the
+  sources. ctest 6/6; build-contract, docs and release-docs tests OK.
+- Not checked: Linux and macOS (Metal), and a machine without a GPU
+  device.
+
 ## 2026-12-18 · OPN SSG-EG and CSM key-on (`core/audio`)
 
 - The shared FM operators gain SSG-EG: the accelerated envelope, hold,

@@ -9,7 +9,7 @@ in [first-prototype.md](first-prototype.md).
 ## M0 · Repo and build skeleton
 - [x] git, GPL-3.0, corrected docs, `.gitignore` for ROMs.
 - [x] CMake project: `nescpu` static lib (now `cpu6502`), `nes` executable,
-  SDL3 3.4.20 via FetchContent (static), `-DFRONTEND=OFF` for headless builds.
+  SDL3 3.4.22 via FetchContent (static), `-DFRONTEND=OFF` for headless builds.
 - [x] The old prototype set aside (`legacy/`, later removed; 08).
 - [x] GitHub Actions workflow (`.github/workflows/ci.yml`: Linux GCC and
   Clang, Windows MSVC; public test ROMs; headless). Green on its first run

@@ -34,6 +34,7 @@
 #include "settings.h"
 #include "state_file.h"
 #include "system.h"
+#include "shaders.h"
 #include "tv_frame.h"
 
 #ifndef APP_NAME
@@ -182,7 +183,7 @@ static SDL_Texture *make_tv_frame(SDL_Renderer *ren, int width, int lines) {
  * the uneven columns sharp). banner: NULL-terminated lines of text drawn
  * over the picture in SDL's built-in 8x8 font, one font pixel per game pixel.
  * The caller presents it (the menu goes over it first). */
-static void present(SDL_Renderer *ren, SDL_Texture *pic, SDL_Texture *frame, int scale, int width, int cols,
+static void present(SDL_Renderer *ren, SDL_Texture *pic, SDL_Texture *frame, int scale, int shader, int width, int cols,
                     int lines, const char *const *banner) {
     int W, H;
     SDL_GetCurrentRenderOutputSize(ren, &W, &H);
@@ -198,7 +199,9 @@ static void present(SDL_Renderer *ren, SDL_Texture *pic, SDL_Texture *frame, int
     SDL_FRect src = {(info.width - cols) / 2.0f, (info.height - lines) / 2.0f, (float)cols, (float)lines};
     SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
     SDL_RenderClear(ren);
+    shaders_begin(ren, shader, pic, picture.w / cols, picture.h / lines);
     SDL_RenderTexture(ren, pic, &src, &picture);
+    shaders_end(ren);
     if (frame) SDL_RenderTexture(ren, frame, NULL, &content);
     size_t longest = 0;
     for (int i = 0; banner && banner[i]; i++) longest = SDL_max(longest, SDL_strlen(banner[i]));
@@ -648,7 +651,7 @@ next_game:
         if (start && !rom_path) {
             if (!win) {
                 if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD) ||
-                    !SDL_CreateWindowAndRenderer("retrocast", 960, 720, SDL_WINDOW_RESIZABLE, &win, &ren))
+                    !(win = SDL_CreateWindow("retrocast", 960, 720, SDL_WINDOW_RESIZABLE)) || !(ren = shaders_renderer(win)))
                     return fail("window: %s", SDL_GetError());
                 set_icon(win);
             }
@@ -722,7 +725,7 @@ next_game:
     SDL_snprintf(heading, sizeof heading, "%s (%s)", info.name, info.tag);
     SDL_snprintf(title, sizeof title, "%s", heading);
     if (win) SDL_SetWindowTitle(win, title), SDL_SetWindowSize(win, cw * k, ch * k);  /* the start screen's */
-    else if (!SDL_CreateWindowAndRenderer(title, cw * k, ch * k, SDL_WINDOW_RESIZABLE, &win, &ren)) {
+    else if (!(win = SDL_CreateWindow(title, cw * k, ch * k, SDL_WINDOW_RESIZABLE)) || !(ren = shaders_renderer(win))) {
         SDL_Log("window: %s", SDL_GetError());
         return 1;
     } else set_icon(win);
@@ -814,6 +817,7 @@ next_game:
                     int on = 0;
                     if (!strcmp(key, "scale")) cfg.scale = !strcmp(value, "integer") ? SCALE_INTEGER : !strcmp(value, "stretch") ? SCALE_STRETCH : SCALE_FIT;
                     else if (!strcmp(key, "fullscreen") && settings_bool(value, &on)) SDL_SetWindowFullscreen(win, on);
+                    else if (!strcmp(key, "shader")) cfg.shader = SDL_max(settings_shader(value), 0);
                     else if (!strcmp(key, "tv_frame") && settings_bool(value, &on)) {
                         if (frame_tex) SDL_DestroyTexture(frame_tex), frame_tex = NULL;
                         if (on) frame_tex = make_tv_frame(ren, width, lines);
@@ -894,7 +898,7 @@ next_game:
             *nl = 0, p = nl + 1;
         }
         if (fresh) SDL_UpdateTexture(tex, NULL, fb, info.width * sizeof fb[0]);
-        present(ren, tex, frame_tex, cfg.scale, width, cols, lines, halt[0] ? banner : NULL);
+        present(ren, tex, frame_tex, cfg.scale, cfg.shader, width, cols, lines, halt[0] ? banner : NULL);
         if (menu.open) menu_draw(&menu, ren);
         SDL_RenderPresent(ren);
         if (message_until && SDL_GetTicks() > message_until) {
