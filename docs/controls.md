@@ -114,7 +114,11 @@ picture through a GPU shader. The three CRTs by name are ported from
 RetroArch's shaders, OmniScale from SameBoy's. A shader
 needs the GPU renderer: `gpu_driver = auto` lets SDL pick (Direct3D 12 on
 Windows), or name `direct3d12`, `vulkan` or `metal`; one that can't start
-falls back to auto. Without a GPU the window draws plain pixels. The CRT
+falls back to auto. Without a GPU the window draws plain pixels. A shader
+works on the game's own pixels: where a system draws each one as a block
+(SNES 2x2, PC Engine 2 to 4 wide, the Atari 7800's 160 modes 2 wide), the
+window finds the block in each frame and shrinks the picture to it first;
+a hi-res or interlaced SNES frame keeps its full detail. The CRT
 and LCD looks show at 3x and up. States, recordings and headless runs never pass
 through a shader.
 

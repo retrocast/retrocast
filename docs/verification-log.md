@@ -43,6 +43,15 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
   sampling, no frame blending): at 4x, Super Mario Land's outlines and
   Sonic the Hedgehog's title letters turned into smooth curves and
   diagonals, with flat areas kept flat (Direct3D 12).
+- The window now finds the block each game pixel is drawn as, frame by
+  frame, and shrinks the picture to it before the shader. Before, on the
+  SNES (2x2 texels a pixel), OmniScale changed almost nothing and the CRTs
+  drew two scanlines a line. Found 2x2 starting one line in on Super Mario
+  World (its 224 doubled lines start at line 15 of 478), 4x1 on Bonk's
+  Adventure (PC Engine) and 2x1 on Food Fight (Atari 7800). OmniScale then
+  smooths all three. `shaders_test` checks the detection: block sizes,
+  offsets, and a single hi-res texel keeping full detail. Not checked: a
+  hi-res or interlaced SNES game.
 - `gpu_driver`: with auto, direct3d12 and vulkan, the renderer reported
   the driver asked for (auto: Direct3D 12); metal on Windows logged that
   it is unsupported and fell back to Direct3D 12.

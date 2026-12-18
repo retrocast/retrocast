@@ -168,7 +168,7 @@ static void gamepad_event(const SDL_Event *e) {
  * the uneven columns sharp). banner: NULL-terminated lines of text drawn
  * over the picture in SDL's built-in 8x8 font, one font pixel per game pixel.
  * The caller presents it (the menu goes over it first). */
-static void present(SDL_Renderer *ren, SDL_Texture *pic, int scale, int shader, int width, int cols,
+static void present(SDL_Renderer *ren, SDL_Texture *pic, int scale, int shader, const int grid[4], int width, int cols,
                     int lines, const char *const *banner) {
     int W, H;
     SDL_GetCurrentRenderOutputSize(ren, &W, &H);
@@ -182,9 +182,7 @@ static void present(SDL_Renderer *ren, SDL_Texture *pic, int scale, int shader, 
     SDL_FRect src = {(info.width - cols) / 2.0f, (info.height - lines) / 2.0f, (float)cols, (float)lines};
     SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
     SDL_RenderClear(ren);
-    shaders_begin(ren, shader, pic, &src, picture.w / cols, picture.h / lines);
-    SDL_RenderTexture(ren, pic, &src, &picture);
-    shaders_end(ren);
+    shaders_draw(ren, shader, pic, &src, &picture, grid);
     size_t longest = 0;
     for (int i = 0; banner && banner[i]; i++) longest = SDL_max(longest, SDL_strlen(banner[i]));
     /* as large as the picture's zoom, but never wider than the picture (a Game Boy screen is 160 wide) */
@@ -723,6 +721,7 @@ next_game:
     SDL_SetRenderVSync(ren, !mode || mode->refresh_rate == 0 || mode->refresh_rate >= fps - 1);
     if (cfg.fullscreen) SDL_SetWindowFullscreen(win, true);
     uint64_t message_until = 0;  /* a short message in the title bar */
+    int grid[4] = {1, 1, 0, 0}, coarser[2] = {1, 1}, coarser_frames[2] = {0, 0};  /* shaders_grid: texels a game pixel, and the offset */
     SDL_Texture *tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_XRGB8888,
                                          SDL_TEXTUREACCESS_STREAMING, info.width, info.height);
     SDL_SetTextureScaleMode(tex, SDL_SCALEMODE_PIXELART);
@@ -875,7 +874,16 @@ next_game:
             *nl = 0, p = nl + 1;
         }
         if (fresh) SDL_UpdateTexture(tex, NULL, fb, info.width * sizeof fb[0]);
-        present(ren, tex, cfg.scale, cfg.shader, width, cols, lines, halt[0] ? banner : NULL);
+        if (fresh && cfg.shader) {  /* the game's pixel size for the shader: finer at once, coarser after a second */
+            int g[4];
+            shaders_grid(fb, info.width, (info.width - cols) / 2, (info.height - lines) / 2, cols, lines, g);
+            for (int a = 0; a < 2; a++) {
+                if (g[a] < grid[a] || g[a] != coarser[a]) coarser[a] = g[a], coarser_frames[a] = 0;
+                if (g[a] < grid[a] || (g[a] > grid[a] && ++coarser_frames[a] >= 60)) grid[a] = g[a];
+                if (g[a] == grid[a]) grid[a + 2] = g[a + 2];  /* where the blocks start may move (a game's scroll) */
+            }
+        }
+        present(ren, tex, cfg.scale, cfg.shader, grid, width, cols, lines, halt[0] ? banner : NULL);
         if (menu.open) menu_draw(&menu, ren);
         SDL_RenderPresent(ren);
         if (message_until && SDL_GetTicks() > message_until) {

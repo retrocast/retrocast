@@ -17,7 +17,6 @@ static const Code CODES[SHADER_COUNT] = {SHADER_LIST(CODE_AT)};
 
 static SDL_Renderer *made_for;  /* the renderer the states below belong to */
 static SDL_GPURenderState *states[SHADER_COUNT];
-static int active;
 
 SDL_Renderer *shaders_renderer(SDL_Window *win, const char *gpu_driver) {
     SDL_Renderer *ren = NULL;
@@ -76,20 +75,64 @@ static void make_states(SDL_Renderer *ren) {
     }
 }
 
-void shaders_begin(SDL_Renderer *ren, int which, SDL_Texture *tex, const SDL_FRect *src, float sx, float sy) {
+/* The texture the picture is shrunk into, one texel a game pixel, and the renderer it belongs to. */
+static SDL_Texture *small;
+static SDL_Renderer *small_for;
+
+void shaders_draw(SDL_Renderer *ren, int which, SDL_Texture *tex, const SDL_FRect *src, const SDL_FRect *dst, const int grid[4]) {
     make_states(ren);
     SDL_GPURenderState *s = which > SHADER_NONE && which < SHADER_COUNT ? states[which] : NULL;
+    SDL_FRect whole, blocks;
+    if (s && (grid[0] > 1 || grid[1] > 1)) {  /* each game pixel a block: the shader gets the game's own pixels */
+        const int gx = grid[0], gy = grid[1];
+        int w = ((int)src->w - grid[2]) / gx, h = ((int)src->h - grid[3]) / gy;  /* whole blocks; a part at an edge is left out */
+        blocks = (SDL_FRect){src->x + grid[2], src->y + grid[3], (float)(w * gx), (float)(h * gy)};
+        float tw = 0, th = 0;
+        if (small && small_for == ren) SDL_GetTextureSize(small, &tw, &th);
+        if (small_for != ren || tw != w || th != h) {
+            if (small && small_for == ren) SDL_DestroyTexture(small);  /* another renderer's went with it */
+            small = SDL_CreateTexture(ren, SDL_PIXELFORMAT_XRGB8888, SDL_TEXTUREACCESS_TARGET, w, h);
+            small_for = ren;
+        }
+        if (small) {
+            SDL_SetTextureScaleMode(tex, SDL_SCALEMODE_NEAREST);
+            SDL_SetRenderTarget(ren, small);
+            SDL_RenderTexture(ren, tex, &blocks, NULL);
+            SDL_SetRenderTarget(ren, NULL);
+            whole = (SDL_FRect){0, 0, (float)w, (float)h};
+            tex = small, src = &whole;
+        }
+    }
     /* the shaders blend between texels themselves; without one, SDL's pixel-art sampling */
     SDL_SetTextureScaleMode(tex, s ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_PIXELART);
-    if (!s) return;
-    float w, h;
-    SDL_GetTextureSize(tex, &w, &h);
-    const float u[8] = {w, h, sx, sy, src->x / w, src->y / h, src->w / w, src->h / h};  /* the shaders' Context */
-    SDL_SetGPURenderStateFragmentUniforms(s, 0, u, sizeof u);
-    SDL_SetGPURenderState(ren, s);
-    active = 1;
+    if (s) {
+        float w, h;
+        SDL_GetTextureSize(tex, &w, &h);
+        const float u[8] = {w, h, dst->w / src->w, dst->h / src->h,  /* the shaders' Context */
+                            src->x / w, src->y / h, src->w / w, src->h / h};
+        SDL_SetGPURenderStateFragmentUniforms(s, 0, u, sizeof u);
+        SDL_SetGPURenderState(ren, s);
+    }
+    SDL_RenderTexture(ren, tex, src, dst);
+    if (s) SDL_SetGPURenderState(ren, NULL);
 }
 
-void shaders_end(SDL_Renderer *ren) {
-    if (active) SDL_SetGPURenderState(ren, NULL), active = 0;
+/* gx x gy texels at a time, starting at ox, oy in the picture, all alike? */
+static int blocks(const uint32_t *px, int stride, int x0, int y0, int w, int h, int gx, int gy, int ox, int oy) {
+    for (int y = y0 + oy; y + gy <= y0 + h; y += gy)
+        for (int x = x0 + ox; x + gx <= x0 + w; x += gx)
+            for (int dy = 0; dy < gy; dy++)
+                for (int dx = 0; dx < gx; dx++)
+                    if (px[(y + dy) * stride + x + dx] != px[y * stride + x]) return 0;
+    return 1;
+}
+
+void shaders_grid(const uint32_t *px, int stride, int x0, int y0, int w, int h, int grid[4]) {
+    static const int ACROSS[] = {4, 3, 2, 1};  /* the PC Engine's dot clocks; 2 the SNES's and 7800's */
+    grid[0] = grid[1] = 1, grid[2] = grid[3] = 0;
+    for (int i = 0; i < 4 && grid[0] == 1; i++)
+        for (int ox = 0; ox < ACROSS[i] && grid[0] == 1; ox++)
+            if (ACROSS[i] > 1 && blocks(px, stride, x0, y0, w, h, ACROSS[i], 1, ox, 0)) grid[0] = ACROSS[i], grid[2] = ox;
+    for (int oy = 0; oy < 2 && grid[1] == 1; oy++)
+        if (blocks(px, stride, x0 + grid[2], y0, w - grid[2], h, grid[0], 2, 0, oy)) grid[1] = 2, grid[3] = oy;
 }
