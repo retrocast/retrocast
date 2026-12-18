@@ -25,6 +25,33 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
 - Each `shader.sha256` now also names the DXC and SPIRV-Cross versions.
   Regenerating with the same tools gave the same compiled files. ctest
   23/23; `test_shaders` OK.
+- Each system now states the largest block a game pixel can be
+  (`SysInfo.block`: SNES 2x2, PC Engine 4x1, Atari 7800 2x1; others none),
+  and the window looks only up to it. Before this, Super Mario World's
+  title screen at frame 300 was found as 4x2, its content happening to
+  fall in 4-wide blocks, so the shaders would have drawn it at half its
+  width. Now it is 2x2. Bonk's Adventure is still 4x1 and Food Fight 2x1.
+  The other systems skip the check. `shaders_test` checks the limit.
+- Cost, measured with a temporary benchmark (Windows, RTX 4080,
+  Direct3D 12). The check takes 0.18 ms per frame on the SNES's 512x478
+  picture, 0.07 ms on the PC Engine's and 0.03 ms on the 7800's. One
+  frame drawn into 720p / 1080p / 1440p / 4K targets from Super Mario
+  World, in ms (100 draws, then a wait for the GPU):
+
+  | shader | 720p | 1080p | 1440p | 4K |
+  |---|---|---|---|---|
+  | none | 0.06 | 0.14 | 0.28 | 0.52 |
+  | sharp | 0.48* | 0.12 | 0.15 | 0.32 |
+  | crt | 0.13 | 0.25 | 0.36 | 0.45 |
+  | lcd | 0.03 | 0.03 | 0.06 | 0.09 |
+  | crt_lottes | 0.17 | 0.36 | 0.64 | 1.54 |
+  | crt_geom | 0.14 | 0.26 | 0.36 | 0.75 |
+  | zfast_crt | 0.02 | 0.03 | 0.04 | 0.07 |
+  | omniscale | 0.06 | 0.10 | 0.17 | 0.36 |
+
+  *the first run; on the Game Boy and PC Engine it was 0.12 to 0.18. The
+  heaviest, crt_lottes at 4K, is 1.5 ms of a 16.7 ms frame. Not measured:
+  an integrated GPU (expect several times slower), Vulkan, Metal.
 
 ## 2026-12-18 · Display shaders and SDL 3.4.22 (`core/frontend`)
 

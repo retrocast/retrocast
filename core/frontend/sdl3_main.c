@@ -874,9 +874,9 @@ next_game:
             *nl = 0, p = nl + 1;
         }
         if (fresh) SDL_UpdateTexture(tex, NULL, fb, info.width * sizeof fb[0]);
-        if (fresh && cfg.shader) {  /* the game's pixel size for the shader: finer at once, coarser after a second */
+        if (fresh && cfg.shader && (info.block[0] > 1 || info.block[1] > 1)) {  /* the game's pixel size for the shader: finer at once, coarser after a second */
             int g[4];
-            shaders_grid(fb, info.width, (info.width - cols) / 2, (info.height - lines) / 2, cols, lines, g);
+            shaders_grid(fb, info.width, (info.width - cols) / 2, (info.height - lines) / 2, cols, lines, info.block, g);
             for (int a = 0; a < 2; a++) {
                 if (g[a] < grid[a] || g[a] != coarser[a]) coarser[a] = g[a], coarser_frames[a] = 0;
                 if (g[a] < grid[a] || (g[a] > grid[a] && ++coarser_frames[a] >= 60)) grid[a] = g[a];

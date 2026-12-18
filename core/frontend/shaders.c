@@ -97,9 +97,10 @@ void shaders_draw(SDL_Renderer *ren, int which, SDL_Texture *tex, const SDL_FRec
         }
         if (small) {
             SDL_SetTextureScaleMode(tex, SDL_SCALEMODE_NEAREST);
+            SDL_Texture *target = SDL_GetRenderTarget(ren);  /* the window's, or a caller's */
             SDL_SetRenderTarget(ren, small);
             SDL_RenderTexture(ren, tex, &blocks, NULL);
-            SDL_SetRenderTarget(ren, NULL);
+            SDL_SetRenderTarget(ren, target);
             whole = (SDL_FRect){0, 0, (float)w, (float)h};
             tex = small, src = &whole;
         }
@@ -128,13 +129,13 @@ static int blocks(const uint32_t *px, int stride, int x0, int y0, int w, int h, 
     return 1;
 }
 
-void shaders_grid(const uint32_t *px, int stride, int x0, int y0, int w, int h, int grid[4]) {
+void shaders_grid(const uint32_t *px, int stride, int x0, int y0, int w, int h, const int most[2], int grid[4]) {
     static const int ACROSS[] = {4, 3, 2, 1};  /* the PC Engine's dot clocks; 2 the SNES's and 7800's */
     grid[0] = grid[1] = 1, grid[2] = grid[3] = 0;
     for (int i = 0; i < 4 && grid[0] == 1; i++)
         for (int ox = 0; ox < ACROSS[i] && grid[0] == 1; ox++)
-            if (ACROSS[i] > 1 && blocks(px, stride, x0, y0, w, h, ACROSS[i], 1, ox, 0)) grid[0] = ACROSS[i], grid[2] = ox;
-    for (int oy = 0; oy < 2 && grid[1] == 1; oy++)
+            if (ACROSS[i] > 1 && ACROSS[i] <= most[0] && blocks(px, stride, x0, y0, w, h, ACROSS[i], 1, ox, 0)) grid[0] = ACROSS[i], grid[2] = ox;
+    for (int oy = 0; oy < 2 && most[1] >= 2 && grid[1] == 1; oy++)
         if (blocks(px, stride, x0 + grid[2], y0, w - grid[2], h, grid[0], 2, 0, oy)) grid[1] = 2, grid[3] = oy;
 }
 

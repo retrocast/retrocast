@@ -87,6 +87,7 @@ static int sys_open(const char *path, const Settings *settings, SysInfo *info, c
     info->fps = 21477272.0 / (PCE_LINE_CLOCKS * PCE_LINES);  /* 59.83 */
     info->aspect = 2.0 / 7;  /* a 5.37 MHz dot is 8:7, as the NES's */
     info->dot = 4;
+    info->block[0] = 4;  /* a 5.37 MHz dot: 4 clocks; 7.16 MHz: 3; 10.7 MHz: 2 */
     info->sample_rate = PSG_RATE;
     info->channels = 2;
     info->players = 4;
