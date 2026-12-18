@@ -13,6 +13,7 @@ enum { FM_ATTACK, FM_DECAY, FM_SUSTAIN, FM_RELEASE };
 typedef struct {
     uint8_t dt, mul, tl, ks, ar, am, dr, sr, sl, rr;
     uint8_t key, keyed, state; /* key: as written; keyed: as the envelope last took it; state: FM_ATTACK ... FM_RELEASE */
+    uint8_t ssg;             /* OPN SSG-EG mode (bits 3-0), inversion latch (bit 4) */
     uint16_t att;             /* envelope attenuation, 10 bits (0.09375 dB) */
     uint32_t phase;           /* 20 bits */
 } FmOp;
