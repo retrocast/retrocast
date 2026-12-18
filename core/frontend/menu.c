@@ -47,7 +47,7 @@ typedef struct {
     int pixels;  /* the size it was packed at; 0: not yet */
 } Font;
 
-static Font text, small;
+static Font text, small, osd;
 
 static void font_size(Font *f, SDL_Renderer *ren, int pixels) {
     if (f->pixels == pixels && f->atlas) return;
@@ -748,5 +748,23 @@ void menu_draw(Menu *m, SDL_Renderer *ren) {
 void menu_free(void) {
     if (text.atlas) SDL_DestroyTexture(text.atlas);
     if (small.atlas) SDL_DestroyTexture(small.atlas);
-    text = small = (Font){0};
+    if (osd.atlas) SDL_DestroyTexture(osd.atlas);
+    text = small = osd = (Font){0};
+}
+
+void menu_lines(SDL_Renderer *ren, const SDL_FRect *area, const char *const *lines) {
+    int px = (int)SDL_clamp(area->h / 24, 12, 32);  /* about 10 lines of a picture */
+    if (!osd.pixels) font_size(&osd, ren, px);
+    float widest = 0;  /* at px, from the size packed now: the atlas is packed once per size */
+    for (int i = 0; osd.pixels && lines[i]; i++) widest = SDL_max(widest, width_of(&osd, lines[i]) * px / osd.pixels);
+    if (widest > area->w - 16)  /* a long line (a halt message): smaller, to fit */
+        px = SDL_max(8, (int)(px * (area->w - 16) / widest));
+    font_size(&osd, ren, px);
+    for (int i = 0; lines[i]; i++) {
+        const float x = area->x + 8, y = area->y + 8 + i * px * 1.25f;
+        SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
+        SDL_SetRenderDrawColor(ren, 0, 0, 0, 160);
+        SDL_RenderFillRect(ren, &(SDL_FRect){x - px * 0.3f, y, width_of(&osd, lines[i]) + px * 0.6f, px * 1.25f});
+        draw(&osd, ren, x, y + px * 0.1f, lines[i], (SDL_Color){255, 255, 255, 255});
+    }
 }

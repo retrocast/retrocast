@@ -26,8 +26,10 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
 - Windows, Direct3D 12, with the crt shader on: Super Mario Land showed
   "59.7 fps 100% 18 ms", "direct3d12" and an injected "State saved" (a
   temporary hook); Super Mario World "60.1 fps 100% 17 ms". The text sits
-  on black boxes and fits the Game Boy's 160-wide picture at 3x. It is
-  drawn after the shader, so the shader never touches it. States,
+  in the menu's font (Roboto) on dark boxes, sized from the picture's
+  height (a long line, such as a halt message, is drawn smaller to fit),
+  and fits the Game Boy's 160-wide picture at 3x. The halt banner uses it
+  too, in place of SDL's 8x8 debug font. It is drawn after the shader, so the shader never touches it. States,
   recordings and headless runs take the game's frame before it.
 - F10 is the window's own key again (the Controls tab refuses it): menu
   test. ctest 23/23.

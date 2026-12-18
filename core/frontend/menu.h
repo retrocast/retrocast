@@ -101,5 +101,9 @@ SDL_Keycode menu_click(Menu *m, float x, float y, int press);
 void menu_draw(Menu *m, SDL_Renderer *ren);
 /* Quitting: the font's textures. */
 void menu_free(void);
+/* Lines of text (NULL-terminated) over the top left of `area` (the
+ * picture), on dark boxes, in the menu's font at a size that follows
+ * the picture: the on-screen stats, messages, a halt. */
+void menu_lines(SDL_Renderer *ren, const SDL_FRect *area, const char *const *lines);
 
 #endif

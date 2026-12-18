@@ -166,8 +166,7 @@ static void gamepad_event(const SDL_Event *e) {
  * into the output. Integer scaling applies to the
  * lines; with 8:7 pixels the width follows (the pixel-art scale mode keeps
  * the uneven columns sharp). banner: NULL-terminated lines of text (the
- * on-screen stats, a message, a halt) drawn
- * over the picture in SDL's built-in 8x8 font, one font pixel per game pixel.
+ * on-screen stats, a message, a halt) drawn over the picture (menu_lines).
  * The caller presents it (the menu goes over it first). */
 static void present(SDL_Renderer *ren, SDL_Texture *pic, int scale, int shader, const int grid[4], int width, int cols,
                     int lines, const char *const *banner) {
@@ -184,19 +183,7 @@ static void present(SDL_Renderer *ren, SDL_Texture *pic, int scale, int shader, 
     SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
     SDL_RenderClear(ren);
     shaders_draw(ren, shader, pic, &src, &picture, grid);
-    size_t longest = 0;
-    for (int i = 0; banner && banner[i]; i++) longest = SDL_max(longest, SDL_strlen(banner[i]));
-    /* as large as the picture's zoom, but never wider than the picture (a Game Boy screen is 160 wide) */
-    const float k = SDL_max(1.0f, SDL_floorf(SDL_min(sy, picture.w / (longest * 8.0f + 16))));
-    SDL_SetRenderScale(ren, k, k);
-    for (int i = 0; banner && banner[i]; i++) {
-        float x = picture.x / k + 8, y = picture.y / k + 8 + i * 12;
-        SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
-        SDL_RenderFillRect(ren, &(SDL_FRect){x - 2, y - 2, SDL_strlen(banner[i]) * 8.0f + 4, 12});
-        SDL_SetRenderDrawColor(ren, 255, 255, 255, 255);
-        SDL_RenderDebugText(ren, x, y, banner[i]);
-    }
-    SDL_SetRenderScale(ren, 1, 1);
+    if (banner) menu_lines(ren, &picture, banner);
 }
 
 /* The emulator runs on its own thread, paced to the game's frame rate and
