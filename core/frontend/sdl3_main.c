@@ -15,7 +15,7 @@
  * pad has; other keys in the menu's Controls tab), F5 = reset, Esc = the menu (menu.h: the game pauses; resume,
  * states, reset, quit, settings; on a gamepad Select+Start, then the D-pad,
  * A, B or Start = back, L/R = tabs). F2 = save state, F4 = load state,
- * F11 or Alt+Enter = fullscreen on/off; other keys
+ * F10 = on-screen stats on/off, F11 or Alt+Enter = fullscreen on/off; other keys
  * go to the system (NES: F6 = next disk side).
  * Settings (settings.c): a recompiled game's <program>.ini next to it; retrocast's retrocast.ini, a section per
  * system ([nes], [gb], ...), next to it while portable.txt is there, else in the user's folder (settings_dir).
@@ -165,7 +165,8 @@ static void gamepad_event(const SDL_Event *e) {
  * pixel aspect: NES 256 square pixels, 293 for 8:7, 355 for PAL), scaled
  * into the output. Integer scaling applies to the
  * lines; with 8:7 pixels the width follows (the pixel-art scale mode keeps
- * the uneven columns sharp). banner: NULL-terminated lines of text drawn
+ * the uneven columns sharp). banner: NULL-terminated lines of text (the
+ * on-screen stats, a message, a halt) drawn
  * over the picture in SDL's built-in 8x8 font, one font pixel per game pixel.
  * The caller presents it (the menu goes over it first). */
 static void present(SDL_Renderer *ren, SDL_Texture *pic, int scale, int shader, const int grid[4], int width, int cols,
@@ -720,7 +721,12 @@ next_game:
     const double fps = info.fps;
     SDL_SetRenderVSync(ren, !mode || mode->refresh_rate == 0 || mode->refresh_rate >= fps - 1);
     if (cfg.fullscreen) SDL_SetWindowFullscreen(win, true);
-    uint64_t message_until = 0;  /* a short message in the title bar */
+    uint64_t message_until = 0;  /* a short message in the title bar and over the picture */
+    char message[160] = "";
+    char stats[64] = "";  /* the on-screen stats: the last second's frames, speed and slowest frame */
+    uint64_t second_start = SDL_GetTicksNS(), last_frame = 0, slowest = 0;
+    int frames_in_second = 0;
+    const char *gpu = SDL_GetGPURendererDevice(ren) ? SDL_GetGPUDeviceDriver(SDL_GetGPURendererDevice(ren)) : SDL_GetRendererName(ren);
     int grid[4] = {1, 1, 0, 0}, coarser[2] = {1, 1}, coarser_frames[2] = {0, 0};  /* shaders_grid: texels a game pixel, and the offset */
     SDL_Texture *tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_XRGB8888,
                                          SDL_TEXTUREACCESS_STREAMING, info.width, info.height);
@@ -801,7 +807,8 @@ next_game:
                     if (!strcmp(key, "scale")) cfg.scale = !strcmp(value, "integer") ? SCALE_INTEGER : !strcmp(value, "stretch") ? SCALE_STRETCH : SCALE_FIT;
                     else if (!strcmp(key, "fullscreen") && settings_bool(value, &on)) SDL_SetWindowFullscreen(win, on);
                     else if (!strcmp(key, "shader")) cfg.shader = SDL_max(settings_shader(value), 0);
-                    else if (strcmp(key, "aspect") && strcmp(key, "window_scale") && strcmp(key, "gpu_driver")) {  /* not the window's: the system's */
+                    else if (!strcmp(key, "osd")) settings_bool(value, &cfg.osd);
+                    else if (strcmp(key, "aspect") && strcmp(key, "window_scale") && strcmp(key, "gpu_driver") && strcmp(key, "osd")) {  /* not the window's: the system's */
                         SDL_LockMutex(emu.lock);
                         sys->setting(key, value);
                         if (menu.changed->live && emu.n_changed < 16)  /* recorded with the next frame */
@@ -824,6 +831,7 @@ next_game:
                 const char *msg = NULL;
                 char text[160];
                 if (e.key.key == SDLK_F5) SDL_SetAtomicInt(&emu.reset, 1);
+                if (e.key.key == SDLK_F10) cfg.osd = !cfg.osd;  /* for this session; the menu's setting is saved */
                 if (e.key.key == SDLK_F11 || (e.key.key == SDLK_RETURN && (e.key.mod & SDL_KMOD_ALT)))
                     SDL_SetWindowFullscreen(win, !(SDL_GetWindowFlags(win) & SDL_WINDOW_FULLSCREEN));
                 if (e.key.key == SDLK_F2 || e.key.key == SDLK_F4) msg = state(&emu, e.key.key == SDLK_F4, text, sizeof text);
@@ -833,6 +841,7 @@ next_game:
                 if (msg) {
                     SDL_snprintf(title, sizeof title, "%s - %s", heading, msg);
                     SDL_SetWindowTitle(win, title);
+                    SDL_strlcpy(message, msg, sizeof message);
                     message_until = SDL_GetTicks() + 2000;
                 }
             }
@@ -865,9 +874,22 @@ next_game:
             continue;
         }
         if (!fresh) SDL_Delay(10);  /* the menu over a still picture: no need to draw at full speed */
-        const char *banner[8] = {NULL};  /* the halt message, a line each */
+        if (fresh) {  /* the stats, once a second */
+            const uint64_t now = SDL_GetTicksNS();
+            if (last_frame) slowest = SDL_max(slowest, now - last_frame);
+            last_frame = now, frames_in_second++;
+            if (now - second_start >= SDL_NS_PER_SECOND) {
+                const double fps = frames_in_second * 1e9 / (double)(now - second_start);
+                SDL_snprintf(stats, sizeof stats, "%.1f fps %d%% %.0f ms", fps, (int)(fps * 100 / info.fps + 0.5), slowest / 1e6);
+                second_start = now, frames_in_second = 0, slowest = 0;
+            }
+        }
+        const char *banner[10] = {NULL};  /* the stats, a message, the halt message: a line each */
+        int n = 0;
+        if (cfg.osd) banner[n++] = stats[0] ? stats : "...", banner[n++] = gpu;
+        if (message_until) banner[n++] = message;
         char *p = halt;
-        for (int n = 0; *p && n < 7; n++) {
+        for (; *p && n < 9; n++) {
             banner[n] = p;
             char *nl = SDL_strchr(p, '\n');
             if (!nl) break;
@@ -883,7 +905,7 @@ next_game:
                 if (g[a] == grid[a]) grid[a + 2] = g[a + 2];  /* where the blocks start may move (a game's scroll) */
             }
         }
-        present(ren, tex, cfg.scale, cfg.shader, grid, width, cols, lines, halt[0] ? banner : NULL);
+        present(ren, tex, cfg.scale, cfg.shader, grid, width, cols, lines, n || halt[0] ? banner : NULL);
         if (menu.open) menu_draw(&menu, ren);
         SDL_RenderPresent(ren);
         if (message_until && SDL_GetTicks() > message_until) {

@@ -33,6 +33,10 @@ const SettingOption settings_options[] = {
 #endif
      "The graphics API the shaders run on: auto = SDL's choice. One that\n"
      "can't start falls back to auto. Taken when the game is opened again.", 0},
+    {"osd", "On-screen stats", "0=Off|1=On", "0",
+     "Frames per second, speed and the slowest frame's time in the last second,\n"
+     "with the GPU driver, over the picture's top left (F10 while playing).\n"
+     "Messages (state saved, ...) show there either way.", 1},
     {"fullscreen", "Fullscreen", "0=Off|1=On", "0",
      "Start in fullscreen, at the desktop's resolution (F11 or Alt+Enter while playing).", 1},
     {"aspect", "Pixel shape", "tv=As on a TV|square=Square", "tv",
@@ -240,6 +244,7 @@ static void load_lines(Settings *s, const char *path, const char *section, int o
         }
         int ok = 0;
         if (!strcmp(key, "fullscreen")) ok = settings_bool(val, &s->fullscreen);
+        else if (!strcmp(key, "osd")) ok = settings_bool(val, &s->osd);
         else if (!strcmp(key, "gpu_driver")) {
             static const char *const NAMES[] = {"auto", "direct3d12", "vulkan", "metal"};
             for (int i = 0; i < 4; i++)

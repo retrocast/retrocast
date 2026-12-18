@@ -16,6 +16,22 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
 [Atari 5200](../systems/atari5200/docs/verification-log.md),
 [SG-1000](../systems/sg1000/docs/verification-log.md).
 
+
+## 2026-12-18 · On-screen stats and messages (`core/frontend`)
+
+- `osd = 1` (Video tab) or F10 shows over the picture's top left: frames
+  per second, speed and the slowest frame's time in the last second, and
+  the GPU driver. Messages (state saved, ...) show there for 2 seconds
+  either way, as well as in the title bar, so they are seen in fullscreen.
+- Windows, Direct3D 12, with the crt shader on: Super Mario Land showed
+  "59.7 fps 100% 18 ms", "direct3d12" and an injected "State saved" (a
+  temporary hook); Super Mario World "60.1 fps 100% 17 ms". The text sits
+  on black boxes and fits the Game Boy's 160-wide picture at 3x. It is
+  drawn after the shader, so the shader never touches it. States,
+  recordings and headless runs take the game's frame before it.
+- F10 is the window's own key again (the Controls tab refuses it): menu
+  test. ctest 23/23.
+- Not checked: Vulkan, Linux, macOS; F10 pressed by hand.
 ## 2026-12-18 · Shaders freed at exit; tool versions recorded (`core/frontend`)
 
 - `shaders_quit` frees the shader states, their shaders and the shrink

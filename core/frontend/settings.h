@@ -20,6 +20,7 @@ enum { SCALE_FIT, SCALE_INTEGER, SCALE_STRETCH };
 
 typedef struct {
     int fullscreen;    /* 0/1 */
+    int osd;           /* 0/1: the on-screen stats (F10) */
     int scale;         /* SCALE_* */
     int shader;        /* SHADER_* (shaders.h) */
     char gpu_driver[16]; /* "auto", "direct3d12", "vulkan", "metal" */
