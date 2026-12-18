@@ -6,6 +6,10 @@
 #include "zip.h"
 
 unsigned msx_special_mapper(const uint8_t *rom, size_t size) {
+    if (size == 0x20000) {
+        uint32_t crc = zip_crc32(rom, size);
+        if (crc == 0x084C5803 || crc == 0x2D93F9CC) return MSX_GAMEMASTER2;
+    }
     if (size == 0x60000 && zip_crc32(rom, size) == 0xA884911C)
         return MSX_RTYPE;
     if (size == 0x80000) {

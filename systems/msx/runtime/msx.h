@@ -5,7 +5,8 @@
  * empty, slot 3 64 KB of RAM; the PPI's port C ($AA) picks the keyboard row
  * read on port B ($A9); the AY-3-8910 on $A0-$A2, its port A the joysticks.
  * Cartridges: plain (up to 64 KB, placed by their header), Konami, Konami
- * SCC (with its sound), ASCII 8 KB, ASCII 16 KB, R-Type and Cross Blaim. A frame runs a line at a time, 228 T-states each. Sources: the MSX Technical Data Book
+ * SCC (with its sound), ASCII 8 KB, ASCII 16 KB, R-Type, Cross Blaim and
+ * Game Master II. A frame runs a line at a time, 228 T-states each. Sources: the MSX Technical Data Book
  * and the MSX2 Technical Handbook (the slots, the PPI, the PSG's ports, the
  * keyboard matrix); openMSX (the mappers, its ROM-type guess, the SCC). */
 #ifndef MSX_H
@@ -66,6 +67,8 @@ typedef struct Msx {
     int recomp_on;                  /* recompiled code for this ROM is linked (recomp_rt.h) */
     uint8_t *misses;                /* msx_miss_slots bytes, or NULL: 1 where the interpreter ran cartridge code */
     uint64_t cycles_native, cycles_interp;
+    uint8_t sram[0x2000];           /* Game Master II's two 4 KB SRAM pages */
+    uint8_t sram_write_page;        /* last SRAM page selected by any bank register */
 } Msx;
 
 /* A cartridge (up to 4 MB) and the BIOS (32 KB, or C-BIOS's 32 KB and its
