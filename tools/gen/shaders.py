@@ -1,9 +1,9 @@
-"""Compile the window's display shaders (core/frontend/shaders/*.frag.hlsl)
+"""Compile the window's display shaders (core/frontend/shaders/<name>/shader.hlsl)
 for SDL's GPU renderer: SPIR-V (Vulkan) and DXIL (Direct3D 12) with DXC,
 MSL (Metal) from the SPIR-V with SPIRV-Cross, as SDL_shadercross does.
 The outputs are committed and embedded by CMake, so a build needs neither
-tool; sources.sha256 records which sources they were made from, and
-tests/test_shaders.py checks it.
+tool; each folder's shader.sha256 records which source they were made
+from, and tests/test_shaders.py checks it.
 
     python tools/gen/shaders.py [--dxc PATH] [--spirv-cross PATH]
 
@@ -30,20 +30,23 @@ def main():
     ap.add_argument("--dxc", default=default(".tools/dxc/bin/x64/dxc.exe", "dxc"))
     ap.add_argument("--spirv-cross", default=default(".tools/spirv-cross-build/Release/spirv-cross.exe", "spirv-cross"))
     a = ap.parse_args()
-    sources = sorted(n for n in os.listdir(DIR) if n.endswith(".frag.hlsl"))
-    lines = []
-    for name in sources:
-        src = os.path.join(DIR, name)
-        stem = os.path.join(DIR, name[:-len(".hlsl")])
-        run = lambda *cmd: subprocess.run(cmd, check=True)
-        run(a.dxc, "-T", "ps_6_0", "-E", "main", "-spirv", "-fspv-target-env=vulkan1.0", "-Fo", stem + ".spv", src)
-        run(a.dxc, "-T", "ps_6_0", "-E", "main", "-Fo", stem + ".dxil", src)
+    run = lambda *cmd: subprocess.run(cmd, check=True)
+    for name in sorted(os.listdir(DIR)):
+        stem = os.path.join(DIR, name, "shader")
+        if not os.path.exists(stem + ".hlsl"):
+            continue
+        run(a.dxc, "-T", "ps_6_0", "-E", "main", "-spirv", "-fspv-target-env=vulkan1.0", "-Fo", stem + ".spv", stem + ".hlsl")
+        run(a.dxc, "-T", "ps_6_0", "-E", "main", "-Fo", stem + ".dxil", stem + ".hlsl")
         run(a.spirv_cross, stem + ".spv", "--msl", "--msl-version", "20100", "--output", stem + ".msl")
-        with open(src, "rb") as f:
-            lines.append("%s  %s\n" % (hashlib.sha256(f.read().replace(b"\r\n", b"\n")).hexdigest(), name))
+        with open(stem + ".msl", "rb") as f:  # SPIRV-Cross writes CRLF on Windows
+            msl = f.read().replace(b"\r\n", b"\n")
+        with open(stem + ".msl", "wb") as f:
+            f.write(msl)
+        with open(stem + ".hlsl", "rb") as f:
+            digest = hashlib.sha256(f.read().replace(b"\r\n", b"\n")).hexdigest()
+        with open(stem + ".sha256", "w", newline="\n") as f:
+            f.write("%s  shader.hlsl\n" % digest)
         print(name)
-    with open(os.path.join(DIR, "sources.sha256"), "w", newline="\n") as f:
-        f.writelines(lines)
 
 
 if __name__ == "__main__":

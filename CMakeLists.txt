@@ -91,9 +91,9 @@ if(FRONTEND)
     embed_file(${CMAKE_SOURCE_DIR}/core/frontend/icon/retrocast-64.png window_icon)
     # the display shaders, compiled for each GPU API (core/frontend/shaders, tools/gen/shaders.py)
     set(shader_code "")
-    foreach(shader sharp crt lcd)
+    foreach(shader sharp crt lcd crt_lottes crt_geom zfast_crt)  # as SHADER_LIST in core/frontend/shaders.h
         foreach(format spv dxil msl)
-            embed_file(${CMAKE_SOURCE_DIR}/core/frontend/shaders/${shader}.frag.${format} shader_${shader}_${format})
+            embed_file(${CMAKE_SOURCE_DIR}/core/frontend/shaders/${shader}/shader.${format} shader_${shader}_${format})
             list(APPEND shader_code ${GEN_DIR}/shader_${shader}_${format}.c)
         endforeach()
     endforeach()
@@ -115,7 +115,7 @@ if(FRONTEND)
 ")
         file(CONFIGURE OUTPUT ${list} CONTENT "${text}")
         add_executable(${target} WIN32 ${CMAKE_SOURCE_DIR}/core/frontend/sdl3_main.c ${CMAKE_SOURCE_DIR}/core/frontend/headless_main.c
-            ${CMAKE_SOURCE_DIR}/core/frontend/settings.c ${CMAKE_SOURCE_DIR}/core/frontend/tv_frame.c
+            ${CMAKE_SOURCE_DIR}/core/frontend/settings.c
             ${CMAKE_SOURCE_DIR}/core/frontend/menu.c ${CMAKE_SOURCE_DIR}/core/frontend/shaders.c ${GEN_DIR}/menu_font.c ${GEN_DIR}/window_icon.c
             ${shader_code} ${program_icon} ${list})
         target_include_directories(${target} PRIVATE ${CMAKE_SOURCE_DIR}/core/frontend)

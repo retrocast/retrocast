@@ -34,8 +34,18 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
   outputs them.
 - `tests/test_shaders.py` checks that the committed outputs match the
   sources. ctest 6/6; build-contract, docs and release-docs tests OK.
-- Not checked: Linux and macOS (Metal), and a machine without a GPU
-  device.
+- Three more, ported from libretro's slang shaders with their default
+  parameters: crt-lottes, crt-geom and zfast-crt. Each ran 400 frames of
+  Super Mario Land at 4x on Direct3D 12; captures show crt-lottes's curve,
+  mask and bloom, crt-geom's curved tube with rounded corners, and
+  zfast-crt's flat scanlines.
+- `gpu_driver`: with auto, direct3d12 and vulkan, the renderer reported
+  the driver asked for (auto: Direct3D 12); metal on Windows logged that
+  it is unsupported and fell back to Direct3D 12.
+- The TV frame is gone (`tv_frame`, F10). Old files' `tv_frame` lines are
+  skipped on import (settings test), and F10 can now be bound.
+- Not checked: Linux and macOS (Metal), a machine without a GPU device,
+  and the start screen's `gpu_driver` (it reads `[retrocast]`).
 
 ## 2026-12-18 · OPN SSG-EG and CSM key-on (`core/audio`)
 

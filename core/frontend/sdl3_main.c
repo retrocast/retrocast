@@ -15,7 +15,7 @@
  * pad has; other keys in the menu's Controls tab), F5 = reset, Esc = the menu (menu.h: the game pauses; resume,
  * states, reset, quit, settings; on a gamepad Select+Start, then the D-pad,
  * A, B or Start = back, L/R = tabs). F2 = save state, F4 = load state,
- * F10 = TV frame on/off, F11 or Alt+Enter = fullscreen on/off; other keys
+ * F11 or Alt+Enter = fullscreen on/off; other keys
  * go to the system (NES: F6 = next disk side).
  * Settings (settings.c): a recompiled game's <program>.ini next to it; retrocast's retrocast.ini, a section per
  * system ([nes], [gb], ...), next to it while portable.txt is there, else in the user's folder (settings_dir).
@@ -35,7 +35,6 @@
 #include "state_file.h"
 #include "system.h"
 #include "shaders.h"
-#include "tv_frame.h"
 
 #ifndef APP_NAME
 #define APP_NAME "retrocast"  /* CMake sets the program's name */
@@ -161,48 +160,31 @@ static void gamepad_event(const SDL_Event *e) {
     }
 }
 
-static SDL_Texture *make_tv_frame(SDL_Renderer *ren, int width, int lines) {
-    const int w = tv_w(width) * TV_RES, h = tv_h(lines) * TV_RES;
-    uint8_t *px = SDL_malloc((size_t)w * h * 4);
-    tv_frame_render(px, width, lines);
-    SDL_Texture *t = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, w, h);
-    if (t) {
-        SDL_UpdateTexture(t, NULL, px, w * 4);
-        SDL_SetTextureBlendMode(t, SDL_BLENDMODE_BLEND);
-        SDL_SetTextureScaleMode(t, SDL_SCALEMODE_LINEAR);
-    }
-    SDL_free(px);
-    return t;
-}
-
 /* Draw the picture's visible columns and lines (info.cols x info.lines,
  * centred in the frame buffer), `width` units wide (the columns times the
- * pixel aspect: NES 256 square pixels, 293 for 8:7, 355 for PAL), and the
- * frame over it, scaled into the output. Integer scaling applies to the
+ * pixel aspect: NES 256 square pixels, 293 for 8:7, 355 for PAL), scaled
+ * into the output. Integer scaling applies to the
  * lines; with 8:7 pixels the width follows (the pixel-art scale mode keeps
  * the uneven columns sharp). banner: NULL-terminated lines of text drawn
  * over the picture in SDL's built-in 8x8 font, one font pixel per game pixel.
  * The caller presents it (the menu goes over it first). */
-static void present(SDL_Renderer *ren, SDL_Texture *pic, SDL_Texture *frame, int scale, int shader, int width, int cols,
+static void present(SDL_Renderer *ren, SDL_Texture *pic, int scale, int shader, int width, int cols,
                     int lines, const char *const *banner) {
     int W, H;
     SDL_GetCurrentRenderOutputSize(ren, &W, &H);
-    float cw = (float)(frame ? tv_w(width) : width), ch = (float)(frame ? tv_h(lines) : lines);  /* content, in units */
+    float cw = (float)width, ch = (float)lines;  /* the picture, in units */
     float sx = W / cw, sy = H / ch;
     if (scale != SCALE_STRETCH) {
         sx = sy = SDL_min(sx, sy);
         if (scale == SCALE_INTEGER && sx >= 1) sx = sy = SDL_floorf(sx);
     }
-    SDL_FRect content = {SDL_floorf((W - cw * sx) / 2), SDL_floorf((H - ch * sy) / 2), cw * sx, ch * sy};
-    SDL_FRect picture = {content.x + (frame ? TV_LEFT * sx : 0), content.y + (frame ? TV_TOP * sy : 0),
-                         width * sx, lines * sy};
+    SDL_FRect picture = {SDL_floorf((W - cw * sx) / 2), SDL_floorf((H - ch * sy) / 2), cw * sx, ch * sy};
     SDL_FRect src = {(info.width - cols) / 2.0f, (info.height - lines) / 2.0f, (float)cols, (float)lines};
     SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
     SDL_RenderClear(ren);
-    shaders_begin(ren, shader, pic, picture.w / cols, picture.h / lines);
+    shaders_begin(ren, shader, pic, &src, picture.w / cols, picture.h / lines);
     SDL_RenderTexture(ren, pic, &src, &picture);
     shaders_end(ren);
-    if (frame) SDL_RenderTexture(ren, frame, NULL, &content);
     size_t longest = 0;
     for (int i = 0; banner && banner[i]; i++) longest = SDL_max(longest, SDL_strlen(banner[i]));
     /* as large as the picture's zoom, but never wider than the picture (a Game Boy screen is 160 wide) */
@@ -650,8 +632,11 @@ next_game:
     for (;;) {
         if (start && !rom_path) {
             if (!win) {
+                char driver[16] = "auto";  /* no game's settings yet: [retrocast]'s, as every game uses this window */
+                SDL_snprintf(ini_path, sizeof ini_path, "%sretrocast.ini", settings_dir());
+                settings_value(ini_path, SETTINGS_GLOBAL, NULL, "gpu_driver", driver, sizeof driver);
                 if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD) ||
-                    !(win = SDL_CreateWindow("retrocast", 960, 720, SDL_WINDOW_RESIZABLE)) || !(ren = shaders_renderer(win)))
+                    !(win = SDL_CreateWindow("retrocast", 960, 720, SDL_WINDOW_RESIZABLE)) || !(ren = shaders_renderer(win, driver)))
                     return fail("window: %s", SDL_GetError());
                 set_icon(win);
             }
@@ -716,7 +701,7 @@ next_game:
     /* starting size: window_scale x the content, smaller if the screen is */
     const int lines = info.lines, cols = info.cols;
     const int width = !cfg.aspect_tv ? cols / SDL_max(info.dot, 1) : (int)(cols * info.aspect + 0.5);  /* NES 8:7: 256 -> 292.6, rounded */
-    int k = cfg.window_scale, cw = cfg.tv_frame ? tv_w(width) : width, ch = cfg.tv_frame ? tv_h(lines) : lines;
+    int k = cfg.window_scale, cw = width, ch = lines;
     SDL_Rect usable;
     if (SDL_GetDisplayUsableBounds(SDL_GetPrimaryDisplay(), &usable))
         while (k > 1 && (cw * k > usable.w || ch * k > usable.h - 40)) k--;
@@ -725,7 +710,7 @@ next_game:
     SDL_snprintf(heading, sizeof heading, "%s (%s)", info.name, info.tag);
     SDL_snprintf(title, sizeof title, "%s", heading);
     if (win) SDL_SetWindowTitle(win, title), SDL_SetWindowSize(win, cw * k, ch * k);  /* the start screen's */
-    else if (!(win = SDL_CreateWindow(title, cw * k, ch * k, SDL_WINDOW_RESIZABLE)) || !(ren = shaders_renderer(win))) {
+    else if (!(win = SDL_CreateWindow(title, cw * k, ch * k, SDL_WINDOW_RESIZABLE)) || !(ren = shaders_renderer(win, cfg.gpu_driver))) {
         SDL_Log("window: %s", SDL_GetError());
         return 1;
     } else set_icon(win);
@@ -737,7 +722,6 @@ next_game:
     const double fps = info.fps;
     SDL_SetRenderVSync(ren, !mode || mode->refresh_rate == 0 || mode->refresh_rate >= fps - 1);
     if (cfg.fullscreen) SDL_SetWindowFullscreen(win, true);
-    SDL_Texture *frame_tex = cfg.tv_frame ? make_tv_frame(ren, width, lines) : NULL;
     uint64_t message_until = 0;  /* a short message in the title bar */
     SDL_Texture *tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_XRGB8888,
                                          SDL_TEXTUREACCESS_STREAMING, info.width, info.height);
@@ -818,10 +802,7 @@ next_game:
                     if (!strcmp(key, "scale")) cfg.scale = !strcmp(value, "integer") ? SCALE_INTEGER : !strcmp(value, "stretch") ? SCALE_STRETCH : SCALE_FIT;
                     else if (!strcmp(key, "fullscreen") && settings_bool(value, &on)) SDL_SetWindowFullscreen(win, on);
                     else if (!strcmp(key, "shader")) cfg.shader = SDL_max(settings_shader(value), 0);
-                    else if (!strcmp(key, "tv_frame") && settings_bool(value, &on)) {
-                        if (frame_tex) SDL_DestroyTexture(frame_tex), frame_tex = NULL;
-                        if (on) frame_tex = make_tv_frame(ren, width, lines);
-                    } else if (strcmp(key, "aspect") && strcmp(key, "window_scale")) {  /* not the window's: the system's */
+                    else if (strcmp(key, "aspect") && strcmp(key, "window_scale") && strcmp(key, "gpu_driver")) {  /* not the window's: the system's */
                         SDL_LockMutex(emu.lock);
                         sys->setting(key, value);
                         if (menu.changed->live && emu.n_changed < 16)  /* recorded with the next frame */
@@ -846,10 +827,6 @@ next_game:
                 if (e.key.key == SDLK_F5) SDL_SetAtomicInt(&emu.reset, 1);
                 if (e.key.key == SDLK_F11 || (e.key.key == SDLK_RETURN && (e.key.mod & SDL_KMOD_ALT)))
                     SDL_SetWindowFullscreen(win, !(SDL_GetWindowFlags(win) & SDL_WINDOW_FULLSCREEN));
-                if (e.key.key == SDLK_F10) {
-                    if (frame_tex) SDL_DestroyTexture(frame_tex), frame_tex = NULL;
-                    else frame_tex = make_tv_frame(ren, width, lines);
-                }
                 if (e.key.key == SDLK_F2 || e.key.key == SDLK_F4) msg = state(&emu, e.key.key == SDLK_F4, text, sizeof text);
                 SDL_LockMutex(emu.lock);
                 if (!msg) msg = sys->key(e.key.key, text, sizeof text);
@@ -898,7 +875,7 @@ next_game:
             *nl = 0, p = nl + 1;
         }
         if (fresh) SDL_UpdateTexture(tex, NULL, fb, info.width * sizeof fb[0]);
-        present(ren, tex, frame_tex, cfg.scale, cfg.shader, width, cols, lines, halt[0] ? banner : NULL);
+        present(ren, tex, cfg.scale, cfg.shader, width, cols, lines, halt[0] ? banner : NULL);
         if (menu.open) menu_draw(&menu, ren);
         SDL_RenderPresent(ren);
         if (message_until && SDL_GetTicks() > message_until) {
@@ -915,7 +892,6 @@ next_game:
     if (audio) SDL_DestroyAudioStream(audio);
     menu_free();
     SDL_DestroyTexture(tex);
-    if (frame_tex) SDL_DestroyTexture(frame_tex);
     if (next[0]) {  /* another game: in this window, with these pads; only the first has the command line's options */
         rom_path = next, wanted = record = replay = NULL, max_frames = 0, start = 1;
         goto next_game;

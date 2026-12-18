@@ -42,7 +42,6 @@ detail yet.
 | Test sources from the pinned nes-test-roms mirror: cpu_interrupts_v2/source/4-irq_and_dma.s, apu_reset/source/*.s, dmc_dma_during_read4/source/*.s | expected outputs and what each test measures | read |
 | [nesdev forum, "Help with dmc_dma [SOLVED]"](https://nesdev.nes.science/f3/t7547.xhtml) | sprdma_and_dmc_dma_512 rows $0A/$0B = 526/527 | read |
 | nesdev wiki "INES" (DiskDude! junk in bytes 7-15) | header check in `systems/nes/runtime/cart.c`, used by `nesrecomp` too | from memory |
-| Inigo Quilez, "2D distance functions" (rounded box SDF) | `core/frontend/tv_frame.c` shapes | from memory |
 | George Marsaglia, "Xorshift RNGs" (J. Stat. Software, 2003), the 13/17/5 xorshift32 | `nes_headless --play` input generator | from memory |
 | nesdev wiki: APU, APU Frame Counter, Length Counter, Envelope, Sweep, Triangle, Noise, DMC, Mixer (output filters), CPU interrupts (branch polling, hijacking), DMA | `systems/nes/runtime/apu.c`, interrupt details | from memory |
 
@@ -144,6 +143,16 @@ detail yet.
 |---------|----------|---------|
 | [SDL3](https://libsdl.org), tag `release-3.4.22` via CMake FetchContent | Window, audio, keyboard, gamepad, GPU renderer for the display shaders | zlib |
 | [DirectXShaderCompiler](https://github.com/microsoft/DirectXShaderCompiler) and [SPIRV-Cross](https://github.com/KhronosGroup/SPIRV-Cross) | Tools only: `tools/gen/shaders.py` compiles `core/frontend/shaders` to SPIR-V, DXIL and MSL; the outputs are committed, so a build needs neither | NCSA, Apache-2.0 |
+
+## Display shaders
+
+Ported from [libretro's slang-shaders](https://github.com/libretro/slang-shaders) with their default parameters; each `shader.hlsl` keeps the original notice.
+
+| Shader | Source | License |
+|---|---|---|
+| `core/frontend/shaders/crt_lottes` | `crt/shaders/crt-lottes.slang`, Timothy Lottes | public domain |
+| `core/frontend/shaders/crt_geom` | `crt/shaders/crt-geom.slang`, cgwg, Themaister and DOLLS | GPL-2.0-or-later |
+| `core/frontend/shaders/zfast_crt` | `crt/shaders/zfast_crt/zfast_crt_impl.inc` (fine mask), Greg Hogan | GPL-2.0-or-later |
 
 ## Atari 2600
 

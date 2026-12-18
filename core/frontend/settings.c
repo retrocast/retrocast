@@ -13,12 +13,23 @@ const SettingOption settings_options[] = {
      "How the picture fills the window or screen: fit = as large as possible,\n"
      "aspect ratio kept; integer = whole multiples only, sharpest pixels, may\n"
      "leave a border; stretch = fill everything, aspect ratio not kept.", 1},
-    {"tv_frame", "TV frame", "0=Off|1=On", "0", "Show the picture inside a TV-like frame (F10 while playing).", 1},
-    {"shader", "Shader", "none=None|sharp=Sharp|crt=CRT|lcd=LCD", "none",
+    {"shader", "Shader",
+     "none=None|sharp=Sharp|crt=CRT|lcd=LCD|crt_lottes=CRT (Lottes)|crt_geom=CRT (Geom)|zfast_crt=CRT (zfast)", "none",
      "How the picture's pixels are drawn: none = square blocks, as they are;\n"
      "sharp = even blocks at any size, edges smoothed by one screen pixel;\n"
-     "crt = a TV's scanlines and colour mask; lcd = a handheld's pixel grid.\n"
+     "crt = a TV's scanlines and colour mask; lcd = a handheld's pixel grid;\n"
+     "crt_lottes = an arcade monitor with bloom and a little curve; crt_geom =\n"
+     "a curved tube with rounded corners; zfast_crt = a light, fast CRT.\n"
      "Needs a graphics card the GPU renderer can use (Direct3D 12, Vulkan, Metal).", 1},
+#if defined(_WIN32)
+    {"gpu_driver", "GPU driver", "auto=Auto|direct3d12=Direct3D 12|vulkan=Vulkan", "auto",
+#elif defined(__APPLE__)
+    {"gpu_driver", "GPU driver", "auto=Auto|metal=Metal", "auto",
+#else
+    {"gpu_driver", "GPU driver", "auto=Auto|vulkan=Vulkan", "auto",
+#endif
+     "The graphics API the shaders run on: auto = SDL's choice. One that\n"
+     "can't start falls back to auto. Taken when the game is opened again.", 0},
     {"fullscreen", "Fullscreen", "0=Off|1=On", "0",
      "Start in fullscreen, at the desktop's resolution (F11 or Alt+Enter while playing).", 1},
     {"aspect", "Pixel shape", "tv=As on a TV|square=Square", "tv",
@@ -186,7 +197,8 @@ int settings_import(const char *path, const char *section, const SettingOption *
     int failed = ensure(path, section, sys);
     char line[1024], k[32], v[512], global[512];
     while (!failed && fgets(line, sizeof line, f)) {
-        if (!parse_line(line, k, v) || default_of(TAIL, k)) continue;  /* TAIL: recompiled games' only */
+        if (!parse_line(line, k, v) || default_of(TAIL, k) || !strcmp(k, "tv_frame"))
+            continue;  /* TAIL: recompiled games' only; tv_frame: retired */
         if (settings_is_global(k) && settings_in(path, SETTINGS_GLOBAL, k, global, sizeof global) && !strcmp(v, global))
             continue;  /* as the frontend's: nothing to override */
         failed = set_in(path, section, k, v);
@@ -196,8 +208,8 @@ int settings_import(const char *path, const char *section, const SettingOption *
 }
 
 int settings_shader(const char *v) {
-    static const char *const NAMES[] = {"none", "sharp", "crt", "lcd"};  /* shaders.h's order */
-    for (int i = 0; i < 4; i++)
+    static const char *const NAMES[] = {"none", "sharp", "crt", "lcd", "crt_lottes", "crt_geom", "zfast_crt"};  /* shaders.h's SHADER_LIST */
+    for (int i = 0; i < (int)(sizeof NAMES / sizeof NAMES[0]); i++)
         if (!strcmp(v, NAMES[i])) return i;
     return -1;
 }
@@ -225,7 +237,11 @@ static void load_lines(Settings *s, const char *path, const char *section, int o
         }
         int ok = 0;
         if (!strcmp(key, "fullscreen")) ok = settings_bool(val, &s->fullscreen);
-        else if (!strcmp(key, "tv_frame")) ok = settings_bool(val, &s->tv_frame);
+        else if (!strcmp(key, "gpu_driver")) {
+            static const char *const NAMES[] = {"auto", "direct3d12", "vulkan", "metal"};
+            for (int i = 0; i < 4; i++)
+                if (!strcmp(val, NAMES[i])) snprintf(s->gpu_driver, sizeof s->gpu_driver, "%s", val), ok = 1;
+        }
         else if (!strcmp(key, "shader")) {
             int k = settings_shader(val);
             if (k >= 0) s->shader = k, ok = 1;
@@ -254,7 +270,7 @@ static void load_lines(Settings *s, const char *path, const char *section, int o
 
 void settings_load(Settings *s, const char *path, const char *section, const SettingOption *sys,
                    int (*sys_setting)(const char *key, const char *value)) {
-    *s = (Settings){.scale = SCALE_FIT, .window_scale = 3, .record_misses = 1, .aspect_tv = 1};
+    *s = (Settings){.gpu_driver = "auto", .scale = SCALE_FIT, .window_scale = 3, .record_misses = 1, .aspect_tv = 1};
     if (!path) return;  /* the defaults, no file (retrocast --headless) */
     ensure(path, section, sys);
     if (section && strcmp(section, SETTINGS_GLOBAL)) load_lines(s, path, SETTINGS_GLOBAL, 1, sys_setting);

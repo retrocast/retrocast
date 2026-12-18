@@ -4,6 +4,7 @@
 cbuffer Context : register(b0, space3) {
     float2 tex_size;  // the texture, in texels
     float2 scale;     // output pixels per texel, per axis
+    float4 src;       // the picture within the texture, in uv: x, y, width, height
 };
 Texture2D u_texture : register(t0, space2);
 SamplerState u_sampler : register(s0, space2);  // linear

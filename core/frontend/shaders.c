@@ -1,12 +1,10 @@
 #include "shaders.h"
 
-/* shaders/<name>.frag.{spv,dxil,msl}, written into C arrays by CMake (embed_file) */
+/* shaders/<name>/shader.{spv,dxil,msl}, written into C arrays by CMake (embed_file) */
 #define SHADER_CODE(name)                                                                     \
     extern const unsigned char shader_##name##_spv[], shader_##name##_dxil[], shader_##name##_msl[]; \
     extern const unsigned shader_##name##_spv_size, shader_##name##_dxil_size, shader_##name##_msl_size;
-SHADER_CODE(sharp)
-SHADER_CODE(crt)
-SHADER_CODE(lcd)
+SHADER_LIST(SHADER_CODE)
 
 typedef struct {
     const unsigned char *spv, *dxil, *msl;
@@ -14,13 +12,14 @@ typedef struct {
 } Code;
 #define CODE(name) {shader_##name##_spv, shader_##name##_dxil, shader_##name##_msl, \
                      &shader_##name##_spv_size, &shader_##name##_dxil_size, &shader_##name##_msl_size}
-static const Code CODES[SHADER_COUNT] = {[SHADER_SHARP] = CODE(sharp), [SHADER_CRT] = CODE(crt), [SHADER_LCD] = CODE(lcd)};
+#define CODE_AT(name) [SHADER_##name] = CODE(name),
+static const Code CODES[SHADER_COUNT] = {SHADER_LIST(CODE_AT)};
 
 static SDL_Renderer *made_for;  /* the renderer the states below belong to */
 static SDL_GPURenderState *states[SHADER_COUNT];
 static int active;
 
-SDL_Renderer *shaders_renderer(SDL_Window *win) {
+SDL_Renderer *shaders_renderer(SDL_Window *win, const char *gpu_driver) {
     SDL_Renderer *ren = NULL;
     if (!SDL_GetHint(SDL_HINT_RENDER_DRIVER)) {  /* a driver the player named wins */
         SDL_PropertiesID p = SDL_CreateProperties();
@@ -29,7 +28,14 @@ SDL_Renderer *shaders_renderer(SDL_Window *win) {
         SDL_SetBooleanProperty(p, SDL_PROP_RENDERER_CREATE_GPU_SHADERS_SPIRV_BOOLEAN, true);
         SDL_SetBooleanProperty(p, SDL_PROP_RENDERER_CREATE_GPU_SHADERS_DXIL_BOOLEAN, true);
         SDL_SetBooleanProperty(p, SDL_PROP_RENDERER_CREATE_GPU_SHADERS_MSL_BOOLEAN, true);
+        int named = gpu_driver && SDL_strcmp(gpu_driver, "auto");
+        SDL_SetHint(SDL_HINT_GPU_DRIVER, named ? gpu_driver : NULL);  /* SDL_GPU_DRIVER in the environment still wins */
         ren = SDL_CreateRendererWithProperties(p);
+        if (!ren && named) {  /* that one isn't here: SDL's choice */
+            SDL_Log("GPU driver %s: %s", gpu_driver, SDL_GetError());
+            SDL_SetHint(SDL_HINT_GPU_DRIVER, NULL);
+            ren = SDL_CreateRendererWithProperties(p);
+        }
         SDL_DestroyProperties(p);
         if (!ren) SDL_Log("GPU renderer: %s; no display shaders", SDL_GetError());
     }
@@ -70,7 +76,7 @@ static void make_states(SDL_Renderer *ren) {
     }
 }
 
-void shaders_begin(SDL_Renderer *ren, int which, SDL_Texture *tex, float sx, float sy) {
+void shaders_begin(SDL_Renderer *ren, int which, SDL_Texture *tex, const SDL_FRect *src, float sx, float sy) {
     make_states(ren);
     SDL_GPURenderState *s = which > SHADER_NONE && which < SHADER_COUNT ? states[which] : NULL;
     /* the shaders blend between texels themselves; without one, SDL's pixel-art sampling */
@@ -78,7 +84,7 @@ void shaders_begin(SDL_Renderer *ren, int which, SDL_Texture *tex, float sx, flo
     if (!s) return;
     float w, h;
     SDL_GetTextureSize(tex, &w, &h);
-    const float u[4] = {w, h, sx, sy};  /* the shaders' Context: tex_size, scale */
+    const float u[8] = {w, h, sx, sy, src->x / w, src->y / h, src->w / w, src->h / h};  /* the shaders' Context */
     SDL_SetGPURenderStateFragmentUniforms(s, 0, u, sizeof u);
     SDL_SetGPURenderState(ren, s);
     active = 1;
