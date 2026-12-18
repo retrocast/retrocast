@@ -120,8 +120,9 @@ works on the game's own pixels: where a system draws each one as a block
 window finds the block in each frame and shrinks the picture to it first;
 a hi-res or interlaced SNES frame keeps its full detail. The CRT
 and LCD looks show at 3x and up. `crt_lottes`, `crt_geom` and `omniscale` are
-the heavy ones: on a laptop's built-in graphics they can't keep 60 frames a
-second above 1080p (measured in the [verification log](verification-log.md)). States, recordings and headless runs never pass
+the heavy ones: on very weak graphics, such as a desktop processor's
+display-only GPU, they can't keep 60 frames a second above 1080p (measured in
+the [verification log](verification-log.md)). States, recordings and headless runs never pass
 through a shader.
 
 Controls are saved as `key_<button> = <key>`, `key2_<button>` (player 2),

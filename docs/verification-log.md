@@ -41,7 +41,7 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
   "plain" is a draw with no shader at all; none is SDL's pixel-art
   scaling, itself a shader. At 60 fps a frame has 16.7 ms.
 
-  | shader | RTX 4080 | AMD Radeon integrated |
+  | shader | RTX 4080 | AMD Radeon integrated (Ryzen 9 9950X's 2 compute units, a worst case) |
   |---|---|---|
   | plain (nearest) | 0.08 / 0.08 / 0.09 / 0.28 | 0.14 / 0.23 / 0.35 / 0.70 |
   | none | 0.20 / 0.26 / 0.32 / 0.62 | 0.34 / 0.65 / 1.08 / 2.31 |

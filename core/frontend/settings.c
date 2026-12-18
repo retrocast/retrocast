@@ -22,7 +22,7 @@ const SettingOption settings_options[] = {
      "a curved tube with rounded corners; zfast_crt = a light, fast CRT;\n"
      "omniscale = edges smoothed into diagonals and curves (best on 8-bit and handhelds).\n"
      "Needs a graphics card the GPU renderer can use (Direct3D 12, Vulkan, Metal).\n"
-     "crt_lottes, crt_geom and omniscale are heavy: on a laptop's built-in\n"
+     "crt_lottes, crt_geom and omniscale are the heavy ones: on very weak\n"
      "graphics, keep them to 1080p.", 1},
 #if defined(_WIN32)
     {"gpu_driver", "GPU driver", "auto=Auto|direct3d12=Direct3D 12|vulkan=Vulkan", "auto",
