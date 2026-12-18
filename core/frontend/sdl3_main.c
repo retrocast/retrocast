@@ -607,6 +607,7 @@ int main(int argc, char **argv) {
     Settings cfg;
     SDL_Window *win = NULL;  /* the start screen's, kept for the game, and from game to game */
     SDL_Renderer *ren = NULL;
+    char driver[16] = "auto";  /* the gpu_driver ren was made with */
     const int several = system_list[0] && system_list[1];  /* retrocast: games can be opened from the window */
     int start = !rom_path && !wanted && several;  /* no game: the start screen; a game that fails goes back to it */
     static char next[1024];  /* the game to open next: dropped on the window, or Open game... in the menu */
@@ -618,7 +619,7 @@ next_game:
     for (;;) {
         if (start && !rom_path) {
             if (!win) {
-                char driver[16] = "auto";  /* no game's settings yet: [retrocast]'s, as every game uses this window */
+                /* no game's settings yet: [retrocast]'s */
                 SDL_snprintf(ini_path, sizeof ini_path, "%sretrocast.ini", settings_dir());
                 settings_value(ini_path, SETTINGS_GLOBAL, NULL, "gpu_driver", driver, sizeof driver);
                 if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD) ||
@@ -695,11 +696,19 @@ next_game:
     char heading[300], title[512];
     SDL_snprintf(heading, sizeof heading, "%s (%s)", info.name, info.tag);
     SDL_snprintf(title, sizeof title, "%s", heading);
-    if (win) SDL_SetWindowTitle(win, title), SDL_SetWindowSize(win, cw * k, ch * k);  /* the start screen's */
+    int fullscreen = cfg.fullscreen;
+    if (win && strcmp(driver, cfg.gpu_driver)) {  /* this game's section names another driver: a new window, as one API's can't always go to another */
+        fullscreen |= (SDL_GetWindowFlags(win) & SDL_WINDOW_FULLSCREEN) != 0;
+        menu_free(), shaders_quit(ren);
+        SDL_DestroyRenderer(ren), SDL_DestroyWindow(win);
+        ren = NULL, win = NULL;
+    }
+    if (win) SDL_SetWindowTitle(win, title), SDL_SetWindowSize(win, cw * k, ch * k);  /* the start screen's, or the last game's */
     else if (!(win = SDL_CreateWindow(title, cw * k, ch * k, SDL_WINDOW_RESIZABLE)) || !(ren = shaders_renderer(win, cfg.gpu_driver))) {
         SDL_Log("window: %s", SDL_GetError());
         return 1;
     } else set_icon(win);
+    SDL_strlcpy(driver, cfg.gpu_driver, sizeof driver);
     /* vsync, so scrolling does not tear; the pacing below (60.1 Hz, PAL 50 Hz)
      * still sets the speed. Not on displays slower than the game: waiting for
      * them would slow it down.
@@ -707,7 +716,7 @@ next_game:
     const SDL_DisplayMode *mode = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(win));
     const double fps = info.fps;
     SDL_SetRenderVSync(ren, !mode || mode->refresh_rate == 0 || mode->refresh_rate >= fps - 1);
-    if (cfg.fullscreen) SDL_SetWindowFullscreen(win, true);
+    if (fullscreen) SDL_SetWindowFullscreen(win, true);
     uint64_t message_until = 0;  /* a short message in the title bar and over the picture */
     char message[160] = "";
     char stats[64] = "";  /* the on-screen stats: the last second's frames, speed and slowest frame */

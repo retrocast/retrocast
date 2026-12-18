@@ -17,6 +17,20 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
 [SG-1000](../systems/sg1000/docs/verification-log.md).
 
 
+## 2026-12-19 · A system's own `gpu_driver` from the start screen (`core/frontend`)
+
+- A game opened from the start screen, or after another game, kept the
+  window's renderer, so `gpu_driver` in its own section was ignored: with
+  `[snes] gpu_driver = vulkan` the on-screen stats rightly said
+  direct3d12. Now a game whose driver setting differs gets a new window
+  (still fullscreen if the last was); the same setting keeps the window.
+- Windows, temporary hooks opening the games: start screen, Super Mario
+  World (vulkan), Super Mario Land (auto), Super Mario World again ran on
+  vulkan, direct3d12, vulkan, with the SNES's shader omniscale and none,
+  the menu opened in each, exit code 0. With vulkan for all, one window
+  served the three. From the command line the setting already worked.
+- Not checked: the switch in fullscreen, Linux, macOS.
+
 ## 2026-12-18 · On-screen stats and messages (`core/frontend`)
 
 - `osd = 1` (Video tab) or F10 shows over the picture's top left: frames
