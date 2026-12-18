@@ -66,6 +66,7 @@ typedef struct Md {
     uint64_t cycles_native, cycles_interp;
     uint8_t *misses;
     VdpScanline scan;       /* rendered prefix and fetched pixels of the current line */
+    uint8_t radica, radica_bank;
 } Md;
 
 /* Load a ROM (copied): the header picks region and battery RAM; power-on. */

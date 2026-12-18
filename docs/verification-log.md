@@ -16,6 +16,22 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
 [Atari 5200](../systems/atari5200/docs/verification-log.md),
 [SG-1000](../systems/sg1000/docs/verification-log.md).
 
+## 2026-12-18 · OPN SSG-EG and CSM key-on (`core/audio`)
+
+- The shared FM operators gain SSG-EG: the accelerated envelope, hold,
+  alternate and the inverted level, following ymfm. Timer A in CSM mode
+  keys channel 3 for one sample and keeps the operators' own key bits.
+  Both used to be shortcuts.
+- `md_tests` checks the hold-high and alternating repeat modes, release
+  from the inverted level, and the CSM pulse with manually keyed
+  operators.
+- This changes the Neo Geo's YM2610 too, so its save states go to
+  version 3. The CPS-1's YM2151 has no SSG-EG: the new byte took what
+  was padding, and its state fix clears it, so CPS-1 states still load.
+- The Neo Geo machine, cartridge and YM2610 tests, the CPS-1 C and
+  Python tests (CPS-1 set from the ROM library) and the Genesis tests
+  passed. The sound itself was not compared with a reference.
+
 ## 2026-12-18 · Compatibility pages with region names
 
 - `tools/release/site_data.py` regenerated the 11 non-arcade pages built

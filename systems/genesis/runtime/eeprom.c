@@ -5,7 +5,7 @@
 enum { IDLE, ADDR7, DEVICE, ADDR_HI, ADDR_LO, WRITE, READ };
 
 typedef struct { const char *code; uint16_t size; uint8_t mode, page, wiring; } Game;
-enum { SEGA, EA, ACCLAIM_1, ACCLAIM_2 };  /* wirings, below */
+enum { SEGA, EA, ACCLAIM_1, ACCLAIM_2, CODEMASTERS };  /* wirings, below */
 
 /* Product codes (header $183, 8 characters) and their chips, from MAME's table. */
 static const Game GAMES[] = {
@@ -27,6 +27,9 @@ static const Game GAMES[] = {
     {"T-081586", 2048, 2, 7, ACCLAIM_2},/* NFL Quarterback Club 96 */
     {"T-81576", 8192, 3, 7, ACCLAIM_2},/* College Slam */
     {"T-81476", 8192, 3, 7, ACCLAIM_2},/* Frank Thomas Big Hurt Baseball */
+    {"T-120106", 1024, 2, 15, CODEMASTERS},
+    {"T-120096", 2048, 2, 15, CODEMASTERS},
+    {"T-120146", 8192, 3, 63, CODEMASTERS},
 };
 
 void md_eeprom_setup(MdEeprom *e, const uint8_t *rom) {
@@ -38,6 +41,13 @@ void md_eeprom_setup(MdEeprom *e, const uint8_t *rom) {
     const Game *g = NULL;
     for (unsigned i = 0; i < sizeof GAMES / sizeof GAMES[0]; i++)
         if (!strcmp(code, GAMES[i].code)) g = &GAMES[i];
+    static const Game military = {"", 1024, 2, 15, CODEMASTERS};
+    static const Game tournament96 = {"", 2048, 2, 15, CODEMASTERS};
+    if (!strcmp(code, "00000000") && !memcmp(rom, "DNLD", 4)) {
+        unsigned checksum = (unsigned)rom[0x18E] << 8 | rom[0x18F];
+        if (checksum == 0x168B) g = &military;
+        if (checksum == 0x165E) g = &tournament96;
+    }
     static const Game flagged = {"", 128, 1, 3, SEGA};  /* the header's EEPROM flag ("RA", $E8, $40): Sega's */
     if (!g && rom[0x1B0] == 'R' && rom[0x1B1] == 'A' && rom[0x1B2] == 0xE8 && rom[0x1B3] == 0x40) g = &flagged;
     if (!g) return;
@@ -46,6 +56,10 @@ void md_eeprom_setup(MdEeprom *e, const uint8_t *rom) {
     case SEGA: e->sda_in = e->sda_out = e->scl = 0x200001, e->sda_in_bit = e->sda_out_bit = 0, e->scl_bit = 1; break;
     case EA: e->sda_in = e->sda_out = e->scl = 0x200001, e->sda_in_bit = e->sda_out_bit = 7, e->scl_bit = 6; break;
     case ACCLAIM_1: e->sda_in = e->sda_out = e->scl = 0x200001, e->sda_in_bit = 1, e->sda_out_bit = 0, e->scl_bit = 1; break;
+    case CODEMASTERS:
+        e->sda_in = 0x380001, e->sda_out = e->scl = 0x300001;
+        e->sda_in_bit = 7, e->sda_out_bit = 0, e->scl_bit = 1;
+        break;
     default: e->sda_in = e->sda_out = 0x200001, e->scl = 0x200000, e->sda_in_bit = e->sda_out_bit = e->scl_bit = 0;
     }
     memset(e->mem, 0xFF, sizeof e->mem);

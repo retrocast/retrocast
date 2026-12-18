@@ -68,15 +68,44 @@ static int eg_rate(const FmOp *o, int kc) {
     return r > 63 ? 63 : r;
 }
 
+enum { SSG_HOLD = 1, SSG_ALTERNATE = 2, SSG_ATTACK = 4, SSG_ENABLE = 8, SSG_INVERTED = 16 };
+
+static void ssg_cycle(FmOp *o, int kc) {
+    if (o->state == FM_RELEASE) {
+        o->att = 0x3FF;
+    } else if (o->ssg & SSG_HOLD) {
+        int inverted = !!(o->ssg & SSG_ATTACK) ^ !!(o->ssg & SSG_ALTERNATE);
+        o->ssg = (uint8_t)((o->ssg & 15) | (inverted ? SSG_INVERTED : 0));
+        if (o->state != FM_ATTACK) o->att = inverted ? 0x200 : 0x3FF;
+    } else {
+        if (o->ssg & SSG_ALTERNATE) o->ssg ^= SSG_INVERTED;
+        else o->phase = 0;
+        if (o->state == FM_DECAY || o->state == FM_SUSTAIN) {
+            o->state = FM_ATTACK;
+            if (eg_rate(o, kc) >= 62) o->att = 0;
+        }
+    }
+}
+
 void fm_eg_step(FmOp *o, int kc, uint32_t cnt, int clock) {
     /* the key is sampled once a sample (ymfm, Nuked): an off and on between two leave the note playing */
     if (o->key != o->keyed) {
         o->keyed = o->key;
         if (o->key && o->state != FM_ATTACK) {
             o->state = FM_ATTACK, o->phase = 0;
+            o->ssg &= 15;
+            if ((o->ssg & (SSG_ENABLE | SSG_ATTACK)) == (SSG_ENABLE | SSG_ATTACK))
+                o->ssg |= SSG_INVERTED;
             if (eg_rate(o, kc) >= 62) o->att = 0;  /* only here: 62 and 63 reached later leave the attack stuck */
-        } else if (!o->key) o->state = FM_RELEASE;
+        } else if (!o->key) {
+            o->state = FM_RELEASE;
+            if (o->ssg & SSG_INVERTED) {
+                o->att = (uint16_t)((0x200u - o->att) & 0x3FF);
+                o->ssg &= 15;
+            }
+        }
     }
+    if ((o->ssg & SSG_ENABLE) && o->att >= 0x200) ssg_cycle(o, kc);
     if (!clock) return;
     /* the state changes first: a decay already at the sustain level holds there */
     if (o->state == FM_ATTACK && o->att == 0) o->state = FM_DECAY;
@@ -93,7 +122,8 @@ void fm_eg_step(FmOp *o, int kc, uint32_t cnt, int clock) {
         if (r < 62) att += (~att * inc) >> 4;
         if (att < 0) att = 0;
     } else {
-        att += inc;
+        if (!(o->ssg & SSG_ENABLE)) att += inc;
+        else if (att < 0x200) att += 4 * inc;
         if (att > 0x3FF) att = 0x3FF;
     }
     o->att = (uint16_t)att;
@@ -101,7 +131,8 @@ void fm_eg_step(FmOp *o, int kc, uint32_t cnt, int clock) {
 
 /* One operator: phase (10 bits) plus modulation, through log-sin and exp; +-8168. */
 int fm_op_out(const FmOp *o, int mod, int am) {
-    int env = o->att + (o->tl << 3) + am;
+    int att = o->ssg & SSG_INVERTED ? (int)((0x200u - o->att) & 0x3FF) : o->att;
+    int env = att + (o->tl << 3) + am;
     if (env >= 832) return 0;  /* level >> 8 is 13 or more: the shift leaves nothing */
     unsigned p = ((o->phase >> 10) + (unsigned)mod) & 0x3FF;
     int q = p & 0xFF;

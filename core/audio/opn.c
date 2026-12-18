@@ -67,8 +67,24 @@ static int channel(Opn *y, int c, int clip) {
     return fm_algorithm(ch->op, ch->alg, ch->fb, ch->fb_out, am4, clip, y->rshift);
 }
 
+/* Timer A's CSM pulse is a second key source for channel 3. Preserve
+ * the manual register latches so the pulse releases on the next sample. */
+static int csm_sample(Opn *y, int clip) {
+    FmOp *op = y->ch[2].op;
+    uint8_t manual[4];
+    for (int i = 0; i < 4; i++) {
+        manual[i] = op[i].key;
+        fm_key(&op[i], 1);
+    }
+    int out = channel(y, 2, clip);
+    for (int i = 0; i < 4; i++) fm_key(&op[i], manual[i]);
+    return out;
+}
+
 void opn_sample(Opn *y, int out[6], int clip, unsigned channels) {
-    if ((y->mode & 1) && ++y->ta_cnt >= 1024) {  /* shortcut: CSM key-on at timer A is not modelled */
+    int csm = 0;
+    if ((y->mode & 1) && ++y->ta_cnt >= 1024) {
+        csm = (y->mode & 0xC0) == 0x80 && (channels & 4);
         y->ta_cnt = y->ta;
         if (y->mode & 4) y->status |= 1;
     }
@@ -81,7 +97,8 @@ void opn_sample(Opn *y, int out[6], int clip, unsigned channels) {
     }
     if (y->lfo_on && y->lfo_cnt++ >= LFO_MAX[y->lfo_freq]) y->lfo_cnt = 2, y->lfo_step = (y->lfo_step + 1) & 127;
     if (++y->eg_sub >= 3) y->eg_sub = 0, y->eg_cnt++;  /* the envelopes step every third sample */
-    for (int c = 0; c < 6; c++) out[c] = channels >> c & 1 ? channel(y, c, clip) : 0;
+    for (int c = 0; c < 6; c++)
+        out[c] = channels >> c & 1 ? (c == 2 && csm ? csm_sample(y, clip) : channel(y, c, clip)) : 0;
 }
 
 void opn_write(Opn *y, int port, int reg, uint8_t v) {
@@ -121,7 +138,8 @@ void opn_write(Opn *y, int port, int reg, uint8_t v) {
         case 0x60: o->am = v >> 7, o->dr = v & 31; break;
         case 0x70: o->sr = v & 31; break;
         case 0x80: o->sl = v >> 4, o->rr = v & 15; break;
-        }  /* $90: SSG-EG. shortcut: not modelled (few games use it) */
+        case 0x90: o->ssg = (uint8_t)((v & 15) | (v & 8 ? o->ssg & 16 : 0)); break;
+        }
         return;
     }
     if (reg >= 0xA8 && reg < 0xB0) {
@@ -147,7 +165,10 @@ void opn_state_fix(Opn *y, const Opn *live) {
     for (int c = 0; c < 6; c++) {
         OpnCh *ch = &y->ch[c];
         ch->fnum &= 0x7FF, ch->block &= 7, ch->fb &= 7, ch->alg &= 7, ch->ams &= 3, ch->fms &= 7, ch->pan &= 3;
-        for (int i = 0; i < 4; i++) fm_op_state_fix(&ch->op[i]);
+        for (int i = 0; i < 4; i++) {
+            fm_op_state_fix(&ch->op[i]);
+            ch->op[i].ssg &= ch->op[i].ssg & 8 ? 31 : 15;
+        }
     }
     for (int i = 0; i < 3; i++) y->fnum3[i] &= 0x7FF, y->block3[i] &= 7;
     y->lfo_on &= 1, y->lfo_freq &= 7, y->lfo_step &= 127, y->ta &= 0x3FF;

@@ -9,6 +9,7 @@
 #include "input_log.h"  /* PAD_* */
 #include "recomp_rt.h"
 #include "state_file.h"
+#include "zip.h"
 
 enum { Z80_INT_CLOCKS = 2573 };  /* the Z80's INT pulse: BlastEm's measured 171.5 Z80 clocks (from memory) */
 enum { TH_TIMEOUT = 80540 }; /* 6-button pad: ~1.5 ms of master clocks without a TH rise resets its count */
@@ -87,6 +88,7 @@ static int sram_on(const Md *m, uint32_t a) {
     return m->sram && a - m->sram_start < m->sram_size && (m->rom_size <= m->sram_start || (m->sram_ctl & 1));
 }
 static uint32_t rom_offset(const Md *m, uint32_t a) {
+    if (m->radica) return a | (uint32_t)m->radica_bank << 16;
     if (m->rom_size <= 0x400000) return a;
     return (uint32_t)m->ssf2[a >> 19] << 19 | (a & 0x7FFFF);  /* SSF2's mapper: 512 KB banks */
 }
@@ -144,7 +146,9 @@ uint8_t z80_irq_ack(Z80 *z) { (void)z; return 0xFF; }
 static uint16_t rd(Md *m, uint32_t a, unsigned strobe) {
     a &= 0xFFFFFE;
     if (a < 0x400000) {
-        if (m->eeprom.size && a == 0x200000)
+        if (m->eeprom.sda_in == 0x380001 && a >= 0x380000)
+            return md_eeprom_read(&m->eeprom, 0x380001);
+        if (m->eeprom.size && a == 0x200000 && m->eeprom.sda_in != 0x380001)
             return (uint16_t)(md_eeprom_read(&m->eeprom, a) << 8 | md_eeprom_read(&m->eeprom, a + 1));
         if (sram_on(m, a)) {
             uint32_t o = a - m->sram_start;
@@ -166,6 +170,10 @@ static uint16_t rd(Md *m, uint32_t a, unsigned strobe) {
     }
     if (a == 0xA11100)  /* bit 8: 0 once the Z80 has given its bus (requested and out of reset) */
         return (uint16_t)((open_bus(m) & 0xFEFF) | !(m->z80_busreq && m->z80_run) << 8);
+    if (m->radica && (a & 0xFFFF80) == 0xA13000) {
+        m->radica_bank = (uint8_t)((a >> 1) & 63);
+        return 0xFFFF;
+    }
     return open_bus(m);  /* expansion (Mega-CD, $400000-$7FFFFF) and the rest */
 }
 
@@ -175,6 +183,8 @@ static void z80_reset_line(Md *m, int run) {
         z80_reset(&m->z80);
         snd_run(m, md_now(m));
         opn_reset(&m->snd.ym);
+        m->snd.ym_busy_until = 0;
+        m->snd.ym_dac_bit = 0;
     }
     m->z80_run = (uint8_t)run;
 }
@@ -184,7 +194,9 @@ static void wr(Md *m, uint32_t a, uint16_t v, unsigned strobe) {
     a &= 0xFFFFFE;
     uint8_t byte = (uint8_t)(strobe == 1 ? v : v >> 8);  /* a word to a byte device: its upper byte */
     if (a < 0x400000) {
-        if (m->eeprom.size && a == 0x200000) {
+        if (m->eeprom.scl == 0x300001 && a >= 0x300000 && a < 0x380000) {
+            md_eeprom_write(&m->eeprom, 0x300001, strobe == 3 ? (uint8_t)v : byte);
+        } else if (m->eeprom.size && a == 0x200000 && m->eeprom.sda_in != 0x380001) {
             if (strobe & 2) md_eeprom_write(&m->eeprom, a, (uint8_t)(v >> 8));
             if (strobe & 1) md_eeprom_write(&m->eeprom, a + 1, (uint8_t)v);
         } else if (sram_on(m, a) && !(m->sram_ctl & 2)) {
@@ -339,6 +351,10 @@ int md_load(Md *m, const uint8_t *rom, size_t size, char *err, size_t errlen) {
             uint8_t t = m->rom[i];
             m->rom[i] = m->rom[i + 1], m->rom[i + 1] = t;
         }
+    if (m->rom_size == 0x400000 && rom[4] == 0 && (rom[5] == 0x3F || rom[5] == 0x3C)) {
+        uint32_t crc = zip_crc32(rom, m->rom_size);
+        m->radica = crc == 0x2362F1B9 || crc == 0x12CAA444;
+    }
     /* Triple Play 96 and Gold Edition: 3 MB of ROM, the third megabyte at $300000 (battery RAM
      * is at $200000); the 4 MB dump has it at $200000 and $FF above */
     if (m->rom_size == 0x400000 && (!memcmp(rom + 0x183, "T-172026", 8) || !memcmp(rom + 0x183, "T-172116", 8)))
@@ -364,11 +380,12 @@ int md_load(Md *m, const uint8_t *rom, size_t size, char *err, size_t errlen) {
     z80_reset(&m->z80);  /* held in reset until the 68000 releases it */
     snd_reset(&m->snd);
     m68k_reset(&m->cpu);
-    m->recomp_on = md_recomp_program && md_recomp_program->rom_hash == md_rom_hash(m);
+    m->recomp_on = !m->radica && md_recomp_program && md_recomp_program->rom_hash == md_rom_hash(m);
     return 0;
 }
 
 void md_reset(Md *m) {
+    m->radica_bank = 0;
     m->z80_busreq = m->tmss_locked = 0;
     z80_reset_line(m, 0);
     m68k_reset(&m->cpu);
@@ -380,7 +397,7 @@ uint32_t md_rom_hash(const Md *m) {
     return h;
 }
 
-enum { STATE_VERSION = 3 };  /* raised when what a state holds changes */
+enum { STATE_VERSION = 4 };  /* raised when what a state holds changes */
 int md_state_save(const Md *m, const char *path) {
     static Md copy;  /* without this process's pointers (md_state_load puts them back): the same moment, the same file */
     copy = *m;
@@ -396,6 +413,8 @@ int md_state_save(const Md *m, const char *path) {
  * (tests/fuzz: fuzz_state_genesis). */
 static const char *state_bad(const Md *m, Md *s) {
     s->rom_size = m->rom_size, s->sram_start = m->sram_start, s->sram_size = m->sram_size, s->pal = m->pal;
+    s->radica = m->radica;
+    s->radica_bank &= 63;
     MdEeprom *e = &s->eeprom;  /* the chip's wiring is the game's; its bytes and bus are the state's */
     e->size = m->eeprom.size, e->mode = m->eeprom.mode, e->page = m->eeprom.page;
     e->sda_in = m->eeprom.sda_in, e->sda_out = m->eeprom.sda_out, e->scl = m->eeprom.scl;

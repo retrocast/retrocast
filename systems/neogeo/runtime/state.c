@@ -9,7 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define STATE_VERSION 2 /* raised when what a state holds changes */
+#define STATE_VERSION 3 /* raised when what a state holds changes */
 
 static uint32_t game(const NeoMachine *s) /* the set's name */
 {
