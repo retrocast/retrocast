@@ -3,7 +3,7 @@ for SDL's GPU renderer: SPIR-V (Vulkan) and DXIL (Direct3D 12) with DXC,
 MSL (Metal) from the SPIR-V with SPIRV-Cross, as SDL_shadercross does.
 The outputs are committed and embedded by CMake, so a build needs neither
 tool; each folder's shader.sha256 records which source they were made
-from, and tests/test_shaders.py checks it.
+from (tests/test_shaders.py checks it) and the tools' versions.
 
     python tools/gen/shaders.py [--dxc PATH] [--spirv-cross PATH]
 
@@ -31,6 +31,8 @@ def main():
     ap.add_argument("--spirv-cross", default=default(".tools/spirv-cross-build/Release/spirv-cross.exe", "spirv-cross"))
     a = ap.parse_args()
     run = lambda *cmd: subprocess.run(cmd, check=True)
+    tool = lambda *cmd: (lambda r: (r.stdout + r.stderr).splitlines()[0].strip())(subprocess.run(cmd, capture_output=True, text=True))
+    made_with = "# dxc %s; spirv-cross %s\n" % (tool(a.dxc, "--version"), tool(a.spirv_cross, "--revision").split(" Timestamp")[0])
     for name in sorted(os.listdir(DIR)):
         stem = os.path.join(DIR, name, "shader")
         if not os.path.exists(stem + ".hlsl"):
@@ -45,7 +47,7 @@ def main():
         with open(stem + ".hlsl", "rb") as f:
             digest = hashlib.sha256(f.read().replace(b"\r\n", b"\n")).hexdigest()
         with open(stem + ".sha256", "w", newline="\n") as f:
-            f.write("%s  shader.hlsl\n" % digest)
+            f.write("%s  shader.hlsl\n%s" % (digest, made_with))
         print(name)
 
 

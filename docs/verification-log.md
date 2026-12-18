@@ -16,6 +16,16 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
 [Atari 5200](../systems/atari5200/docs/verification-log.md),
 [SG-1000](../systems/sg1000/docs/verification-log.md).
 
+## 2026-12-18 · Shaders freed at exit; tool versions recorded (`core/frontend`)
+
+- `shaders_quit` frees the shader states, their shaders and the shrink
+  texture before the renderer goes, where they used to be left to SDL.
+  Super Mario World ran 300 frames to a normal exit (code 0) with
+  omniscale, crt_geom and none.
+- Each `shader.sha256` now also names the DXC and SPIRV-Cross versions.
+  Regenerating with the same tools gave the same compiled files. ctest
+  23/23; `test_shaders` OK.
+
 ## 2026-12-18 · Display shaders and SDL 3.4.22 (`core/frontend`)
 
 - The window draws through SDL's GPU renderer and offers `shader = sharp`,

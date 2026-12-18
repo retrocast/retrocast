@@ -33,4 +33,8 @@ void shaders_draw(SDL_Renderer *ren, int which, SDL_Texture *tex, const SDL_FRec
  * wide gives 2 x 2, at 512 (hi-res) 1 across. */
 void shaders_grid(const uint32_t *px, int stride, int x0, int y0, int w, int h, int grid[4]);
 
+/* Frees what the shaders made for ren (their states, shaders and texture):
+ * before SDL_DestroyRenderer, while its GPU device is there. */
+void shaders_quit(SDL_Renderer *ren);
+
 #endif

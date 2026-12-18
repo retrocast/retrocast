@@ -906,6 +906,7 @@ next_game:
     }
     for (int i = 0; i < 4; i++)
         if (gamepads[i]) SDL_CloseGamepad(gamepads[i]);
+    shaders_quit(ren);
     SDL_DestroyRenderer(ren);
     SDL_DestroyWindow(win);
     SDL_Quit();
