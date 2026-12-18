@@ -50,6 +50,15 @@ Disc systems (Mega CD, CD-ROM²) read raw `.cue`/`.bin` and CHD images.
 
 ## Later
 
+- **Multi-pass shaders:** a shader as a chain of passes, each drawn into
+  its own texture, listed in its folder (`core/frontend/shaders/<name>/`).
+  Today each shader is one pass.
+- **NTSC composite shader** (after multi-pass): the blending a composite
+  TV gave dithering and stripes, which many Genesis, SNES and NES games
+  drew as transparency and extra colours (waterfalls, shields). On today's
+  shaders they show as stripes. Ported from a license-compatible one
+  (RetroArch's ntsc-adaptive or a Blargg-style filter), and checked
+  against pictures of the real output.
 - **One recompiler** (`retrocast-recomp` in place of the per-system
   recompilers): the existing tools share names (`fnv1a`, `explore`,
   `emit_program`, `Region`, ...) and the 6502's templates are unprefixed
