@@ -17,6 +17,32 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
 [SG-1000](../systems/sg1000/docs/verification-log.md).
 
 
+## 2026-12-19 · The picture goes on while the window is dragged (`core/frontend`)
+
+- Windows holds `SDL_PollEvent` while the window is moved or resized, so
+  the picture froze (no GPU use at all) while the game and its sound went
+  on. SDL sends a live `SDL_EVENT_WINDOW_EXPOSED` on a timer meanwhile: an
+  event watch now draws from it, for the game, its menu, the start screen
+  and the question which system a game is.
+- Windows, real moves and resizes (`SC_MOVE`, `SC_SIZE` with the arrow
+  keys), a temporary counter of the frames drawn in them, A Link to the
+  Past:
+
+  | Driver, shader | While | Frames a second |
+  |---|---|---|
+  | direct3d12, none | moved | 36-47 |
+  | vulkan, omniscale | moved | 35-51 |
+  | direct3d12, omniscale | resized | 58-60 |
+  | vulkan, none | resized | 56-59 |
+  | direct3d12, crt, menu open | moved | 41-50 |
+  | direct3d12 and vulkan, start screen | resized | 63-65 |
+
+  Pictures captured during the resizes fill the new size and keep their
+  proportions; every run then closed with exit code 0.
+- Input is not read during a drag, as before: what was held stays held.
+- Not checked: a drag by the mouse, the question which system, the OpenGL
+  and Direct3D 11 fallbacks, Linux, macOS.
+
 ## 2026-12-19 · A system's own `gpu_driver` from the start screen (`core/frontend`)
 
 - A game opened from the start screen, or after another game, kept the

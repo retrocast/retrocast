@@ -188,8 +188,9 @@ static void present(SDL_Renderer *ren, SDL_Texture *pic, int scale, int shader, 
 
 /* The emulator runs on its own thread, paced to the game's frame rate and
  * feeding the audio. The main thread only handles the window, events and
- * input: when Windows holds it (title bar dragged, a gamepad being
- * plugged in) the picture stops for a moment but the game and its sound go on. */
+ * input: when Windows holds it (a gamepad being plugged in) the picture stops
+ * for a moment but the game and its sound go on; while the window is dragged,
+ * poll_event() keeps drawing. */
 typedef struct {
     SDL_Mutex *lock;          /* the system, fb, fb_new, halt */
     uint32_t fb[MAX_W * MAX_H];
@@ -272,6 +273,97 @@ static int emu_thread(void *arg) {
     }
     SDL_SetAtomicInt(&u->done, 1);
     return 0;
+}
+
+/* What the window shows: a game with the menu over it, or (emu NULL) the menu alone. */
+typedef struct {
+    SDL_Renderer *ren;
+    Menu *menu;
+    Emu *emu;  /* from here on, the game's only */
+    SDL_Window *win;
+    SDL_Texture *tex;
+    const Settings *cfg;
+    const char *heading, *gpu;
+    int width, cols, lines;
+    uint64_t message_until;  /* a short message in the title bar and over the picture */
+    char message[160];
+    char stats[64];  /* the on-screen stats: the last second's frames, speed and slowest frame */
+    uint64_t second_start, last_frame, slowest;
+    int frames_in_second;
+    int grid[4], coarser[2], coarser_frames[2];  /* shaders_grid: texels a game pixel, and the offset */
+} Screen;
+
+/* Draw it and present it; 0 when there was nothing new to draw. */
+static int draw(Screen *s) {
+    SDL_Renderer *ren = s->ren;
+    if (!s->emu) {
+        SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
+        SDL_RenderClear(ren);
+        menu_draw(s->menu, ren);
+        SDL_RenderPresent(ren);
+        return 1;
+    }
+    static uint32_t fb[MAX_W * MAX_H];
+    SDL_LockMutex(s->emu->lock);
+    const int fresh = s->emu->fb_new;
+    char halt[256];
+    SDL_strlcpy(halt, s->emu->halt, sizeof halt);
+    if (fresh) SDL_memcpy(fb, s->emu->fb, (size_t)info.width * info.height * sizeof fb[0]), s->emu->fb_new = 0;
+    SDL_UnlockMutex(s->emu->lock);
+    if (!fresh && !s->menu->open) return 0;
+    if (fresh) {  /* the stats, once a second */
+        const uint64_t now = SDL_GetTicksNS();
+        if (s->last_frame) s->slowest = SDL_max(s->slowest, now - s->last_frame);
+        s->last_frame = now, s->frames_in_second++;
+        if (now - s->second_start >= SDL_NS_PER_SECOND) {
+            const double fps = s->frames_in_second * 1e9 / (double)(now - s->second_start);
+            SDL_snprintf(s->stats, sizeof s->stats, "%.1f fps %d%% %.0f ms", fps, (int)(fps * 100 / info.fps + 0.5), s->slowest / 1e6);
+            s->second_start = now, s->frames_in_second = 0, s->slowest = 0;
+        }
+    }
+    const char *banner[10] = {NULL};  /* the stats, a message, the halt message: a line each */
+    int n = 0;
+    if (s->cfg->osd) banner[n++] = s->stats[0] ? s->stats : "...", banner[n++] = s->gpu;
+    if (s->message_until) banner[n++] = s->message;
+    char *p = halt;
+    for (; *p && n < 9; n++) {
+        banner[n] = p;
+        char *nl = SDL_strchr(p, '\n');
+        if (!nl) break;
+        *nl = 0, p = nl + 1;
+    }
+    if (fresh) SDL_UpdateTexture(s->tex, NULL, fb, info.width * sizeof fb[0]);
+    if (fresh && s->cfg->shader && (info.block[0] > 1 || info.block[1] > 1)) {  /* the game's pixel size for the shader: finer at once, coarser after a second */
+        int g[4];
+        shaders_grid(fb, info.width, (info.width - s->cols) / 2, (info.height - s->lines) / 2, s->cols, s->lines, info.block, g);
+        for (int a = 0; a < 2; a++) {
+            if (g[a] < s->grid[a] || g[a] != s->coarser[a]) s->coarser[a] = g[a], s->coarser_frames[a] = 0;
+            if (g[a] < s->grid[a] || (g[a] > s->grid[a] && ++s->coarser_frames[a] >= 60)) s->grid[a] = g[a];
+            if (g[a] == s->grid[a]) s->grid[a + 2] = g[a + 2];  /* where the blocks start may move (a game's scroll) */
+        }
+    }
+    present(ren, s->tex, s->cfg->scale, s->cfg->shader, s->grid, s->width, s->cols, s->lines, n || halt[0] ? banner : NULL);
+    if (s->menu->open) menu_draw(s->menu, ren);
+    SDL_RenderPresent(ren);
+    if (s->message_until && SDL_GetTicks() > s->message_until) {
+        SDL_SetWindowTitle(s->win, s->heading);
+        s->message_until = 0;
+    }
+    return 1;
+}
+
+/* SDL_PollEvent does not return while the window is dragged or resized on
+ * Windows (resized on macOS): SDL sends this event on a timer instead, for
+ * the program to draw in. */
+static bool draw_live(void *screen, SDL_Event *e) {
+    if (e->type == SDL_EVENT_WINDOW_EXPOSED && e->window.data1) draw(screen);
+    return true;
+}
+static bool poll_event(SDL_Event *e, Screen *s) {
+    SDL_AddEventWatch(draw_live, s);
+    const bool got = SDL_PollEvent(e);
+    SDL_RemoveEventWatch(draw_live, s);
+    return got;
 }
 
 /* A start-up error: logged, and shown in a box (the program has no console
@@ -424,9 +516,10 @@ static int ask_system(SDL_Renderer *ren, const char *path, const int *cands, int
     SDL_snprintf(heading, sizeof heading, "%s", base ? base + 1 : path);
     Menu m = {.heading = heading, .choices = names, .nchoices = n};
     menu_show(&m);
+    Screen screen = {.ren = ren, .menu = &m};
     for (;;) {
         SDL_Event e;
-        while (SDL_PollEvent(&e)) {
+        while (poll_event(&e, &screen)) {
             SDL_ConvertEventToRenderCoordinates(ren, &e);
             if (e.type == SDL_EVENT_QUIT) return SDL_PushEvent(&e), -1;  /* the window closed: the caller quits too */
             if (e.type == SDL_EVENT_MOUSE_MOTION) menu_click(&m, e.motion.x, e.motion.y, 0);
@@ -438,10 +531,7 @@ static int ask_system(SDL_Renderer *ren, const char *path, const int *cands, int
             if (code == SDLK_ESCAPE) return -1;  /* as Cancel */
             if (code && menu_key(&m, code) == MENU_PICK) return m.picked < 0 ? -1 : cands[m.picked];
         }
-        SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
-        SDL_RenderClear(ren);
-        menu_draw(&m, ren);
-        SDL_RenderPresent(ren);
+        draw(&screen);
     }
 }
 
@@ -553,9 +643,10 @@ static const char *start_screen(SDL_Window *win, SDL_Renderer *ren) {
     int nadded = 0, dialog = 0;
     const char *game = NULL;
     SDL_SetRenderVSync(ren, 1);
+    Screen screen = {.ren = ren, .menu = &m};
     while (!game) {
         SDL_Event e;
-        while (SDL_PollEvent(&e)) {
+        while (poll_event(&e, &screen)) {
             SDL_ConvertEventToRenderCoordinates(ren, &e);
             if (e.type == SDL_EVENT_QUIT) return NULL;
             if (e.type == SDL_EVENT_GAMEPAD_ADDED && nadded < 8) SDL_OpenGamepad(e.gdevice.which), added[nadded++] = e;
@@ -580,10 +671,7 @@ static const char *start_screen(SDL_Window *win, SDL_Renderer *ren) {
         }
         if (dialog && SDL_GetAtomicInt(&pick_state) == 1) game = picked;
         if (dialog && SDL_GetAtomicInt(&pick_state) == 2) dialog = 0;
-        SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
-        SDL_RenderClear(ren);
-        menu_draw(&m, ren);
-        SDL_RenderPresent(ren);
+        draw(&screen);
     }
     for (int i = 0; i < nadded; i++) SDL_PushEvent(&added[i]);
     return game;
@@ -717,13 +805,6 @@ next_game:
     const double fps = info.fps;
     SDL_SetRenderVSync(ren, !mode || mode->refresh_rate == 0 || mode->refresh_rate >= fps - 1);
     if (fullscreen) SDL_SetWindowFullscreen(win, true);
-    uint64_t message_until = 0;  /* a short message in the title bar and over the picture */
-    char message[160] = "";
-    char stats[64] = "";  /* the on-screen stats: the last second's frames, speed and slowest frame */
-    uint64_t second_start = SDL_GetTicksNS(), last_frame = 0, slowest = 0;
-    int frames_in_second = 0;
-    const char *gpu = SDL_GetGPURendererDevice(ren) ? SDL_GetGPUDeviceDriver(SDL_GetGPURendererDevice(ren)) : SDL_GetRendererName(ren);
-    int grid[4] = {1, 1, 0, 0}, coarser[2] = {1, 1}, coarser_frames[2] = {0, 0};  /* shaders_grid: texels a game pixel, and the offset */
     SDL_Texture *tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_XRGB8888,
                                          SDL_TEXTUREACCESS_STREAMING, info.width, info.height);
     SDL_SetTextureScaleMode(tex, SDL_SCALEMODE_PIXELART);
@@ -752,16 +833,18 @@ next_game:
         SDL_Log("thread: %s", SDL_GetError());
         return 1;
     }
-    static uint32_t fb[MAX_W * MAX_H];
     Menu menu = {.heading = heading, .system_name = sys->detector->name, .system = sys->settings, .ini = ini_path,
                  .section = several ? sys->app : NULL,
                  .choices_now = sys->choices_now, .buttons = sys->buttons ? sys->buttons : ALL_BUTTONS, .pad = sys->pad, .keys = keymap, .pads = padmap,
                  .keys2 = keymap2, .gamepads = gamepads, .remembered = remembered, .players = info.players, .games = several};
+    Screen screen = {.ren = ren, .menu = &menu, .emu = &emu, .win = win, .tex = tex, .cfg = &cfg, .heading = heading,
+                     .gpu = SDL_GetGPURendererDevice(ren) ? SDL_GetGPUDeviceDriver(SDL_GetGPURendererDevice(ren)) : SDL_GetRendererName(ren),
+                     .width = width, .cols = cols, .lines = lines, .second_start = SDL_GetTicksNS(), .grid = {1, 1, 0, 0}, .coarser = {1, 1}};
     int running = 1, menu_hold = 0, dialog = 0;
     next[0] = 0;
     while (running && !SDL_GetAtomicInt(&emu.done)) {
         SDL_Event e;
-        while (SDL_PollEvent(&e)) {
+        while (poll_event(&e, &screen)) {
             if (e.type == SDL_EVENT_QUIT) running = 0;
             if (e.type == SDL_EVENT_DROP_FILE && several && e.drop.data)  /* a game dropped on the window: this one ends, it opens */
                 SDL_strlcpy(next, e.drop.data, sizeof next), running = 0;
@@ -837,8 +920,8 @@ next_game:
                 if (msg) {
                     SDL_snprintf(title, sizeof title, "%s - %s", heading, msg);
                     SDL_SetWindowTitle(win, title);
-                    SDL_strlcpy(message, msg, sizeof message);
-                    message_until = SDL_GetTicks() + 2000;
+                    SDL_strlcpy(screen.message, msg, sizeof screen.message);
+                    screen.message_until = SDL_GetTicks() + 2000;
                 }
             }
             gamepad_event(&e);
@@ -859,55 +942,8 @@ next_game:
         SDL_SetAtomicInt(&emu.sticks, (int)(stick[0] | stick[1] << 16));
         SDL_SetAtomicInt(&emu.sticks34, (int)(stick[2] | stick[3] << 16));
 
-        SDL_LockMutex(emu.lock);
-        const int fresh = emu.fb_new;
-        char halt[256];
-        SDL_strlcpy(halt, emu.halt, sizeof halt);
-        if (fresh) SDL_memcpy(fb, emu.fb, (size_t)info.width * info.height * sizeof fb[0]), emu.fb_new = 0;
-        SDL_UnlockMutex(emu.lock);
-        if (!fresh && !menu.open) {
-            SDL_Delay(1);
-            continue;
-        }
-        if (!fresh) SDL_Delay(10);  /* the menu over a still picture: no need to draw at full speed */
-        if (fresh) {  /* the stats, once a second */
-            const uint64_t now = SDL_GetTicksNS();
-            if (last_frame) slowest = SDL_max(slowest, now - last_frame);
-            last_frame = now, frames_in_second++;
-            if (now - second_start >= SDL_NS_PER_SECOND) {
-                const double fps = frames_in_second * 1e9 / (double)(now - second_start);
-                SDL_snprintf(stats, sizeof stats, "%.1f fps %d%% %.0f ms", fps, (int)(fps * 100 / info.fps + 0.5), slowest / 1e6);
-                second_start = now, frames_in_second = 0, slowest = 0;
-            }
-        }
-        const char *banner[10] = {NULL};  /* the stats, a message, the halt message: a line each */
-        int n = 0;
-        if (cfg.osd) banner[n++] = stats[0] ? stats : "...", banner[n++] = gpu;
-        if (message_until) banner[n++] = message;
-        char *p = halt;
-        for (; *p && n < 9; n++) {
-            banner[n] = p;
-            char *nl = SDL_strchr(p, '\n');
-            if (!nl) break;
-            *nl = 0, p = nl + 1;
-        }
-        if (fresh) SDL_UpdateTexture(tex, NULL, fb, info.width * sizeof fb[0]);
-        if (fresh && cfg.shader && (info.block[0] > 1 || info.block[1] > 1)) {  /* the game's pixel size for the shader: finer at once, coarser after a second */
-            int g[4];
-            shaders_grid(fb, info.width, (info.width - cols) / 2, (info.height - lines) / 2, cols, lines, info.block, g);
-            for (int a = 0; a < 2; a++) {
-                if (g[a] < grid[a] || g[a] != coarser[a]) coarser[a] = g[a], coarser_frames[a] = 0;
-                if (g[a] < grid[a] || (g[a] > grid[a] && ++coarser_frames[a] >= 60)) grid[a] = g[a];
-                if (g[a] == grid[a]) grid[a + 2] = g[a + 2];  /* where the blocks start may move (a game's scroll) */
-            }
-        }
-        present(ren, tex, cfg.scale, cfg.shader, grid, width, cols, lines, n || halt[0] ? banner : NULL);
-        if (menu.open) menu_draw(&menu, ren);
-        SDL_RenderPresent(ren);
-        if (message_until && SDL_GetTicks() > message_until) {
-            SDL_SetWindowTitle(win, heading);
-            message_until = 0;
-        }
+        if (!draw(&screen)) SDL_Delay(1);
+        else if (menu.open) SDL_Delay(10);  /* the menu over a still picture: no need to draw at full speed */
     }
     SDL_SetAtomicInt(&emu.quit, 1);
     SDL_WaitThread(thread, NULL);

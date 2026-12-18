@@ -225,6 +225,8 @@ that are its own. The frontend does the rest.
 
 The emulator runs on its own
 thread, so window moves and device changes do not stall the sound.
+While the window is moved or resized, `SDL_PollEvent` does not return on
+Windows; `poll_event()` draws from the event SDL sends meanwhile.
 Settings come from an ini file (`settings.c`): a recompiled game's
 `<program>.ini` next to it; `retrocast`'s `retrocast.ini`, with
 `[retrocast]` for the window's settings and a section per system (`[nes]`,
