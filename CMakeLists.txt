@@ -91,7 +91,7 @@ if(FRONTEND)
     embed_file(${CMAKE_SOURCE_DIR}/core/frontend/icon/retrocast-64.png window_icon)
     # the display shaders, compiled for each GPU API (core/frontend/shaders, tools/gen/shaders.py)
     set(shader_code "")
-    foreach(shader sharp crt lcd crt_lottes crt_geom zfast_crt)  # as SHADER_LIST in core/frontend/shaders.h
+    foreach(shader sharp crt lcd crt_lottes crt_geom zfast_crt omniscale)  # as SHADER_LIST in core/frontend/shaders.h
         foreach(format spv dxil msl)
             embed_file(${CMAKE_SOURCE_DIR}/core/frontend/shaders/${shader}/shader.${format} shader_${shader}_${format})
             list(APPEND shader_code ${GEN_DIR}/shader_${shader}_${format}.c)

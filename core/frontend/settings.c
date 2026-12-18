@@ -14,12 +14,13 @@ const SettingOption settings_options[] = {
      "aspect ratio kept; integer = whole multiples only, sharpest pixels, may\n"
      "leave a border; stretch = fill everything, aspect ratio not kept.", 1},
     {"shader", "Shader",
-     "none=None|sharp=Sharp|crt=CRT|lcd=LCD|crt_lottes=CRT (Lottes)|crt_geom=CRT (Geom)|zfast_crt=CRT (zfast)", "none",
+     "none=None|sharp=Sharp|crt=CRT|lcd=LCD|crt_lottes=CRT (Lottes)|crt_geom=CRT (Geom)|zfast_crt=CRT (zfast)|omniscale=OmniScale", "none",
      "How the picture's pixels are drawn: none = square blocks, as they are;\n"
      "sharp = even blocks at any size, edges smoothed by one screen pixel;\n"
      "crt = a TV's scanlines and colour mask; lcd = a handheld's pixel grid;\n"
      "crt_lottes = an arcade monitor with bloom and a little curve; crt_geom =\n"
-     "a curved tube with rounded corners; zfast_crt = a light, fast CRT.\n"
+     "a curved tube with rounded corners; zfast_crt = a light, fast CRT;\n"
+     "omniscale = edges smoothed into diagonals and curves (best on 8-bit and handhelds).\n"
      "Needs a graphics card the GPU renderer can use (Direct3D 12, Vulkan, Metal).", 1},
 #if defined(_WIN32)
     {"gpu_driver", "GPU driver", "auto=Auto|direct3d12=Direct3D 12|vulkan=Vulkan", "auto",
@@ -208,7 +209,7 @@ int settings_import(const char *path, const char *section, const SettingOption *
 }
 
 int settings_shader(const char *v) {
-    static const char *const NAMES[] = {"none", "sharp", "crt", "lcd", "crt_lottes", "crt_geom", "zfast_crt"};  /* shaders.h's SHADER_LIST */
+    static const char *const NAMES[] = {"none", "sharp", "crt", "lcd", "crt_lottes", "crt_geom", "zfast_crt", "omniscale"};  /* shaders.h's SHADER_LIST */
     for (int i = 0; i < (int)(sizeof NAMES / sizeof NAMES[0]); i++)
         if (!strcmp(v, NAMES[i])) return i;
     return -1;

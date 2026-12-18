@@ -8,7 +8,7 @@
 #include <SDL3/SDL.h>
 
 /* Each shader's folder, in the menu's order (settings.c's names follow it). */
-#define SHADER_LIST(X) X(sharp) X(crt) X(lcd) X(crt_lottes) X(crt_geom) X(zfast_crt)
+#define SHADER_LIST(X) X(sharp) X(crt) X(lcd) X(crt_lottes) X(crt_geom) X(zfast_crt) X(omniscale)
 #define SHADER_ENUM(name) SHADER_##name,
 enum { SHADER_NONE, SHADER_LIST(SHADER_ENUM) SHADER_COUNT };
 #undef SHADER_ENUM

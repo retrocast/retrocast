@@ -108,8 +108,10 @@ scale = fit
 `shader = none` (the plain pixels), `sharp` (smooth edges, sharp pixels),
 `crt` (scanlines and an RGB mask), `lcd` (a pixel grid), `crt_lottes`
 (an arcade monitor with bloom and a slight curve), `crt_geom` (a curved
-tube) or `zfast_crt` (a light, flat CRT) draws the picture through a GPU
-shader. The last three are ported from RetroArch's shaders. A shader
+tube), `zfast_crt` (a light, flat CRT) or `omniscale` (edges smoothed into
+diagonals and curves; best on 8-bit systems and handhelds) draws the
+picture through a GPU shader. The three CRTs by name are ported from
+RetroArch's shaders, OmniScale from SameBoy's. A shader
 needs the GPU renderer: `gpu_driver = auto` lets SDL pick (Direct3D 12 on
 Windows), or name `direct3d12`, `vulkan` or `metal`; one that can't start
 falls back to auto. Without a GPU the window draws plain pixels. The CRT

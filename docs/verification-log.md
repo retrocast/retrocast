@@ -39,6 +39,10 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
   Super Mario Land at 4x on Direct3D 12; captures show crt-lottes's curve,
   mask and bloom, crt-geom's curved tube with rounded corners, and
   zfast-crt's flat scanlines.
+- OmniScale, ported from SameBoy (with its master shader's gamma and
+  sampling, no frame blending): at 4x, Super Mario Land's outlines and
+  Sonic the Hedgehog's title letters turned into smooth curves and
+  diagonals, with flat areas kept flat (Direct3D 12).
 - `gpu_driver`: with auto, direct3d12 and vulkan, the renderer reported
   the driver asked for (auto: Direct3D 12); metal on Windows logged that
   it is unsupported and fell back to Direct3D 12.

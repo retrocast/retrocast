@@ -146,13 +146,14 @@ detail yet.
 
 ## Display shaders
 
-Ported from [libretro's slang-shaders](https://github.com/libretro/slang-shaders) with their default parameters; each `shader.hlsl` keeps the original notice.
+Ported with their default parameters; each `shader.hlsl` keeps the original notice. The CRTs are from [libretro's slang-shaders](https://github.com/libretro/slang-shaders).
 
 | Shader | Source | License |
 |---|---|---|
 | `core/frontend/shaders/crt_lottes` | `crt/shaders/crt-lottes.slang`, Timothy Lottes | public domain |
 | `core/frontend/shaders/crt_geom` | `crt/shaders/crt-geom.slang`, cgwg, Themaister and DOLLS | GPL-2.0-or-later |
 | `core/frontend/shaders/zfast_crt` | `crt/shaders/zfast_crt/zfast_crt_impl.inc` (fine mask), Greg Hogan | GPL-2.0-or-later |
+| `core/frontend/shaders/omniscale` | [SameBoy](https://github.com/LIJI32/SameBoy) `Shaders/OmniScale.fsh` with `MasterShader.fsh`'s gamma and sampling, Lior Halphon | Expat (MIT) |
 
 ## Atari 2600
 
