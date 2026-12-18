@@ -62,8 +62,8 @@ int main(int argc, char **argv) {
 
     /* no file: set writes the defaults first */
     remove(path);
-    CHECK(settings_set(path, NULL, SYS, "tv_frame", "1") == 0);
-    CHECK(read_all(path, text, sizeof text) == 0 && strstr(text, "\ntv_frame = 1\n") && strstr(text, "\nregion = auto\n"));
+    CHECK(settings_set(path, NULL, SYS, "shader", "crt") == 0);
+    CHECK(read_all(path, text, sizeof text) == 0 && strstr(text, "\nshader = crt\n") && strstr(text, "\nregion = auto\n"));
 
     /* sections (retrocast.ini): [retrocast] the frontend's for every system, a system's section its own and its
      * overrides of the frontend's; a key a section lacks goes at its end, before the next */

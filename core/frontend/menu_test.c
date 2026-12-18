@@ -59,7 +59,7 @@ int main(int argc, char **argv) {
     menu_key(&m, SDLK_RETURN), menu_key(&m, SDLK_ESCAPE);  /* Esc: the old key stays, still open */
     CHECK(keys[0] == SDL_SCANCODE_Z && !m.listen && m.open);
 
-    const SDL_Keycode window[] = {SDLK_F2, SDLK_F4, SDLK_F5, SDLK_F10, SDLK_F11};
+    const SDL_Keycode window[] = {SDLK_F2, SDLK_F4, SDLK_F5, SDLK_F11};
     for (size_t i = 0; i < sizeof window / sizeof *window; i++) {
         menu_key(&m, SDLK_RETURN), menu_key(&m, window[i]);
         CHECK(keys[0] == SDL_SCANCODE_Z && strstr(m.status, "window's own"));

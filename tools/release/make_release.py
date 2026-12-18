@@ -2,7 +2,7 @@
 
     python tools/release/make_release.py --name retrocast-v0.1.0-windows-x64 [--work DIR] [--out DIR]
 
-1. SDL3 (release-3.4.20), static, with the frontend's options (cmake/sdl3_options.cmake),
+1. SDL3 (release-3.4.22), static, with the frontend's options (cmake/sdl3_options.cmake),
    installed into the staged kit/sdl3.
 2. retrocast (the window program for every system, --headless for scripts) and
    the recompilers, Release, linked against that SDL3.
@@ -21,7 +21,7 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-SDL_TAG = "release-3.4.20"  # as in CMakeLists.txt
+SDL_TAG = "release-3.4.22"  # as in CMakeLists.txt
 WIN = os.name == "nt"
 EXE = ".exe" if WIN else ""
 

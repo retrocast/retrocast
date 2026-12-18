@@ -25,7 +25,7 @@ retrocast/
     capture.c, file.c  the headless programs' PPM and WAV; a whole file read
     audio/           sound chips used by two systems or more (fm, opn, qsound, pokey)
     devices/         other chips used by two systems or more (the 93C46 EEPROM)
-    frontend/        sdl3_main.c settings.c menu.c tv_frame.c; system.h: a system's interface (System)
+    frontend/        sdl3_main.c settings.c menu.c shaders.c; system.h: a system's interface (System)
     recomp/          template.c: instruction templates and their PC markers
   cpu/               CPUs, one folder each, shared by every system with that CPU
     README.md        what cpu/ holds and how a system uses a CPU
@@ -231,8 +231,8 @@ system's as `SETTINGS` in its `frontend.c`): its key, default, help and
 values. The table writes the file's comments and defaults, and gives the
 menu (`menu.c`, Esc) its line and description; a change in the menu is
 written to the file at once.
-Scaling is done by the frontend (fit, integer or stretch), so the optional
-TV frame (`tv_frame.c`) and the picture scale together.
+Scaling is done by the frontend (fit, integer or stretch); a display
+shader (`shaders.c`, `shaders/<name>/`) draws the scaled picture.
 
 ## Verification ladder (each rung must pass before the next)
 1. The opcode table matches an independent table.

@@ -16,6 +16,50 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
 [Atari 5200](../systems/atari5200/docs/verification-log.md),
 [SG-1000](../systems/sg1000/docs/verification-log.md).
 
+## 2026-12-18 · Display shaders and SDL 3.4.22 (`core/frontend`)
+
+- The window draws through SDL's GPU renderer and offers `shader = sharp`,
+  `crt` and `lcd`. Each is compiled ahead of time to SPIR-V, DXIL and MSL
+  and embedded.
+- Windows 11, MSVC Release (`nes;gb`): with each shader, Super Mario Land
+  ran 400 frames on Direct3D 12 and the window was captured; zoomed crops
+  show sharp pixels, scanlines with an RGB mask, and a pixel grid. CRT
+  also ran on Vulkan (`SDL_GPU_DRIVER=vulkan`). With
+  `SDL_RENDER_DRIVER=direct3d11` or `opengl`, the game ran with plain
+  pixels and no crash.
+- A crash on Direct3D 12 came from releasing the shader after creating
+  its render state. SDL keeps only a pointer and builds the pipeline at
+  draw time, so the shaders now live as long as their states. The pixel
+  inputs are named `TEXCOORD0`/`TEXCOORD1`, as SDL's vertex shader
+  outputs them.
+- `tests/test_shaders.py` checks that the committed outputs match the
+  sources. ctest 6/6; build-contract, docs and release-docs tests OK.
+- Three more, ported from libretro's slang shaders with their default
+  parameters: crt-lottes, crt-geom and zfast-crt. Each ran 400 frames of
+  Super Mario Land at 4x on Direct3D 12; captures show crt-lottes's curve,
+  mask and bloom, crt-geom's curved tube with rounded corners, and
+  zfast-crt's flat scanlines.
+- OmniScale, ported from SameBoy (with its master shader's gamma and
+  sampling, no frame blending): at 4x, Super Mario Land's outlines and
+  Sonic the Hedgehog's title letters turned into smooth curves and
+  diagonals, with flat areas kept flat (Direct3D 12).
+- The window now finds the block each game pixel is drawn as, frame by
+  frame, and shrinks the picture to it before the shader. Before, on the
+  SNES (2x2 texels a pixel), OmniScale changed almost nothing and the CRTs
+  drew two scanlines a line. Found 2x2 starting one line in on Super Mario
+  World (its 224 doubled lines start at line 15 of 478), 4x1 on Bonk's
+  Adventure (PC Engine) and 2x1 on Food Fight (Atari 7800). OmniScale then
+  smooths all three. `shaders_test` checks the detection: block sizes,
+  offsets, and a single hi-res texel keeping full detail. Not checked: a
+  hi-res or interlaced SNES game.
+- `gpu_driver`: with auto, direct3d12 and vulkan, the renderer reported
+  the driver asked for (auto: Direct3D 12); metal on Windows logged that
+  it is unsupported and fell back to Direct3D 12.
+- The TV frame is gone (`tv_frame`, F10). Old files' `tv_frame` lines are
+  skipped on import (settings test), and F10 can now be bound.
+- Not checked: Linux and macOS (Metal), a machine without a GPU device,
+  and the start screen's `gpu_driver` (it reads `[retrocast]`).
+
 ## 2026-12-18 · OPN SSG-EG and CSM key-on (`core/audio`)
 
 - The shared FM operators gain SSG-EG: the accelerated envelope, hold,

@@ -1,0 +1,45 @@
+"""core/frontend/shaders: each shader's compiled files were made from its
+source as it is (tools/gen/shaders.py records the source's hash in the
+folder's shader.sha256), every folder has the three files CMake embeds, and
+CMake and shaders.h list the same shaders."""
+import hashlib
+import os
+import re
+import unittest
+
+from tests.games import ROOT
+
+DIR = os.path.join(ROOT, "core", "frontend", "shaders")
+
+
+def folders():
+    return sorted(n for n in os.listdir(DIR) if os.path.isfile(os.path.join(DIR, n, "shader.hlsl")))
+
+
+class TestShaders(unittest.TestCase):
+    def test_outputs_match_sources(self):
+        self.assertTrue(folders())
+        for name in folders():
+            stem = os.path.join(DIR, name, "shader")
+            with open(stem + ".hlsl", "rb") as f:
+                digest = hashlib.sha256(f.read().replace(b"\r\n", b"\n")).hexdigest()
+            with open(stem + ".sha256") as f:
+                self.assertEqual(f.read(), digest + "  shader.hlsl\n",
+                                 name + " changed: run python tools/gen/shaders.py")
+            for ext in ("spv", "dxil", "msl"):
+                self.assertGreater(os.path.getsize(stem + "." + ext), 0, stem + "." + ext)
+            with open(stem + ".msl") as f:  # shaders.c asks Metal for main0, SPIRV-Cross's name for main
+                self.assertIn(" main0(", f.read(), name)
+
+    def test_every_shader_listed(self):
+        with open(os.path.join(ROOT, "core", "frontend", "shaders.h")) as f:
+            header = re.search(r"#define SHADER_LIST\(X\) (.*)", f.read()).group(1)
+        with open(os.path.join(ROOT, "CMakeLists.txt")) as f:
+            cmake = re.search(r"foreach\(shader ([^)]*)\)", f.read()).group(1).split()
+        listed = re.findall(r"X\((\w+)\)", header)
+        self.assertEqual(sorted(listed), folders())
+        self.assertEqual(cmake, listed)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -292,8 +292,7 @@ static void bind(Menu *m, int row, SDL_Scancode key) {
         return;
     }
     const char *prefix = m->player ? "key2_" : "key_";
-    static const SDL_Scancode WINDOW[] = {SDL_SCANCODE_ESCAPE, SDL_SCANCODE_F2, SDL_SCANCODE_F4, SDL_SCANCODE_F5,
-                                          SDL_SCANCODE_F10, SDL_SCANCODE_F11};  /* the window's own (sdl3_main.c) */
+    static const SDL_Scancode WINDOW[] = {SDL_SCANCODE_ESCAPE, SDL_SCANCODE_F2, SDL_SCANCODE_F4, SDL_SCANCODE_F5, SDL_SCANCODE_F11};  /* the window's own (sdl3_main.c) */
     for (size_t i = 0; i < SDL_arraysize(WINDOW); i++)
         if (key == WINDOW[i]) {
             SDL_snprintf(m->status, sizeof m->status, "%s is the window's own key: pick another", SDL_GetScancodeName(key));
