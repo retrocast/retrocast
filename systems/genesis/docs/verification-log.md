@@ -5,6 +5,84 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-18 · VDP slot timing, YM2612 details and two cartridge boards
+
+**Cartridges**
+- Codemasters' serial EEPROM boards are recognised by product code, or by
+  the reset vector and checksum for Military and Turbo Tournament 96. The
+  68000 drives the serial lines at `$300000` and reads SDA on bit 7 at
+  `$380000` ([Genesis Plus GX](https://github.com/libretro/Genesis-Plus-GX/blob/master/core/cart_hw/eeprom_i2c.c)).
+  `md_tests` passed a 24C16 round trip, including a mirrored word write,
+  a high address and a repeated START. Micro Machines 2, Military and
+  Turbo Tournament 96 booted and ran 600 frames. In-game saves and the
+  J-Cart's extra controller ports were not checked.
+- Both Radica Arcade Legends editions get their bank latch (Genesis Plus
+  GX and MAME cartridge maps) and run interpreted.
+
+**Sound**
+- The YM2612's busy flag is set for 1,344 master clocks after each valid
+  data write. FM output passes through the nine-bit DAC with ymfm's ladder
+  offset, and the low DAC bit comes from the test register. BlastEm's
+  3,390 Hz Model 1 low-pass filter follows the mix. `md_tests` checks the
+  busy period, the DAC's step across zero and the ninth bit. The full mix
+  was not compared with a reference. Other board revisions' filters were
+  not modelled.
+
+**Picture**
+- H counter positions follow BlastEm's Mode 5 schedule, including H40's
+  slower sync clock. Colours use the 15-level DAC: normal, shadow and
+  highlight pick from it as in BlastEm.
+- VRAM writes from the FIFO commit a byte per slot, low byte first. FIFO
+  writes, fills and VRAM copy all follow the slot schedule, through
+  blanking too, skipping refresh slots as BlastEm does. VRAM copy now reads
+  and writes in separate slots instead of in one go. H32 blanking refresh
+  positions are BlastEm's estimates.
+- The sprite attribute cache keeps Y, size and link from VRAM port writes.
+  It is kept when the table base moves, and internal copies bypass it.
+  A CRAM write during display shows its colour for one dot.
+- The window layer draws whole tile rows and skips columns outside the
+  window.
+- `md_tests` checks the H counter jumps and wrap, byte order for odd and
+  even addresses, copy slots and the busy flag, the cache's behaviour and
+  the CRAM dot.
+
+**Results**
+- Against BlastEm 1.0.1-pre (libretro) at frames 120 and 600: both Radica
+  editions, The Lawnmower Man, X-Men and Side Pocket match every mapped
+  pixel. RAM differs by 5/1, 1/1, 5/8, 3/3 and 1/9 bytes.
+- Speed: 2,400 frames per game with no input, headless, three interleaved
+  runs each, Ryzen 9 9950X; median wall time, startup included.
+
+  | Game | Retrocast FPS | BlastEm FPS |
+  |---|---:|---:|
+  | Sonic the Hedgehog 2 | 1,625.2 | 1,559.0 |
+  | Streets of Rage 2 | 1,811.5 | 1,895.7 |
+  | Gunstar Heroes | 1,752.9 | 1,515.3 |
+  | Arcade Legends Sega Mega Drive | 1,833.9 | 1,947.8 |
+  | Overall | 1,752.0 | 1,707.8 |
+
+  The window change kept each game's 600-frame RAM log and picture byte
+  for byte. Before it, Retrocast ran 4.0% behind BlastEm; after it, 2.6%
+  ahead.
+- Full sweep against BlastEm 1.0.1-pre (libretro), 2,614 dumps at frames
+  120 and 600, and the compatibility page regenerated from it: 1,315
+  games, 1,289 boot and 26 are partial. Match went up for 27 games and
+  down for 7; games at 100% went from 1,219 to 1,228. Both Arcade
+  Legends editions went from partial to boots (48.2% and 65.1% to 100%).
+- Micro Machines 2 dropped from 90.8% to 35.1%: with its EEPROM present
+  and blank, the game writes to it before showing the menu, so at frame
+  600 it is still black (menu by frame 900). Hiding the EEPROM brings
+  the menu back by frame 600, as in BlastEm, which runs this game
+  without the chip. X-Men 2 dropped from 97.9% to 61.5% on its falling
+  snow only; the scene is the same.
+- Super Mario World 64 (Taiwan) went from boots to partial: at frame
+  1200 both builds show a blank screen. The new colour levels merge its
+  two blues into one, leaving 2 colours, under the 3 that "boots" needs.
+- Save states go to version 4 (they hold the new VDP, sound and cartridge
+  state); older Genesis states are refused.
+- `md_tests`, all Genesis Python tests (library ROMs), the CTests and the
+  malformed-game test passed.
+
 ## 2026-12-17 · Six-button pad polling in both TNN Bass games
 
 - The extended handshake used to repeat after every four TH rises during

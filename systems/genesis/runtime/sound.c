@@ -12,16 +12,21 @@
 static const float PSG_VOL[16] = {1.0f, 0.794328213f, 0.630957365f, 0.501187205f, 0.398107171f, 0.316227764f, 0.251188636f, 0.199526235f, 0.158489317f, 0.125892535f, 0.100000001f, 0.0794328228f, 0.0630957335f, 0.050118722f, 0.0398107171f, 0};
 
 /* The YM2612's channels mixed: channel 6 can be the DAC instead. */
-static void ym_sample(Opn *y, float *l, float *r) {
-    int out[6];
+static void ym_sample(Sound *s, float *l, float *r) {
+    Opn *y = &s->ym;
+    int out[6], left = 0, right = 0;
     opn_sample(y, out, 8191, 0x3f);
     for (int c = 0; c < 6; c++) {
-        int o = out[c];
-        if (c == 5 && y->dac_on) o = (y->dac - 128) * 64;  /* not << : negative below 128 */
-        float v = (float)o / (8192.0f * 3);  /* one channel at full: a third of full scale */
-        if (y->ch[c].pan & 2) *l += v;
-        if (y->ch[c].pan & 1) *r += v;
+        int o = out[c] >> 5;  /* narrow the FM output to the nine-bit DAC */
+        if (c == 5 && y->dac_on) o = (y->dac - 128) * 2 + s->ym_dac_bit;
+        /* Measured ladder offset from ymfm, relative to the zero code
+         * which the DAC emits on the side where the channel is muted. */
+        if (o < 0) o -= 7;
+        if (y->ch[c].pan & 2) left += o;
+        if (y->ch[c].pan & 1) right += o;
     }
+    *l = (float)left * (64.0f / (65 * 256 * 3));
+    *r = (float)right * (64.0f / (65 * 256 * 3));
 }
 
 static void psg_step(Psg *p) {
@@ -67,6 +72,9 @@ void snd_reset(Sound *s) {
 
 void snd_run(Md *m, uint64_t now) {
     Sound *s = &m->snd;
+    /* Backward-Euler RC filter at BlastEm's 3390 Hz Model 1 cutoff. */
+    const float cutoff = 2 * 3.14159265358979323846f * 3390;
+    const float alpha = cutoff / ((float)(m->pal ? 53203395 : 53693175) / SND_SAMPLE_CLOCKS + cutoff);
     while (s->next <= now) {
         float l = 0, r = 0, psg = 0;
         int steps = 0;
@@ -75,11 +83,12 @@ void snd_run(Md *m, uint64_t now) {
             psg += psg_level(&s->psg);
         }
         if (steps) psg /= (float)steps;
-        ym_sample(&s->ym, &l, &r);
+        ym_sample(s, &l, &r);
         float in[2] = {l + psg, r + psg};
         for (int k = 0; k < 2; k++) {  /* a one-pole high-pass at about 8 Hz */
             float y = in[k] - s->dc_in[k] + 0.999f * s->dc_out[k];
             s->dc_in[k] = in[k], s->dc_out[k] = y;
+            y = s->low_out[k] += alpha * (y - s->low_out[k]);
             if (s->n < SND_BUF) s->buf[2 * s->n + k] = y > 1 ? 1 : y < -1 ? -1 : y;
         }
         if (s->n < SND_BUF) s->n++;
@@ -89,14 +98,19 @@ void snd_run(Md *m, uint64_t now) {
 
 uint8_t ym_read(Md *m, uint64_t now) {
     snd_run(m, now);
-    return m->snd.ym.status;  /* shortcut: never busy */
+    return m->snd.ym.status | (now < m->snd.ym_busy_until ? 0x80 : 0);
 }
 
 void ym_write(Md *m, uint64_t now, int a, uint8_t v) {
     snd_run(m, now);
     Opn *y = &m->snd.ym;
     if (!(a & 1)) y->addr[a >> 1] = v;
-    else opn_write(y, a >> 1, y->addr[a >> 1], v);
+    else if (a == 1 || y->addr[1] >= 0x30) {
+        enum { YM_BUSY_CLOCKS = 32 * 6 * 7 };  /* 32 internal clocks, prescale 6, master / 7 */
+        if (a == 1 && y->addr[0] == 0x2C) m->snd.ym_dac_bit = (v >> 3) & 1;
+        opn_write(y, a >> 1, y->addr[a >> 1], v);
+        m->snd.ym_busy_until = now + YM_BUSY_CLOCKS;
+    }
 }
 
 int snd_take(Sound *s, float *out, int max) {

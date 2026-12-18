@@ -29,7 +29,10 @@ typedef struct {
     Opn ym;
     Psg psg;
     uint64_t next;            /* master clock of the next sample */
+    uint64_t ym_busy_until;   /* master clock of the end of the last data write */
+    uint8_t ym_dac_bit;       /* low DAC bit from the test register */
     float dc_in[2], dc_out[2];  /* the output's DC block (the console's coupling capacitors) */
+    float low_out[2];         /* analog output low-pass history */
     int n;                    /* sample frames waiting in buf */
     float buf[2 * SND_BUF];
 } Sound;

@@ -4,9 +4,10 @@ The latest totals; how each was reached is in the [verification log](verificatio
 
 | Suite | Version | Passed | Checked against | Date | Log |
 |---|---|---|---|---|---|
+| Codemasters EEPROM | Windows Clang Release | 24C16 bus round trip passed | Genesis Plus GX wiring | 2026-12-18 | VDP slot timing, YM2612 details and two cartridge boards |
 | Mid-line VDP | `md_tests` and H32/H40 scratch ROMs | palette and backdrop splits, VSRAM column boundary and save-state checks pass | BlastEm (libretro nightly, commit unknown) for the colour sequence | 2026-12-13 | Mid-line VDP changes |
-| Genesis Python tests | `tests/genesis` with ROMs | 8 of 8 | includes Nemesis' console results | 2026-12-17 | Six-button pad polling |
-| CTest | Windows Clang Release with SDL | 4 of 4 | | 2026-12-17 | Six-button pad polling |
+| Genesis Python tests | `tests/genesis` with ROMs | 8 of 8 | includes Nemesis' console results | 2026-12-18 | VDP slot timing, YM2612 details and two cartridge boards |
+| CTest | Windows Clang Release with SDL | 4 of 4 | | 2026-12-18 | VDP slot timing, YM2612 details and two cartridge boards |
 | Six-button pad polling | `md_tests` and both TNN Bass games | Continued polling and timeout checks passed, both titles and menus reached | BlastEm 1.0.1-pre libretro | 2026-12-17 | Six-button pad polling |
 | SingleStepTests z80 | commit ebe1875 | 1,604 of 1,604 files, 1,604,000 tests | its own expected states and bus cycles | 2026-11-22 | Z80 (C1) |
 | SingleStepTests m68000 | commit 64b2531 | 127 of 127 families, 317,500 tests | its own expected states and bus transactions | 2026-11-23 | 68000 MOVE.L address errors (C2) |

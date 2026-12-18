@@ -34,16 +34,37 @@ void vdp_iack(Md *m, int level) {
 
 /* ---- the timeline: line and position in it ---- */
 static int line_now(const Md *m) { return (int)((md_now(m) - m->frame_start) / MD_LINE_CLOCKS); }
-/* H counter: the line split evenly over its 210 (H40) or 171 (H32) counts,
- * with the jump in the blank. shortcut: real counts are not evenly spaced (H40 mixes two pixel clocks) */
-static int h_now(const Md *m) {
-    unsigned p = (unsigned)((md_now(m) - m->frame_start) % MD_LINE_CLOCKS);
-    if (h40(m)) {
-        unsigned i = p * 210 / MD_LINE_CLOCKS;
-        return (int)(i < 0xB7 ? i : i - 0xB7 + 0xE4);
+/* Mode 5 counts, relative to H=0. H40's HSYNC uses a slower pixel clock. */
+static const uint16_t sync_end[] = {
+    19, 39, 59, 79, 97, 117, 137, 157, 175,
+    195, 215, 235, 253, 273, 293, 313
+};
+
+static unsigned h_pos(int wide, unsigned p) {
+    if (!wide) {
+        unsigned i = p / 20;
+        return i < 148 ? i : i - 148 + 233;
     }
-    unsigned i = p * 171 / MD_LINE_CLOCKS;
-    return (int)(i < 0x94 ? i : i - 0x94 + 0xE9);
+    if (p < 183 * 16) return p / 16;
+    if (p < 184 * 16) return 229;
+    if (p >= MD_LINE_CLOCKS - 9 * 16) return 247 + (p - (MD_LINE_CLOCKS - 9 * 16)) / 16;
+    p -= 184 * 16;
+    unsigned slot = 0;
+    while (slot < sizeof sync_end / sizeof *sync_end && p >= sync_end[slot]) slot++;
+    return 230 + slot;
+}
+
+static int h_now(const Md *m) {
+    return (int)h_pos(h40(m), (unsigned)((md_now(m) - m->frame_start) % MD_LINE_CLOCKS));
+}
+
+static unsigned h_start(int wide, unsigned slot) {
+    if (!wide) return (slot >= 233 ? slot - 233 + 148 : slot) * 20;
+    if (slot < 183) return slot * 16;
+    if (slot == 229) return 183 * 16;
+    if (slot == 230) return 184 * 16;
+    if (slot < 247) return 184 * 16 + sync_end[slot - 231];
+    return MD_LINE_CLOCKS - (256 - slot) * 16;
 }
 /* the V counter steps MD_LINE_CHANGE clocks before our line boundary, with HINT */
 static int v_line(const Md *m) { return (int)((md_now(m) + MD_LINE_CHANGE - m->frame_start) / MD_LINE_CLOCKS); }
@@ -54,33 +75,66 @@ static int v_count(const Md *m, int line) {
 
 static void raster_run(Md *m, uint64_t until);
 static void raster_changed(Md *m);
+static void cram_dot(Md *m, uint16_t color, uint64_t at);
 
 /* ---- the data port ---- */
 static void put(Md *m, uint16_t addr, uint8_t code, uint16_t v, uint64_t at) {
     Vdp *d = &m->vdp;
     unsigned i = addr >> 1 & 0x3F;
     switch (code & 0xF) {
-    case 1:  /* VRAM: an odd address swaps the bytes */
-        raster_run(m, at);
-        if (addr & 1) v = (uint16_t)(v >> 8 | v << 8);
-        d->vram[addr & 0xFFFE] = (uint8_t)(v >> 8);
-        d->vram[(addr & 0xFFFE) + 1] = (uint8_t)v;
-        raster_changed(m);
-        break;
     case 3:
-        if (d->cram[i] != (v & 0x0EEE)) { raster_run(m, at); d->cram[i] = v & 0x0EEE; }
+        raster_run(m, at);
+        d->cram[i] = v & 0x0EEE;
+        cram_dot(m, d->cram[i], at);
         break;
     case 5:
         if (i < 40 && d->vsram[i] != (v & 0x07FF)) { raster_run(m, at); d->vsram[i] = v & 0x07FF; raster_changed(m); }
         break;
     }
 }
+static unsigned sat_base(const Md *m) {
+    return (unsigned)(R(5) & (h40(m) ? 0x7E : 0x7F)) << 9;
+}
+
+static void put_vram_byte(Md *m, uint16_t addr, uint8_t v, uint64_t at) {
+    raster_run(m, at);
+    m->vdp.vram[addr] = v;
+    unsigned offset = addr - sat_base(m);
+    if (offset < sizeof m->vdp.sat_cache * 2 && !(offset & 4))
+        m->vdp.sat_cache[(offset >> 3) * 4 + (offset & 3)] = v;
+    raster_changed(m);
+}
+
+static uint64_t fifo_slot(const Md *m, uint64_t after);
 static unsigned dma_length(const Md *m) { unsigned n = R(19) | R(20) << 8; return n ? n : 0x10000; }
 
-static unsigned dma_rate(const Md *m, uint64_t clock) {
-    unsigned line = (unsigned)((clock - m->frame_start) / MD_LINE_CLOCKS);
-    int blank = line >= (unsigned)vdp_height(m) || !display_on(m);
-    return h40(m) ? (blank ? 205 : 18) : (blank ? 167 : 16);
+static void copy_slot(Md *m) {
+    Vdp *d = &m->vdp;
+    unsigned src = R(21) | R(22) << 8;
+    if (!d->copy_write) {
+        d->copy_byte = d->vram[src ^ 1];
+        d->copy_write = 1;
+    } else {
+        raster_run(m, d->copy_next);
+        d->vram[d->addr ^ 1] = d->copy_byte;  /* internal writes bypass the SAT cache */
+        raster_changed(m);
+        d->copy_write = 0;
+        d->addr = (uint16_t)(d->addr + R(15));
+        if (++R(21) == 0) ++R(22);
+        unsigned left = dma_length(m) - 1;
+        R(19) = (uint8_t)left;
+        R(20) = (uint8_t)(left >> 8);
+        if (!left) {
+            d->copy_next = 0;
+            d->code &= 0xF;
+            return;
+        }
+    }
+    d->copy_next = fifo_slot(m, d->copy_next);
+}
+
+static void copy_run(Md *m, uint64_t until) {
+    while (m->vdp.copy_next && m->vdp.copy_next <= until) copy_slot(m);
 }
 
 static void fill_slot(Md *m) {
@@ -88,9 +142,7 @@ static void fill_slot(Md *m) {
     unsigned last = (d->fifo_w - 1) & 3;
     uint8_t code = d->fifo[last].code;
     if ((code & 0xF) == 1) {
-        raster_run(m, d->fill_next);
-        d->vram[d->addr ^ 1] = (uint8_t)(d->fifo[last].value >> 8);
-        raster_changed(m);
+        put_vram_byte(m, d->addr ^ 1, (uint8_t)(d->fifo[last].value >> 8), d->fill_next);
     } else put(m, d->addr, code, d->fifo[d->fifo_w].value, d->fill_next);
     d->addr = (uint16_t)(d->addr + R(15));
     if (++R(21) == 0) ++R(22);
@@ -101,8 +153,7 @@ static void fill_slot(Md *m) {
         d->fill_next = 0;
         d->code &= 0xF;
     } else {
-        /* shortcut: fills use average slot spacing until DMA shares the external slot schedule. */
-        d->fill_next += MD_LINE_CLOCKS / dma_rate(m, d->fill_next);
+        d->fill_next = fifo_slot(m, d->fill_next);
     }
 }
 
@@ -116,15 +167,29 @@ static void fifo_run(Md *m, uint64_t until) {
     while (d->fifo_n) {
         unsigned o = (d->fifo_w - d->fifo_n) & 3;
         uint64_t at = d->fifo[o].done;
-        if (at > until) return;
-        put(m, d->fifo[o].addr, d->fifo[o].code, d->fifo[o].value, at);
+        uint64_t low_at = d->fifo[o].low_at;
+        if (low_at) {
+            if (low_at > until) break;
+            copy_run(m, low_at - 1);
+            if (d->copy_next == low_at) d->copy_next = fifo_slot(m, low_at);
+            put_vram_byte(m, d->fifo[o].addr ^ 1, (uint8_t)d->fifo[o].value, low_at);
+            d->fifo[o].low_at = 0;
+        }
+        if (at > until) break;
+        if (at) copy_run(m, at - 1);
+        if (d->copy_next && d->copy_next == at) d->copy_next = fifo_slot(m, at);
+        if ((d->fifo[o].code & 0xF) == 1)
+            put_vram_byte(m, d->fifo[o].addr, (uint8_t)(d->fifo[o].value >> 8), at);
+        else put(m, d->fifo[o].addr, d->fifo[o].code, d->fifo[o].value, at);
         d->fifo_n--;
         if (!d->fifo_n && (d->fill || d->fill_next)) {
             d->fill = 0;
-            d->fill_next = at + MD_LINE_CLOCKS / dma_rate(m, at);
+            d->fill_next = fifo_slot(m, at);
         }
     }
-    while (d->fill_next && d->fill_next <= until) fill_slot(m);
+    copy_run(m, until);
+    if (!d->fifo_n)
+        while (d->fill_next && d->fill_next <= until) fill_slot(m);
 }
 
 /* The 68000 waits for the FIFO to empty. */
@@ -147,15 +212,33 @@ static uint64_t fifo_slot(const Md *m, uint64_t after) {
         32, 160, 288, 544, 672, 800, 1056, 1184, 1312, 1568, 1696, 1824,
         2080, 2208, 2336, 2576, 2592, 2983
     };
-    const uint16_t *slots = h40(m) ? h40_slots : h32_slots;
-    unsigned count = h40(m) ? sizeof h40_slots / sizeof *h40_slots : sizeof h32_slots / sizeof *h32_slots;
-    unsigned pos = (unsigned)((after - m->frame_start) % MD_LINE_CLOCKS);
+    int wide = h40(m);
+    const uint16_t *slots = wide ? h40_slots : h32_slots;
+    unsigned count = wide ? sizeof h40_slots / sizeof *h40_slots : sizeof h32_slots / sizeof *h32_slots;
+    uint64_t elapsed = after - m->frame_start;
+    unsigned pos = (unsigned)(elapsed % MD_LINE_CLOCKS);
     uint64_t start = after - pos;
-    unsigned rate = dma_rate(m, after);
-    if (rate > count) return after + MD_LINE_CLOCKS / rate;
-    for (unsigned i = 0; i < count; i++)
-        if (slots[i] > pos) return start + slots[i];
-    return start + MD_LINE_CLOCKS + slots[0];
+    unsigned lines = m->pal ? 313 : 262;
+    unsigned line = (unsigned)(elapsed / MD_LINE_CLOCKS % lines);
+    for (;;) {
+        if (display_on(m) && line < (unsigned)vdp_height(m)) {
+            for (unsigned i = 0; i < count; i++)
+                if (slots[i] > pos) return start + slots[i];
+        } else {
+            for (unsigned slot = h_pos(wide, pos); slot < 256; slot++) {
+                if (slot == (wide ? 183u : 148u)) slot = wide ? 229 : 233;
+                int refresh = wide ? slot == 26 || slot == 59 || slot == 90 || slot == 122 || slot == 154 || slot == 250
+                                   : slot == 19 || slot == 51 || slot == 83 || slot == 115 || slot == 243;
+                unsigned at = h_start(wide, slot);
+                if (!refresh && at > pos) return start + at;
+            }
+        }
+        start += MD_LINE_CLOCKS;
+        line = (line + 1) % lines;
+        /* Slot 0 also accepts a transfer in blanking. */
+        if (!display_on(m) || line >= (unsigned)vdp_height(m)) return start;
+        pos = 0;
+    }
 }
 
 static void fifo_push(Md *m, uint16_t v, uint64_t now) {
@@ -171,7 +254,11 @@ static void fifo_push(Md *m, uint16_t v, uint64_t now) {
     }
     uint64_t last = d->fifo_n ? d->fifo[(d->fifo_w - 1) & 3].done : 0;
     uint64_t done = fifo_slot(m, last > now ? last : now);
-    if ((d->code & 0xF) == 1) done = fifo_slot(m, done);
+    d->fifo[d->fifo_w].low_at = 0;
+    if ((d->code & 0xF) == 1) {
+        d->fifo[d->fifo_w].low_at = done;
+        done = fifo_slot(m, done);
+    }
     d->fifo[d->fifo_w].done = done;
     d->fifo[d->fifo_w].addr = d->addr, d->fifo[d->fifo_w].value = v, d->fifo[d->fifo_w].code = d->code;
     d->fifo_w = (d->fifo_w + 1) & 3, d->fifo_n++;
@@ -211,20 +298,6 @@ static void dma_68k(Md *m) {
     d->code &= 0xF;
 }
 
-static void dma_copy(Md *m) {
-    Vdp *d = &m->vdp;
-    raster_run(m, md_now(m));  /* copy is still modelled as a bulk transfer */
-    unsigned n = dma_length(m), src = R(21) | R(22) << 8;
-    for (unsigned k = 0; k < n; k++, src++) {
-        d->vram[d->addr ^ 1] = d->vram[(src & 0xFFFF) ^ 1];  /* byte by byte, each address's other half (Nemesis' DMA Copy) */
-        d->addr = (uint16_t)(d->addr + R(15));
-    }
-    raster_changed(m);
-    R(19) = R(20) = 0;
-    R(21) = (uint8_t)src, R(22) = (uint8_t)(src >> 8);
-    d->dma_end = md_now(m) + (uint64_t)n * 2 * MD_LINE_CLOCKS / dma_rate(m, md_now(m));  /* half a fill's rate */
-}
-
 /* ---- the ports ---- */
 uint16_t vdp_port_read(Md *m, uint32_t a) {
     Vdp *d = &m->vdp;
@@ -240,7 +313,7 @@ uint16_t vdp_port_read(Md *m, uint32_t a) {
         raster_run(m, md_now(m));
         uint16_t s = (uint16_t)((m->cpu.irc & 0xFC00) | (d->fifo_n == 0) << 9 | (d->fifo_n == 4) << 8 | d->vint << 7 | d->spr_status | d->odd << 4 |
                                 (line >= vdp_height(m) || !display_on(m)) << 3 | hblank << 2 |
-                                (d->fill_next || d->fill || md_now(m) < d->dma_end) << 1 | m->pal);
+                                (d->fill_next || d->fill || d->copy_next) << 1 | m->pal);
         d->pending = 0;
         d->spr_status = 0;
         return s;
@@ -269,10 +342,13 @@ void vdp_port_write(Md *m, uint32_t a, uint16_t v, uint64_t now) {
         if ((d->code & 0x20) && (R(1) & 0x10)) {
             unsigned mode = R(23) >> 6;
             d->fill = mode == 2;
-            d->fill_next = 0;
+            d->fill_next = d->copy_next = 0;
             switch (mode) {
             case 2: break;
-            case 3: fifo_wait(m); dma_copy(m); break;
+            case 3:
+                d->copy_write = 0;
+                d->copy_next = fifo_slot(m, now);
+                break;
             default: dma_68k(m);
             }
         }
@@ -359,26 +435,39 @@ static void window(const Md *m, int line, uint8_t *a, int from, int w) {
     const Vdp *d = &m->vdp;
     int wv = (R(18) & 0x1F) * 8, wh = (R(17) & 0x1F) * 16;
     int all = R(18) & 0x80 ? line >= wv : line < wv;
-    uint32_t nt = h40(m) ? (uint32_t)(R(3) & 0x3C) << 10 : (uint32_t)(R(3) & 0x3E) << 10;
-    int ww = h40(m) ? 64 : 32;
+    if (!all) {
+        if (R(17) & 0x80) {
+            if (from < wh) from = wh;
+        } else if (w > wh) w = wh;
+    }
+    if (from >= w) return;
+    int wide = h40(m);
+    uint32_t nt = (uint32_t)(R(3) & (wide ? 0x3C : 0x3E)) << 10;
     int h = th(m), fl = h == 16 ? line * 2 + d->odd : line;
-    Row r = {UINT32_MAX, {0}};
-    for (int x = from; x < w; x++)
-        if (all || (R(17) & 0x80 ? x >= wh : x < wh))
-            a[x] = tile_row(d, &r, vram16(d, nt + (uint32_t)((fl / h) * ww + (x >> 3)) * 2), fl & (h - 1), h)[x & 7];
+    uint32_t row_addr = nt + (uint32_t)(fl / h) * (wide ? 128u : 64u);
+    for (int x = from; x < w;) {
+        uint8_t row[8];
+        decode_row(d, vram16(d, row_addr + (unsigned)(x >> 3) * 2), fl & (h - 1), h, row);
+        int n = 8 - (x & 7);
+        if (n > w - x) n = w - x;
+        memcpy(a + x, row + (x & 7), (size_t)n);
+        x += n;
+    }
 }
 
 static void sprites(Md *m, int line, uint8_t *out, int w) {
     Vdp *d = &m->vdp;
-    uint32_t sat = h40(m) ? (uint32_t)(R(5) & 0x7E) << 9 : (uint32_t)(R(5) & 0x7F) << 9;
+    unsigned sat = sat_base(m);
     int max = h40(m) ? 80 : 64, per_line = h40(m) ? 20 : 16, dots = w;  /* dots: sprite pixels a line can fetch */
     int n = 0, masked = 0, shown = 0, idx = 0;
     int h = th(m), fl = h == 16 ? line * 2 + d->odd : line;  /* interlace 2: Y has 10 bits, 256 above the top */
     memset(out, 0, (size_t)w);
     for (int count = 0; count < max; count++) {
         uint32_t e = sat + (uint32_t)idx * 8;
-        int y = h == 16 ? (vram16(d, e) & 0x3FF) - 256 : (vram16(d, e) & 0x1FF) - 128, size = d->vram[(e + 2) & 0xFFFF];
-        int wc = (size >> 2 & 3) + 1, hc = (size & 3) + 1, link = d->vram[(e + 3) & 0xFFFF] & 0x7F;
+        const uint8_t *cached = d->sat_cache + idx * 4;
+        int yraw = cached[0] << 8 | cached[1], size = cached[2];
+        int y = h == 16 ? (yraw & 0x3FF) - 256 : (yraw & 0x1FF) - 128;
+        int wc = (size >> 2 & 3) + 1, hc = (size & 3) + 1, link = cached[3] & 0x7F;
         if (fl >= y && fl < y + hc * h) {
             if (++n > per_line) { d->spr_status |= 0x40; break; }
             uint16_t attr = vram16(d, e + 4);
@@ -404,13 +493,15 @@ static void sprites(Md *m, int line, uint8_t *out, int w) {
     }
 }
 
-/* shortcut: a linear DAC; the console's levels are not evenly spaced */
-static uint32_t level_rgb(uint16_t c, int shade) {  /* shade 0 shadow, 1 normal, 2 highlight */
+/* Mode 5 uses a 15-level DAC. Normal selects every other level;
+ * shadow and highlight select the lower and upper eight, respectively. */
+static uint32_t level_rgb(uint16_t c, int shade) {
+    static const uint8_t level[] = {0, 27, 49, 71, 87, 103, 119, 130, 146, 157, 174, 190, 206, 228, 255};
     uint32_t out = 0;
     for (int i = 0; i < 3; i++) {
         unsigned v = c >> (1 + 4 * i) & 7;
-        v = shade == 1 ? v * 255 / 7 : shade == 0 ? v * 255 / 14 : 128 + v * 127 / 7;
-        out |= v << (16 - 8 * i);
+        unsigned index = shade == 1 ? 2 * v : shade == 0 ? v : 7 + v;
+        out |= (uint32_t)level[index] << (16 - 8 * i);
     }
     return out;
 }
@@ -510,6 +601,19 @@ static void raster_run(Md *m, uint64_t until) {
     }
     emit_pixels(m, line, scan->x, (int)end);
     scan->x = (uint16_t)end;
+}
+
+/* A CRAM write drives the colour bus for one visible dot, independent
+ * of which palette entry the planes are using (BlastEm's write_cram). */
+static void cram_dot(Md *m, uint16_t color, uint64_t at) {
+    VdpScanline *scan = &m->scan;
+    unsigned width = scan->width ? scan->width : h40(m) ? 320 : 256;
+    unsigned dot = width == 320 ? 8 : 10;
+    uint64_t start = m->frame_start + (uint64_t)m->line * MD_LINE_CLOCKS + 25 * dot;
+    if (m->line >= vdp_height(m) || at < start || at - start >= width * dot) return;
+    unsigned x = (unsigned)(at - start) / dot;
+    raster_run(m, at + 1);
+    m->vdp.fb[m->line * 320 + x] = rgb(color, 1);
 }
 
 /* After raster_run and a change to what the planes show: the columns not yet drawn

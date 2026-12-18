@@ -6,20 +6,20 @@ In order of importance: the first item is the next one to do.
 
 | # | What | Why it matters |
 |---|---|---|
-| 1 | Arcade Legends (black where BlastEm shows the Radica logo), The Lawnmower Man, X-Men, Side Pocket | licensed games far from BlastEm's picture early, or with RAM close to it |
+| 1 | Trace the remaining RAM differences in Arcade Legends, The Lawnmower Man, X-Men, and Side Pocket | game state can diverge even when the picture matches |
 | 2 | Public test ROMs: the 240p Test Suite, Nemesis' sprite tests, flamewing's 68k-bcd-verifier | more hardware coverage beyond Nemesis' VDP test ROM; licences to check first |
 | 3 | Compare sound with a reference (Genesis Plus GX or a console recording) | FM matches ymfm through the shared core; the whole mix isn't compared |
-| 4 | SSG-EG, CSM, the busy flag, the DAC's ladder effect | games that use them sound off |
-| 5 | The VDP's exact slot timing: blanking and DMA access timing, per-byte VRAM writes, exact H counter positions, the sprite attribute cache | timing-sensitive games |
-| 6 | The console's colour levels, CRAM dots, the low-pass filter | small picture and sound differences |
-| 7 | Codemasters' J-Cart EEPROM | a few Codemasters games don't save |
-| 8 | Mode 4 (Master System mode) | Master System games run in `retrocast` as Master System games |
-| 9 | Recompiled speed | the sound chips and the Z80 take most of the time |
+| 4 | VDP timing: verify the H32 blanking refresh slots and model the 68000 DMA source bus cycle by cycle | timing-sensitive games |
+| 5 | Mode 4 (Master System mode) | Master System games run in `retrocast` as Master System games |
+| 6 | Recompiled speed | the sound chips and the Z80 take most of the time |
 
 ## Done
 
 | Milestone | Content | Exit test |
 |---|---|---|
+| VDP slot timing | H counter positions, byte-wide FIFO writes, fills and VRAM copy on the slot schedule through blanking, the sprite attribute cache, CRAM dots, the 15-level colour DAC | `md_tests`; Arcade Legends, The Lawnmower Man, X-Men and Side Pocket match BlastEm's pictures at frames 120 and 600 |
+| YM2612 details | SSG-EG, CSM key-on, the busy flag, the DAC ladder, the Model 1 low-pass filter | `md_tests` |
+| Cartridge boards | Codemasters' serial EEPROM, Radica's bank latch | `md_tests` 24C16 round trip; Micro Machines 2, Military and Turbo Tournament 96 boot |
 | Six-button pad polling | The handshake ends after its last TH phase and rearms after the timeout | Both TNN Bass games reach their titles and menus with the default six-button pad, matching BlastEm |
 | C1 · Z80 | Templates and interpreter (`cpu/z80`), all opcodes | SingleStepTests z80, every file |
 | C2 · 68000 | Templates and interpreter (`cpu/m68k`), exceptions | SingleStepTests m68000, all 127 families |

@@ -27,9 +27,12 @@ typedef struct Vdp {
     uint8_t spr_status;      /* status bits 6 (too many sprites on a line) and 5 (collision) */
     uint8_t odd;             /* interlace: this frame's field */
     int hcount;              /* H interrupt counter */
+    uint8_t sat_cache[80 * 4]; /* Y, size and link bytes captured on VRAM port writes */
     uint64_t fill_next;      /* next fill slot, zero while idle */
-    uint64_t dma_end;        /* master clock when the running copy ends (the status' DMA bit) */
+    uint64_t copy_next;      /* next internal DMA copy slot, zero while idle */
+    uint8_t copy_write, copy_byte; /* latched source byte waiting for the destination slot */
     struct {                 /* the 4-entry write FIFO: a word with its own address and code */
+        uint64_t low_at;     /* VRAM low-byte slot, zero once written */
         uint64_t done;       /* master clock when it reaches memory */
         uint16_t addr, value;
         uint8_t code;

@@ -1,7 +1,6 @@
 /* A cartridge's serial EEPROM (I2C, 24C01 to 24C65), on the lines some games
  * wire to $200000/$200001 in place of battery RAM. The chip, its size and
- * wiring per game: MAME's src/devices/bus/megadrive/eeprom.cpp (docs/sources.md).
- * Codemasters' J-Cart EEPROMs ($300000/$380001) are not here. */
+ * wiring per game: MAME and Genesis Plus GX (docs/sources.md). */
 #ifndef MD_EEPROM_H
 #define MD_EEPROM_H
 

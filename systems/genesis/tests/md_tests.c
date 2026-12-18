@@ -162,8 +162,8 @@ static uint8_t latch[2];  /* what the game last wrote to $200000 / $200001 */
 static void lines(int scl, int sda) {
     latch[wire.scl & 1] = (uint8_t)((latch[wire.scl & 1] & ~(1u << wire.scl_bit)) | (unsigned)scl << wire.scl_bit);
     latch[wire.sda_out & 1] = (uint8_t)((latch[wire.sda_out & 1] & ~(1u << wire.sda_out_bit)) | (unsigned)sda << wire.sda_out_bit);
-    w8(0x200000, latch[0]);
-    w8(0x200001, latch[1]);
+    if (!(wire.scl & 1)) w8(wire.scl, latch[0]);
+    w8(wire.sda_out, latch[1]);
 }
 static int sda_in(void) { return r8(wire.sda_in) >> wire.sda_in_bit & 1; }
 static void i2c_start(void) { lines(1, 1); lines(1, 0); lines(0, 0); }
@@ -269,6 +269,17 @@ static void eeprom(void) {
     i2c_stop();
     CHECK(a == 0x66, "EA wiring read back %02X", a);
 
+    wire = (Wiring){0x300001, 0x300001, 0x380001, 0, 1, 7};
+    load_eeprom("GM T-120096-00", 0);
+    CHECK(m.eeprom.size == 2048, "Micro Machines 2: a 24C16");
+    w16(0x340000, 0x0001);
+    CHECK(!m.eeprom.line_scl && m.eeprom.line_sda, "Codemasters word write and mirror");
+    i2c_start(); i2c_send(0xA6); i2c_send(0x33); i2c_send(0x42); i2c_stop();
+    i2c_start(); i2c_send(0xA6); i2c_send(0x33); i2c_start(); i2c_send(0xA7);
+    a = i2c_recv(0);
+    i2c_stop();
+    CHECK(a == 0x42 && m.eeprom.mem[0x333] == 0x42, "Codemasters 24C16 read back %02X", a);
+
     load("U", 0);
     CHECK(!m.eeprom.size, "no EEPROM without the flag or a listed game");
 }
@@ -292,6 +303,80 @@ static void tmss(void) {
 static void cmd(unsigned code, unsigned a, int dma) {
     w16(0xC00004, (code & 3) << 14 | (a & 0x3FFF));
     w16(0xC00004, (code & 0x3C) << 2 | (dma ? 0x80 : 0) | a >> 14);
+}
+
+static void sprite_cache(void) {
+    load("U", 0);
+    w16(0xC00004, 0x8104);
+    w16(0xC00004, 0x8578);
+    cmd(1, 0xF000, 0);
+    w16(0xC00000, 0x0180);
+    m.cpu.cycles += 100;
+    (void)vdp_port_read(&m, 4);
+    CHECK(m.vdp.sat_cache[0] == 1 && m.vdp.sat_cache[1] == 0x80,
+          "VRAM port updates the cached sprite Y");
+    w16(0xC00004, 0x8570);
+    CHECK(m.vdp.vram[0xE001] == 0 && m.vdp.sat_cache[1] == 0x80,
+          "changing the sprite table base preserves cached Y");
+    cmd(1, 0xE004, 0);
+    w16(0xC00000, 0x5555);
+    m.cpu.cycles += 100;
+    (void)vdp_port_read(&m, 4);
+    CHECK(m.vdp.sat_cache[1] == 0x80, "sprite pattern data is not cached");
+}
+
+static void cram_write_dot(void) {
+    load("U", 0);
+    m.vdp.reg[1] = 0x44;
+    m.vdp.code = 3;
+    m.vdp.addr = 2;  /* write palette entry 1 while the backdrop uses entry 0 */
+    m.cpu.cycles = 50;
+    vdp_port_write(&m, 0, 0x0004, md_now(&m));
+    vdp_finish_line(&m, MD_LINE_CLOCKS);
+    CHECK(m.vdp.fb[10] == 0 && m.vdp.fb[11] == 0x570000 && m.vdp.fb[12] == 0,
+          "CRAM write drives one visible dot at the FIFO slot");
+}
+
+static void dma_copy_slots(void) {
+    load("U", 0);
+    w16(0xC00004, 0x8114);
+    w16(0xC00004, 0x8C81);
+    w16(0xC00004, 0x8F01);
+    w16(0xC00004, 0x9301);
+    w16(0xC00004, 0x9400);
+    w16(0xC00004, 0x9570);
+    w16(0xC00004, 0x9600);
+    w16(0xC00004, 0x97C0);
+    m.vdp.vram[0x71] = 0x5C;
+    m.cpu.cycles = 57;  /* master clock 399, before the H40 refresh at slot 26 */
+    cmd(1, 0x200, 1);
+    CHECK(m.vdp.copy_next == 400 && m.vdp.vram[0x201] == 0, "VRAM copy begins at the next blank slot");
+    m.cpu.cycles = 58;
+    CHECK((vdp_port_read(&m, 4) & 2) && m.vdp.copy_next == 432 && m.vdp.vram[0x201] == 0,
+          "VRAM copy latches its source and skips refresh");
+    m.vdp.vram[0x71] = 0xFF;
+    m.cpu.cycles = 62;
+    CHECK(!(vdp_port_read(&m, 4) & 2) && m.vdp.vram[0x201] == 0x5C && m.vdp.addr == 0x201,
+          "VRAM copy writes the latched byte and releases the DMA flag");
+}
+
+static void vram_byte_slots(void) {
+    load("U", 0);
+    m.vdp.reg[1] = 0x44;
+    for (unsigned addr = 0; addr < 2; addr++) {
+        m.vdp.code = 1;
+        m.vdp.addr = (uint16_t)addr;
+        m.vdp.vram[0] = m.vdp.vram[1] = 0;
+        vdp_port_write(&m, 0, 0x1234, md_now(&m));
+        unsigned o = (m.vdp.fifo_w - 1) & 3;
+        m.cpu.cycles = (m.vdp.fifo[o].low_at + 6) / 7;
+        (void)vdp_port_read(&m, 4);
+        CHECK(m.vdp.vram[addr ^ 1] == 0x34 && m.vdp.vram[addr] == 0 &&
+              m.vdp.fifo_n == 1, "low byte reaches VRAM first at address %u", addr);
+        m.cpu.cycles = (m.vdp.fifo[o].done + 6) / 7;
+        (void)vdp_port_read(&m, 4);
+        CHECK(m.vdp.vram[addr] == 0x12 && !m.vdp.fifo_n, "high byte drains FIFO at address %u", addr);
+    }
 }
 
 static void vdp(void) {
@@ -426,8 +511,71 @@ static float peak(int n) {
     for (int i = 0; i < n; i++) p = snd[i] > p ? snd[i] : -snd[i] > p ? -snd[i] : p;
     return p;
 }
-#define YM_GOLDEN 0xEEAA9812u  /* core/audio/opn.c and fm.c as ymfm: the PM table, the LFO counter, the key latch, low envelope rates */
+#define YM_GOLDEN 0xE3A858F1u  /* core/audio/opn.c and fm.c as ymfm: the PM table, the LFO counter, the key latch, low envelope rates */
 static void ym(unsigned reg, unsigned v) { w8(0xA04000, reg), w8(0xA04001, v); }
+
+static void ym_ssg_eg(void) {
+    load("U", 0);
+    Opn *y = &m.snd.ym;
+    FmOp *op = y->ch[0].op;
+    opn_write(y, 0, 0x90, 0x0B);  /* hold at maximum volume */
+    op->key = op->keyed = 1;
+    op->state = FM_SUSTAIN;
+    op->sr = 31;
+    op->att = 0x1FF;
+    fm_eg_step(op, 0, 0, 1);
+    CHECK(op->att == 0x21F, "SSG-EG sustain advances at four times the rate");
+    fm_eg_step(op, 0, 1, 0);
+    CHECK(op->att == 0x200 && (op->ssg & 16), "SSG-EG hold-high clamps and inverts");
+    op->phase = 0x40000;
+    CHECK(fm_op_out(op, 0, 0) > 8000, "SSG-EG inversion applies to output");
+    fm_key(op, 0);
+    fm_eg_step(op, 0, 1, 0);
+    CHECK(op->state == FM_RELEASE && op->att == 0 && !(op->ssg & 16),
+          "SSG-EG releases from the current effective volume");
+    opn_write(y, 0, 0x90, 0x0A);  /* alternating repeat */
+    op->state = FM_DECAY;
+    op->att = 0x200;
+    op->ar = 31;
+    fm_eg_step(op, 0, 1, 0);
+    CHECK(op->state == FM_ATTACK && op->att == 0 && (op->ssg & 16) && op->phase == 0x40000,
+          "SSG-EG alternating repeat restarts attack and keeps phase");
+}
+
+static void ym_csm(void) {
+    load("U", 0);
+    Opn *y = &m.snd.ym;
+    FmOp *ch3 = y->ch[2].op;
+    int out[6];
+    opn_write(y, 0, 0x28, 0x12);  /* manually hold channel 3 operator 1 */
+    opn_write(y, 0, 0x24, 0xFF);
+    opn_write(y, 0, 0x25, 2);  /* overflow in two samples */
+    opn_write(y, 0, 0x27, 0x85);
+    opn_sample(y, out, 8191, 0x3f);
+    CHECK(ch3[0].keyed && !ch3[1].keyed, "CSM key inactive before Timer A overflow");
+    opn_sample(y, out, 8191, 0x3f);
+    CHECK((y->status & 1) && ch3[0].keyed && ch3[1].keyed && ch3[2].keyed && ch3[3].keyed,
+          "Timer A keys every channel 3 operator in CSM mode");
+    opn_sample(y, out, 8191, 0x3f);
+    CHECK(ch3[0].keyed && !ch3[1].keyed && !ch3[2].keyed && !ch3[3].keyed,
+          "CSM pulse releases without clearing the manual key");
+}
+
+static void ym_busy(void) {
+    load("U", 0);
+    ym_write(&m, 100, 0, 0x22);
+    CHECK(ym_read(&m, 100) == 0, "YM2612 address write idle");
+    ym_write(&m, 107, 1, 0);
+    CHECK(ym_read(&m, 107) == 0x80, "YM2612 data write busy");
+    CHECK(ym_read(&m, 1450) == 0x80, "YM2612 busy through clock 1343");
+    CHECK(ym_read(&m, 1451) == 0, "YM2612 idle at clock 1344");
+    ym_write(&m, 1451, 2, 0x22);
+    ym_write(&m, 1451, 3, 0);
+    CHECK(ym_read(&m, 1451) == 0, "YM2612 ignores upper port mode data");
+    ym_write(&m, 1451, 2, 0x30);
+    ym_write(&m, 1451, 3, 0);
+    CHECK(ym_read(&m, 1451) == 0x80, "YM2612 upper FM data write busy");
+}
 
 static void sound(void) {
     load("U", 0);
@@ -446,21 +594,36 @@ static void sound(void) {
     want = 1000 * 8 * md_sample_rate(&m) / 1048576.0;
     f = pitch(n);
     CHECK(f > want - 0.5 && f < want + 0.5, "YM2612 sine: %.2f Hz, want %.2f", f, want);
-    CHECK(peak(n) > 0.3f && peak(n) < 0.34f, "YM2612 sine at full: peak %.3f", peak(n));
+    CHECK(peak(n) > 0.3f && peak(n) < 0.35f, "YM2612 sine at full: peak %.3f", peak(n));
     ym(0x28, 0x00);                        /* key off: release rate 15 */
     sound_run(1000);                       /* 1023 / 8 every third sample: about 400 samples */
     sound_run(1000);
-    CHECK(peak(1000) < 0.001f && m.snd.ym.ch[0].op[0].att == 0x3FF, "YM2612 release: peak %.4f", peak(1000));
+    CHECK(peak(1000) < 0.0025f && m.snd.ym.ch[0].op[0].att == 0x3FF, "YM2612 release: peak %.4f", peak(1000));
     ym(0x24, 924 >> 2), ym(0x25, 924 & 3), ym(0x27, 0x05);  /* timer A: 100 samples, flag on */
     uint64_t t = m.snd.next;
     CHECK(ym_read(&m, t + 98 * SND_SAMPLE_CLOCKS) == 0, "timer A early");
     CHECK(ym_read(&m, t + 99 * SND_SAMPLE_CLOCKS) == 1, "timer A after 100 samples");
-    CHECK(r8(0xA04000) == 1, "YM2612 status through the 68000's window");
+    CHECK((r8(0xA04000) & 3) == 1, "YM2612 status through the 68000's window");
     ym(0x27, 0x15);
-    CHECK(r8(0xA04000) == 0, "timer A flag reset");
+    CHECK(r8(0xA04000) == 0x80, "timer A flag reset, YM2612 busy");
     ym(0x2B, 0x80), ym(0x2A, 0xFF);       /* DAC on channel 6 */
     sound_run(10);
-    CHECK(snd[0] > 0.3f, "DAC $FF: %.3f", snd[0]);
+    CHECK(snd[9] > 0.3f, "DAC $FF: %.3f", snd[9]);
+}
+
+static void ym_ladder(void) {
+    load("U", 0);
+    ym(0x2B, 0x80);
+    ym(0x2A, 0x7F);
+    ym(0x2C, 0x08);  /* -1 after setting the low bit */
+    sound_run(1);
+    float below = snd[0];
+    ym(0x2A, 0x80);
+    ym(0x2C, 0x00);  /* zero */
+    sound_run(1);
+    CHECK(below < -0.0028f && below > -0.0031f &&
+          snd[0] > -0.0023f && snd[0] < -0.0020f,
+          "YM2612 DAC discontinuity: %.5f to %.5f", below, snd[0]);
 }
 
 /* A state saved, two frames run, the state loaded: the same two frames again. */
@@ -522,6 +685,25 @@ static void ym_golden(void) {
     CHECK(h == YM_GOLDEN, "YM2612 samples changed: hash %08X", (unsigned)h);
 }
 
+static void h_counter(void) {
+    load("U", 0);
+    static const struct { unsigned clock; uint8_t count; } h32[] = {
+        {0, 0}, {2940, 147}, {2961, 233}, {3416, 255}, {3423, 0}
+    }, h40[] = {
+        {0, 0}, {2926, 182}, {2933, 229}, {2947, 230}, {2954, 230},
+        {2968, 231}, {3262, 246}, {3276, 247}, {3416, 255}, {3423, 0}
+    };
+    for (unsigned i = 0; i < sizeof h32 / sizeof *h32; i++) {
+        m.cpu.cycles = h32[i].clock / 7;
+        CHECK((vdp_port_read(&m, 8) & 255) == h32[i].count, "H32 count at %u", h32[i].clock);
+    }
+    m.vdp.reg[12] = 1;
+    for (unsigned i = 0; i < sizeof h40 / sizeof *h40; i++) {
+        m.cpu.cycles = h40[i].clock / 7;
+        CHECK((vdp_port_read(&m, 8) & 255) == h40[i].count, "H40 count at %u", h40[i].clock);
+    }
+}
+
 int main(int argc, char **argv) {
     (void)argc;
     char path[1024];
@@ -537,6 +719,15 @@ int main(int argc, char **argv) {
     vdp();
     midline_vdp(path);
     sound();
+    h_counter();
+    vram_byte_slots();
+    dma_copy_slots();
+    cram_write_dot();
+    sprite_cache();
+    ym_busy();
+    ym_csm();
+    ym_ssg_eg();
+    ym_ladder();
     ym_golden();
     states(path);
     md_free(&m);
