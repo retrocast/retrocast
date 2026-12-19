@@ -79,8 +79,8 @@ Vulkan, `.dxil` for Direct3D 12, `.msl` for Metal, `.sha256`).
 
 - **Changing one:** edit `shader.hlsl`, then run `python tools/gen/shaders.py`.
   Never edit the made files. The script takes only the DXC and SPIRV-Cross
-  versions locked in it; `--get-tools` gets them (Windows, once). CI
-  recompiles and compares.
+  versions locked in it; `--get-tools` gets them, once (Windows or
+  Linux, x64; both make the same files). CI recompiles and compares.
 - **A new one:** its folder, its name in `SHADER_LIST`
   (`core/frontend/shaders.h`), the `foreach(shader ...)` in `CMakeLists.txt`
   and the `shader` option in `settings.c`. Code ported from elsewhere is

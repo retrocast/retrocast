@@ -33,8 +33,8 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
   draws white, and each shader's own checks with another shader's DXIL in
   its place.
 - `tools/gen/shaders.py` takes only the DXC and SPIRV-Cross versions locked
-  in it; CI's `shaders` job recompiles and compares. Here the 21 files came
-  out the same.
+  in it; CI's `shaders` job recompiles and compares. The 21 files came out
+  the same on Windows (here and in CI) and on Linux (WSL, `--get-tools`).
 - Not checked: how a shader looks (a person's job), the pixel-block
   shrinking (`grid`) on the GPU.
 

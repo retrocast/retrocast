@@ -212,13 +212,12 @@ jobs:
   shaders:
     needs: changes
     if: needs.changes.outputs.shaders == 'true'
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - name: Get the compilers
         run: python tools/gen/shaders.py --get-tools
       - name: Recompile and compare
-        shell: bash
         run: |
           python tools/gen/shaders.py
           git diff --exit-code --stat -- core/frontend/shaders
