@@ -36,8 +36,20 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
   SNES's doubled pixels shrunk to 256 x 238 first.
 - Touch, with phone-sized screens emulated in Edge, upright and sideways:
   each button of five systems gives its bit together with the D-pad.
-- Not checked: Safari, a real phone, a real gamepad, slower computers,
-  sound by ear, how the shaders compare with the window's pixel by pixel.
+- An iPhone 16 (Safari 27.2), the free game, timings sent by the page:
+  over plain http 38 to 64% speed, 25 to 42 ms of emulation a frame; the
+  same page over https 99 to 102%, 2.3 to 3.4 ms. The likely reason is
+  WebKit's Enhanced Security, which its source turns on for http pages
+  except localhost; that it runs WebAssembly without the JIT is inferred
+  from the timings. Safari 27.2 on an M1 Mac (GitHub's), localhost: 100%,
+  about 1.6 ms. A Redmi Note 13 Pro 5G: 100% by the page's own display.
+- A sound clock that lags or stands still no longer sets the game's speed.
+  Edge with a faked clock: at 80% (60 Hz screen) the game ran at 80%, at
+  50% (30 Hz) at 50%, stopped it froze; now 96 to 98% in each.
+- The drawn D-pad lights up in the pressed directions (Edge, touch
+  emulated): all four, a diagonal, the centre.
+- Not checked: the heavier systems on a phone, a real gamepad, slower
+  computers, sound by ear, how the shaders compare with the window's pixel by pixel.
 
 ## 2026-12-19 · Shaders drawn and recompiled in CI (`core/frontend/shaders`)
 

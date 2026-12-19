@@ -438,7 +438,7 @@ function sound(hz) {
 }
 const queued = () => (endsAt / rate - ctx.currentTime) * fps;  // in frames
 function queueSound(n) {
-  if (!ctx || !n || ctx.state !== 'running') return;
+  if (!ctx || !n || ctx.state !== 'running' || queued() > 4 * QUEUE) return;  // that many: its clock stands still or lags
   const buffer = ctx.createBuffer(channels, n, rate);
   for (let c = 0; c < channels; c++) {
     const at = M._web_samples(c) >> 2;
@@ -452,34 +452,43 @@ function queueSound(n) {
   endsAt += n;
 }
 
-/* ---- pacing: the game's rate by the display's clock; a frame more or less when the sound's clock drifts from it ---- */
-let last = 0, owed = 0, second = 0, frames = 0;
+/* ---- pacing: the game's rate by the display's clock; a frame more or less when the sound's clock drifts from it,
+ * at most every half second: a clock that is plainly wrong must not set the game's speed ---- */
+let last = 0, owed = 0, second = 0, frames = 0, nudged = 0;
+let ticks = 0, emulating = 0, drawing = 0, slowest = 0;  // the stats', over a second
 function tick(now) {
   requestAnimationFrame(tick);
   if (!running || paused) return;
-  if (!last) { last = second = now; frames = 0; return; }
+  if (!last) { last = second = now; frames = ticks = emulating = drawing = slowest = 0; return; }
   const due = (now - last) / 1000 * fps;
+  ticks++, slowest = Math.max(slowest, now - last);
   last = now;
   let n = 1;
   if (Math.abs(due - 1) > .03) owed += due, n = Math.floor(owed), owed -= n;  // else a display at the game's rate: one each
-  if (ctx?.state === 'running' && endsAt) {
+  if (ctx?.state === 'running' && endsAt && now - nudged > 500) {
     const q = queued();
-    if (q > 0 && q < 1.5) n++;
-    if (q > QUEUE + 1.5 && n) n--;
+    if (q > 0 && q < 1.5) n++, nudged = now;
+    if (q > QUEUE + 1.5 && n) n--, nudged = now;
   }
   n = Math.min(n, 4);  // too slow a computer: slower, not ever further behind
   try {
     const pads = input();
+    const a = performance.now();
     for (let i = 0; i < n; i++) queueSound(M._web_frame(...pads));
     if (!n) return;
+    const b = performance.now();
     draw();
+    emulating += b - a, drawing += performance.now() - b;
     frames += n;
     const why = text('web_halted');
     if (why) say(why, 0);
   } catch (e) { return crashed(e); }
   if (now - second >= 1000) {
     $('speed').textContent = Math.round(frames * 1e5 / (now - second) / fps) + '%';
-    second = now, frames = 0;
+    $('stats').textContent = `${(ticks * 1000 / (now - second)).toFixed(0)} Hz, slowest ${slowest.toFixed(0)} ms\n` +
+      `emulation ${(emulating / frames).toFixed(1)} ms a frame, drawing ${(drawing / ticks).toFixed(1)} ms\n` +
+      (ctx ? `sound ${ctx.state}, ${ctx.sampleRate} Hz, ${queued().toFixed(1)} frames ahead` : 'no sound');
+    second = now, frames = ticks = emulating = drawing = slowest = 0;
   }
 }
 
@@ -497,6 +506,7 @@ for (const [id, act] of Object.entries({
   pause: () => pause(!paused), save: saveState, load: loadState, reset: () => M._web_reset(),
   setup: openSettings, full: () => $('play').requestFullscreen(),
 })) $(id).onclick = () => { $(id).blur(); act(); };
+$('speed').onclick = () => { $('stats').hidden = !$('stats').hidden, $('speed').blur(); };
 $('full').hidden = !$('play').requestFullscreen;  // iPhones have none
 $('done').onclick = () => $('settings').close();
 $('defaults').onclick = () => { controls = CONTROLS(), listening = null, storeControls(null), showControls(); };

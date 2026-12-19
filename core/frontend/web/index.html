@@ -29,11 +29,12 @@ button.primary{background:#6a48f5;border-color:#6a48f5;color:#fff}
 #bar{display:flex;gap:8px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line);overflow-x:auto}
 #bar button{flex:none}
 #title{flex:1;min-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
-#speed{color:var(--dim);font-variant-numeric:tabular-nums}
+#speed{color:var(--dim);font-variant-numeric:tabular-nums;background:none;border-color:transparent;padding:6px}
 #play:fullscreen #bar{display:none}
 #stage{flex:1;min-height:0;position:relative;background:#000}
 #stage canvas{position:absolute;inset:0;width:100%;height:100%}
-#message{position:absolute;left:12px;top:12px;margin:0;padding:4px 10px;background:#000c;border-radius:6px;white-space:pre-wrap}
+#stats{right:12px;font-size:13px}#message{left:12px}
+#message,#stats{position:absolute;top:12px;margin:0;padding:4px 10px;background:#000c;border-radius:6px;white-space:pre-wrap}
 body.drop{outline:3px dashed var(--accent);outline-offset:-8px}
 dialog{background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:12px;width:min(640px,calc(100vw - 24px));max-height:calc(100dvh - 24px)}
 #ask{width:min(420px,calc(100vw - 24px))}
@@ -64,6 +65,7 @@ dialog select,dialog button:not(.primary){background:var(--bg)}
 #faces div{position:absolute;border-radius:50%;display:grid;place-items:center;text-align:center}
 #pills div,#faces div{background:#ffffff26;border:1px solid #ffffff59;font-size:13px;font-weight:700;overflow:hidden}
 #pills .on,#faces .on{background:var(--accent)}
+#dpad [data-bit]{fill:none}#dpad .on{fill:var(--accent)}
 @media (orientation:landscape){
   .touch #touch{position:absolute;inset:auto 0 0 0;height:min(100%,290px);pointer-events:none;opacity:.75}
   #pills{padding:0 24%}
@@ -97,7 +99,7 @@ dialog select,dialog button:not(.primary){background:var(--bg)}
 </main>
 <main id="play" hidden>
   <div id="bar">
-    <span id="title"></span><span id="speed"></span>
+    <span id="title"></span><button id="speed" aria-label="Speed: show details">100%</button>
     <button id="pause">Pause</button>
     <button id="save">Save state</button>
     <button id="load">Load state</button>
@@ -110,10 +112,16 @@ dialog select,dialog button:not(.primary){background:var(--bg)}
     <canvas id="screen" role="img" aria-label="The game's picture"></canvas>
     <canvas id="shaded" role="img" aria-label="The game's picture" hidden></canvas>
     <p id="message" role="status" hidden></p>
+    <p id="stats" hidden>…</p>
   </div>
   <div id="touch" aria-hidden="true">
     <div id="pills"></div>
-    <div id="dpad"><svg viewBox="0 0 90 90"><path d="M32 4h26a3 3 0 0 1 3 3v22h22a3 3 0 0 1 3 3v26a3 3 0 0 1-3 3H61v22a3 3 0 0 1-3 3H32a3 3 0 0 1-3-3V61H7a3 3 0 0 1-3-3V32a3 3 0 0 1 3-3h22V7a3 3 0 0 1 3-3z" fill="#ffffff26" stroke="#ffffff59"/></svg></div>
+    <div id="dpad"><svg viewBox="0 0 90 90">
+      <path d="M32 4h26a3 3 0 0 1 3 3v22h22a3 3 0 0 1 3 3v26a3 3 0 0 1-3 3H61v22a3 3 0 0 1-3 3H32a3 3 0 0 1-3-3V61H7a3 3 0 0 1-3-3V32a3 3 0 0 1 3-3h22V7a3 3 0 0 1 3-3z" fill="#ffffff26" stroke="#ffffff59"/>
+      <path data-bit="16" d="M29 29V7a3 3 0 0 1 3-3h26a3 3 0 0 1 3 3v22L45 45z"/>
+      <path data-bit="32" d="M61 61v22a3 3 0 0 1-3 3H32a3 3 0 0 1-3-3V61l16-16z"/>
+      <path data-bit="64" d="M29 61H7a3 3 0 0 1-3-3V32a3 3 0 0 1 3-3h22l16 16z"/>
+      <path data-bit="128" d="M61 29h22a3 3 0 0 1 3 3v26a3 3 0 0 1-3 3H61L45 45z"/></svg></div>
     <div id="faces"></div>
   </div>
 </main>

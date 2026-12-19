@@ -68,6 +68,7 @@ python -m http.server 8000 --directory build-web/web
 ```
 
 Then open `http://localhost:8000` (a web server is needed: opened as a file, the page cannot load its program).
+For other devices, serve it over **https**: over plain http Safari runs it about ten times slower (`localhost` is exempt).
 The page (`core/frontend/web/`) plays every system, with the keyboard, gamepads or touch, the display shaders, and
 each system's settings and controls. Games, also zipped, stay on the player's device; saves, states, settings and
 BIOS files are kept in the browser's storage. It does not recompile games, and has no recordings.

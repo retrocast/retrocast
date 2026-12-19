@@ -8,6 +8,9 @@ Put this folder on any web server, or try it on this computer:
 in this folder, then open http://localhost:8000. Opened as a file
 (double-clicked) the page cannot load its program.
 
+For other devices, serve it over https: over plain http, Safari (every
+iPhone and iPad) runs it about ten times slower, too slow to play.
+
 Games stay on the player's device. Saves, states, settings and BIOS files
 are kept in the browser's storage: clearing the site's data deletes them.
 
