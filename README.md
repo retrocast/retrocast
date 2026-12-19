@@ -4,6 +4,11 @@
 
 [![ci](https://github.com/retrocast/retrocast/actions/workflows/ci.yml/badge.svg)](https://github.com/retrocast/retrocast/actions/workflows/ci.yml)
 
+<p align="center">
+  <a href="https://retrocast.github.io/play/"><img src="https://img.shields.io/badge/%E2%96%B6%20%20Play%20retrocast%20in%20your%20browser-6a48f5?style=for-the-badge" alt="Play retrocast in your browser" height="44"></a><br>
+  <sub>Nothing to install, works on phones too. Open your own game, or try the free one on the page.</sub>
+</p>
+
 retrocast plays retro console and arcade games, and can **recompile** a game
 into a native program: its CPU code becomes C, compiled with the hardware
 around it. A recompiled game can run side by side with the interpreter, and
@@ -13,7 +18,7 @@ A hobby, open-source project, built for the challenge. Bring your own games.
 
 **Website:** [retrocast.github.io](https://retrocast.github.io/): downloads, and every game tested with its title screen.
 
-**In a browser:** retrocast also builds into a web page that plays every system, on phones too ([how](docs/building.md#for-a-browser)); your games stay on your device.
+**In a browser:** [retrocast.github.io/play](https://retrocast.github.io/play/) plays every system; your games stay on your device. To [build the page](docs/building.md#for-a-browser) yourself, or host it, see the guide.
 
 ## Systems
 
