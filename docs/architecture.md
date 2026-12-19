@@ -26,6 +26,7 @@ retrocast/
     audio/           sound chips used by two systems or more (fm, opn, qsound, pokey)
     devices/         other chips used by two systems or more (the 93C46 EEPROM)
     frontend/        sdl3_main.c settings.c menu.c shaders.c; system.h: a system's interface (System)
+      shaders/<name>/  a display shader: its source, its compiled files, its own test (test.c)
     recomp/          template.c: instruction templates and their PC markers
   cpu/               CPUs, one folder each, shared by every system with that CPU
     README.md        what cpu/ holds and how a system uses a CPU
@@ -240,6 +241,8 @@ menu (`menu.c`, Esc) its line and description; a change in the menu is
 written to the file at once.
 Scaling is done by the frontend (fit, integer or stretch); a display
 shader (`shaders.c`, `shaders/<name>/`) draws the scaled picture.
+`shaders_gpu_test.c` tests them on the GPU without a window
+([CONTRIBUTING.md](../CONTRIBUTING.md#display-shaders)).
 
 ## Verification ladder (each rung must pass before the next)
 1. The opcode table matches an independent table.
