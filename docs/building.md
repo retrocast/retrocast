@@ -57,6 +57,25 @@ The display shaders are compiled ahead of time and committed, so a build
 needs no shader compiler. To change or add one:
 [CONTRIBUTING](../CONTRIBUTING.md#display-shaders).
 
+## For a browser
+
+With [Emscripten](https://emscripten.org/docs/getting_started/downloads.html) and Ninja:
+
+```
+emcmake cmake -S . -B build-web -G Ninja
+cmake --build build-web --target web
+python -m http.server 8000 --directory build-web/web
+```
+
+Then open `http://localhost:8000` (a web server is needed: opened as a file, the page cannot load its program).
+For other devices, serve it over **https**: over plain http Safari runs it about ten times slower (`localhost` is exempt).
+The page (`core/frontend/web/`) plays every system, with the keyboard, gamepads or touch, the display shaders, and
+each system's settings and controls. Games, also zipped, stay on the player's device; saves, states, settings and
+BIOS files are kept in the browser's storage. It does not recompile games, and has no recordings.
+CI, the releases and the site build it with the version in `.github/actions/web-build`.
+
+`node core/frontend/web/test.js build-web/web/retrocast.js GAME [BIOS...]` checks a build with one game.
+
 ## How `retrocast` knows the system
 
 From the file's bytes, not its name:

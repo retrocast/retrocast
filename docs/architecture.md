@@ -26,6 +26,7 @@ retrocast/
     audio/           sound chips used by two systems or more (fm, opn, qsound, pokey)
     devices/         other chips used by two systems or more (the 93C46 EEPROM)
     frontend/        sdl3_main.c settings.c menu.c shaders.c; system.h: a system's interface (System)
+                     web/: the browser page (web_main.c, play.js), no SDL
       shaders/<name>/  a display shader: its source, its compiled files, its own test (test.c)
     recomp/          template.c: instruction templates and their PC markers
   cpu/               CPUs, one folder each, shared by every system with that CPU

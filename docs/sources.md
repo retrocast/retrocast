@@ -174,3 +174,8 @@ Ported with their default parameters; each `shader.hlsl` keeps the original noti
 - Altirra 4.40, GPL-2.0, the Atari 5200's palette (`systems/atari5200/runtime/a52_palette.c`): the numbers its "Default NTSC (XL)" preset gives through `palettegenerator.cpp`, worked out in Python from the preset's parameters (no code copied) and checked against every colour in Altirra's own frames: https://www.virtualdub.org/altirra.html
 - MAME 0.289 `hash/a7800.xml` (read: CRCs and boards) and its a78 cartridge slots (bank layouts, from memory, checked by the games running): `systems/atari7800/runtime/cart.c` and `image.c`; no code copied
 - Atari 5200 keypad codes (`systems/atari5200/frontend.c`) and the 7800's two-button joystick lines (`systems/atari7800/runtime/machine.c`): from memory, checked by games starting and taking the buttons
+
+## Included game
+| Source | Used for | Status |
+|--------|----------|--------|
+| [Tobu Tobu Girl](https://github.com/SimonLarsen/tobutobugirl) (Tangram Games, 2017; code MIT, images, text, sound and music CC BY 4.0) | the browser page's free game, unchanged: `core/frontend/web/demo/tobu.gb`, from the [Homebrew Hub database](https://github.com/gbdev/database/tree/732474cd67a26c4260a3ec0be4a1461daf140f59/entries/tobutobugirl); credited on the page | included |

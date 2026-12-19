@@ -18,7 +18,7 @@ SITE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "sit
 RELEASES = f"https://github.com/{REPO}/releases"
 ASSET = re.compile(r"^retrocast-.+-(windows|linux|macos)-(x64|arm64)\.(zip|tar\.gz)$")
 OS = {"windows": "win", "linux": "linux", "macos": "mac"}
-FOOTER = """<footer><p>retrocast · GPL-3.0 · No games are included or linked: use your own legally dumped games. · Built from the repository by GitHub Actions.</p>
+FOOTER = """<footer><p>retrocast · GPL-3.0 · No commercial games are included or linked: use your own legally dumped games. · Built from the repository by GitHub Actions.</p>
 <p>Game names, title screens and trademarks belong to their owners; the small title screens only show which games the program runs.</p></footer>"""
 
 

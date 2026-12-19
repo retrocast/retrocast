@@ -1,0 +1,18 @@
+# The browser page (core/frontend/web) into build-web/web, with the Emscripten version locked here: the same one in
+# CI, the release and the site. Checked with its free game in Node.
+name: web-build
+description: Builds the browser page into build-web/web and plays its free game in Node
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        EMSCRIPTEN: "7.0.5"
+      run: |
+        git clone -q --depth 1 --branch "$EMSCRIPTEN" https://github.com/emscripten-core/emsdk "$RUNNER_TEMP/emsdk"
+        "$RUNNER_TEMP/emsdk/emsdk" install "$EMSCRIPTEN"
+        "$RUNNER_TEMP/emsdk/emsdk" activate "$EMSCRIPTEN"
+        source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
+        emcmake cmake -S . -B build-web -DWERROR=ON
+        cmake --build build-web --target web --parallel
+        node core/frontend/web/test.js build-web/web/retrocast.js core/frontend/web/demo/tobu.gb

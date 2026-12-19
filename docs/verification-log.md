@@ -17,6 +17,40 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
 [SG-1000](../systems/sg1000/docs/verification-log.md).
 
 
+## 2026-12-19 · The browser page (`core/frontend/web`)
+
+- `test.js` in Node, 18 games covering every system, with the Game Gear,
+  ColecoVision and Famicom Disk System: the same pictures and sound with
+  the saves flushed mid-game (`web_flush`) as without, and after a state
+  is loaded (the sound from 30 frames on: the Game Boy's settles). Run
+  before the settings were added; after, five of them and the free game.
+- Headless Edge (Windows, Ryzen 9 9950X), the same 18 games: 99.7 to
+  100.4% speed over 4 s each, the sound queue never dry. Headless Firefox
+  162, five games (Game Boy, SNES, Genesis, CPS-1, Neo Geo): 99.7 to
+  100.2%, never dry.
+- In Edge: states, settings, controls and BIOS files are there after a
+  reload; zipped console games open; a BIOS zip under its usual name is
+  taken for the game that asked; a setting that needs a restart waits for
+  it, also when the page is hidden meanwhile; a key is rebound.
+- The seven display shaders compile and draw in Edge and Firefox, the
+  SNES's doubled pixels shrunk to 256 x 238 first.
+- Touch, with phone-sized screens emulated in Edge, upright and sideways:
+  each button of five systems gives its bit together with the D-pad.
+- An iPhone 16 (Safari 27.2), the free game, timings sent by the page:
+  over plain http 38 to 64% speed, 25 to 42 ms of emulation a frame; the
+  same page over https 99 to 102%, 2.3 to 3.4 ms. The likely reason is
+  WebKit's Enhanced Security, which its source turns on for http pages
+  except localhost; that it runs WebAssembly without the JIT is inferred
+  from the timings. Safari 27.2 on an M1 Mac (GitHub's), localhost: 100%,
+  about 1.6 ms. A Redmi Note 13 Pro 5G: 100% by the page's own display.
+- A sound clock that lags or stands still no longer sets the game's speed.
+  Edge with a faked clock: at 80% (60 Hz screen) the game ran at 80%, at
+  50% (30 Hz) at 50%, stopped it froze; now 96 to 98% in each.
+- The drawn D-pad lights up in the pressed directions (Edge, touch
+  emulated): all four, a diagonal, the centre.
+- Not checked: the heavier systems on a phone, a real gamepad, slower
+  computers, sound by ear, how the shaders compare with the window's pixel by pixel.
+
 ## 2026-12-19 · Shaders drawn and recompiled in CI (`core/frontend/shaders`)
 
 - `shaders_gpu_test` (CTest) draws with every shader through `shaders.c`

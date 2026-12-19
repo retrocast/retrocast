@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>retrocast</title>
+<meta name="description" content="Play retro console and arcade games in your browser with retrocast.">
+<link rel="icon" href="retrocast-64.png">
+<style>
+:root{--bg:#0b0e14;--card:#161c29;--line:#243049;--text:#e6ebf5;--dim:#8f9bb3;--accent:#7c5cff;color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;display:flex;flex-direction:column;background:var(--bg);color:var(--text);font:15px/1.55 Inter,system-ui,"Segoe UI",Roboto,sans-serif}
+a{color:#b3a2ff}
+button,select{font:inherit;font-weight:600;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 14px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button.primary{background:#6a48f5;border-color:#6a48f5;color:#fff}
+#start{margin:auto;padding:32px 24px;max-width:660px;text-align:center}
+#start h1{font-size:40px;margin:8px 0}
+#start p{color:var(--dim)}
+#choose{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+#choose button{font-size:17px;padding:12px 24px}
+#start small{display:block;margin-top:8px;color:var(--dim)}
+#keys{display:grid;grid-template-columns:auto auto;gap:4px 18px;justify-content:center;text-align:left;margin:24px 0;color:var(--dim)}
+#keys b{color:var(--text);text-align:right}
+#error{color:#f8a0a0!important;white-space:pre-wrap;overflow-wrap:anywhere}
+#play{flex:1;min-height:0;display:flex;flex-direction:column;background:var(--bg);position:relative}
+#bar{display:flex;gap:8px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line);overflow-x:auto}
+#bar button{flex:none}
+#title{flex:1;min-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
+#speed{color:var(--dim);font-variant-numeric:tabular-nums;background:none;border-color:transparent;padding:6px}
+#play:fullscreen #bar{display:none}
+#stage{flex:1;min-height:0;position:relative;background:#000}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%}
+#stats{right:12px;font-size:13px}#message{left:12px}
+#message,#stats{position:absolute;top:12px;margin:0;padding:4px 10px;background:#000c;border-radius:6px;white-space:pre-wrap}
+body.drop{outline:3px dashed var(--accent);outline-offset:-8px}
+dialog{background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:12px;width:min(640px,calc(100vw - 24px));max-height:calc(100dvh - 24px)}
+#ask{width:min(420px,calc(100vw - 24px))}
+dialog::backdrop{background:#000a}
+dialog select,dialog button:not(.primary){background:var(--bg)}
+#ask select{width:100%;margin:8px 0 16px}
+#settings h2{margin:0;flex:1;font-size:22px}
+#settings h3{margin:22px 0 8px;font-size:16px}
+#settings h4{margin:14px 0 4px;font-size:14px;color:var(--dim)}
+.head{display:flex;align-items:center;gap:12px}
+.row{display:grid;grid-template-columns:1fr auto;gap:2px 16px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.row select{max-width:min(260px,50vw)}
+.row p{grid-column:1/-1;margin:0;color:var(--dim);font-size:13px}
+#settings table{border-collapse:collapse;width:100%}
+#settings th,#settings td{text-align:left;padding:4px 8px 4px 0;font-weight:600}
+#settings thead th{color:var(--dim);font-size:13px}
+#settings td button{width:100%;padding:4px 8px;font-size:13px;min-height:32px}
+#settings td button.wait{border-color:var(--accent)}
+#again{margin-top:12px}
+/* touch: over the picture's sides when wide, under it when tall */
+#touch{display:none;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.touch #touch{display:grid;grid-template:"pills pills" auto "dpad faces" 1fr/auto 1fr;gap:8px;padding:8px max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+#pills{grid-area:pills;display:flex;justify-content:space-between;gap:8px}
+#pills div{flex:1;max-width:110px;text-align:center;padding:9px 4px;border-radius:99px}
+#dpad{grid-area:dpad;align-self:end;width:156px;height:156px}
+#dpad svg{width:100%;height:100%;display:block;pointer-events:none}
+#faces{grid-area:faces;align-self:end;justify-self:end;position:relative}
+#faces div{position:absolute;border-radius:50%;display:grid;place-items:center;text-align:center}
+#pills div,#faces div{background:#ffffff26;border:1px solid #ffffff59;font-size:13px;font-weight:700;overflow:hidden}
+#pills .on,#faces .on{background:var(--accent)}
+#dpad [data-bit]{fill:none}#dpad .on{fill:var(--accent)}
+@media (orientation:landscape){
+  .touch #touch{position:absolute;inset:auto 0 0 0;height:min(100%,290px);pointer-events:none;opacity:.75}
+  #pills{padding:0 24%}
+  #pills div,#dpad,#faces div{pointer-events:auto}
+}
+@media (orientation:portrait){.touch #touch{flex:none;height:290px}}
+</style>
+<main id="start">
+  <img src="retrocast-64.png" alt="" width="64" height="64">
+  <h1>retrocast</h1>
+  <p id="systems">Loading…</p>
+  <div id="choose">
+    <button class="primary" id="open" disabled>Open game…</button>
+    <button id="demo" disabled>Play Tobu Tobu Girl</button>
+  </div>
+  <small>Tobu Tobu Girl is a free Game Boy game by <a href="https://tangramgames.itch.io/tobutobugirl">Tangram Games</a>
+    (<a href="demo/LICENSE">MIT</a>; art and music <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>).</small>
+  <p>Or drop a game on this page, zipped or not. Your files stay in this browser: nothing is uploaded.<br>
+    A game that needs a BIOS or a parent set: pick the files together.</p>
+  <p id="error" role="alert"></p>
+  <div id="keys">
+    <b>Arrows</b><span>D-pad</span>
+    <b>X Z S A</b><span>A B X Y</span>
+    <b>Q W</b><span>L R</span>
+    <b>Enter, Right Shift</b><span>Start, Select (coin)</span>
+    <b>F2, F4</b><span>save, load state</span>
+    <b>F6</b><span>next disk side</span>
+    <b>Esc</b><span>pause</span>
+  </div>
+  <p>Gamepads work too: press a button on it once the game runs. Controls can be changed in Settings.</p>
+</main>
+<main id="play" hidden>
+  <div id="bar">
+    <span id="title"></span><button id="speed" aria-label="Speed: show details">100%</button>
+    <button id="pause">Pause</button>
+    <button id="save">Save state</button>
+    <button id="load">Load state</button>
+    <button id="reset">Reset</button>
+    <button id="setup">Settings</button>
+    <button id="full">Fullscreen</button>
+    <button id="another">Open game…</button>
+  </div>
+  <div id="stage">
+    <canvas id="screen" role="img" aria-label="The game's picture"></canvas>
+    <canvas id="shaded" role="img" aria-label="The game's picture" hidden></canvas>
+    <p id="message" role="status" hidden></p>
+    <p id="stats" hidden>…</p>
+  </div>
+  <div id="touch" aria-hidden="true">
+    <div id="pills"></div>
+    <div id="dpad"><svg viewBox="0 0 90 90">
+      <path d="M32 4h26a3 3 0 0 1 3 3v22h22a3 3 0 0 1 3 3v26a3 3 0 0 1-3 3H61v22a3 3 0 0 1-3 3H32a3 3 0 0 1-3-3V61H7a3 3 0 0 1-3-3V32a3 3 0 0 1 3-3h22V7a3 3 0 0 1 3-3z" fill="#ffffff26" stroke="#ffffff59"/>
+      <path data-bit="16" d="M29 29V7a3 3 0 0 1 3-3h26a3 3 0 0 1 3 3v22L45 45z"/>
+      <path data-bit="32" d="M61 61v22a3 3 0 0 1-3 3H32a3 3 0 0 1-3-3V61l16-16z"/>
+      <path data-bit="64" d="M29 61H7a3 3 0 0 1-3-3V32a3 3 0 0 1 3-3h22l16 16z"/>
+      <path data-bit="128" d="M61 29h22a3 3 0 0 1 3 3v26a3 3 0 0 1-3 3H61L45 45z"/></svg></div>
+    <div id="faces"></div>
+  </div>
+</main>
+<input type="file" id="file" multiple hidden>
+<dialog id="ask"><form method="dialog">
+  <label>Which system is this game for?<select id="which"></select></label>
+  <button value="ok">Open</button> <button value="">Cancel</button>
+</form></dialog>
+<dialog id="settings" aria-labelledby="settings-title">
+  <div class="head"><h2 id="settings-title">Settings</h2><button id="done">Done</button></div>
+  <div id="options"></div>
+  <button id="again" class="primary" hidden>Restart the game to apply</button>
+  <h3>Controls</h3>
+  <table><thead><tr><th>Button</th><th>Player 1 key</th><th>Player 2 key</th><th>Gamepad</th></tr></thead><tbody id="binds"></tbody></table>
+  <p><button id="defaults">Default controls</button></p>
+</dialog>
+<script src="retrocast.js"></script>
+<script src="play.js"></script>
+</html>

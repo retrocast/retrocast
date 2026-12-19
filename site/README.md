@@ -19,7 +19,10 @@ A change to `site/` reaches the site with the next release, or run the workflow.
   `SHOWCASE` have one, in `site-images.zip` on the release `site-images` as
   `<system>/<title's image_name>.webp`, shown as a strip at the top of the
   system page. With a run plan (`PLANS`), the title frame beside the in-play one.
-- No game, and no link to one, is ever part of the site.
+- `play/` is the browser page (`core/frontend/web`), built by the workflow.
+- No game, and no link to one, is part of the site, but one: Tobu Tobu Girl
+  on the browser page, free to share (MIT; art and music CC BY 4.0) and
+  credited there. Another needs a licence that allows it as clearly.
 
 ## Players' reports
 

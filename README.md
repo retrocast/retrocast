@@ -9,10 +9,11 @@ into a native program: its CPU code becomes C, compiled with the hardware
 around it. A recompiled game can run side by side with the interpreter, and
 every game tested that way so far matches it instruction for instruction.
 
-A hobby, open-source project, built for the challenge. No games included:
-bring your own.
+A hobby, open-source project, built for the challenge. Bring your own games.
 
 **Website:** [retrocast.github.io](https://retrocast.github.io/): downloads, and every game tested with its title screen.
+
+**In a browser:** retrocast also builds into a web page that plays every system, on phones too ([how](docs/building.md#for-a-browser)); your games stay on your device.
 
 ## Systems
 
@@ -49,6 +50,8 @@ for Windows (x64, arm64), Linux (x64, arm64; glibc 2.35+) and macOS
 - the **recompilers**, one per system, in `recompilers/`;
 - a **kit** that recompiles your games with only CMake and a C compiler
   installed.
+
+The `-web` archive is the browser page, to put on a web server.
 
 `README.txt` in the archive explains them.
 

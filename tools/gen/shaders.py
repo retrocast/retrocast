@@ -1,6 +1,7 @@
 """Compile the window's display shaders (core/frontend/shaders/<name>/shader.hlsl)
 for SDL's GPU renderer: SPIR-V (Vulkan) and DXIL (Direct3D 12) with DXC,
-MSL (Metal) from the SPIR-V with SPIRV-Cross, as SDL_shadercross does.
+MSL (Metal) from the SPIR-V with SPIRV-Cross, as SDL_shadercross does; and
+GLSL for the browser page's WebGL 2 (core/frontend/web), the same way.
 The outputs are committed and embedded by CMake, so a build needs neither
 tool; each folder's shader.sha256 records which source they were made
 from (tests/test_shaders.py checks it).
@@ -96,10 +97,12 @@ def main():
         run(a.dxc, "-T", "ps_6_0", "-E", "main", "-spirv", "-fspv-target-env=vulkan1.0", "-Fo", stem + ".spv", stem + ".hlsl")
         run(a.dxc, "-T", "ps_6_0", "-E", "main", "-Fo", stem + ".dxil", stem + ".hlsl")
         run(a.spirv_cross, stem + ".spv", "--msl", "--msl-version", "20100", "--output", stem + ".msl")
-        with open(stem + ".msl", "rb") as f:  # SPIRV-Cross writes CRLF on Windows
-            msl = f.read().replace(b"\r\n", b"\n")
-        with open(stem + ".msl", "wb") as f:
-            f.write(msl)
+        run(a.spirv_cross, stem + ".spv", "--es", "--version", "300", "--output", stem + ".glsl")
+        for text in (stem + ".msl", stem + ".glsl"):  # SPIRV-Cross writes CRLF on Windows
+            with open(text, "rb") as f:
+                data = f.read().replace(b"\r\n", b"\n")
+            with open(text, "wb") as f:
+                f.write(data)
         with open(stem + ".hlsl", "rb") as f:
             digest = hashlib.sha256(f.read().replace(b"\r\n", b"\n")).hexdigest()
         with open(stem + ".sha256", "w", newline="\n") as f:

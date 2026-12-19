@@ -128,5 +128,7 @@ static inline const System *system_hardware_mode(const System *sys, const char *
 
 /* retrocast --headless (headless_main.c): runs a game without a window; returns the exit status */
 int headless_main(int argc, char **argv);
+/* The system for the file at path (its bytes: core/detect.h), or the one named (its id or app); NULL with why in err */
+const System *system_pick(const char *path, const char *wanted, char *err, size_t errlen);
 
 #endif
