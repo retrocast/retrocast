@@ -48,6 +48,10 @@ build/retrocast path/to/game
 | `EMBED_ROM` | `ON` | build the ROM into recompiled programs |
 | `TESTS` | `OFF` | build the test programs ([CONTRIBUTING](../CONTRIBUTING.md)) |
 | `WERROR` | `OFF` | warnings as errors |
+| `SANITIZE` | `OFF` | AddressSanitizer and UBSan (GCC or Clang) |
+| `FUZZ` | `OFF` | with `SANITIZE`: the fuzz targets in `tests/fuzz/` |
+| `SDL3_PREFIX` | `sdl3/` | a prebuilt static SDL3 |
+| `FDS_BIOS`, `COLECO_BIOS`, `MSX_BIOS` | empty | BIOS files for recompiling those systems' games (their READMEs) |
 
 The systems' short names: `nes`, `gb`, `genesis`, `atari2600`,
 `mastersystem`, `cps1`, `cps2`, `neogeo`, `pce`, `atari7800`, `atari5200`,

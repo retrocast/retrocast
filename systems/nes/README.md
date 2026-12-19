@@ -102,7 +102,8 @@ The [roadmap](docs/roadmap.md) lists everything left, in order.
 |---|---|
 | [roadmap.md](docs/roadmap.md) | What remains, most important first; what is done |
 | [verification-log.md](docs/verification-log.md) | What was checked, how, and the result (per mapper too) |
-| [compatibility.md](docs/compatibility.md) | Every supported mapper, with example games |
+| [tests.md](docs/tests.md) | The test suites and their latest totals |
+| [compatibility.md](docs/compatibility.md) | Which games run, with their match to MesenCE |
 | [milestones.md](docs/milestones.md) | How each milestone was built, M0 to M11 and the speed passes |
 | [architecture.md](docs/architecture.md) | Components, CPU and bus, banked and disk code, DMA |
 | [6502-traps.md](docs/6502-traps.md) | 6502 and 2A03 details that are easy to get wrong |

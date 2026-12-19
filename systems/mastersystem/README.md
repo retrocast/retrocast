@@ -72,6 +72,7 @@ The [roadmap](docs/roadmap.md) lists everything left, in order.
 | [verification-log.md](docs/verification-log.md) | What was checked, how, and the result |
 | [tests.md](docs/tests.md) | The test suites and their latest totals |
 | [compatibility.md](docs/compatibility.md) | Which games run, with their match to Emulicious |
+| [compatibility-gg.md](docs/compatibility-gg.md) | The same for the Game Gear |
 
 Tests: `python -m unittest discover -s tests/mastersystem -t .`. The boot
 tests play four games from `roms/Sega - Master System - Mark III` (or

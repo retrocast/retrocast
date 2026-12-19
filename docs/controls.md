@@ -25,7 +25,7 @@ Other keys, gamepad buttons and players are set in the menu's Controls tab.
 ## Gamepads
 
 Pads go to players 1-4 in the order connected, and can be plugged in at any
-time. Players 3 and 4 play where the game has them (CPS-1, CPS-2, PC Engine).
+time. Players 3 and 4 play where the game has them (CPS-1, CPS-2, PC Engine, Atari 2600 paddles).
 
 | Pad | Is |
 |---|---|
@@ -44,10 +44,15 @@ time. Players 3 and 4 play where the game has them (CPS-1, CPS-2, PC Engine).
 | Genesis | A on Y, B on B, C on A, X on L, Y on X, Z on R, Mode on Select |
 | Master System | 1 on B, 2 on A, Pause on Start |
 | PC Engine | I on A, II on B, Run on Start, III-VI on Y, L, X, R |
+| Super Nintendo | each on its own name |
+| SG-1000 | 1 on B, 2 on A, Pause on Start |
+| ColecoVision | left on B, right on A; keypad 1, 2, 3, 4, * and # on Start, Select, X, Y, L, R; every digit on the keyboard |
+| MSX | Space (trigger A) on B, M (trigger B) on A, F1 on Start, F5 on Select, Return on X, Esc on Y |
 | Atari 2600 | fire on A; console reset on Start, select on Select |
-| Atari 7800 | 1 on B, 2 on A, Reset on Start, Pause on X or Y |
+| Atari 7800 | 1 on B, 2 on A, Reset on Start, Select on Select, Pause on X or Y |
 | Atari 5200 | upper fire on A, lower on B, Start, Pause on Select, * and # on L and R, Reset on X or Y, digits on the keyboard |
-| CPS-1, CPS-2 | buttons 1-3 on B, A, X; coin on Select; Start |
+| CPS-1, CPS-2 | buttons 1-3 on B, A, X, 4-6 on Y, L, R; coin on Select; Start |
+| Neo Geo | A on B, B on A, C on X, D on Y; coin on Select; Start |
 
 ## The menu
 

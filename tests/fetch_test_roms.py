@@ -150,7 +150,7 @@ def fetch_sst_sm83(name):
 # the bus state of every T-state. Pinned to a commit.
 Z80_COMMIT = "ebe1875d48f374bcfd4b505d8eb8ee751568b5f7"
 Z80_URL = "https://raw.githubusercontent.com/SingleStepTests/z80/%s/v1/%s.json"
-Z80_MAGIC = b"Z80S"  # the first converter dropped the cycles and had no magic: such files are fetched again
+Z80_MAGIC = b"Z80S\x01"  # the first converter dropped the cycles and had no magic: such files are fetched again
 # The 1,604 files of v1 (listed from the repository tree at the pinned commit): every
 # unprefixed opcode but the four prefixes, the CB table, DD and FD (the same 252), ED 40-7F
 # and the sixteen block instructions, DD CB and FD CB (one file per opcode, d random).

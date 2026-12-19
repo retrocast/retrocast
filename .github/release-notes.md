@@ -10,7 +10,7 @@ No games are included: bring your own legally dumped ROMs and disk images (disk 
 
 The `-web` archive is the browser page, for any web server (`README-web.txt`). The others: Windows (x64, arm64), Linux (x64, arm64; glibc 2.35+), macOS (Apple Silicon: `macos-arm64`; Intel: `macos-x64`). Each archive has:
 
-- `retrocast` runs the systems with SDL support. It identifies the system from the file, with `--system` available for manual selection.
+- `retrocast` plays a game of any system. It identifies the system from the file, with `--system` available for manual selection.
 - `retrocast --headless` runs it without a window, for scripts: frames to run, a recording to replay or the system's scripted play (`--play`, `--press`), the last picture (`--ppm`), the sound (`--wav`), settings (`--set`) and states (`--load`, `--save`).
 - `recompilers/`: one recompiler per system (the game to C; the kit builds and runs its own, these are for running by hand); each prints its options when run without arguments:
 

@@ -1,6 +1,6 @@
 # Doc templates
 
-Every system has the same four files, with the same sections in the same
+Every system has the same files, with the same sections in the same
 order, so a reader who knows one system can find anything in another.
 
 | File | Says |

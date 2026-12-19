@@ -23,9 +23,9 @@ retrocast/
     zip.c, romset.c  zips; MAME sets: chips found by size and CRC, wired into regions
     state_file.c     a save state: a PNG of the picture, the state in a chunk
     capture.c, file.c  the headless programs' PPM and WAV; a whole file read
-    audio/           sound chips used by two systems or more (fm, opn, qsound, pokey)
-    devices/         other chips used by two systems or more (the 93C46 EEPROM)
-    frontend/        sdl3_main.c settings.c menu.c shaders.c; system.h: a system's interface (System)
+    audio/           sound chips used by two systems or more (fm, opn, qsound, pokey, sn76489, ay8910)
+    devices/         other chips used by two systems or more (the 93C46 EEPROM, the TMS9918 video chip)
+    frontend/        sdl3_main.c headless_main.c settings.c menu.c shaders.c; system.h: a system's interface (System)
                      web/: the browser page (web_main.c, play.js), no SDL
       shaders/<name>/  a display shader: its source, its compiled files, its own test (test.c)
     recomp/          template.c: instruction templates and their PC markers
@@ -178,8 +178,8 @@ that are its own. The frontend does the rest.
   SEGA" whose region tells the Master System from the Game Gear), a guess for the Atari
   2600 (no header: a cartridge size and a reset vector into the cartridge
   window), too weak to decide alone: the `.a26` extension confirms it.
-  The PC Engine, the Atari 7800 (its `.a78` header) and the 5200 have
-  theirs too. The arcade boards are zips: the CPS-1, CPS-2 and Neo Geo
+  Every other system has its own too (the table:
+  [building.md](building.md#how-retrocast-knows-the-system)). The arcade boards are zips: the CPS-1, CPS-2 and Neo Geo
   detectors find a MAME set's chips by size and CRC (`core/romset.c`), and
   the loader picks the set by its name. The best score wins; the extension
   adds 20 (ties, and the Atari); two sure answers or none is an error, and
@@ -187,7 +187,7 @@ that are its own. The frontend does the rest.
   `cmake/detect_system.cmake`. The `ROMS` build of a CPS-2 set generates
   its opcode image and compiles the window and headless targets from it.
 - **Several systems on one CPU**: the 6502 runs the NES, the Atari 2600,
-  7800 and 5200; the Z80 the Master System and the sound of the Genesis,
+  7800 and 5200; the Z80 the Master System, SG-1000, ColecoVision and MSX, and the sound of the Genesis,
   CPS-1, CPS-2 and Neo Geo; the 68000 the Genesis and the three arcade
   boards. Each system has its own bus functions and its own copy of the
   interpreter (the table: `cpu/README.md`). The Game Gear is a mode of the Master System, not a
@@ -198,11 +198,14 @@ that are its own. The frontend does the rest.
   Now: the FM operator of the Yamaha OPN / OPM chips (`fm.c`), under the
   Genesis' YM2612 and the CPS-1's YM2151; the OPN's six FM channels, LFO
   and timers (`opn.c`), shared by the YM2612 and the Neo Geo's YM2610; the
-  Q-Sound chip (`qsound.c`), shared by CPS-1 and CPS-2; and Atari POKEY
-  (`pokey.c`), used by the Atari 7800 and Atari 5200.
+  Q-Sound chip (`qsound.c`), shared by CPS-1 and CPS-2; Atari POKEY
+  (`pokey.c`), used by the Atari 7800 and Atari 5200; the SN76489
+  (`sn76489.c`), shared by the Master System and the SG-1000 with the
+  ColecoVision; and the MSX's AY-3-8910 (`ay8910.c`).
 - **Shared chips that are not sound** (`core/devices/`), by the same rule:
   the 93C46 serial EEPROM (`eeprom93c46.c`; the CPS-1's Q-Sound board and
-  Pang! 3, and CPS-2).
+  Pang! 3, CPS-2, and the Game Boy's MBC7), and the TMS9918 video chip
+  (`tms9918.c`; the SG-1000, ColecoVision and MSX).
 - **Shared plumbing** (`core/`): a whole file read (`file.c`), the
   headless programs' pictures and sound (`capture.c`: PPM and WAV), zips
   (`zip.c`), recordings (`input_log.c`), detection (`detect.c`). A

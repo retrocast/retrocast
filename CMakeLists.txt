@@ -67,16 +67,13 @@ endfunction()
 # system_list (core/frontend/system.h) for a program with the systems given: a C file, its path into out
 function(system_list_file out target)
     set(list ${GEN_DIR}/system_list_${target}.c)
-    set(text "#include \"system.h\"
-")
+    set(text "#include \"system.h\"\n")
     set(items "")
     foreach(sys IN LISTS ARGN)
-        string(APPEND text "extern const System ${sys}_system;
-")
+        string(APPEND text "extern const System ${sys}_system;\n")
         string(APPEND items "&${sys}_system, ")
     endforeach()
-    string(APPEND text "const System *const system_list[] = {${items}NULL};
-")
+    string(APPEND text "const System *const system_list[] = {${items}NULL};\n")
     file(CONFIGURE OUTPUT ${list} CONTENT "${text}")
     set(${out} ${list} PARENT_SCOPE)
 endfunction()
@@ -304,8 +301,7 @@ if(TESTS)
     set(DETECTOR_sg1000 sg_detector sg_detect)
     set(DETECTOR_msx msx_detector msx_detect)
     set(DETECTOR_snes snes_detector snes_detect)
-    set(text "#include \"detect.h\"
-    ")
+    set(text "#include \"detect.h\"\n")
     set(items "")
     set(libs "")
     set(count 0)
@@ -315,27 +311,22 @@ if(TESTS)
         endif()
         list(GET DETECTOR_${sys} 0 det)
         list(GET DETECTOR_${sys} 1 lib)
-        string(APPEND text "extern const SystemDetector ${det};
-    ")
+        string(APPEND text "extern const SystemDetector ${det};\n")
         string(APPEND items "&${det}, ")
         list(APPEND libs ${lib})
         math(EXPR count "${count} + 1")
     endforeach()
     if("mastersystem" IN_LIST SYSTEMS)  # the Game Gear is a mode of it, with its own detector
-        string(APPEND text "extern const SystemDetector gg_detector;
-    ")
+        string(APPEND text "extern const SystemDetector gg_detector;\n")
         string(APPEND items "&gg_detector, ")
         math(EXPR count "${count} + 1")
     endif()
     if("sg1000" IN_LIST SYSTEMS)  # the ColecoVision too
-        string(APPEND text "extern const SystemDetector coleco_detector;
-    ")
+        string(APPEND text "extern const SystemDetector coleco_detector;\n")
         string(APPEND items "&coleco_detector, ")
         math(EXPR count "${count} + 1")
     endif()
-    string(APPEND text "const SystemDetector *const detector_list[] = {${items}};
-    const int detector_count = ${count};
-    ")
+    string(APPEND text "const SystemDetector *const detector_list[] = {${items}};\nconst int detector_count = ${count};\n")
     if(count)
         file(CONFIGURE OUTPUT ${GEN_DIR}/detector_list.c CONTENT "${text}")
         add_executable(system_detect core/system_detect.c ${GEN_DIR}/detector_list.c)
