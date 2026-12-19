@@ -76,6 +76,8 @@ For other devices, serve it over **https**: over plain http Safari runs it about
 The page (`core/frontend/web/`) plays every system, with the keyboard, gamepads or touch, the display shaders, and
 each system's settings and controls. Games, also zipped, stay on the player's device; saves, states, settings and
 BIOS files are kept in the browser's storage. It does not recompile games, and has no recordings.
+On `retrocast.github.io` only, it counts visits and the systems played with GoatCounter (`count` in `play.js`), never a
+game's name; a copy on another server counts nothing.
 CI, the releases and the site build it with the version in `.github/actions/web-build`.
 
 `node core/frontend/web/test.js build-web/web/retrocast.js GAME [BIOS...]` checks a build with one game.

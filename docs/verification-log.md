@@ -17,6 +17,13 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
 [SG-1000](../systems/sg1000/docs/verification-log.md).
 
 
+## 2026-12-19 · The site's browser page counts visits and systems
+
+- `play.js`'s `count`, run in Node with a stand-in page: the same request as
+  GoatCounter's own `count.js` makes for a visit and for a system; nothing
+  sent on `localhost`, another host or an automated browser. GoatCounter
+  answers the request with 200.
+
 ## 2026-12-19 · Recompiled programs use the ROM inside them; a release candidate on the site
 
 - `NAME_headless` without a path ran none of the Game Boy, Genesis, Master
