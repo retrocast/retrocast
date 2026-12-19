@@ -139,7 +139,7 @@ if(FRONTEND)
         system_list_file(list ${target} ${ARGN})
         add_executable(${target} WIN32 ${CMAKE_SOURCE_DIR}/core/frontend/sdl3_main.c ${CMAKE_SOURCE_DIR}/core/frontend/headless_main.c
             ${CMAKE_SOURCE_DIR}/core/frontend/settings.c
-            ${CMAKE_SOURCE_DIR}/core/frontend/menu.c ${CMAKE_SOURCE_DIR}/core/frontend/shaders.c ${GEN_DIR}/menu_font.c ${GEN_DIR}/window_icon.c
+            ${CMAKE_SOURCE_DIR}/core/frontend/menu.c ${CMAKE_SOURCE_DIR}/core/frontend/shaders.c ${CMAKE_SOURCE_DIR}/core/frontend/pixel_grid.c ${GEN_DIR}/menu_font.c ${GEN_DIR}/window_icon.c
             ${shader_code} ${program_icon} ${list})
         target_include_directories(${target} PRIVATE ${CMAKE_SOURCE_DIR}/core/frontend)
         target_compile_definitions(${target} PRIVATE APP_NAME="${target}")
@@ -156,7 +156,7 @@ if(FRONTEND)
         target_include_directories(menu_test PRIVATE core/frontend)
         target_link_libraries(menu_test PRIVATE core SDL3::SDL3-static)
         add_test(NAME menu COMMAND menu_test ${CMAKE_CURRENT_BINARY_DIR})
-        add_executable(shaders_test core/frontend/shaders_test.c core/frontend/shaders.c ${shader_code})
+        add_executable(shaders_test core/frontend/shaders_test.c core/frontend/shaders.c core/frontend/pixel_grid.c ${shader_code})
         target_include_directories(shaders_test PRIVATE core/frontend)
         target_link_libraries(shaders_test PRIVATE core SDL3::SDL3-static)
         add_test(NAME shaders COMMAND shaders_test)
@@ -357,7 +357,7 @@ endif()
 
 if(window_systems AND EMSCRIPTEN)  # the same for a browser: build/web/, served by any web server
     system_list_file(list web ${window_systems})
-    add_executable(web core/frontend/web/web_main.c core/frontend/headless_main.c core/frontend/settings.c ${list})
+    add_executable(web core/frontend/web/web_main.c core/frontend/pixel_grid.c core/frontend/headless_main.c core/frontend/settings.c ${list})
     target_include_directories(web PRIVATE core/frontend)
     set_target_properties(web PROPERTIES SEVERAL_SYSTEMS ON OUTPUT_NAME retrocast SUFFIX .js
         RUNTIME_OUTPUT_DIRECTORY $<1:${CMAKE_BINARY_DIR}/web>)
@@ -368,9 +368,17 @@ if(window_systems AND EMSCRIPTEN)  # the same for a browser: build/web/, served 
     target_link_options(web PRIVATE --no-entry -sNODERAWFS=0 -sMODULARIZE=1 -sEXPORT_NAME=retrocast -sENVIRONMENT=web,node
         -sINITIAL_MEMORY=64MB -sALLOW_MEMORY_GROWTH=1 -sMAXIMUM_MEMORY=2GB -sSTACK_SIZE=8MB -sFORCE_FILESYSTEM=1
         -sEXPORTED_RUNTIME_METHODS=FS,ccall,HEAPU8,HEAPF32)
-    add_custom_command(TARGET web POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different
+    add_custom_command(TARGET web POST_BUILD COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/web/shaders
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
         ${CMAKE_SOURCE_DIR}/core/frontend/web/index.html ${CMAKE_SOURCE_DIR}/core/frontend/web/play.js
-        ${CMAKE_SOURCE_DIR}/core/frontend/icon/retrocast-64.png ${CMAKE_BINARY_DIR}/web)
+        ${CMAKE_SOURCE_DIR}/core/frontend/icon/retrocast-64.png ${CMAKE_BINARY_DIR}/web
+        COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_SOURCE_DIR}/core/frontend/web/demo ${CMAKE_BINARY_DIR}/web/demo)
+    file(GLOB web_shaders CONFIGURE_DEPENDS core/frontend/shaders/*/shader.glsl)
+    foreach(glsl IN LISTS web_shaders)
+        get_filename_component(dir ${glsl} DIRECTORY)
+        get_filename_component(name ${dir} NAME)
+        add_custom_command(TARGET web POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different ${glsl} ${CMAKE_BINARY_DIR}/web/shaders/${name}.glsl)
+    endforeach()
 endif()
 
 # Fuzz targets (tests/fuzz), with -DFUZZ=ON and the sanitizers (the nightly run): libFuzzer under Clang,

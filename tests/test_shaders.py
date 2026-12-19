@@ -1,6 +1,6 @@
 """core/frontend/shaders: each shader's compiled files were made from its
 source as it is (tools/gen/shaders.py records the source's hash in the
-folder's shader.sha256), every folder has the three files CMake embeds, and
+folder's shader.sha256), every folder has the files CMake embeds and the page's, and
 CMake and shaders.h list the same shaders."""
 import hashlib
 import os
@@ -26,10 +26,14 @@ class TestShaders(unittest.TestCase):
             with open(stem + ".sha256") as f:
                 self.assertEqual(f.readline(), digest + "  shader.hlsl\n",
                                  name + " changed: run python tools/gen/shaders.py")
-            for ext in ("spv", "dxil", "msl"):
+            for ext in ("spv", "dxil", "msl", "glsl"):
                 self.assertGreater(os.path.getsize(stem + "." + ext), 0, stem + "." + ext)
             with open(stem + ".msl") as f:  # shaders.c asks Metal for main0, SPIRV-Cross's name for main
                 self.assertIn(" main0(", f.read(), name)
+            with open(stem + ".glsl") as f:  # the names web/play.js gives its vertex shader and uniforms
+                glsl = f.read()
+            for word in ("#version 300 es", "type_Context", "in_var_TEXCOORD0", "in_var_TEXCOORD1"):
+                self.assertIn(word, glsl, name)
 
     def test_every_shader_listed(self):
         with open(os.path.join(ROOT, "core", "frontend", "shaders.h")) as f:

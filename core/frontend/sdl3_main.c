@@ -290,7 +290,7 @@ typedef struct {
     char stats[64];  /* the on-screen stats: the last second's frames, speed and slowest frame */
     uint64_t second_start, last_frame, slowest;
     int frames_in_second;
-    int grid[4], coarser[2], coarser_frames[2];  /* shaders_grid: texels a game pixel, and the offset */
+    PixelGrid grid;
 } Screen;
 
 /* Draw it and present it; 0 when there was nothing new to draw. */
@@ -333,16 +333,9 @@ static int draw(Screen *s) {
         *nl = 0, p = nl + 1;
     }
     if (fresh) SDL_UpdateTexture(s->tex, NULL, fb, info.width * sizeof fb[0]);
-    if (fresh && s->cfg->shader && (info.block[0] > 1 || info.block[1] > 1)) {  /* the game's pixel size for the shader: finer at once, coarser after a second */
-        int g[4];
-        shaders_grid(fb, info.width, (info.width - s->cols) / 2, (info.height - s->lines) / 2, s->cols, s->lines, info.block, g);
-        for (int a = 0; a < 2; a++) {
-            if (g[a] < s->grid[a] || g[a] != s->coarser[a]) s->coarser[a] = g[a], s->coarser_frames[a] = 0;
-            if (g[a] < s->grid[a] || (g[a] > s->grid[a] && ++s->coarser_frames[a] >= 60)) s->grid[a] = g[a];
-            if (g[a] == s->grid[a]) s->grid[a + 2] = g[a + 2];  /* where the blocks start may move (a game's scroll) */
-        }
-    }
-    present(ren, s->tex, s->cfg->scale, s->cfg->shader, s->grid, s->width, s->cols, s->lines, n || halt[0] ? banner : NULL);
+    if (fresh && s->cfg->shader && (info.block[0] > 1 || info.block[1] > 1))  /* the game's pixel size for the shader */
+        pixel_grid_follow(&s->grid, fb, info.width, (info.width - s->cols) / 2, (info.height - s->lines) / 2, s->cols, s->lines, info.block);
+    present(ren, s->tex, s->cfg->scale, s->cfg->shader, s->grid.grid, s->width, s->cols, s->lines, n || halt[0] ? banner : NULL);
     if (s->menu->open) menu_draw(s->menu, ren);
     SDL_RenderPresent(ren);
     if (s->message_until && SDL_GetTicks() > s->message_until) {
@@ -839,7 +832,7 @@ next_game:
                  .keys2 = keymap2, .gamepads = gamepads, .remembered = remembered, .players = info.players, .games = several};
     Screen screen = {.ren = ren, .menu = &menu, .emu = &emu, .win = win, .tex = tex, .cfg = &cfg, .heading = heading,
                      .gpu = SDL_GetGPURendererDevice(ren) ? SDL_GetGPUDeviceDriver(SDL_GetGPURendererDevice(ren)) : SDL_GetRendererName(ren),
-                     .width = width, .cols = cols, .lines = lines, .second_start = SDL_GetTicksNS(), .grid = {1, 1, 0, 0}, .coarser = {1, 1}};
+                     .width = width, .cols = cols, .lines = lines, .second_start = SDL_GetTicksNS(), .grid = {{1, 1, 0, 0}, {1, 1}, {0, 0}}};
     int running = 1, menu_hold = 0, dialog = 0;
     next[0] = 0;
     while (running && !SDL_GetAtomicInt(&emu.done)) {

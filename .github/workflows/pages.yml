@@ -36,6 +36,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 tools/release/site_build.py _site --images site-images
+      - uses: ./.github/actions/web-build
+      - name: The browser page, as play/
+        run: cp -r build-web/web _site/play && cp LICENSE _site/play/
       - name: Push to retrocast.github.io
         env:
           KEY: ${{ secrets.SITE_DEPLOY_KEY }}

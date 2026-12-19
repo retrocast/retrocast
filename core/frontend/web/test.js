@@ -16,9 +16,9 @@ const [build, ...files] = process.argv.slice(2);
       let sound = 0;
       for (let i = from; i < to; i++) {
         const n = M._web_frame(i % 200 < 6 ? 8 : 0, 0, 0, 0, 0, 0), at = M._web_samples(0) >> 2;
-        M._web_draw();
+        M._web_draw(0);
         const p = M._web_picture();
-        h.update(M.HEAPU8.subarray(p, p + M._web_cols() * M._web_lines() * 4));
+        h.update(M.HEAPU8.subarray(p, p + M._web_pic_w() * M._web_pic_h() * 4));
         if (i >= from + 30) h.update(M.HEAPU8.subarray(at * 4, (at + n) * 4));  // the Game Boy's sound settles after a load
         sound += n;
       }

@@ -75,7 +75,7 @@ into this layout:
 
 Each shader is a folder, `core/frontend/shaders/<name>/`: its source
 `shader.hlsl`, and what is made from it and committed (`shader.spv` for
-Vulkan, `.dxil` for Direct3D 12, `.msl` for Metal, `.sha256`).
+Vulkan, `.dxil` for Direct3D 12, `.msl` for Metal, `.glsl` for the browser page, `.sha256`).
 
 - **Changing one:** edit `shader.hlsl`, then run `python tools/gen/shaders.py`.
   Never edit the made files. The script takes only the DXC and SPIRV-Cross

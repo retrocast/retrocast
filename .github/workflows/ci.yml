@@ -222,9 +222,22 @@ jobs:
           python tools/gen/shaders.py
           git diff --exit-code --stat -- core/frontend/shaders
 
+  # The browser page: every system with Emscripten, warnings as errors, its free game played in Node.
+  web:
+    needs: changes
+    if: needs.changes.outputs.systems != '[]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/web-build
+      - uses: actions/upload-artifact@v7  # to try it: unzip and serve the folder
+        with:
+          name: web
+          path: build-web/web
+
   ci-ok:
     if: always()
-    needs: [changes, data, build-test, frontend, shaders]
+    needs: [changes, data, build-test, frontend, shaders, web]
     runs-on: ubuntu-latest
     steps:
       - name: Every job passed or had nothing to do

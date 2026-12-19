@@ -21,7 +21,9 @@ static char *folder;
 static char eeprom_path[1024];
 static int rotation, players, six_buttons;
 static uint64_t frame_clock;
+#ifdef CPS2_EMBEDDED
 static int embedded_game;
+#endif
 static float *audio;
 static int audio_frames, audio_capacity;
 
@@ -71,7 +73,9 @@ static void close_game(void)
     free(folder);
     folder = NULL;
     eeprom_path[0] = 0;
+#ifdef CPS2_EMBEDDED
     embedded_game = 0;
+#endif
 }
 
 static int open_game(const char *path, const Settings *settings, SysInfo *info,

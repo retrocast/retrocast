@@ -52,9 +52,26 @@ jobs:
           path: out/dist/*
           if-no-files-found: error
 
+  web:  # the browser page, to put on any web server
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/web-build
+      - name: Package
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then v="$GITHUB_REF_NAME"; else v="dev-${GITHUB_SHA::7}"; fi
+          mkdir -p out/dist && cp -r build-web/web "out/retrocast-$v-web"
+          cp LICENSE dist/README-web.txt "out/retrocast-$v-web/"
+          cd out && zip -qr "dist/retrocast-$v-web.zip" "retrocast-$v-web"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: web
+          path: out/dist/*
+          if-no-files-found: error
+
   publish:
     if: github.ref_type == 'tag'
-    needs: build
+    needs: [build, web]
     runs-on: ubuntu-latest
     permissions:
       contents: write

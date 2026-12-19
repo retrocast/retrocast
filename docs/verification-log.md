@@ -22,13 +22,22 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
 - `test.js` in Node, 18 games covering every system, with the Game Gear,
   ColecoVision and Famicom Disk System: the same pictures and sound with
   the saves flushed mid-game (`web_flush`) as without, and after a state
-  is loaded (the sound from 30 frames on: the Game Boy's settles).
-- The page in headless Edge (Windows, Ryzen 9 9950X), the same 18 games:
-  99.7 to 100.4% speed over 4 s each, the sound queue never dry. States and BIOS files
-  are there after a reload; a game without its BIOS says so, and opens
-  when the BIOS is picked.
-- Not checked: Firefox and Safari with this page, phones, a gamepad, slower computers,
-  sound by ear.
+  is loaded (the sound from 30 frames on: the Game Boy's settles). Run
+  before the settings were added; after, five of them and the free game.
+- Headless Edge (Windows, Ryzen 9 9950X), the same 18 games: 99.7 to
+  100.4% speed over 4 s each, the sound queue never dry. Headless Firefox
+  162, five games (Game Boy, SNES, Genesis, CPS-1, Neo Geo): 99.7 to
+  100.2%, never dry.
+- In Edge: states, settings, controls and BIOS files are there after a
+  reload; zipped console games open; a BIOS zip under its usual name is
+  taken for the game that asked; a setting that needs a restart waits for
+  it, also when the page is hidden meanwhile; a key is rebound.
+- The seven display shaders compile and draw in Edge and Firefox, the
+  SNES's doubled pixels shrunk to 256 x 238 first.
+- Touch, with phone-sized screens emulated in Edge, upright and sideways:
+  each button of five systems gives its bit together with the D-pad.
+- Not checked: Safari, a real phone, a real gamepad, slower computers,
+  sound by ear, how the shaders compare with the window's pixel by pixel.
 
 ## 2026-12-19 · Shaders drawn and recompiled in CI (`core/frontend/shaders`)
 
