@@ -19,6 +19,7 @@ jobs:
       systems: ${{ steps.pick.outputs.systems }}
       cmake: ${{ steps.pick.outputs.cmake }}
       label: ${{ steps.pick.outputs.label }}
+      shaders: ${{ steps.pick.outputs.shaders }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -35,7 +36,7 @@ jobs:
       - name: Test the detector, the site and the docs
         run: |
           python -m pip install --quiet pillow
-          python -m unittest tests.test_ci_systems tests.test_build_contract tests.test_site_build tests.test_site_data tests.test_docs_facts tests.test_release_docs
+          python -m unittest tests.test_ci_systems tests.test_build_contract tests.test_site_build tests.test_site_data tests.test_docs_facts tests.test_release_docs tests.test_shaders
       # The window code (systems/*/frontend.c, no SDL) at -O2 with strict C11: GCC
       # checks snprintf truncation only with the optimizer on
       - name: Compile the window code with gcc, warnings as errors
@@ -117,7 +118,7 @@ jobs:
       - name: Configure and build (Linux, macOS)
         if: runner.os != 'Windows'
         run: |
-          if [ "$RUNNER_OS" = macOS ]; then brew install ninja; else sudo apt-get update && sudo apt-get install -y ninja-build; fi
+          if [ "$RUNNER_OS" = macOS ]; then brew install ninja; else sudo apt-get update && sudo apt-get install -y ninja-build libvulkan1 mesa-vulkan-drivers; fi  # Mesa: Vulkan on the CPU, for shaders_gpu_test
           cc=${{ matrix.cc }} sanitize=OFF
           if [ "$cc" = clang-asan ]; then cc=clang sanitize=ON; fi
           cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=$cc -DSANITIZE=$sanitize -DCMAKE_C_COMPILER_LAUNCHER=ccache -DSDL_UNIX_CONSOLE_BUILD=ON -DWERROR=ON -DTESTS=ON "-DSYSTEMS=$SYSTEMS"
@@ -207,9 +208,24 @@ jobs:
           RETROCAST_STRICT: "1"
         run: python -m unittest tests.test_detect tests.test_zip tests.test_headless -v
 
+  # The committed display shaders are what the locked compilers make of their sources.
+  shaders:
+    needs: changes
+    if: needs.changes.outputs.shaders == 'true'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Get the compilers
+        run: python tools/gen/shaders.py --get-tools
+      - name: Recompile and compare
+        shell: bash
+        run: |
+          python tools/gen/shaders.py
+          git diff --exit-code --stat -- core/frontend/shaders
+
   ci-ok:
     if: always()
-    needs: [changes, data, build-test, frontend]
+    needs: [changes, data, build-test, frontend, shaders]
     runs-on: ubuntu-latest
     steps:
       - name: Every job passed or had nothing to do

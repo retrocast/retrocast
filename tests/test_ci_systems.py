@@ -6,7 +6,7 @@ import unittest
 from tests.games import ROOT
 
 sys.path.insert(0, os.path.join(ROOT, "tools", "release"))
-from ci_systems import SYSTEMS, label, systems_for  # noqa: E402
+from ci_systems import SYSTEMS, label, shaders, systems_for  # noqa: E402
 
 
 class TestCiSystems(unittest.TestCase):
@@ -33,6 +33,11 @@ class TestCiSystems(unittest.TestCase):
     def test_label(self):
         self.assertEqual(label(list(SYSTEMS)), "all")
         self.assertEqual(label(["nes", "gb"]), "nes, gb")
+
+    def test_shaders_recompiled(self):
+        self.assertTrue(shaders(["README.md", "core/frontend/shaders/crt/shader.msl"]))
+        self.assertTrue(shaders(["tools/gen/shaders.py"]))
+        self.assertFalse(shaders(["core/frontend/shaders/crt/test.c", "core/frontend/shaders.c"]))
 
     def test_docs_select_nothing(self):
         self.assertEqual(systems_for(["README.md", "systems/nes/README.md", "docs/roadmap.md", "dist/README.txt",

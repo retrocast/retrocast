@@ -17,6 +17,27 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
 [SG-1000](../systems/sg1000/docs/verification-log.md).
 
 
+## 2026-12-19 · Shaders drawn and recompiled in CI (`core/frontend/shaders`)
+
+- `shaders_gpu_test` (CTest) draws with every shader through `shaders.c`
+  without a window and checks that it loads and keeps four colours in
+  their places; then the shader's own `test.c`: scanlines (the CRT ones),
+  black corners (crt_geom), cells (lcd), smoothed diagonals (omniscale),
+  blended edges (sharp).
+- The shared checks pass on Metal (GitHub's macOS, Apple Paravirtual
+  device: the first run of the Metal shaders), Direct3D 12 (its Windows,
+  Microsoft Basic Render Driver; an RTX 4080) and Vulkan (its Linux,
+  llvmpipe; the RTX 4080). The squares' mean colours are within 1 of 255
+  of each other.
+- They fail when they should: a Metal shader with a syntax error, one that
+  draws white, and each shader's own checks with another shader's DXIL in
+  its place.
+- `tools/gen/shaders.py` takes only the DXC and SPIRV-Cross versions locked
+  in it; CI's `shaders` job recompiles and compares. Here the 21 files came
+  out the same.
+- Not checked: how a shader looks (a person's job), the pixel-block
+  shrinking (`grid`) on the GPU.
+
 ## 2026-12-19 · The picture goes on while the window is dragged (`core/frontend`)
 
 - Windows holds `SDL_PollEvent` while the window is moved or resized, so

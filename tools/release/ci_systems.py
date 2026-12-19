@@ -1,7 +1,8 @@
 """Which systems a change needs CI to build and test (.github/workflows/ci.yml).
 
     python tools/release/ci_systems.py BASE HEAD   -> prints systems=["nes","gb"], cmake=nes;gb
-                                                      and label=nes, gb (the job names)
+                                                      and label=nes, gb (the job names),
+                                                      shaders=true when they need recompiling
 
 A file under a system's folder (systems/nes/, tests/nes/) selects that system, one
 under a CPU's folder (cpu/6502/) the systems using that CPU (CPUS); docs
@@ -58,6 +59,12 @@ def label(picked):
     return "all" if picked == SYSTEMS else ", ".join(picked)
 
 
+def shaders(files):
+    """Could the committed shader files no longer be what tools/gen/shaders.py makes?"""
+    return any(f.startswith("core/frontend/shaders/") and not f.endswith("/test.c") or
+               f in ("tools/gen/shaders.py", ".github/workflows/ci.yml") for f in files)
+
+
 def changed(base, head):
     if not base or set(base) == {"0"}:
         return None
@@ -73,3 +80,4 @@ if __name__ == "__main__":
     print("systems=" + json.dumps(picked))
     print("cmake=" + ";".join(picked))
     print("label=" + label(picked))
+    print("shaders=" + ("true" if files is None or shaders(files) else "false"))
