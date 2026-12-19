@@ -65,9 +65,9 @@ ColecoVision:
   window's `NAME.misses`.
 - The ColecoVision's BIOS, and DD CB / FD CB instructions, stay
   interpreted.
-- `NAME_headless game.sg --diff --coverage` compares the whole machine with
-  the interpreter after every frame, and prints how much of the time
-  recompiled code ran.
+- `NAME_headless --diff --coverage` (a ColecoVision game also needs
+  `--bios BIOS`) compares the whole machine with the interpreter after every
+  frame, and prints how much of the time recompiled code ran.
 
 ## Known gaps
 

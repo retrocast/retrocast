@@ -52,16 +52,19 @@ int main(int argc, char **argv) {
         fputs("GENESIS_CPU_SPEED: a percent from 100 to 400\n", stderr);
         return 2;
     }
-    if (argc < 2) {
+    /* no ROM given: a recompiled game's built-in one */
+    const MdRecompProgram *built_in = (argc < 2 || argv[1][0] == '-') && md_recomp_program && md_recomp_program->rom ? md_recomp_program : NULL;
+    if (!built_in && (argc < 2 || argv[1][0] == '-')) {
         fprintf(stderr, "usage: genesis_headless ROM [--frames N]\n");
         return 2;
     }
+    const char *path = built_in ? built_in->rom_name : argv[1];
     int frames = 300, frames_given = 0, boot = 0, npress = 0, press_at[64];
     unsigned press_pad[64];
     const char *ppm = NULL, *wav = NULL, *misses = NULL, *replay = NULL;
     InputLog log = {0};
     int diff = 0, coverage = 0;
-    for (int i = 2; i < argc; i++) {
+    for (int i = built_in ? 1 : 2; i < argc; i++) {
         if (!strcmp(argv[i], "--frames") && i + 1 < argc) frames = atoi(argv[++i]), frames_given = 1;
         else if (!strcmp(argv[i], "--boot")) boot = 1;
         else if (!strcmp(argv[i], "--misses") && i + 1 < argc) misses = argv[++i];
@@ -78,15 +81,16 @@ int main(int argc, char **argv) {
     if (replay && strcmp(log.system, "md")) { fprintf(stderr, "%s: recorded on another system (%s)\n", replay, log.system); return 2; }
     if (replay && !frames_given) frames = (int)log.count;
     size_t size;
-    uint8_t *rom = file_read(argv[1], &size);
+    uint8_t *rom = built_in ? malloc(size = built_in->rom_size) : file_read(path, &size);
     if (!rom) {
-        fprintf(stderr, "%s: cannot read\n", argv[1]);
+        fprintf(stderr, "%s: cannot read\n", path);
         return 2;
     }
+    if (built_in) memcpy(rom, built_in->rom, size);
     static Md m;
     char err[128];
     if (md_load(&m, rom, size, err, sizeof err)) {
-        fprintf(stderr, "%s: %s\n", argv[1], err);
+        fprintf(stderr, "%s: %s\n", path, err);
         return 2;
     }
     static Md ref;  /* --diff: the same game in the interpreter alone */

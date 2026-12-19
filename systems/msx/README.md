@@ -60,7 +60,7 @@ See the [root guide](../../docs/recompiling.md). For the MSX:
   `msx.rom` next to it, or `bios` in its `NAME.ini`.
 - Code is recompiled by address and 8 KB bank; the BIOS, instructions
   crossing an 8 KB window, and DD CB / FD CB instructions stay interpreted.
-- `NAME_headless game.rom --bios BIOS --diff --coverage` compares the whole
+- `NAME_headless --bios BIOS --diff --coverage` compares the whole
   machine with the interpreter after every frame, and prints how much of
   the time recompiled code ran.
 

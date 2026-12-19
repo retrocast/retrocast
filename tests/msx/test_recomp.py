@@ -30,6 +30,10 @@ class TestRecompiledRandom(unittest.TestCase):
         share = float(re.search(r"coverage: ([\d.]+)%", r.stdout).group(1))
         self.assertGreaterEqual(share, 99.9, r.stdout)  # the stand-in BIOS and instructions across 8 KB windows run interpreted
 
+    def test_built_in_rom(self):  # no path: the ROM inside the program
+        r = subprocess.run([RUNNER, "--bios", BIOS, "--frames", "10", "--diff"], capture_output=True, text=True, timeout=180)
+        self.assertIn("diff: 10 frames, no difference", r.stdout, r.stdout + r.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

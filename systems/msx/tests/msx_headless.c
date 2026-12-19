@@ -92,14 +92,16 @@ static const char *differs(const Msx *a, const Msx *b) {
 }
 
 int main(int argc, char **argv) {
-    if (argc < 2 || argv[1][0] == '-') {
+    /* no ROM given: a recompiled game's built-in one */
+    const MsxRecompProgram *built_in = (argc < 2 || argv[1][0] == '-') && msx_recomp_program && msx_recomp_program->rom ? msx_recomp_program : NULL;
+    if (!built_in && (argc < 2 || argv[1][0] == '-')) {
         fprintf(stderr, "usage: msx_headless ROM --bios FILE [--frames N] [--play] [--ppm FILE] [--wav FILE] [--pal|--ntsc] [--ram FILE] [--vram FILE] [--cpm] [--misses FILE] [--diff] [--coverage]\n");
         return 2;
     }
-    const char *path = argv[1], *ppm = NULL, *wav = NULL, *bios_path = NULL, *ram_path = NULL, *vram_path = NULL, *misses = NULL;
+    const char *path = built_in ? built_in->rom_name : argv[1], *ppm = NULL, *wav = NULL, *bios_path = NULL, *ram_path = NULL, *vram_path = NULL, *misses = NULL;
     long frames = 600;
     int play = 0, cpm = 0, diff = 0, coverage = 0, pal = strstr(path, "(Europe") != NULL;
-    for (int i = 2; i < argc; i++) {
+    for (int i = built_in ? 1 : 2; i < argc; i++) {
         if (!strcmp(argv[i], "--frames") && i + 1 < argc) frames = atol(argv[++i]);
         else if (!strcmp(argv[i], "--play")) play = 1;
         else if (!strcmp(argv[i], "--cpm")) cpm = 1;
@@ -116,8 +118,9 @@ int main(int argc, char **argv) {
         else { fprintf(stderr, "msx_headless: unknown option %s\n", argv[i]); return 2; }
     }
     size_t size, bios_size = 0;
-    uint8_t *rom = file_read(path, &size);
+    uint8_t *rom = built_in ? malloc(size = built_in->rom_size) : file_read(path, &size);
     if (!rom) { perror(path); return 2; }
+    if (built_in) memcpy(rom, built_in->rom, size);
     if (cpm) return run_cpm(rom, size);
     static Msx m;
     if (!bios_path) { fprintf(stderr, "%s: an MSX cartridge needs --bios FILE\n", path); return 2; }

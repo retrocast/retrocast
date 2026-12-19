@@ -28,3 +28,7 @@ class TestRecompiledRandom(unittest.TestCase):
         self.assertIn("diff: 600 frames, no difference", r.stdout, r.stdout + r.stderr)
         share = float(re.search(r"coverage: ([\d.]+)%", r.stdout).group(1))
         self.assertEqual(share, 100.0, r.stdout)
+
+    def test_built_in_rom(self):  # no path: the ROM inside the program
+        r = subprocess.run([RUNNER, "--frames", "10", "--diff"], capture_output=True, text=True, timeout=180)
+        self.assertIn("diff: 10 frames, no difference", r.stdout, r.stdout + r.stderr)
