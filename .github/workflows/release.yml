@@ -88,5 +88,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --draft \
+          pre=; case "$GITHUB_REF_NAME" in *-*) pre=--prerelease ;; esac  # v1.0.0-rc.1: never "Latest", which the site offers
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --draft $pre \
             --title "retrocast $GITHUB_REF_NAME" --notes-file .github/release-notes.md --generate-notes
