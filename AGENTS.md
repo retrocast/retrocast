@@ -31,6 +31,8 @@ CI has no per-system steps, so don't add one.
   broken files. A file a player could have must never crash: refuse it with a reason.
   `-DFUZZ=ON` adds the fuzz targets (`tests/fuzz/`, libFuzzer with Clang;
   CI runs them nightly): `tests/fuzz/run.sh build 60` mutates `tests/roms` against every loader.
+- **Display shaders:** edit `shader.hlsl`, run `python tools/gen/shaders.py`, then
+  `ctest -R shaders_gpu` ([CONTRIBUTING.md](CONTRIBUTING.md#display-shaders)).
 - **Reproduce with recordings:** `retrocast game --record f.rcin` and
   `<x>_headless game --replay f.rcin --frames N --ppm out.ppm` replay a
   player's session exactly.
@@ -50,7 +52,7 @@ CI has no per-system steps, so don't add one.
   requests to outside services.
 - Don't put test results in READMEs or roadmaps; they go in the
   verification log, and each suite's latest total in `docs/tests.md`.
-- Don't edit generated files (`build/gen/`, MAME-derived tables): change
+- Don't edit generated files (`build/gen/`, MAME-derived tables, compiled shaders): change
   their generator in `tools/`.
 
 ## Reporting back

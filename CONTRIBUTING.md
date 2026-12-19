@@ -24,7 +24,7 @@ them: run those with [uv](https://docs.astral.sh/uv/), e.g.
 | Setting | Effect |
 |---|---|
 | `RETROCAST_BUILD=<dir>` | the build folder the tests use (default `build`) |
-| `RETROCAST_STRICT=1` | a test whose program wasn't built fails instead of skipping |
+| `RETROCAST_STRICT=1` | a test whose program wasn't built, or the shader test without a GPU driver, fails instead of skipping |
 | `SST_REQUIRED=1` | missing SingleStepTests files fail instead of skipping |
 | `RETROCAST_GAMES_DIR=<dir>` | where tests look for game ROMs |
 
@@ -70,6 +70,30 @@ into this layout:
   missing data fails instead of skipping (CTest: `SKIP_RETURN_CODE 77`).
 - **Save states:** give `tests/fuzz/seeds.py` a game, so `tests/state_hashes.py`
   checks that every compiler saves the same bytes.
+
+### Display shaders
+
+Each shader is a folder, `core/frontend/shaders/<name>/`: its source
+`shader.hlsl`, and what is made from it and committed (`shader.spv` for
+Vulkan, `.dxil` for Direct3D 12, `.msl` for Metal, `.sha256`).
+
+- **Changing one:** edit `shader.hlsl`, then run `python tools/gen/shaders.py`.
+  Never edit the made files. The script takes only the DXC and SPIRV-Cross
+  versions locked in it; `--get-tools` gets them, once (Windows or
+  Linux, x64; both make the same files). CI recompiles and compares.
+- **A new one:** its folder, its name in `SHADER_LIST`
+  (`core/frontend/shaders.h`), the `foreach(shader ...)` in `CMakeLists.txt`
+  and the `shader` option in `settings.c`. Code ported from elsewhere is
+  listed in [docs/sources.md](docs/sources.md).
+- **Shared test:** `ctest --test-dir build -C Release -R shaders_gpu -V` draws
+  with every listed shader on your GPU; CI does on Metal, Direct3D 12 and
+  Vulkan. It checks that a shader loads, keeps colours in place and changes
+  the picture.
+- **Its own test:** an optional `test.c` in its folder defines
+  `shader_test_<name>` (`core/frontend/shaders_gpu_test.h`) and checks what
+  the shader is for, such as its scanlines, not exact pixels: GPUs round
+  differently. Run CMake again after adding one.
+- **Look at it** in a game too: no test says whether it looks good.
 
 ## Rules
 

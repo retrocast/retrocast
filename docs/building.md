@@ -53,12 +53,9 @@ The systems' short names: `nes`, `gb`, `genesis`, `atari2600`,
 `mastersystem`, `cps1`, `cps2`, `neogeo`, `pce`, `atari7800`, `atari5200`,
 `sg1000` (with the ColecoVision), `msx`, `snes`.
 
-The display shaders (`core/frontend/shaders/<name>/shader.hlsl`) are
-compiled ahead of time and committed. After changing one, run
-`python tools/gen/shaders.py` (it needs DXC and SPIRV-Cross);
-`tests/test_shaders.py` fails until you do. A new shader is a new folder,
-named in `SHADER_LIST` (`core/frontend/shaders.h`), the `foreach` in
-`CMakeLists.txt` and the `shader` option in `settings.c`.
+The display shaders are compiled ahead of time and committed, so a build
+needs no shader compiler. To change or add one:
+[CONTRIBUTING](../CONTRIBUTING.md#display-shaders).
 
 ## How `retrocast` knows the system
 
