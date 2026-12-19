@@ -11,6 +11,7 @@ const CONTROLS = () => [
 ];
 const PAD_NAMES = ['South', 'East', 'West', 'North', 'L1', 'R1', 'L2', 'R2', 'Back', 'Start', 'Left stick', 'Right stick', 'Up', 'Down', 'Left', 'Right'];
 const KEY_F6 = 0x4000003F;
+const DEMO = 'Tobu Tobu Girl.gb';
 
 let M, db, ctx;
 let running = false, paused = false, busy = false;
@@ -24,6 +25,16 @@ let controls = CONTROLS();
 
 const text = (name, types = [], args = []) => M.ccall(name, 'string', types, args);
 const rows = name => text(name).split('\x1e').slice(0, -1).map(r => r.split('\x1f'));
+
+/* ---- visits and the systems played, on the project's own site only: not a copy on another server, and never a
+ * game's name. GoatCounter's counting request (its count.js), without its script or cookies ---- */
+const COUNTED = location.hostname === 'retrocast.github.io' && !navigator.webdriver;
+function count(path, title, event) {
+  if (!COUNTED) return;
+  const about = {p: path, t: title, r: event ? '' : document.referrer, s: screen.width, b: 0, rnd: Math.random().toString(36).slice(2, 7)};
+  if (event) about.e = true;
+  navigator.sendBeacon?.('https://retrocast.goatcounter.com/count?' + new URLSearchParams(about));
+}
 
 /* ---- files: DIR in memory; saves, states, settings and BIOS files also in IndexedDB, by name ---- */
 const request = r => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
@@ -96,6 +107,7 @@ async function openFiles(files) {
     }
     waiting = null;
     current = {name: game, id: text('web_id')};
+    count(...game === DEMO ? ['play/demo', 'The free game'] : ['play/' + current.id, current.id], true);
     /* its BIOS or parent sets: there the next time. Other games picked with it are not kept */
     const others = names.filter(n => n !== game && (/\.zip$/i.test(n) ? /\.zip$/i.test(game) : M.FS.stat(DIR + n).size <= 65536));
     keep(others);
@@ -499,7 +511,7 @@ $('demo').onclick = async () => {
   try {
     const r = await fetch('demo/tobu.gb');
     if (!r.ok) throw new Error(r.status);
-    openFiles([new File([await r.blob()], 'Tobu Tobu Girl.gb')]);
+    openFiles([new File([await r.blob()], DEMO)]);
   } catch (e) { $('error').textContent = 'Could not get the game: ' + e.message; }
 };
 for (const [id, act] of Object.entries({
@@ -526,6 +538,9 @@ document.addEventListener('visibilitychange', () => {
     if (done < 0) stop(), $('error').textContent = 'The game was closed to store its saves. Open it again to go on.';
   } catch (e) { crashed(e); }
 });
+
+$('counted').hidden = !COUNTED;
+count('/play/', 'Play in the browser');
 
 (async () => {
   try {

@@ -13,6 +13,7 @@ iPhone and iPad) runs it about ten times slower, too slow to play.
 
 Games stay on the player's device. Saves, states, settings and BIOS files
 are kept in the browser's storage: clearing the site's data deletes them.
+This copy counts and sends nothing (only the project's own site counts visits).
 
 retrocast is GPL-3.0 (LICENSE); its source: https://github.com/retrocast/retrocast
 Tobu Tobu Girl (demo/) is by Tangram Games: code MIT (demo/LICENSE), art and
