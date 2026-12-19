@@ -57,8 +57,8 @@ small for now: the sound chips and the Z80 take most of the time.
 
 ## Known gaps
 
-- Effects that change the picture in the middle of a line are drawn from
-  the line's end state.
+- Whole-plane scroll and the sprites are read once per line, so a change to
+  them in the middle of a line shows from the next one.
 - No Sega CD or 32X.
 
 The [roadmap](docs/roadmap.md) lists everything left, in order.

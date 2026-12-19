@@ -10,7 +10,7 @@ calls, so every system with the same CPU uses the same code.
 | 6502 (the 6502C, decimal mode) | Atari 7800 and Atari 5200, a copy each | NMOS SingleStepTests (decimal), nestest | [6502/](6502/) |
 | 6507 (a 6502: 13 address lines, no IRQ or NMI, decimal mode) | Atari 2600, its own copy of the 6502 | NMOS decimal vectors | [6502/](6502/) |
 | SM83 | Game Boy and Game Boy Color | SingleStepTests sm83 | [sm83/](sm83/) |
-| Z80 | Genesis / Mega Drive, CPS-1, CPS-2 and Neo Geo (sound CPU), Master System / Mark III, Game Gear and SG-1000 (main CPU) | SingleStepTests z80 | [z80/](z80/) |
+| Z80 | Genesis / Mega Drive, CPS-1, CPS-2 and Neo Geo (sound CPU), Master System / Mark III, Game Gear, SG-1000, ColecoVision and MSX (main CPU) | SingleStepTests z80 | [z80/](z80/) |
 | 68000 | Genesis / Mega Drive, CPS-1, CPS-2 and Neo Geo (main CPU) | SingleStepTests m68000 | [m68k/](m68k/) |
 | HuC6280 (a 65C02 with an MMU, block transfers and the T flag) | PC Engine / TurboGrafx-16 | SingleStepTests huc6280 | [huc6280/](huc6280/) |
 | 65816 | Super Nintendo / Super Famicom (main CPU) | SingleStepTests 65816 | [65816/](65816/) |
@@ -31,9 +31,12 @@ calls, so every system with the same CPU uses the same code.
 - The switch generator (`cpu6502_gen.c`, `sm83_gen.c`, `z80_gen.c`,
   `m68k_gen.c`, `huc6280_gen.c`), which writes the interpreter's opcode switch into
   `build/gen/` at build time.
-- The CPU test runner (`sm83_tests.c`, `z80_tests.c`, `m68k_tests.c`, `huc6280_tests.c`). The 6502's runner is
+- The CPU test runner (`sm83_tests.c`, `z80_tests.c`, `m68k_tests.c`, `huc6280_tests.c`, `cpu65816_tests.c`, `spc700_tests.c`). The 6502's runner is
   `systems/nes/tests/cpu_tests.c`, because it also runs nestest and recompiled code.
 - `CMakeLists.txt`: the library and generator targets.
+
+The 65816 and the SPC700 have no templates or generator: each is one
+interpreter in C (`cpu65816.c`, `spc700.c`).
 
 ## How a system uses a CPU
 1. The root `CMakeLists.txt` maps systems to CPUs (`set(CPU_nes 6502)`)
@@ -51,7 +54,7 @@ calls, so every system with the same CPU uses the same code.
 makes CI test the systems that use it.
 
 ## Several CPUs and systems in one program
-`retrocast` links every system, so every CPU and, on the 6502, two systems
+`retrocast` links every system, so every CPU and several systems on one CPU
 share one program. What makes that work:
 - **Link symbols** are separate: the Z80 and 68000 prefix everything
   (`z80_*`, `m68k_*`), the SM83's interpreter is `gb_cpu_*`.
@@ -64,7 +67,7 @@ share one program. What makes that work:
   the copies cost nothing at run time, and the generated switch and
   recompiled code are the same bytes for both. The Z80 (`z80_library`,
   `Z80_PREFIX`) and the 68000 (`m68k_library`, `M68K_PREFIX`) work the same
-  way for the Genesis, Master System, CPS-1, and CPS-2.
+  way for the systems that use them.
 - **Names inside one file** still clash and do not need to: the `FLAG_*`
   enums of `cpu6502.h` and `sm83_cpu.h`, the static helpers of the ops
   headers (`rd`, `wr`, `fetch_k`, `op_ADC`, ...) and the 6502's template

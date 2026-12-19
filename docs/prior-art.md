@@ -56,7 +56,7 @@ first-hand yet; check them before relying on the detail.
   Its 6502 decoder = own list of unofficial opcodes, falling back to the 65816
   table in 8-bit mode. We extract it into `tests/nes/data/r2_6502.json`
   (`tools/gen/import_r2_6502.py`) and compare our table to it. It agrees on
-  254/256 opcodes; the two differences are radare2 mistakes (see 06).
+  254/256 opcodes; the two differences are radare2 mistakes.
   radare2's code analysis cannot resolve the jumps that really hurt static
   recompilation (RTS/RTI used as jumps, JMP through RAM pointers); those come
   from the runtime feedback loop ([architecture](architecture.md)).

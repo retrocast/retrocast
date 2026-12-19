@@ -10,7 +10,7 @@ No games are included. Use your own legally dumped games (.nes, .fds, .gb, .gbc,
 
 WHAT IS IN HERE
 
-  retrocast       Plays a game of the SDL-supported systems in the built-in
+  retrocast       Plays a game of any system below in the built-in
                   interpreter. Double-click it and pick a game (Open game...,
                   or drop the game on its window), drop a game on the
                   program, or: retrocast path/to/game. While a game plays,
@@ -18,8 +18,8 @@ WHAT IS IN HERE
                   menu (Esc), switches to it. When the file does not say
                   which system it is for, retrocast asks.
                   The system is read from the file itself (its header);
-                  --system nes|gb|md|a26|sms|gg|pce|a78|a52 picks one when the
-                  file does not say (games without a header: name Atari
+                  --system nes|gb|md|a26|sms|gg|pce|a78|a52|sg|col|msx|snes
+                  picks one when the file does not say (games without a header: name Atari
                   ones .a26, .a78 or .a52 and HuCards .pce;
                   Sega 8-bit games without one: .sms or .gg).
 
@@ -85,7 +85,7 @@ F10 = on-screen stats, F11 or Alt+Enter = fullscreen, Esc = the menu (the game
 pauses: resume, save and load state, reset, quit; the settings, saved to
 retrocast.ini at once).
 Gamepads work too: players 1-4 in the order connected (3 and 4 in the
-CPS-1 and PC Engine games that have them). Select+Start opens the menu: the D-pad
+CPS-1, CPS-2 and PC Engine games that have them). Select+Start opens the menu: the D-pad
 moves, A changes or does, B or Start goes back, L and R switch tabs.
 Other keys and pad buttons: the menu's Controls tab. Pick a button, Enter,
 then press a key or a pad button (Esc keeps the old one); the console's pad
@@ -224,7 +224,7 @@ on the project page.
 GAME GEAR
 
 Sega's and Codemasters' cartridges. The LCD shows the central 160x144 of
-the 256x192 picture, in 12-bit colour (sound is mono). smsrecomp
+the 256x192 picture, in 12-bit colour, with stereo sound. smsrecomp
 recompiles Game Gear games too. Games with cartridge RAM keep it in
 game.gg.sav next to the game. More: systems/mastersystem/README.md on the
 project page.
@@ -237,8 +237,8 @@ first. The console is a TurboGrafx-16, which plays the Japanese games too;
 region = japan in [pce] makes it a PC Engine; overscan = 1 shows the whole
 picture (the widest games' edges, the top and bottom lines). Saves (the backup RAM) are kept
 in game.pce.sav next to the game; a save state holds them too. Large games
-take a minute or two and up to 1 GB of memory to recompile. No CD-ROM games
-or SuperGrafx yet. More: systems/pce/README.md on the project page.
+take a minute or two and up to 1 GB of memory to recompile. SuperGrafx games:
+name them .sgx. No CD-ROM games yet. More: systems/pce/README.md on the project page.
 
 
 ATARI 7800
