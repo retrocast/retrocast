@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>retrocast</title>
+<link rel="icon" href="retrocast-64.png">
+<style>
+:root{--bg:#0b0e14;--card:#161c29;--line:#243049;--text:#e6ebf5;--dim:#8f9bb3;--accent:#7c5cff;color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;display:flex;flex-direction:column;background:var(--bg);color:var(--text);font:15px/1.55 Inter,system-ui,"Segoe UI",Roboto,sans-serif}
+button,select{font:inherit;font-weight:600;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 14px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-size:17px;padding:12px 26px}
+#start{margin:auto;padding:32px 24px;max-width:640px;text-align:center}
+#start h1{font-size:40px;margin:8px 0}
+#start p{color:var(--dim)}
+#keys{display:grid;grid-template-columns:auto auto;gap:4px 18px;justify-content:center;text-align:left;margin:24px 0;color:var(--dim)}
+#keys b{color:var(--text);text-align:right}
+#error{color:#f8a0a0!important;white-space:pre-wrap;overflow-wrap:anywhere}
+#play{flex:1;min-height:0;display:flex;flex-direction:column}
+#bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line)}
+#title{flex:1;min-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
+#speed{color:var(--dim);font-variant-numeric:tabular-nums}
+#stage{flex:1;min-height:0;position:relative;background:#000}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%}
+#message{position:absolute;left:12px;top:12px;margin:0;padding:4px 10px;background:#000c;border-radius:6px;white-space:pre-wrap}
+body.drop{outline:3px dashed var(--accent);outline-offset:-8px}
+dialog{background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:12px;max-width:420px}
+dialog::backdrop{background:#000a}
+dialog select{width:100%;margin:8px 0 16px;background:var(--bg)}
+</style>
+<main id="start">
+  <img src="retrocast-64.png" alt="" width="64" height="64">
+  <h1>retrocast</h1>
+  <p id="systems"></p>
+  <button class="primary" id="open" disabled>Open game…</button>
+  <p>or drop it on this page. Your files stay in this browser: nothing is uploaded.<br>
+    A game that needs a BIOS or a parent set: pick the files together.</p>
+  <p id="error" role="alert"></p>
+  <div id="keys">
+    <b>Arrows</b><span>D-pad</span>
+    <b>X Z S A</b><span>A B X Y</span>
+    <b>Q W</b><span>L R</span>
+    <b>Enter, Right Shift</b><span>Start, Select</span>
+    <b>F2, F4</b><span>save, load state</span>
+    <b>F6</b><span>next disk side</span>
+    <b>Esc</b><span>pause</span>
+  </div>
+  <p>Gamepads work too: press a button on it once the game runs.</p>
+</main>
+<main id="play" hidden>
+  <div id="bar">
+    <span id="title"></span><span id="speed"></span>
+    <button id="pause">Pause</button>
+    <button id="save">Save state</button>
+    <button id="load">Load state</button>
+    <button id="reset">Reset</button>
+    <button id="full">Fullscreen</button>
+    <button id="another">Open game…</button>
+  </div>
+  <div id="stage"><canvas id="screen" role="img" aria-label="The game's picture"></canvas><p id="message" role="status" hidden></p></div>
+</main>
+<input type="file" id="file" multiple hidden>
+<dialog id="ask"><form method="dialog">
+  <label>Which system is this game for?<select id="which"></select></label>
+  <button value="ok">Open</button> <button value="">Cancel</button>
+</form></dialog>
+<script src="retrocast.js"></script>
+<script src="play.js"></script>
+</html>

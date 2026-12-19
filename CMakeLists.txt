@@ -19,6 +19,11 @@ if(CMAKE_C_COMPILER_ID MATCHES "Clang|GNU")
     add_compile_options(-Wall -Wextra)
 endif()
 
+if(EMSCRIPTEN)  # the web page (core/frontend/web); the 68000 calls setjmp for every instruction: much slower without this
+    add_compile_options(-sSUPPORT_LONGJMP=wasm)
+    add_link_options(-sSUPPORT_LONGJMP=wasm -sNODERAWFS=1)  # the code generators run in Node, on the disk's files
+endif()
+
 set(GEN_DIR ${CMAKE_BINARY_DIR}/gen)
 include(cmake/detect_system.cmake)  # detect_system(): which system a ROM is for
 set(NES_DIR ${CMAKE_SOURCE_DIR}/systems/nes)
@@ -59,6 +64,25 @@ function(frontend_system sys)
     target_link_libraries(${sys}_window PUBLIC ${ARGN} core)
     set_property(GLOBAL APPEND PROPERTY RETROCAST_SYSTEMS ${sys})
 endfunction()
+# system_list (core/frontend/system.h) for a program with the systems given: a C file, its path into out
+function(system_list_file out target)
+    set(list ${GEN_DIR}/system_list_${target}.c)
+    set(text "#include \"system.h\"
+")
+    set(items "")
+    foreach(sys IN LISTS ARGN)
+        string(APPEND text "extern const System ${sys}_system;
+")
+        string(APPEND items "&${sys}_system, ")
+    endforeach()
+    string(APPEND text "const System *const system_list[] = {${items}NULL};
+")
+    file(CONFIGURE OUTPUT ${list} CONTENT "${text}")
+    set(${out} ${list} PARENT_SCOPE)
+endfunction()
+if(EMSCRIPTEN)
+    set(FRONTEND OFF)  # the page is the window: no SDL
+endif()
 option(FRONTEND "Build the SDL3 frontend" ON)
 set(SDL3_PREFIX "${CMAKE_SOURCE_DIR}/sdl3" CACHE PATH "Prebuilt static SDL3 (install prefix)")
 if(FRONTEND)
@@ -112,18 +136,7 @@ if(FRONTEND)
         set(program_icon ${CMAKE_SOURCE_DIR}/core/frontend/icon/retrocast.rc)
     endif()
     function(frontend_window target)
-        set(list ${GEN_DIR}/system_list_${target}.c)
-        set(text "#include \"system.h\"
-")
-        set(items "")
-        foreach(sys IN LISTS ARGN)
-            string(APPEND text "extern const System ${sys}_system;
-")
-            string(APPEND items "&${sys}_system, ")
-        endforeach()
-        string(APPEND text "const System *const system_list[] = {${items}NULL};
-")
-        file(CONFIGURE OUTPUT ${list} CONTENT "${text}")
+        system_list_file(list ${target} ${ARGN})
         add_executable(${target} WIN32 ${CMAKE_SOURCE_DIR}/core/frontend/sdl3_main.c ${CMAKE_SOURCE_DIR}/core/frontend/headless_main.c
             ${CMAKE_SOURCE_DIR}/core/frontend/settings.c
             ${CMAKE_SOURCE_DIR}/core/frontend/menu.c ${CMAKE_SOURCE_DIR}/core/frontend/shaders.c ${GEN_DIR}/menu_font.c ${GEN_DIR}/window_icon.c
@@ -340,6 +353,24 @@ if(window_systems AND FRONTEND)
     foreach(sys IN LISTS window_systems)
         target_link_libraries(retrocast PRIVATE ${sys}_window)
     endforeach()
+endif()
+
+if(window_systems AND EMSCRIPTEN)  # the same for a browser: build/web/, served by any web server
+    system_list_file(list web ${window_systems})
+    add_executable(web core/frontend/web/web_main.c core/frontend/headless_main.c core/frontend/settings.c ${list})
+    target_include_directories(web PRIVATE core/frontend)
+    set_target_properties(web PROPERTIES SEVERAL_SYSTEMS ON OUTPUT_NAME retrocast SUFFIX .js
+        RUNTIME_OUTPUT_DIRECTORY $<1:${CMAKE_BINARY_DIR}/web>)
+    target_link_libraries(web PRIVATE core)
+    foreach(sys IN LISTS window_systems)
+        target_link_libraries(web PRIVATE ${sys}_window)
+    endforeach()
+    target_link_options(web PRIVATE --no-entry -sNODERAWFS=0 -sMODULARIZE=1 -sEXPORT_NAME=retrocast -sENVIRONMENT=web,node
+        -sINITIAL_MEMORY=64MB -sALLOW_MEMORY_GROWTH=1 -sMAXIMUM_MEMORY=2GB -sSTACK_SIZE=8MB -sFORCE_FILESYSTEM=1
+        -sEXPORTED_RUNTIME_METHODS=FS,ccall,HEAPU8,HEAPF32)
+    add_custom_command(TARGET web POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        ${CMAKE_SOURCE_DIR}/core/frontend/web/index.html ${CMAKE_SOURCE_DIR}/core/frontend/web/play.js
+        ${CMAKE_SOURCE_DIR}/core/frontend/icon/retrocast-64.png ${CMAKE_BINARY_DIR}/web)
 endif()
 
 # Fuzz targets (tests/fuzz), with -DFUZZ=ON and the sanitizers (the nightly run): libFuzzer under Clang,

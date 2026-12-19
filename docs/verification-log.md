@@ -17,6 +17,19 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
 [SG-1000](../systems/sg1000/docs/verification-log.md).
 
 
+## 2026-12-19 · The browser page (`core/frontend/web`)
+
+- `test.js` in Node, 18 games covering every system, with the Game Gear,
+  ColecoVision and Famicom Disk System: the same pictures and sound with
+  the saves flushed mid-game (`web_flush`) as without, and after a state
+  is loaded (the sound from 30 frames on: the Game Boy's settles).
+- The page in headless Edge (Windows, Ryzen 9 9950X), the same 18 games:
+  99.7 to 100.4% speed over 4 s each, the sound queue never dry. States and BIOS files
+  are there after a reload; a game without its BIOS says so, and opens
+  when the BIOS is picked.
+- Not checked: Firefox and Safari with this page, phones, a gamepad, slower computers,
+  sound by ear.
+
 ## 2026-12-19 · Shaders drawn and recompiled in CI (`core/frontend/shaders`)
 
 - `shaders_gpu_test` (CTest) draws with every shader through `shaders.c`

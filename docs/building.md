@@ -57,6 +57,22 @@ The display shaders are compiled ahead of time and committed, so a build
 needs no shader compiler. To change or add one:
 [CONTRIBUTING](../CONTRIBUTING.md#display-shaders).
 
+## For a browser
+
+With [Emscripten](https://emscripten.org/docs/getting_started/downloads.html) and Ninja:
+
+```
+emcmake cmake -S . -B build-web -G Ninja
+cmake --build build-web --target web
+python -m http.server 8000 --directory build-web/web
+```
+
+Then open `http://localhost:8000`. The page (`core/frontend/web/`) plays every system, at the default settings,
+with keyboard and gamepads. Games stay on the player's computer; saves, states and BIOS files are kept in the
+browser's storage. It has no menu, shaders or touch controls.
+
+`node core/frontend/web/test.js build-web/web/retrocast.js GAME [BIOS...]` checks a build with one game.
+
 ## How `retrocast` knows the system
 
 From the file's bytes, not its name:
