@@ -17,6 +17,23 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
 [SG-1000](../systems/sg1000/docs/verification-log.md).
 
 
+## 2026-12-19 · Recompiled programs use the ROM inside them; a release candidate on the site
+
+- `NAME_headless` without a path ran none of the Game Boy, Genesis, Master
+  System, Game Gear, MSX, SG-1000 and ColecoVision games ("--diff: No such
+  file or directory"). It now plays the built-in ROM. One game of each, with
+  the path and without it: the same output and last picture, 1,500 frames,
+  `--diff` clean. Without a game inside, the usage message and exit code 2
+  as before. `test_built_in_rom` in those systems' `test_recomp.py`.
+- The MSX, SG-1000, ColecoVision, Master System and Game Gear recompilers
+  stored the ROM's full path as its name, so the first three's windows made
+  a save state's path from two folders and couldn't write it. They store
+  the file name now (read in the generated C).
+- The Genesis `--diff` then found a late vertical interrupt in every
+  recompiled game: [its log](../systems/genesis/docs/verification-log.md).
+- The site links a pre-release while it is newer than the latest release
+  (`test_release_candidate`, with a made-up list).
+
 ## 2026-12-19 · A test build of the release, and the site's pictures
 
 - A tag with a dash makes a pre-release, so it isn't "Latest" (the shell

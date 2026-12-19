@@ -115,16 +115,19 @@ static int frame_diff(Gb *g, Gb *ref, long frame) {
 }
 
 int main(int argc, char **argv) {
-    if (argc < 2) {
+    /* no ROM given: a recompiled game's built-in one */
+    const GbRecompProgram *built_in = (argc < 2 || argv[1][0] == '-') && gb_recomp_program && gb_recomp_program->rom ? gb_recomp_program : NULL;
+    if (!built_in && (argc < 2 || argv[1][0] == '-')) {
         fprintf(stderr, "usage: gb_headless ROM [--frames N]\n");
         return 2;
     }
+    const char *path = built_in ? built_in->rom_name : argv[1];
     long frames = 3600, state_at = -1;
     const char *pgm = NULL, *wav = NULL, *state_out = NULL, *state_in = NULL;
     const char *misses = NULL, *ppm = NULL;
     int exact = 0;
     int play = 0, diff = 0, coverage = 0, model = GB_MODEL_AUTO;
-    for (int i = 2; i < argc; i++) {
+    for (int i = built_in ? 1 : 2; i < argc; i++) {
         if (!strcmp(argv[i], "--frames") && i + 1 < argc) frames = atol(argv[++i]);
         else if (!strcmp(argv[i], "--pgm") && i + 1 < argc) pgm = argv[++i];
         else if (!strcmp(argv[i], "--wav") && i + 1 < argc) wav = argv[++i];
@@ -147,13 +150,14 @@ int main(int argc, char **argv) {
         else { fprintf(stderr, "gb_headless: unknown option %s\n", argv[i]); return 2; }
     }
     size_t size;
-    uint8_t *rom = file_read(argv[1], &size);
-    if (!rom) { perror(argv[1]); return 2; }
+    uint8_t *rom = built_in ? malloc(size = built_in->rom_size) : file_read(path, &size);
+    if (!rom) { perror(path); return 2; }
+    if (built_in) memcpy(rom, built_in->rom, size);
     static Gb g, ref;
     char err[128];
     if (gb_load_model(&g, rom, (size_t)size, model, err, sizeof err) != 0 ||
         (diff && gb_load_model(&ref, rom, (size_t)size, model, err, sizeof err) != 0)) {
-        fprintf(stderr, "%s: %s\n", argv[1], err);
+        fprintf(stderr, "%s: %s\n", path, err);
         return 2;
     }
     free(rom);

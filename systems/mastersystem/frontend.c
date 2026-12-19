@@ -56,10 +56,7 @@ static int open_game(const char *path, const Settings *settings, SysInfo *info, 
         rom_size = sms_recomp_program->rom_size;
         if (!(rom = malloc(rom_size))) { snprintf(err, errlen, "out of memory"); return 1; }
         memcpy(rom, sms_recomp_program->rom, rom_size);
-        const char *name = sms_recomp_program->rom_name;
-        for (const char *p = name; *p; p++)
-            if (*p == '/' || *p == '\\') name = p + 1;
-        snprintf(sav_path, sizeof sav_path, "%s%s.sav", file_program_dir(), name);
+        snprintf(sav_path, sizeof sav_path, "%s%s.sav", file_program_dir(), sms_recomp_program->rom_name);
         path = sms_recomp_program->rom_name;
     } else {
         if (sms_load_rom(path, &rom, &rom_size, err, errlen)) return 1;

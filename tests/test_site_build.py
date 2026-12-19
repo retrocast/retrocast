@@ -101,6 +101,21 @@ class SiteBuild(unittest.TestCase):
         self.assertIn("https://github.com/retrocast/retrocast/releases", home)
         self.assertNotIn("releases/download/", home)
 
+    def test_release_candidate(self):  # linked only while it is newer than the latest release
+        def rel(tag, pre=False, draft=False):
+            return {"tag_name": tag, "prerelease": pre, "draft": draft}
+        rc, last, images = rel("v1.0.0-rc.1", pre=True), rel("v0.12.0"), rel("site-images", pre=True)
+        pick = site_build.newest_prerelease
+        self.assertEqual(pick([images, rel("v1.0.0-rc.2", pre=True, draft=True), rc, last]), "v1.0.0-rc.1")
+        self.assertEqual(pick([rel("v1.0.0"), rc, last]), "")
+        self.assertEqual(pick([images, last]), "")
+        self.assertEqual(pick([]), "")
+        link = 'href="https://github.com/retrocast/retrocast/releases/tag/v1.0.0-rc.1"'
+        self.build({"tag": "v0.12.0", "assets": [], "next": "v1.0.0-rc.1"})
+        self.assertIn(link, self.read("index.html"))
+        self.build()
+        self.assertNotIn("test version", self.read("index.html"))
+
     def test_reports_and_game_gear(self):  # Match, Status, Notes from the file; the Game Gear's beside the Master System's
         self.put("mastersystem", [game("Columns")])
         self.put("gamegear", [game("Shinobi", "partial", "97.5%", "✔ playable", "slow"), game("Columns", "no")],

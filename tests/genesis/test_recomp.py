@@ -27,12 +27,22 @@ class TestRecompiledRandom(unittest.TestCase):
         share = float(re.search(r"coverage: ([\d.]+)%", r.stdout).group(1))
         self.assertGreater(share, 90, r.stdout)
 
+    def test_built_in_rom(self):  # no path: the ROM inside the program
+        r = subprocess.run([RUNNER, "--frames", "10", "--diff"], capture_output=True, text=True, timeout=180)
+        self.assertIn("diff: 10 frames, no difference", r.stdout, r.stdout + r.stderr)
+
     def test_trace_run_succeeds_unbooted(self):  # the build's trace step: the file is the result, booted or not
         import tempfile
         headless = os.path.join(BUILD, "genesis_headless" + EXE)
         with tempfile.TemporaryDirectory() as d:
-            out = os.path.join(d, "t.trace")
-            r = subprocess.run([headless, ROM, "--frames", "1", "--misses", out], capture_output=True, text=True)
+            rom, out = os.path.join(d, "t.md"), os.path.join(d, "t.trace")
+            image = bytearray(0x1000)
+            image[0:8] = bytes.fromhex("00FFFE0000000400")  # SSP, PC
+            image[0x100:0x10C] = b"SEGA GENESIS"
+            image[0x400:0x402] = b"\x60\xFE"  # BRA to itself: the VDP is never written
+            with open(rom, "wb") as f:
+                f.write(image)
+            r = subprocess.run([headless, rom, "--frames", "1", "--misses", out], capture_output=True, text=True)
             self.assertIn("result: timeout", r.stdout)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             self.assertTrue(os.path.exists(out))

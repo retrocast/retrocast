@@ -172,6 +172,8 @@ static void load_misses(Work *w, const char *path) {
 }
 
 static void recompile(Work *w, Buf *o, const char *name, int embed, const uint8_t *rom, size_t size) {
+    for (const char *p = name; *p; p++)  /* the file's name, not where it was: the window names its saves by it */
+        if (*p == '/' || *p == '\\') name = p + 1;
     /* 1. every instruction reachable from the entry points */
     while (w->npending) {
         uint16_t pc = w->pending[--w->npending];

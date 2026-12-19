@@ -32,6 +32,21 @@ def latest_release():
         return None
 
 
+def prerelease():
+    """The tag of a pre-release newer than the latest release (a release candidate), or ""."""
+    try:
+        r = subprocess.run(["gh", "api", f"repos/{REPO}/releases?per_page=100"], capture_output=True, text=True, timeout=60)
+        return newest_prerelease(json.loads(r.stdout))
+    except Exception:
+        return ""
+
+
+def newest_prerelease(releases):
+    """From GitHub's list, newest first. Only v* tags: site-images is a release too."""
+    newest = next((r for r in releases if not r["draft"] and re.match(r"v\d", r["tag_name"])), None)
+    return newest["tag_name"] if newest and newest["prerelease"] else ""
+
+
 def builds(release):
     out = []
     for name in (release or {}).get("assets", []):
@@ -108,6 +123,8 @@ def showcase(sid, games):
 def build(out_dir, images_dir=None, release=None, fetch=True):
     if release is None and fetch:
         release = latest_release()
+        if release:
+            release["next"] = prerelease()
     systems = load(os.path.join(SITE, "systems.json"))
     tpl = {n: Template(Path(SITE, n).read_text(encoding="utf-8")) for n in ("index.html", "system.html")}
     if os.path.isdir(out_dir):
@@ -118,7 +135,8 @@ def build(out_dir, images_dir=None, release=None, fetch=True):
     icon = os.path.join(SITE, "..", "core", "frontend", "icon")  # tools/gen/icon.py
     shutil.copy(os.path.join(icon, "retrocast.svg"), os.path.join(out_dir, "favicon.svg"))
     shutil.copy(os.path.join(icon, "retrocast-64.png"), os.path.join(out_dir, "favicon.png"))
-    common = {"builds": builds(release), "tag": release["tag"] if release else "", "releases": RELEASES}
+    common = {"builds": builds(release), "tag": release["tag"] if release else "", "releases": RELEASES,
+              "next": (release or {}).get("next", "")}
 
     cards, wall, total = [], [], 0
     for s in systems:
@@ -168,6 +186,8 @@ def build(out_dir, images_dir=None, release=None, fetch=True):
     badges = f"<span>{len(systems)} systems</span>" + (f"<span>{total:,} games start-tested</span>" if total else "") + \
              "<span>recompilers checked cycle by cycle against an interpreter</span>"
     tagline = (f"{html.escape(tag)} · " if tag else "") + "retrocast, which plays every system (and runs headless for scripts), a recompiler per system, and the kit to recompile your own games."
+    if common["next"]:
+        tagline += f' To try what comes next: <a href="{RELEASES}/tag/{html.escape(common["next"])}">{html.escape(common["next"])}</a>, a test version.'
     write(os.path.join(out_dir, "index.html"), tpl["index.html"].substitute(
         badges=badges, cards="".join(cards), tagline=tagline, footer=FOOTER, site=js(dict(common, wall=wall))))
     write(os.path.join(out_dir, ".nojekyll"), "")

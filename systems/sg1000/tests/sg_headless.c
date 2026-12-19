@@ -60,14 +60,16 @@ static const char *differs(const Sg *a, const Sg *b) {
 }
 
 int main(int argc, char **argv) {
-    if (argc < 2 || argv[1][0] == '-') {
+    /* no ROM given: a recompiled game's built-in one */
+    const SgRecompProgram *built_in = (argc < 2 || argv[1][0] == '-') && sg_recomp_program && sg_recomp_program->rom ? sg_recomp_program : NULL;
+    if (!built_in && (argc < 2 || argv[1][0] == '-')) {
         fprintf(stderr, "usage: sg_headless ROM [--frames N] [--play] [--ppm FILE] [--wav FILE] [--pal|--ntsc] [--bios FILE] [--ram FILE] [--vram FILE] [--misses FILE] [--diff] [--coverage]\n");
         return 2;
     }
-    const char *path = argv[1], *ppm = NULL, *wav = NULL, *bios_path = NULL, *ram_path = NULL, *vram_path = NULL, *misses = NULL;
+    const char *path = built_in ? built_in->rom_name : argv[1], *ppm = NULL, *wav = NULL, *bios_path = NULL, *ram_path = NULL, *vram_path = NULL, *misses = NULL;
     long frames = 600;
     int play = 0, diff = 0, coverage = 0, pal = strstr(path, "(Europe") != NULL;
-    for (int i = 2; i < argc; i++) {
+    for (int i = built_in ? 1 : 2; i < argc; i++) {
         if (!strcmp(argv[i], "--frames") && i + 1 < argc) frames = atol(argv[++i]);
         else if (!strcmp(argv[i], "--play")) play = 1;
         else if (!strcmp(argv[i], "--pal")) pal = 1;
@@ -83,8 +85,9 @@ int main(int argc, char **argv) {
         else { fprintf(stderr, "sg_headless: unknown option %s\n", argv[i]); return 2; }
     }
     size_t size;
-    uint8_t *rom = file_read(path, &size);
+    uint8_t *rom = built_in ? malloc(size = built_in->rom_size) : file_read(path, &size);
     if (!rom) { perror(path); return 2; }
+    if (built_in) memcpy(rom, built_in->rom, size);
     static Sg s;
     uint8_t *bios = NULL;
     if (sg_is_coleco(rom, size, path)) {

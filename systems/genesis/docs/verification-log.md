@@ -5,6 +5,20 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-19 · Recompiled games take the vertical interrupt on time
+
+- Since the interrupt comes 28 clocks after the F flag (2026-12-09, in
+  v0.12.0), a recompiled block could run past it: the interrupt came up to a
+  block late. `NAME_headless --diff` stopped at the first one in Sonic 2
+  (frame 116), Gunstar Heroes (112), Streets of Rage 2 (152) and X-Men (21).
+  The interpreter, and so the compatibility list, never had it.
+- While the interrupt is on its way the 68000 is now single-stepped. The
+  same four, 3,000 frames with A and Start pressed: no difference; 93.57,
+  90.88, 94.70 and 98.05% of the 68000's clocks recompiled.
+- CI missed it because its random ROM never let an interrupt in. It now
+  turns the vertical interrupt on: without the fix `test_lockstep` stops at
+  frame 5, with it 120 frames match, 99.92% recompiled.
+
 ## 2026-12-18 · VDP slot timing, YM2612 details and two cartridge boards
 
 **Cartridges**

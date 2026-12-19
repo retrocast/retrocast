@@ -157,6 +157,10 @@ class TestCpuInstrsRecompiled(unittest.TestCase):
         r = subprocess.run([CPU_INSTRS, self.ROM, "--frames", "4000", "--diff"], capture_output=True, text=True)
         self.assertIn("DIFF OK", r.stdout, r.stdout[-1500:])
 
+    def test_built_in_rom(self):  # no path: the ROM inside the program
+        r = subprocess.run([CPU_INSTRS, "--frames", "10", "--diff"], capture_output=True, text=True)
+        self.assertIn("DIFF OK", r.stdout, r.stdout + r.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

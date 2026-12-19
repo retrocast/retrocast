@@ -261,13 +261,14 @@ unsigned md_cpu_speed = 100, md_cpu_speed_rest;
 /* One step of the 68000: a recompiled block when one holds the queued
  * instruction and the interpreter would run it as a plain instruction,
  * else one interpreted step; then the Z80 catches up (the block does that
- * after each of its instructions itself). */
+ * after each of its instructions itself). While the vertical interrupt is on
+ * its way (vint_at), only single steps: a block would run past it. */
 static void cpu_step(Md *m) {
     M68k *c = &m->cpu;
     uint32_t at = (c->pc - 4) & 0xFFFFFF;
     uint64_t t0 = c->cycles;
     MdRecompFn f = NULL;
-    if (m->recomp_on && !c->halted && !c->stopped && !c->trace && !c->ipl && !c->ipl_seen) f = md_recomp_program->lookup(at);
+    if (m->recomp_on && !c->halted && !c->stopped && !c->trace && !c->ipl && !c->ipl_seen && !m->vdp.vint_at) f = md_recomp_program->lookup(at);
     if (f) {
         if (setjmp(m68k_abort)) md_z80_catch_up(m);  /* an address error ended the block's instruction */
         else f(c);

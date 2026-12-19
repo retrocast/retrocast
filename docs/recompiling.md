@@ -34,8 +34,10 @@ for sharing either.
 | `build/game_one_headless --diff` | runs the interpreter in lockstep and reports the first difference |
 | `build/game_one_headless --coverage` | the share of CPU cycles spent in recompiled code |
 
-Add the scripted play from the system's README to get past the title
-screen.
+Both use the ROM inside the program. The PC Engine's takes `-` in the ROM's
+place, the Atari 5200's and 7800's `--embedded`; the Neo Geo's still reads
+the set's folder. Add the scripted play from the system's README to get past
+the title screen.
 
 ## Paths and names
 

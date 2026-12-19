@@ -7,8 +7,9 @@
  * The loop at $400: random legal opcodes whose templates do not change
  * the PC (so a block runs many of them), with random extension words,
  * some behind a Bcc.S over them (random condition); a JMP back to the
- * start. Every few instructions a checkpoint sets SP again (a random
- * instruction may move it) and stores the next checkpoint's address at
+ * start, which turns the VDP's vertical interrupt on. Every few instructions
+ * a checkpoint lets interrupts in, sets SP again (a random instruction may
+ * move it) and stores the next checkpoint's address at
  * $FF8000. Every exception vector leads to $300: interrupts masked, SP
  * set, on at that address (made even and inside the loop), so a fault
  * skips the rest of its segment, not the whole loop. STOP is left out
@@ -50,6 +51,7 @@ int main(int argc, char **argv) {
     put(0x46FC), put(0x2700);                 /* MOVE.W #$2700,SR */
     put(0x2E7C), put32(0x00FFFE00);           /* MOVEA.L #$FFFE00,A7 */
     put(0x2039), put32(0x00FF8000);           /* MOVE.L $FF8000,D0 */
+    put(0x54B9), put32(0x00FF8000);           /* ADDQ.L #2,$FF8000: a fault there again goes on after it */
     put(0x0280), put32(0x0000FFFE);           /* ANDI.L #$FFFE,D0 */
     put(0x0C40), put(0x0400);                 /* CMPI.W #$400,D0 */
     put(0x6404);                              /* BCC.S over the next */
@@ -57,10 +59,13 @@ int main(int argc, char **argv) {
     put(0x2040);                              /* MOVEA.L D0,A0 */
     put(0x4ED0);                              /* JMP (A0) */
     at = 0x400;
+    put(0x23FC), put32(0x53454741), put32(0x00A14000);  /* MOVE.L #"SEGA",$A14000: the VDP's lock */
+    put(0x33FC), put(0x8164), put32(0x00C00004);        /* MOVE.W #$8164,$C00004: display and VINT on */
     uint32_t patch = 0;  /* where the last checkpoint's address operand is */
     for (int n = 0; at < 0xF000; n++) {
-        if (n % 4 == 0) {  /* a checkpoint: MOVEA.L #$FFFE00,A7; MOVE.L #next,$FF8000 */
+        if (n % 4 == 0) {  /* a checkpoint: MOVE.W #$2000,SR; MOVEA.L #$FFFE00,A7; MOVE.L #next,$FF8000 */
             if (patch) w16(patch, at >> 16), w16(patch + 2, at & 0xFFFF);
+            put(0x46FC), put(0x2000);
             put(0x2E7C), put32(0x00FFFE00);
             put(0x23FC), patch = at, put32(0x400), put32(0x00FF8000);
         }

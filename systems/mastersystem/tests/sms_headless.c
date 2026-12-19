@@ -10,6 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "recomp_rt.h"
 #include "capture.h"
 #include "input_log.h"
 #include "loader.h"
@@ -67,16 +68,18 @@ static const char *differs(const Sms *a, const Sms *b) {
 }
 
 int main(int argc, char **argv) {
-    if (argc < 2 || argv[1][0] == '-') {
+    /* no ROM given: a recompiled game's built-in one */
+    const SmsRecompProgram *built_in = (argc < 2 || argv[1][0] == '-') && sms_recomp_program && sms_recomp_program->rom ? sms_recomp_program : NULL;
+    if (!built_in && (argc < 2 || argv[1][0] == '-')) {
         fprintf(stderr, "usage: sms_headless ROM [--frames N] [--play] [--ppm FILE] [--wav FILE]\n"
                         "       [--state-at N FILE] [--load-state FILE] [--pal|--ntsc]\n"
                         "       [--misses FILE] [--diff] [--coverage] [--sram FILE]\n");
         return 2;
     }
-    const char *path = argv[1], *ppm = NULL, *wav = NULL, *state_out = NULL, *state_in = NULL, *misses = NULL, *sram = NULL;
+    const char *path = built_in ? built_in->rom_name : argv[1], *ppm = NULL, *wav = NULL, *state_out = NULL, *state_in = NULL, *misses = NULL, *sram = NULL;
     long frames = 600, state_at = -1;
     int play = 0, pal = strstr(path, "(Europe)") != NULL, diff = 0, coverage = 0, gg;
-    for (int i = 2; i < argc; i++) {
+    for (int i = built_in ? 1 : 2; i < argc; i++) {
         if (!strcmp(argv[i], "--frames") && i + 1 < argc) frames = atol(argv[++i]);
         else if (!strcmp(argv[i], "--play")) play = 1;
         else if (!strcmp(argv[i], "--pal")) pal = 1;
@@ -94,7 +97,10 @@ int main(int argc, char **argv) {
     uint8_t *rom;
     size_t size;
     char err[256];
-    if (sms_load_rom(path, &rom, &size, err, sizeof err)) { fprintf(stderr, "%s\n", err); return 2; }
+    if (built_in) {
+        if (!(rom = malloc(size = built_in->rom_size))) { perror(path); return 2; }
+        memcpy(rom, built_in->rom, size);
+    } else if (sms_load_rom(path, &rom, &size, err, sizeof err)) { fprintf(stderr, "%s\n", err); return 2; }
     static Sms s, reference;
     gg = sms_gg_mode(rom, size, path);
     sms_init(&s, rom, size, pal, gg);

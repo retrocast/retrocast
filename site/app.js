@@ -23,7 +23,7 @@ function dlButton(id) {
                  : `<a class="btn primary" href="${esc(S.releases)}">${DL_ICON} Downloads</a>`;
   const items = B.map(x => `<a class="${x === b ? "cur" : ""}" href="${esc(x.url)}">${OSI[x.os]}<span>${OSNAME[x.os]} <span class="arch">(${esc(x.arch)})</span><small>${esc(x.file)}${x.os == "linux" ? " · glibc 2.35+" : ""}</small></span></a>`).join("");
   el.innerHTML = main + `<button class="btn primary caret" aria-label="All builds" aria-haspopup="true"><span>▾</span></button>
-   <div class="menu">${B.length ? `<div class="hd">${esc(S.tag)} · all builds</div>` : ""}${items}<a href="${esc(S.releases)}"><span class="hd" style="padding:0">${B.length ? "Older releases" : "Releases"} on GitHub ↗</span></a></div>`;
+   <div class="menu">${B.length ? `<div class="hd">${esc(S.tag)} · all builds</div>` : ""}${items}${S.next ? `<a href="${esc(S.releases)}/tag/${esc(S.next)}"><span class="hd" style="padding:0">Test version ${esc(S.next)} on GitHub ↗</span></a>` : ""}<a href="${esc(S.releases)}"><span class="hd" style="padding:0">${B.length ? "Older releases" : "Releases"} on GitHub ↗</span></a></div>`;
   el.querySelector(".caret").addEventListener("click", e => { e.stopPropagation(); el.classList.toggle("open"); });
 }
 const closeMenus = () => document.querySelectorAll(".dl.open").forEach(d => d.classList.remove("open"));
