@@ -80,7 +80,8 @@ PLAYING
 
 Keyboard: arrows, X = A, Z = B, (S = X, A = Y, Q = L, W = R for pads
 that have them), Enter = Start, Right Shift = Select,
-F5 = reset, F2 / F4 = save / load state, F6 = next disk side (FDS),
+F5 = reset, F2 / F4 = save / load state (a later version may refuse an older
+version's states; the game's own saves are kept), F6 = next disk side (FDS),
 F10 = on-screen stats, F11 or Alt+Enter = fullscreen, Esc = the menu (the game
 pauses: resume, save and load state, reset, quit; the settings, saved to
 retrocast.ini at once).

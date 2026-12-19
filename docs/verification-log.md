@@ -17,6 +17,25 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
 [SG-1000](../systems/sg1000/docs/verification-log.md).
 
 
+## 2026-12-19 · A test build of the release, and the site's pictures
+
+- A tag with a dash makes a pre-release, so it isn't "Latest" (the shell
+  condition run for v1.0.0-rc.1, v1.0.0 and v0.12.0).
+- The release workflow on `release/v1-rc`: the six platform archives and,
+  for the first time, the web one are built.
+- The Windows x64 archive: `--headless` draws a picture in eight games of
+  six systems (SNES with and without DSP-1, Genesis, Game Boy, SG-1000,
+  ColecoVision, MSX); the window opens and closes on four; the kit builds
+  Tobu Tobu Girl, whose `--diff` is clean for 3,000 frames of scripted
+  play (98.2% of CPU cycles recompiled). `test.js` passes on the web one.
+- The site's pictures made again with this build and uploaded, for the
+  first time with the SNES, MSX, SG-1000 and ColecoVision: 164, and a
+  local site build finds them.
+- Found: the Game Boy's recompiled `_headless` program needs the ROM's path,
+  though the ROM is built in.
+- Not checked: the other five archives run, the `--prerelease` upload
+  itself, a gamepad, the sound by ear.
+
 ## 2026-12-19 · Line breaks in CMake strings, and docs drift
 
 - `CMakeLists.txt` had real line breaks where its strings meant `\n`.
