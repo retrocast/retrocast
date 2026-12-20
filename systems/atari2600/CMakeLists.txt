@@ -74,12 +74,13 @@ function(atari2600_recompile name rom hints)
         COMMAND atari2600recomp "${rom}" -o ${out} ${options}
         DEPENDS "${rom}" ${trace_dep} ${hint_dep} atari2600recomp
         WORKING_DIRECTORY ${CMAKE_BINARY_DIR} VERBATIM)
-    add_executable(${name}_headless ${CMAKE_SOURCE_DIR}/systems/atari2600/tests/headless.c ${out})
-    target_link_libraries(${name}_headless PRIVATE atari2600_core atari2600_loader)
+    add_library(${name}_code STATIC ${out})  # one target makes ${out}: two would run the rule twice at once (Visual Studio)
+    target_link_libraries(${name}_code PUBLIC atari2600_core atari2600_loader)
+    add_executable(${name}_headless ${CMAKE_SOURCE_DIR}/systems/atari2600/tests/headless.c)
+    target_link_libraries(${name}_headless PRIVATE ${name}_code)
     if(FRONTEND AND NOT ARGV3 STREQUAL "HEADLESS_ONLY")
         frontend(${name} atari2600)
-        target_sources(${name} PRIVATE ${out})
-        target_link_libraries(${name} PRIVATE atari2600_core atari2600_loader)
+        target_link_libraries(${name} PRIVATE ${name}_code)
     endif()
 endfunction()
 

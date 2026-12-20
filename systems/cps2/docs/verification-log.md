@@ -2,6 +2,14 @@
 
 What was checked, how, and the result. Newest first.
 
+## 2026-12-21 · Recompiled games keep lockstep again
+- `--diff` on real games failed in every set at clock 16417 (PC 000db4 against 000db2): the 68000's clock (0.7375 × 16 MHz since 2026-12-09, in v0.12.0) was scaled once per recompiled block but once per instruction in the interpreter, with one remainder shared by both. `cps2_clock_scale` now scales after each recompiled instruction, keeping its remainder in the machine; save states go to version 3.
+- After: 19xx, avsp, spf2t, ssf2, vsav, xmcota pass lockstep to frame 3000 (`CPS2_PLAY=fight`, about 97–99% of clocks native). The interpreter's frame hashes for ssf2 and 19xx at 300,000,000 clocks are unchanged.
+- The recompiler's rule now runs from the build folder: Visual Studio wrote `cps2recomp.exe` as a bare name, which a shell with `NoDefaultCurrentDirectoryInExePath` refuses.
+- Not built: sfa and ddtod. Their generated C (256 MB and 68 MB) runs MSVC out of heap.
+- ctest (2600 and CPS-2) 8/8; `tests/cps2` OK.
+- `tests/cps2/test_recomp.py` (new) runs 19xx and xmcota in lockstep to frame 3000, skipped without the sets (CI): passed 5 times of 6; the first run failed and its output was not kept.
+
 ## 2026-12-09 · The MAME sweep; the 68000's clock
 - `tools/reference/cps2_mame_sweep.py` (the CPS-1 sweep with CPS-2's driver and runner) runs MAME 0.289 and `cps2_headless` on each of `cps2.cpp`'s 324 sets to frames 600 and 1800, 8 at a time; a vertical game's picture is turned to MAME's before the compare.
 - First run: frame 600 192 of 277 at 99.9%+, frame 1800 only 50. Games ran the same until about frame 1,000 and then drifted apart (xmvsf, xmcota, cybots: attract screens out of step).

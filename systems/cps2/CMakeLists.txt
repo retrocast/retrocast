@@ -68,8 +68,9 @@ function(cps2_recompile name rom)
         file(TOUCH "${played}")
     endif()
     add_custom_command(OUTPUT "${source}"
-        COMMAND $<TARGET_FILE:cps2recomp> "${image}" "${source}" ${trace_arg} --misses "${played}"
+        COMMAND cps2recomp "${image}" "${source}" ${trace_arg} --misses "${played}"
         DEPENDS cps2recomp "${image}" ${trace_arg} "${played}"
+        WORKING_DIRECTORY ${CMAKE_BINARY_DIR}  # else Visual Studio runs it by bare name, which NoDefaultCurrentDirectoryInExePath refuses
         VERBATIM)
     add_library(${name}_cps2_code STATIC "${source}" ${embedded})
     target_link_libraries(${name}_cps2_code PUBLIC cps2core)
