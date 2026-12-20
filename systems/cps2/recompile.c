@@ -7,7 +7,6 @@
 #include <string.h>
 
 #define HEAD "/* Generated CPS-2 68000 code. */\n#include \"m68k_ops.h\"\n#include \"recomp_rt.h\"\n"
-#define CPS2_PARTS 64  /* 4 MB of program: cps2_recompile in CMakeLists.txt lists as many */
 
 int main(int argc, char **argv)
 {
@@ -76,12 +75,8 @@ int main(int argc, char **argv)
         .bus_decl = "Cps2Machine *const s = c->bus;",
         .after = "cps2_clock_scale(s); if (s->audio_program) cps2_sound_run(s);",
         .stop = "CPS2_STOP(s, c)", .fn_type = "Cps2RecompFn",
-        .part_head = HEAD, .nparts = CPS2_PARTS,
+        .part_path = argv[2], .part_head = HEAD,
     };
-    char pattern[1024];  /* OUTPUT_C without .c, then _NN.c */
-    size_t stem = strlen(argv[2]) > 2 ? strlen(argv[2]) - 2 : 0;
-    snprintf(pattern, sizeof pattern, "%.*s_%%02u.c", (int)stem, argv[2]);
-    recomp.part_path = pattern;
     Buf output = {0};
     bprintf(&output, "%s", HEAD);
     int failed = m68k_recomp_analyse(&recomp) || m68k_recomp_emit(&recomp, &output);

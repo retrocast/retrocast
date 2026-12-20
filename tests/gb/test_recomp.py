@@ -25,6 +25,16 @@ def make_rom():
     return bytes(rom)
 
 
+def read_c(path):
+    """The C gbrecomp wrote: the main file, then its parts (the blocks)"""
+    stem = path[:-2]
+    text = ""
+    for name in [path] + ["%s_%02d.c" % (stem, k) for k in range(16)]:
+        with open(name) as f:
+            text += f.read()
+    return text
+
+
 def recompile(rom, misses="", hints=None):
     """(gbrecomp's exit code, stderr, the C it wrote); misses: a trace's text, hints: a hint file's text"""
     with tempfile.TemporaryDirectory() as tmp:
@@ -38,14 +48,13 @@ def recompile(rom, misses="", hints=None):
         r = subprocess.run(args, capture_output=True, text=True)
         c = ""
         if r.returncode == 0:
-            with open(paths["t.c"]) as f:
-                c = f.read()
+            c = read_c(paths["t.c"])
         return r.returncode, r.stderr, c
 
 
 def blocks(c_source):
     """{block name: its C}"""
-    parts = re.split(r"^static void (b_\w+)\(GbCpu \*c\) \{$", c_source, flags=re.M)
+    parts = re.split(r"^void (b_\w+)\(GbCpu \*c\) \{$", c_source, flags=re.M)
     return {parts[i]: parts[i + 1].split("\n}\n", 1)[0] for i in range(1, len(parts), 2)}
 
 
@@ -60,8 +69,7 @@ class TestBlocks(unittest.TestCase):
             with open(trace, "w") as f:
                 f.write("MISS $4000 bank 1\n")
             subprocess.run([GBRECOMP, rom, "-o", out, "--misses", trace], check=True, capture_output=True)
-            with open(out) as f:
-                cls.c = f.read()
+            cls.c = read_c(out)
         cls.b = blocks(cls.c)
 
     def test_block_starts(self):

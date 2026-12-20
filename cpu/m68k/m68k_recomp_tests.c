@@ -21,17 +21,17 @@ int main(int argc, char **argv) {
     for (size_t a = 0; a < sizeof code; a += 2) code[a] = 0x4E, code[a + 1] = 0x71;  /* NOP */
     code[0x10800] = 0x4E, code[0x10801] = 0x75;  /* RTS */
     entries[0] = 1;
-    char pattern[1024];
-    snprintf(pattern, sizeof pattern, "%s/part_%%02u.c", argv[1]);
+    char out[1024];
+    snprintf(out, sizeof out, "%s/game.c", argv[1]);
     M68kRecomp r = {.code = code, .end = sizeof code, .entries = entries, .bus_decl = "", .after = "",
-                    .stop = "0", .fn_type = "Fn", .part_path = pattern, .part_head = "/* head */\n", .nparts = 2};
+                    .stop = "0", .fn_type = "Fn", .part_path = out, .part_head = "/* head */\n"};
     Buf o = {0};
     int bad = m68k_recomp_analyse(&r) || m68k_recomp_emit(&r, &o);
     char path[1024];
-    snprintf(path, sizeof path, pattern, 0u);
+    recomp_part_path(path, sizeof path, out, 0);
     const char *p0 = slurp(path);
     bad |= !p0 || !strstr(p0, "void b_000000(") || !strstr(p0, "void b_0007D0(");  /* cut after 1000 */
-    snprintf(path, sizeof path, pattern, 1u);
+    recomp_part_path(path, sizeof path, out, 1);
     const char *p1 = slurp(path);
     bad |= !p1 || !strstr(p1, "void b_0101D0(") || strstr(p1, "void b_000000(");  /* a cut every 0x7D0: the 34th block */
     bad |= r.nblocks != 34 || !strstr(o.s, "lookup");

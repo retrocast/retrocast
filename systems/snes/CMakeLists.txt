@@ -28,11 +28,12 @@ function(snes_recompile name rom)
     if(EMBED_ROM)
         list(APPEND args --embed)
     endif()
-    add_custom_command(OUTPUT "${dir}/blocks.inc"
+    recomp_parts(parts "${dir}/blocks.inc")
+    add_custom_command(OUTPUT "${dir}/blocks.inc" BYPRODUCTS ${parts}
         COMMAND "${CMAKE_COMMAND}" -E make_directory "${dir}"
         COMMAND snesrecomp "${rom}" -o "${dir}/blocks.inc" ${args}
         DEPENDS ${deps} WORKING_DIRECTORY "${CMAKE_BINARY_DIR}" VERBATIM)
-    add_library(${name}_code OBJECT "${recomp}/compile.c" "${dir}/blocks.inc")
+    add_library(${name}_code OBJECT "${recomp}/compile.c" "${dir}/blocks.inc" ${parts})
     target_include_directories(${name}_code PRIVATE "${dir}")
     target_link_libraries(${name}_code PUBLIC snes_detect)
     add_executable(${name}_headless "${recomp}/../tests/headless.c")
@@ -57,7 +58,7 @@ target_link_libraries(snes_headless PRIVATE snes_machine)
 # the recompiler; ZIPs as retrocast reads them, with core's reader compiled in (the standalone build has no core)
 add_executable(snesrecomp recomp/main.c runtime/detect.c ../../core/zip.c)
 target_include_directories(snesrecomp PRIVATE ../../core)
-target_link_libraries(snesrecomp PRIVATE snes_machine)
+target_link_libraries(snesrecomp PRIVATE snes_machine recomp_template)
 
 if(TESTS OR BUILD_TESTING)
     add_executable(snes_apu_tests tests/apu_tests.c)

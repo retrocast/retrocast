@@ -58,13 +58,14 @@ function(cps1_recompile name zip)
         file(TOUCH ${played})
     endif()
     list(APPEND args --misses ${played})
+    recomp_parts(parts ${out})
     add_custom_command(
-        OUTPUT ${out}
+        OUTPUT ${out} BYPRODUCTS ${parts}
         COMMAND cps1recomp "${zip}" -o ${out} ${args}
         DEPENDS "${zip}" ${trace} ${played} cps1recomp
         WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
         COMMENT "Recompiling ${name}" VERBATIM)
-    add_library(${name}_code STATIC ${out})
+    add_library(${name}_code STATIC ${out} ${parts})
     target_link_libraries(${name}_code PUBLIC cps1core)
     add_executable(${name}_headless ${CMAKE_SOURCE_DIR}/systems/cps1/tests/cps1_headless.c)
     target_link_libraries(${name}_headless PRIVATE cps1core ${name}_code)

@@ -48,6 +48,27 @@ void buf_write_changed(const char *path, const Buf *b) {
     if (!same) buf_write_file(path, b);
 }
 
+void recomp_part_path(char *path, size_t n, const char *output_c, unsigned part) {
+    size_t stem = strlen(output_c);  /* without its extension: blocks.inc -> blocks_00.c */
+    for (size_t k = stem; k-- > 0 && output_c[k] != '/' && output_c[k] != '\\';)
+        if (output_c[k] == '.') { stem = k; break; }
+    snprintf(path, n, "%.*s_%02u.c", (int)stem, output_c, part);
+}
+
+void recomp_parts_begin(Buf parts[RECOMP_PARTS], const char *head) {
+    for (unsigned k = 0; k < RECOMP_PARTS; k++) parts[k] = (Buf){0}, bprintf(&parts[k], "%s", head);
+}
+
+void recomp_parts_write(Buf parts[RECOMP_PARTS], const char *output_c) {
+    for (unsigned k = 0; k < RECOMP_PARTS; k++) {
+        char path[1024];
+        recomp_part_path(path, sizeof path, output_c, k);
+        buf_write_changed(path, &parts[k]);
+        free(parts[k].s);
+        parts[k] = (Buf){0};
+    }
+}
+
 void template_expand(Buf *o, const char *s, uint32_t *pc, const uint8_t *mem, uint32_t mask, uint32_t at,
                      unsigned *fetched, int *jump) {
     for (; *s; s++) {

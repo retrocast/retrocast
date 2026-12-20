@@ -99,13 +99,14 @@ function(nes_recompile name rom)
     if(NOT EMBED_ROM)
         list(APPEND hint_args --no-rom)
     endif()
+    recomp_parts(parts ${out})
     add_custom_command(
-        OUTPUT ${out}
+        OUTPUT ${out} BYPRODUCTS ${parts}
         COMMAND nesrecomp "${rom}" -o ${out} ${hint_args} ${bios_args}
         DEPENDS "${rom}" ${hints} ${trace} ${played} nesrecomp
         WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
         COMMENT "Recompiling ${name}" VERBATIM)
-    add_library(${name}_code STATIC ${out})
+    add_library(${name}_code STATIC ${out} ${parts})
     # bus helpers out of line in generated code: thousands of blocks with them
     # inlined outgrow the CPU caches (Kirby: 8.6 -> 4.6 MB, 19.9x -> 23.4x, systems/nes/docs/verification-log.md)
     target_compile_definitions(${name}_code PRIVATE CPU_OPS_OUTLINE)

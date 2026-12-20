@@ -39,13 +39,14 @@ function(pce_recompile name rom)
         list(APPEND deps ${trace})
     endif()
     set(out ${GEN_DIR}/${name}.c)
-    add_custom_command(OUTPUT ${out}
+    recomp_parts(parts ${out})
+    add_custom_command(OUTPUT ${out} BYPRODUCTS ${parts}
         COMMAND ${CMAKE_COMMAND} -E make_directory ${GEN_DIR}
         COMMAND pcerecomp "${rom}" -o ${out} ${args}
         DEPENDS ${deps}
         WORKING_DIRECTORY ${CMAKE_BINARY_DIR} VERBATIM
         COMMENT "Recompiling ${name}")
-    add_library(${name}_code STATIC ${out})
+    add_library(${name}_code STATIC ${out} ${parts})
     target_link_libraries(${name}_code PUBLIC pcecore)
     add_executable(${name}_headless ${CMAKE_SOURCE_DIR}/systems/pce/tests/headless.c)
     target_link_libraries(${name}_headless PRIVATE pcecore ${name}_code)

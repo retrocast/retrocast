@@ -191,17 +191,14 @@ int m68k_recomp_emit(const M68kRecomp *r, Buf *o) {
     Ins *ins = malloc(sizeof *ins * (end / 2 + 1));
     uint32_t *block_of = calloc(end / 2 + 1, sizeof *block_of);  /* instruction -> block start + 1 */
     if (!ins || !block_of) return free(ins), free(block_of), fprintf(stderr, "recomp: out of memory\n"), -1;
-    if (r->part_path && end > r->nparts * M68K_RECOMP_PART)
-        return free(ins), free(block_of), fprintf(stderr, "recomp: code to $%06X needs more than %u parts\n", end, r->nparts), -1;
-    for (unsigned part = 0; part < (r->part_path ? r->nparts : 1); part++) {
+    for (unsigned part = 0; part < (r->part_path ? RECOMP_PARTS : 1); part++) {
         Buf own = {0}, *to = o;
-        uint32_t from = 0, below = end;
         if (r->part_path) {
-            to = &own, from = part * M68K_RECOMP_PART, below = from + M68K_RECOMP_PART;
+            to = &own;
             bprintf(to, "%s", r->part_head);
         }
-        for (uint32_t s = from; s < below && s < end; s += 2) {
-            if (!r->starts[s]) continue;
+        for (uint32_t s = 0; s < end; s += 2) {
+            if (!r->starts[s] || (r->part_path && recomp_part_of(s) != part)) continue;
             int n = block_instrs(s, ins);
             emit_block(to, s, ins, n);
             for (int k = 0; k < n; k++)
@@ -209,7 +206,7 @@ int m68k_recomp_emit(const M68kRecomp *r, Buf *o) {
         }
         if (r->part_path) {
             char path[1024];
-            snprintf(path, sizeof path, r->part_path, part);
+            recomp_part_path(path, sizeof path, r->part_path, part);
             buf_write_changed(path, &own);
             free(own.s);
         }

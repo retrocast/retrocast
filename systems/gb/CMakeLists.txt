@@ -59,13 +59,14 @@ function(gb_recompile name rom)
     if(NOT EMBED_ROM)
         list(APPEND args --no-rom)
     endif()
+    recomp_parts(parts ${out})
     add_custom_command(
-        OUTPUT ${out}
+        OUTPUT ${out} BYPRODUCTS ${parts}
         COMMAND gbrecomp "${rom}" -o ${out} ${args}
         DEPENDS "${rom}" ${hints} ${trace} ${played} gbrecomp
         WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
         COMMENT "Recompiling ${name}" VERBATIM)
-    add_library(${name}_code STATIC ${out})
+    add_library(${name}_code STATIC ${out} ${parts})
     target_link_libraries(${name}_code PUBLIC gbcore)
     add_executable(${name}_headless ${CMAKE_SOURCE_DIR}/systems/gb/tests/gb_headless.c)
     target_link_libraries(${name}_headless PRIVATE gbcore ${name}_code)

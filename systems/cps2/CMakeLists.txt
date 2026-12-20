@@ -67,13 +67,7 @@ function(cps2_recompile name rom)
     if(NOT EXISTS "${played}")
         file(TOUCH "${played}")
     endif()
-    set(parts)  # recompile.c's CPS2_PARTS; only those that change are rewritten
-    foreach(part RANGE 63)
-        string(LENGTH "0${part}" len)
-        math(EXPR skip "${len} - 2")
-        string(SUBSTRING "0${part}" ${skip} 2 nn)
-        list(APPEND parts "${GEN_DIR}/${name}_cps2_${nn}.c")
-    endforeach()
+    recomp_parts(parts "${source}")
     add_custom_command(OUTPUT "${source}" BYPRODUCTS ${parts}
         COMMAND cps2recomp "${image}" "${source}" ${trace_arg} --misses "${played}"
         DEPENDS cps2recomp "${image}" ${trace_arg} "${played}"
