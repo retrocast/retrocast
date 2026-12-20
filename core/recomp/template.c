@@ -36,6 +36,18 @@ void buf_write_file(const char *path, const Buf *b) {
     if (!f || fwrite(b->s, 1, b->len, f) != b->len || fclose(f)) { perror(path); exit(2); }
 }
 
+void buf_write_changed(const char *path, const Buf *b) {
+    FILE *f = fopen(path, "rb");
+    int same = 0;
+    if (f) {
+        char *old = malloc(b->len + 1);
+        same = old && fread(old, 1, b->len + 1, f) == b->len && !memcmp(old, b->s, b->len);
+        free(old);
+        fclose(f);
+    }
+    if (!same) buf_write_file(path, b);
+}
+
 void template_expand(Buf *o, const char *s, uint32_t *pc, const uint8_t *mem, uint32_t mask, uint32_t at,
                      unsigned *fetched, int *jump) {
     for (; *s; s++) {

@@ -67,12 +67,19 @@ function(cps2_recompile name rom)
     if(NOT EXISTS "${played}")
         file(TOUCH "${played}")
     endif()
-    add_custom_command(OUTPUT "${source}"
+    set(parts)  # recompile.c's CPS2_PARTS; only those that change are rewritten
+    foreach(part RANGE 63)
+        string(LENGTH "0${part}" len)
+        math(EXPR skip "${len} - 2")
+        string(SUBSTRING "0${part}" ${skip} 2 nn)
+        list(APPEND parts "${GEN_DIR}/${name}_cps2_${nn}.c")
+    endforeach()
+    add_custom_command(OUTPUT "${source}" BYPRODUCTS ${parts}
         COMMAND cps2recomp "${image}" "${source}" ${trace_arg} --misses "${played}"
         DEPENDS cps2recomp "${image}" ${trace_arg} "${played}"
         WORKING_DIRECTORY ${CMAKE_BINARY_DIR}  # else Visual Studio runs it by bare name, which NoDefaultCurrentDirectoryInExePath refuses
         VERBATIM)
-    add_library(${name}_cps2_code STATIC "${source}" ${embedded})
+    add_library(${name}_cps2_code STATIC "${source}" ${parts} ${embedded})
     target_link_libraries(${name}_cps2_code PUBLIC cps2core)
     if(EMBED_ROM)
         target_compile_definitions(${name}_cps2_code INTERFACE CPS2_EMBEDDED)

@@ -39,6 +39,9 @@ typedef struct {
 
 void bprintf(Buf *b, const char *fmt, ...);
 void buf_write_file(const char *path, const Buf *b);  /* exits on error */
+/* The same, but leaves the file alone if it already holds this: the build
+ * then recompiles only the parts that changed. */
+void buf_write_changed(const char *path, const Buf *b);
 
 /* One template line as C. With pc = NULL, the interpreter's C: the PC is
  * read at run time. With pc = the address the next fetch reads: code

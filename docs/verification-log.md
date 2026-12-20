@@ -17,6 +17,10 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
 [SG-1000](../systems/sg1000/docs/verification-log.md).
 
 
+## 2026-12-21 · The 68000 recompiler: long blocks cut, output in parts
+- `m68k_recomp_tests` (ctest `m68k_recomp`): 33,793 NOPs and an RTS become 34 blocks of at most 1,000 instructions, written into 2 parts by address. Passed.
+- Rebuilt with the cut and still in lockstep to frame 3000: Aladdin (Genesis, 99.96% recompiled), Final Fight (CPS-1), Metal Slug (Neo Geo). Only CPS-2 writes parts; the other systems still write one file.
+
 ## 2026-12-21 · `--diff` on real games, every system
 - 102 games built as recompiled programs (MSVC, Windows); each ran `--frames 3000 --play --diff --coverage`. No difference from the interpreter in: Atari 2600 (6), 5200 (6), 7800 (6), ColecoVision (6), CPS-1 (10), Game Boy (5), Genesis (7), Game Gear (4), MSX (5), Neo Geo (6), NES (8), PC Engine (7), SG-1000 (5), Master System (4), SNES (8), and CPS-2 (6) after its fix in that system's log.
 - Not run: kof98 (refused by design: its cartridge changes the fixed P ROM), sfa and ddtod (their C runs MSVC out of heap).

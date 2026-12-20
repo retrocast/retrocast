@@ -2,6 +2,11 @@
 
 What was checked, how, and the result. Newest first.
 
+## 2026-12-21 · The generated C in parts: sfa and ddtod build
+- `cps2recomp` writes the blocks into 64 files by address (64 KB of program each, `NAME_cps2_NN.c`); the lookup stays in `NAME_cps2.c`. A part is rewritten only when it changes. And a block stops at 1,000 instructions (shared 68000 recompiler): ddtod had one block of 1.7 million lines, data at $38EEE4 decoded as one straight run, that ran MSVC out of heap even in its own file.
+- MSVC, -j 4: 19xx, ddtod, sfa build (before: ddtod and sfa out of heap). Lockstep passed to frame 3000 (`CPS2_PLAY=fight`): 19xx, ddtod, sfa, about 97–98% of clocks native.
+- One line added to ddtod's misses: the rebuild took 5 s and rewrote 2 files (`ddtod_cps2.c` and `ddtod_cps2_00.c`); before, all 67 MB was recompiled.
+
 ## 2026-12-21 · Recompiled games keep lockstep again
 - `--diff` on real games failed in every set at clock 16417 (PC 000db4 against 000db2): the 68000's clock (0.7375 × 16 MHz since 2026-12-09, in v0.12.0) was scaled once per recompiled block but once per instruction in the interpreter, with one remainder shared by both. `cps2_clock_scale` now scales after each recompiled instruction, keeping its remainder in the machine; save states go to version 3.
 - After: 19xx, avsp, spf2t, ssf2, vsav, xmcota pass lockstep to frame 3000 (`CPS2_PLAY=fight`, about 97–99% of clocks native). The interpreter's frame hashes for ssf2 and 19xx at 300,000,000 clocks are unchanged.
