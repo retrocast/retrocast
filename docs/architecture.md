@@ -68,13 +68,19 @@ second system needs it.
               build time (CMake)                                  run time
 ROM ─► trace: <sys>_headless --play --misses (interpreter) ─┐
     └► <sys>recomp: decode, blocks, emit C, embed ROM ◄──────┘
-                 └► gen/<game>.c ─► cc + <sys>/runtime + core ─► <game>(.exe)
+                 └► gen/<game>*.c ─► cc + <sys>/runtime + core ─► <game>(.exe)
                                                                   │
                dispatch: (pc, bank mapped at pc) → block function ┤
                         none → the interpreter, one instruction   │
                core/frontend: SDL3 window, sound, gamepads,       │
                         settings, states, recordings              ┘
 ```
+
+The recompiler writes `gen/<game>.c` (the lookup tables, the ROM built in)
+and the blocks in 16 parts beside it, `<game>_00.c` to `<game>_15.c`, by
+code address (`recomp_parts`, `core/recomp/template.h`). Smaller files
+compile in parallel and in less memory, and a part is rewritten only when
+it changes, so new misses rebuild only the parts they land in.
 
 ## Instruction templates
 Each CPU's instructions are written once, as a few lines of C per opcode

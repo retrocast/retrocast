@@ -7,7 +7,7 @@ The NES and Famicom Disk System parts. What every system shares
 ## Components
 ```
               build time (all driven by CMake)            run time
-ROM / .fds ─► nesrecomp (systems/nes/recomp/, C) ─► gen/<game>.c ─┐
+ROM / .fds ─► nesrecomp (systems/nes/recomp/, C) ─► gen/<game>*.c┐
                 decode, blocks, emit C, embed ROM         ├─► cc ─► <game>.exe
 systems/nes/games/<name>.toml (hints) ─┤   systems/nes/runtime/, core/ ───┘          │
 trace: nes_headless --play --misses (interpreter) ┘                   ▼
