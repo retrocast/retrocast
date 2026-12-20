@@ -53,13 +53,26 @@ typedef struct {
     uint16_t palette[0xc00], priority;
     uint32_t frame[384 * 224];
     unsigned rendered;
+    uint64_t scaled_at; /* the 68000's clock up to here is scaled (cps2_clock_scale) */
+    unsigned speed_rest;
 } Cps2Machine;
 
 /* The ROM must outlive the machine. */
 int cps2_machine_init(Cps2Machine *machine, const RomSet *rom);
 void cps2_machine_destroy(Cps2Machine *machine);
-/* cpu_speed: the 68000 in percent of its real clock (100 = real); the remainder of its clocks */
-extern unsigned cps2_cpu_speed, cps2_cpu_speed_rest;
+/* cpu_speed: the 68000 in percent of its real clock (100 = real) */
+extern unsigned cps2_cpu_speed;
+/* After each instruction, interpreted or recompiled: MAME's 0.7375 clock scale, the 68000 at 11.8 MHz of 16 (RAM
+   wait states, measured on the hardware), times cpu_speed, on the clocks since scaled_at; cycles stay 16 MHz time
+   for the video and sound. */
+static inline void cps2_clock_scale(Cps2Machine *s)
+{
+    uint64_t scaled = (s->cpu.cycles - s->scaled_at) * 1000000 + s->speed_rest;
+    unsigned per = cps2_cpu_speed * 7375;
+    s->cpu.cycles = s->scaled_at + scaled / per;
+    s->speed_rest = (unsigned)(scaled % per);
+    s->scaled_at = s->cpu.cycles;
+}
 int cps2_state_save(const Cps2Machine *machine, const RomSet *rom, const char *path);
 int cps2_state_load(Cps2Machine *machine, const RomSet *rom, const char *path,
                     char *error, size_t error_size);

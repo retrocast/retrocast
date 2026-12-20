@@ -5,6 +5,9 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-21 · Recompiled programs build once
+- A recompiled game's generated C was a source of both its window program and its headless one, so Visual Studio ran the rule twice at once ("Permission denied" on Pac-Man). The game's code is now one library both link. Pac-Man (USA): `--diff` matched to frame 3000, 100% recompiled. ctest 8/8, `tests/atari2600` OK.
+
 ## 2026-12-14 · Missing VSYNC in Garfield
 
 - Garfield stopped issuing VSYNC after Retrocast's frame 512. The CPU

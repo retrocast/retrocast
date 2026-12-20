@@ -201,7 +201,7 @@ void cps2_machine_destroy(Cps2Machine *s)
     s->tiles = NULL;
 }
 
-unsigned cps2_cpu_speed = 100, cps2_cpu_speed_rest;
+unsigned cps2_cpu_speed = 100;
 
 static void run_native(M68k *cpu, Cps2RecompFn block)
 {
@@ -250,19 +250,15 @@ void cps2_machine_run(Cps2Machine *s, uint64_t until)
             if (!block && s->executed && s->record_misses)
                 s->executed[pc / 2] = 1;
         }
-        uint64_t before = cpu->cycles;
+        uint64_t before = s->scaled_at = cpu->cycles;
         if (block) {
-            run_native(cpu, block);
+            run_native(cpu, block);  /* scales after each of its instructions; again here for an aborted one */
+            cps2_clock_scale(s);
             s->native_clocks += cpu->cycles - before;
         } else {
             m68k_step(cpu);
+            cps2_clock_scale(s);
         }
-        /* MAME's 0.7375 clock scale: the 68000 at 11.8 MHz of 16 (RAM wait states, measured on the
-           hardware), times the cpu_speed setting; cycles stay 16 MHz time for the video and sound */
-        uint64_t scaled = (cpu->cycles - before) * 1000000 + cps2_cpu_speed_rest;
-        unsigned per = cps2_cpu_speed * 7375;
-        cpu->cycles = before + scaled / per;
-        cps2_cpu_speed_rest = (unsigned)(scaled % per);
         if (s->audio_program)
             cps2_sound_run(s);
     }

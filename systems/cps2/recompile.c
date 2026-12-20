@@ -71,7 +71,7 @@ int main(int argc, char **argv)
     M68kRecomp recomp = {
         .code = code, .end = end, .entries = entries,
         .bus_decl = "Cps2Machine *const s = c->bus;",
-        .after = "if (s->audio_program) cps2_sound_run(s);",
+        .after = "cps2_clock_scale(s); if (s->audio_program) cps2_sound_run(s);",
         .stop = "CPS2_STOP(s, c)", .fn_type = "Cps2RecompFn",
     };
     Buf output = {0};
