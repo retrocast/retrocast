@@ -8,6 +8,7 @@ What was checked, how, and the result. Newest first.
 - The recompiler's rule now runs from the build folder: Visual Studio wrote `cps2recomp.exe` as a bare name, which a shell with `NoDefaultCurrentDirectoryInExePath` refuses.
 - Not built: sfa and ddtod. Their generated C (256 MB and 68 MB) runs MSVC out of heap.
 - ctest (2600 and CPS-2) 8/8; `tests/cps2` OK.
+- `tests/cps2/test_recomp.py` (new) runs 19xx and xmcota in lockstep to frame 3000, skipped without the sets (CI): passed 5 times of 6; the first run failed and its output was not kept.
 
 ## 2026-12-09 · The MAME sweep; the 68000's clock
 - `tools/reference/cps2_mame_sweep.py` (the CPS-1 sweep with CPS-2's driver and runner) runs MAME 0.289 and `cps2_headless` on each of `cps2.cpp`'s 324 sets to frames 600 and 1800, 8 at a time; a vertical game's picture is turned to MAME's before the compare.

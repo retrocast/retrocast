@@ -2,6 +2,9 @@
 
 What was checked, how, and the result. Newest first.
 
+## 2026-12-21 · Recompiled games in lockstep
+- `tests/neogeo/test_recomp.py` (new) runs mslug and garou recompiled, in lockstep with the interpreter to frame 3000; skipped without the sets (CI). Passed.
+
 ## 2026-12-13 · V-Liner controls
 
 - The MVS versions read the coin and auxiliary switches at `$280000`
