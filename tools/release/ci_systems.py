@@ -2,7 +2,8 @@
 
     python tools/release/ci_systems.py BASE HEAD   -> prints systems=["nes","gb"], cmake=nes;gb
                                                       and label=nes, gb (the job names),
-                                                      shaders=true when they need recompiling
+                                                      shaders=true when they need recompiling,
+                                                      all=every system (main builds them all)
 
 A file under a system's folder (systems/nes/, tests/nes/) selects that system, one
 under a CPU's folder (cpu/6502/) the systems using that CPU (CPUS); docs
@@ -81,3 +82,4 @@ if __name__ == "__main__":
     print("cmake=" + ";".join(picked))
     print("label=" + label(picked))
     print("shaders=" + ("true" if files is None or shaders(files) else "false"))
+    print("all=" + ";".join(SYSTEMS))
