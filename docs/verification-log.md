@@ -17,6 +17,16 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
 [SG-1000](../systems/sg1000/docs/verification-log.md).
 
 
+## 2026-12-21 · Every recompiler writes its blocks in 16 parts
+- Each recompiler writes a game's blocks into `NAME_00.c` to `NAME_15.c` beside `NAME.c` (`recomp_parts`, `core/recomp/template.h`): 64 KB of code each by address (4 KB for the 8-bit systems, wrapping round), rewritten only when they change. The main file keeps the lookup tables and the built-in ROM. Blocks are named by address in every recompiler (SMS, SG-1000, MSX and PC Engine numbered them), so a new miss renames nothing; NES's FDS RAM blocks stay in the main file with their bytes. SNES parts include the interpreter without its public functions (`CPU65816_BLOCKS_PART`). CPS-2's 64 parts became 16.
+- Tests (MSVC): ctest and the Python suites for atari2600, atari5200, atari7800, cps2, mastersystem, sg1000, msx, pce, gb, nes, snes: passed (Game Boy: 1 expected failure, as before). `cpu6502_recomp_tests`, `tests/gb/test_recomp.py` and `tests/nes/nesrecomp.py` read the parts too.
+- Lockstep to frame 3000, rebuilt with parts: River Raid (2600), Defender (5200), Joust (7800), Aladdin (Genesis), Final Fight (CPS-1), ddtod (CPS-2), Metal Slug (Neo Geo), R-Type (SMS), Zaxxon (SG-1000), Donkey Kong (ColecoVision), Antarctic Adventure (MSX), Blazing Lazers (PC Engine), Donkey Kong (Game Boy, 98.97%), Battletoads (NES), Super Mario World and Chrono Trigger (SNES). No difference.
+- R-Type with one miss added: 19 s, `sms_r_type.c` and `sms_r_type_01.c` rewritten. Not measured: a whole game's build time before and after.
+
+## 2026-12-21 · The 68000 recompiler: long blocks cut, output in parts
+- `m68k_recomp_tests` (ctest `m68k_recomp`): 33,793 NOPs and an RTS become 34 blocks of at most 1,000 instructions, written into 2 parts by address. Passed.
+- Rebuilt with the cut and still in lockstep to frame 3000: Aladdin (Genesis, 99.96% recompiled), Final Fight (CPS-1), Metal Slug (Neo Geo). Only CPS-2 writes parts; the other systems still write one file.
+
 ## 2026-12-21 · `--diff` on real games, every system
 - 102 games built as recompiled programs (MSVC, Windows); each ran `--frames 3000 --play --diff --coverage`. No difference from the interpreter in: Atari 2600 (6), 5200 (6), 7800 (6), ColecoVision (6), CPS-1 (10), Game Boy (5), Genesis (7), Game Gear (4), MSX (5), Neo Geo (6), NES (8), PC Engine (7), SG-1000 (5), Master System (4), SNES (8), and CPS-2 (6) after its fix in that system's log.
 - Not run: kof98 (refused by design: its cartridge changes the fixed P ROM), sfa and ddtod (their C runs MSVC out of heap).

@@ -1,5 +1,6 @@
 /* What the recompiler leaves to the interpreter, on a made-up ROM. */
 #include "cpu6502_recomp.h"
+#include "template.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -27,11 +28,18 @@ int main(int argc, char **argv) {
     for (unsigned i = 0; i < sizeof at / sizeof *at; i++) cpu6502_trace_mark(&trace, 0, at[i]);
     const Cpu6502Recomp r = {NULL, code, 1, 12, NULL, 0, &trace, "none.h", "", "folder/a \"b\".bin", stop};
     cpu6502_recomp_emit(&r, argv[1], image, sizeof image, 0);
-    FILE *f = fopen(argv[1], "rb");
-    CHECK(f);
-    text[fread(text, 1, sizeof text - 1, f)] = 0;
-    fclose(f);
-    remove(argv[1]);
+    size_t n = 0;
+    for (unsigned k = 0; k <= RECOMP_PARTS; k++) {  /* the main file, then its parts (the blocks) */
+        char path[1024];
+        if (k) recomp_part_path(path, sizeof path, argv[1], k - 1);
+        else snprintf(path, sizeof path, "%s", argv[1]);
+        FILE *f = fopen(path, "rb");
+        CHECK(f);
+        n += fread(text + n, 1, sizeof text - 1 - n, f);
+        fclose(f);
+        remove(path);
+    }
+    text[n] = 0;
     /* an instruction's four bytes (its own and the dummy reads') stay in the page */
     CHECK(strstr(text, "block_0_8ff8(Cpu") && strstr(text, "c->pc = 0x8ffd;"));
     CHECK(!strstr(text, "c->pc = 0x8ffe;") && !strstr(text, "c->pc = 0x9000;"));

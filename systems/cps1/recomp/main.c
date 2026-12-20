@@ -66,7 +66,8 @@ int main(int argc, char **argv) {
         fclose(m);
     }
     M68kRecomp r = {.code = code, .end = end, .bus_decl = "Cps1 *const s = c->bus;", .after = "",
-                    .stop = "CPS1_STOP(s, c)", .fn_type = "Cps1RecompFn", .entries = entries};
+                    .stop = "CPS1_STOP(s, c)", .fn_type = "Cps1RecompFn", .entries = entries,
+                    .part_path = out, .part_head = "#include \"m68k_ops.h\"\n#include \"recomp_rt.h\"\n\n"};
     if (m68k_recomp_analyse(&r)) return fprintf(stderr, "cps1recomp: out of memory\n"), 2;
     const char *id = rom.game->id;
     Buf o = {0};

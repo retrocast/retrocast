@@ -6,6 +6,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#define HEAD "/* Generated CPS-2 68000 code. */\n#include \"m68k_ops.h\"\n#include \"recomp_rt.h\"\n"
+
 int main(int argc, char **argv)
 {
     const char *misses = NULL;
@@ -73,10 +75,10 @@ int main(int argc, char **argv)
         .bus_decl = "Cps2Machine *const s = c->bus;",
         .after = "cps2_clock_scale(s); if (s->audio_program) cps2_sound_run(s);",
         .stop = "CPS2_STOP(s, c)", .fn_type = "Cps2RecompFn",
+        .part_path = argv[2], .part_head = HEAD,
     };
     Buf output = {0};
-    bprintf(&output, "/* Generated CPS-2 68000 code. */\n"
-                     "#include \"m68k_ops.h\"\n#include \"recomp_rt.h\"\n");
+    bprintf(&output, "%s", HEAD);
     int failed = m68k_recomp_analyse(&recomp) || m68k_recomp_emit(&recomp, &output);
     if (!failed) {
         bprintf(&output, "\nconst Cps2Recomp cps2_recomp_program = {0x%08xu, lookup};\n",

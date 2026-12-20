@@ -87,9 +87,10 @@ void cpu6502_recomp_emit(const Cpu6502Recomp *r, const char *path,
     Bank *b = malloc(sizeof *b);
     if (!b) { fprintf(stderr, "6502 recompiler: out of memory\n"); exit(1); }
     ops_init();
-    Buf out = {0}, lookup = {0};
+    Buf out = {0}, lookup = {0}, parts[RECOMP_PARTS];
     bprintf(&out, "/* Generated 6502 code. */\n#include \"cpu6502_recomp.h\"\n"
                   "#include \"cpu6502_ops.h\"\n#include \"%s\"\n", r->header);
+    recomp_parts_begin(parts, out.s);
     unsigned blocks = 0, instructions = 0;
     Buf code = {0};
     for (unsigned bank = 0; bank < r->banks; ++bank) {
@@ -110,9 +111,11 @@ void cpu6502_recomp_emit(const Cpu6502Recomp *r, const char *path,
                 bprintf(&code, "    if (c->poll_prev || c->yield || %s) return %u;\n", stop, count);
                 pc = next;
             }
-            bprintf(&out, "static unsigned block_%u_%04x(Cpu *c) {\n", bank, at);
-            if (count > 1) bprintf(&out, "    %s\n", r->block_decl);
-            bprintf(&out, "%s    return %u;\n}\n", code.s, count);
+            Buf *part = &parts[recomp_part_of(bank << 16 | at)];
+            bprintf(part, "unsigned block_%u_%04x(Cpu *c) {\n", bank, at);
+            if (count > 1) bprintf(part, "    %s\n", r->block_decl);
+            bprintf(part, "%s    return %u;\n}\n", code.s, count);
+            bprintf(&out, "unsigned block_%u_%04x(Cpu *c);\n", bank, at);
             bprintf(&lookup, "    case 0x%06x: return block_%u_%04x;\n", (bank << 16) | at, bank, at);
             at = pc;
             ++blocks;
@@ -121,6 +124,7 @@ void cpu6502_recomp_emit(const Cpu6502Recomp *r, const char *path,
     }
     free(code.s);
     free(b);
+    recomp_parts_write(parts, path);
     bprintf(&out, "static Cpu6502Block lookup(unsigned bank, uint16_t pc) {\n"
                   "    switch ((bank << 16) | pc) {\n%s"
                   "    default: return NULL;\n    }\n}\n", lookup.s ? lookup.s : "");

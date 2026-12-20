@@ -498,10 +498,12 @@ int main(int argc, char **argv) {
     const char *name = basename_of(rom_path);
     const uint8_t *image = disk ? disk : cart.mapper == 20 ? NULL : file;  /* the BIOS goes in `bios` */
     size_t image_size = disk ? disk_size : size;
-    emit_program(&o, regions, n, name, prg_hash, (int)(cart.prg_size / 0x2000), prg_bank_reg(&rom),
+    Buf parts[RECOMP_PARTS];
+    emit_program(&o, parts, regions, n, name, prg_hash, (int)(cart.prg_size / 0x2000), prg_bank_reg(&rom),
                  embed ? image : NULL, embed && image ? image_size : 0, cart.mapper == 20 ? 0xE445 : 0,
                  cart.mapper == 20 ? cart.prg : NULL);
     buf_write_file(output, &o);
+    recomp_parts_write(parts, output);
     long ninstr = 0, nindirect = 0, nram = 0;
     for (int i = 0; i < n; i++)
         for (uint32_t a = 0; a < 0x10000; a++) {

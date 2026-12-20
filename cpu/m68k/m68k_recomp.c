@@ -117,7 +117,13 @@ static int block_instrs(uint32_t start, Ins *out) {
 }
 
 static void emit_block(Buf *o, uint32_t start, const Ins *ins, int n) {
-    bprintf(o, "static void b_%06X(M68k *c) {\n    %s\n    switch ((c->pc - 4) & 0xFFFFFF) {\n", start, R->bus_decl);
+    const char *link = R->part_path ? "" : "static ";
+    if (R->part_path)  /* the blocks it chains to may be in another part */
+        for (int k = 0; k < 2; k++) {
+            long t = k ? (falls_through(&ins[n - 1]) ? (long)(ins[n - 1].pc + ins[n - 1].len) : -1) : target(&ins[n - 1]);
+            if (t >= 0 && (uint32_t)t < R->end && R->starts[t]) bprintf(o, "void b_%06lX(M68k *c);\n", t);
+        }
+    bprintf(o, "%svoid b_%06X(M68k *c) {\n    %s\n    switch ((c->pc - 4) & 0xFFFFFF) {\n", link, start, R->bus_decl);
     for (int k = 0; k < n; k++) bprintf(o, "    case 0x%06X: goto i_%06X;\n", ins[k].pc, ins[k].pc);
     bprintf(o, "    default: return;\n    }\n");
     for (int k = 0; k < n; k++) {
@@ -146,10 +152,30 @@ static void emit_block(Buf *o, uint32_t start, const Ins *ins, int n) {
     bprintf(o, "}\n\n");
 }
 
+/* A block of more than this many instructions (data that decodes as code, in
+ * a long straight run) is cut: one huge C function runs the compiler out of memory. */
+#define BLOCK_MAX 1000
+
+static void cut_long_blocks(void) {
+    for (uint32_t s = 0; s < R->end; s += 2) {
+        if (!R->starts[s]) continue;
+        uint32_t pc = s;
+        for (int n = 1;; n++) {
+            Ins i;
+            decode(pc, &i);
+            uint32_t next = pc + i.len;
+            if (i.flow || !falls_through(&i) || next >= R->end || !R->instr[next] || R->starts[next]) break;
+            if (n == BLOCK_MAX) { R->starts[next] = 1; break; }
+            pc = next;
+        }
+    }
+}
+
 int m68k_recomp_analyse(M68kRecomp *r) {
     R = r;
     r->instr = calloc(r->end + 8, 1), r->starts = calloc(r->end + 8, 1);
     if (!r->instr || !r->starts || explore(r->instr) || block_starts(r->instr, r->starts)) return -1;
+    cut_long_blocks();
     r->nblocks = r->ninstr = 0;
     for (uint32_t a = 0; a < r->end; a += 2) r->nblocks += r->starts[a], r->ninstr += r->instr[a];
     return 0;
@@ -160,17 +186,30 @@ int m68k_recomp_emit(const M68kRecomp *r, Buf *o) {
     uint32_t end = r->end;
     long ninstr = r->ninstr;
     for (uint32_t a = 0; a < end; a += 2)  /* prototypes: blocks chain to each other */
-        if (r->starts[a]) bprintf(o, "static void b_%06X(M68k *c);\n", a);
+        if (r->starts[a]) bprintf(o, "%svoid b_%06X(M68k *c);\n", r->part_path ? "" : "static ", a);
     bprintf(o, "\n");
     Ins *ins = malloc(sizeof *ins * (end / 2 + 1));
     uint32_t *block_of = calloc(end / 2 + 1, sizeof *block_of);  /* instruction -> block start + 1 */
     if (!ins || !block_of) return free(ins), free(block_of), fprintf(stderr, "recomp: out of memory\n"), -1;
-    for (uint32_t s = 0; s < end; s += 2) {
-        if (!r->starts[s]) continue;
-        int n = block_instrs(s, ins);
-        emit_block(o, s, ins, n);
-        for (int k = 0; k < n; k++)
-            if (!block_of[ins[k].pc >> 1]) block_of[ins[k].pc >> 1] = s + 1;
+    for (unsigned part = 0; part < (r->part_path ? RECOMP_PARTS : 1); part++) {
+        Buf own = {0}, *to = o;
+        if (r->part_path) {
+            to = &own;
+            bprintf(to, "%s", r->part_head);
+        }
+        for (uint32_t s = 0; s < end; s += 2) {
+            if (!r->starts[s] || (r->part_path && recomp_part_of(s) != part)) continue;
+            int n = block_instrs(s, ins);
+            emit_block(to, s, ins, n);
+            for (int k = 0; k < n; k++)
+                if (!block_of[ins[k].pc >> 1]) block_of[ins[k].pc >> 1] = s + 1;
+        }
+        if (r->part_path) {
+            char path[1024];
+            recomp_part_path(path, sizeof path, r->part_path, part);
+            buf_write_changed(path, &own);
+            free(own.s);
+        }
     }
     free(ins);
     for (uint32_t a = 0; a < end; a += 2)

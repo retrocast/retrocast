@@ -17,6 +17,9 @@ typedef struct {
     const char *after;        /* after each instruction, before the stop test ("" for none) */
     const char *stop;         /* the hand-back condition, e.g. "MD_STOP(m, c)" */
     const char *fn_type;      /* the lookup's return type, e.g. "MdRecompFn" */
+    /* The blocks in parts beside this output file (recomp_part_path), each
+     * starting with part_head; NULL: everything in the one output. */
+    const char *part_path, *part_head;
     uint8_t *entries;         /* a byte per address below end + 8: set by the caller (vectors, misses) */
     /* filled by m68k_recomp_analyse */
     uint8_t *instr, *starts;

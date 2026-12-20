@@ -64,13 +64,14 @@ function(genesis_recompile name rom)
     if(NOT EMBED_ROM)
         list(APPEND args --no-rom)
     endif()
+    recomp_parts(parts ${out})
     add_custom_command(
-        OUTPUT ${out}
+        OUTPUT ${out} BYPRODUCTS ${parts}
         COMMAND genesisrecomp "${rom}" -o ${out} ${args}
         DEPENDS "${rom}" ${trace} ${played} genesisrecomp
         WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
         COMMENT "Recompiling ${name}" VERBATIM)
-    add_library(${name}_code STATIC ${out})
+    add_library(${name}_code STATIC ${out} ${parts})
     target_link_libraries(${name}_code PUBLIC mdcore)
     add_executable(${name}_headless ${CMAKE_SOURCE_DIR}/systems/genesis/tests/genesis_headless.c)
     target_link_libraries(${name}_headless PRIVATE mdcore ${name}_code)

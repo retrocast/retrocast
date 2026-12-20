@@ -143,8 +143,10 @@ static int recompile(int argc, char **argv) {
     for (const char *p = rom_path; *p; p++)
         if (*p == '/' || *p == '\\') name = p + 1;
     Buf o = {0};
-    emit_program(&o, regions, nbanks, name, cart.rom, cart.rom_size, embed);
+    Buf parts[RECOMP_PARTS];
+    emit_program(&o, parts, regions, nbanks, name, cart.rom, cart.rom_size, embed);
     buf_write_file(out, &o);
+    recomp_parts_write(parts, out);
     long ninstr = 0, nregions = 0;
     for (int r = 0; r < nbanks * 2; r++) {
         if (!regions[r]) continue;

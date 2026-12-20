@@ -56,7 +56,8 @@ int main(int argc, char **argv) {
         fclose(m);
     }
     M68kRecomp r = {.code = md.rom, .end = end, .bus_decl = "Md *const m = c->bus;", .after = "md_z80_catch_up(m);",
-                    .stop = "MD_STOP(m, c)", .fn_type = "MdRecompFn", .entries = entries};
+                    .stop = "MD_STOP(m, c)", .fn_type = "MdRecompFn", .entries = entries,
+                    .part_path = out, .part_head = "#include \"m68k_ops.h\"\n#include \"recomp_rt.h\"\n\n"};
     if (m68k_recomp_analyse(&r)) { fprintf(stderr, "genesisrecomp: out of memory\n"); return 2; }
     Buf o = {0};
     const char *name = rom_path;

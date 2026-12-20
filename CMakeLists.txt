@@ -230,9 +230,22 @@ option(TESTS "Build the test programs and test recompiles" OFF)
 # C source has a multiply then an add (gcc fuses by default when its target
 # CPU has FMA). Our code only, as for warnings below.
 add_compile_options($<$<NOT:$<C_COMPILER_ID:MSVC>>:-ffp-contract=off>)
-# A whole recompiled game is one file: tens of thousands of functions pass
-# MSVC's default object-file section limit (C1128); gcc and clang have none.
+# A recompiled game's part can still hold tens of thousands of functions,
+# past MSVC's default object-file section limit (C1128); gcc and clang have none.
 add_compile_options($<$<C_COMPILER_ID:MSVC>:/bigobj>)
+
+# The RECOMP_PARTS (core/recomp/template.h) files a recompiler writes beside
+# SOURCE (NAME.c or NAME.inc: NAME_00.c ...), into out. A recompiler
+# rewrites only those that change, so they are BYPRODUCTS of its rule, and
+# the build recompiles only them.
+function(recomp_parts out source)
+    string(REGEX REPLACE "\\.[^./]*$" "" stem "${source}")
+    set(parts)
+    foreach(n 00 01 02 03 04 05 06 07 08 09 10 11 12 13 14 15)
+        list(APPEND parts "${stem}_${n}.c")
+    endforeach()
+    set(${out} ${parts} PARENT_SCOPE)
+endfunction()
 
 option(WERROR "Treat compiler warnings as errors" OFF)
 if(WERROR)

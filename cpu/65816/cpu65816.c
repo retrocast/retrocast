@@ -773,6 +773,7 @@ static void execute_special(execution *run, uint8_t opcode)
     }
 }
 
+#ifndef CPU65816_BLOCKS_PART  /* a part of a game's blocks has them once, in its main file */
 void cpu65816_set_irq(cpu65816_state *cpu, bool asserted)
 {
     cpu->irq = asserted;
@@ -804,6 +805,7 @@ void cpu65816_reset(cpu65816_state *cpu, cpu65816_bus bus, void *context)
     }
     load_vector(&run, 0xfffc);
 }
+#endif
 
 static inline void execute_opcode(execution *run, uint8_t opcode, instruction ins,
                                   unsigned width_flags)
@@ -818,6 +820,7 @@ static inline void execute_opcode(execution *run, uint8_t opcode, instruction in
     run->cpu->nmi_latched = (run->signals_previous & SIGNAL_NMI) != 0;
 }
 
+#ifndef CPU65816_BLOCKS_PART
 void cpu65816_step(cpu65816_state *cpu, cpu65816_bus bus, void *context)
 {
     execution run = {.cpu = cpu, .bus = bus, .context = context,
@@ -848,8 +851,9 @@ void cpu65816_step(cpu65816_state *cpu, cpu65816_bus bus, void *context)
     uint8_t opcode = fetch(&run, CPU65816_OPCODE);
     execute_opcode(&run, opcode, instructions[opcode], cpu->p);
 }
+#endif
 
-#ifdef CPU65816_ROM_BLOCKS
+#if defined CPU65816_ROM_BLOCKS || defined CPU65816_BLOCKS_PART
 /* The block guards the PC and widths. The real opcode read still drives the
  * bus and samples interrupts. An unexpected byte uses the ordinary decoder. */
 static inline bool compiled_opcode(cpu65816_state *cpu, cpu65816_bus bus,
@@ -868,5 +872,7 @@ static inline bool compiled_opcode(cpu65816_state *cpu, cpu65816_bus bus,
     return true;
 }
 
+#endif
+#ifdef CPU65816_ROM_BLOCKS
 #include CPU65816_ROM_BLOCKS
 #endif

@@ -72,11 +72,12 @@ function(neogeo_recompile name rom)
     if(NOT EXISTS "${played}")
         file(TOUCH "${played}")
     endif()
-    add_custom_command(OUTPUT "${source}"
+    recomp_parts(parts "${source}")
+    add_custom_command(OUTPUT "${source}" BYPRODUCTS ${parts}
         COMMAND ${CMAKE_COMMAND} -E env $<TARGET_FILE:neogeorecomp> "${code}" "${source}" ${trace} --misses "${played}"
         DEPENDS neogeorecomp "${code}" ${trace} "${played}"
         VERBATIM)
-    add_library(${name}_neogeo_code STATIC "${source}" ${embedded})
+    add_library(${name}_neogeo_code STATIC "${source}" ${parts} ${embedded})
     target_link_libraries(${name}_neogeo_code PUBLIC neogeocore)
     add_executable(${name}_headless "${CMAKE_SOURCE_DIR}/systems/neogeo/tests/headless.c")
     target_compile_definitions(${name}_headless PRIVATE NEOGEO_HAS_RECOMP)

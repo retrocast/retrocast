@@ -39,6 +39,23 @@ typedef struct {
 
 void bprintf(Buf *b, const char *fmt, ...);
 void buf_write_file(const char *path, const Buf *b);  /* exits on error */
+/* The same, but leaves the file alone if it already holds this: the build
+ * then recompiles only the parts that changed. */
+void buf_write_changed(const char *path, const Buf *b);
+
+/* A recompiled game's blocks go in RECOMP_PARTS files beside OUTPUT.c (or
+ * OUTPUT.inc), OUTPUT_00.c to OUTPUT_15.c, by the code's address: 64 KB in
+ * each, in turn, unless the recompiler slices finer.
+ * The count is fixed: the build lists them (recomp_parts in CMakeLists.txt).
+ * Smaller files compile in parallel and in less memory, and new misses
+ * rewrite only the parts they land in. */
+#define RECOMP_PARTS 16
+#define recomp_part_of(offset) ((unsigned)((offset) >> 16) % RECOMP_PARTS)
+void recomp_part_path(char *path, size_t n, const char *output_c, unsigned part);
+/* Each part's text, starting with head; then written beside output_c (only
+ * the changed ones) and freed. */
+void recomp_parts_begin(Buf parts[RECOMP_PARTS], const char *head);
+void recomp_parts_write(Buf parts[RECOMP_PARTS], const char *output_c);
 
 /* One template line as C. With pc = NULL, the interpreter's C: the PC is
  * read at run time. With pc = the address the next fetch reads: code

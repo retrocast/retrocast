@@ -69,12 +69,13 @@ function(atari2600_recompile name rom hints)
     if(NOT EMBED_ROM)
         list(APPEND options --no-rom)
     endif()
-    add_custom_command(OUTPUT ${out}
+    recomp_parts(parts ${out})
+    add_custom_command(OUTPUT ${out} BYPRODUCTS ${parts}
         COMMAND ${CMAKE_COMMAND} -E make_directory ${GEN_DIR}
         COMMAND atari2600recomp "${rom}" -o ${out} ${options}
         DEPENDS "${rom}" ${trace_dep} ${hint_dep} atari2600recomp
         WORKING_DIRECTORY ${CMAKE_BINARY_DIR} VERBATIM)
-    add_library(${name}_code STATIC ${out})  # one target makes ${out}: two would run the rule twice at once (Visual Studio)
+    add_library(${name}_code STATIC ${out} ${parts})  # one target makes ${out}: two would run the rule twice at once (Visual Studio)
     target_link_libraries(${name}_code PUBLIC atari2600_core atari2600_loader)
     add_executable(${name}_headless ${CMAKE_SOURCE_DIR}/systems/atari2600/tests/headless.c)
     target_link_libraries(${name}_headless PRIVATE ${name}_code)

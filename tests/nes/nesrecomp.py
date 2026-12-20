@@ -55,7 +55,7 @@ def falls_through(ins):
     return ins.mn not in FLOW_END
 
 
-_FUNC = re.compile(r"^static void (b_\w+)\(Cpu \*c\) \{$")
+_FUNC = re.compile(r"^void (b_\w+)\(Cpu \*c\) \{$")
 _INS = re.compile(r"^i_([0-9A-F]{4}): /\* [0-9A-F]{4}  ((?:[0-9A-F]{2} ?)+?)\s+(\*?)([A-Z]{3}) ?(.*) \*/$")
 
 
@@ -96,8 +96,11 @@ def recompile(rom, entries=(), banked=(), no_return=(), misses=None):
                 f.write(misses)
             args += ["--misses", os.path.join(tmp, "misses.txt"), "--save-hints", os.path.join(tmp, "saved.toml")]
         run(*args)
-        with open(os.path.join(tmp, "out.c")) as f:
-            listing = Listing(f.read())
+        text = ""
+        for name in ["out.c"] + ["out_%02d.c" % k for k in range(16)]:  # the main file, then its parts (the blocks)
+            with open(os.path.join(tmp, name)) as f:
+                text += f.read()
+        listing = Listing(text)
         saved = None
         if misses is not None:
             with open(os.path.join(tmp, "saved.toml")) as f:

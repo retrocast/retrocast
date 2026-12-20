@@ -79,6 +79,7 @@ int main(int argc, char **argv)
         .code = code, .end = end, .entries = entries,
         .bus_decl = "NeoMachine *const s = c->bus;", .after = "",
         .stop = "NEOGEO_STOP(s, c)", .fn_type = "NeoRecompFn",
+        .part_path = argv[2], .part_head = "#include \"m68k_ops.h\"\n#include \"recomp_rt.h\"\n",
     };
     Buf output = {0};
     bprintf(&output, "/* Generated Neo Geo 68000 code. */\n"

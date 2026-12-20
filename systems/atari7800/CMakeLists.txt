@@ -46,13 +46,14 @@ function(atari7800_recompile name rom)
         list(APPEND args --no-rom)
     endif()
     set(out "${GEN_DIR}/${name}.c")
-    add_custom_command(OUTPUT "${out}"
+    recomp_parts(parts "${out}")
+    add_custom_command(OUTPUT "${out}" BYPRODUCTS ${parts}
         COMMAND ${CMAKE_COMMAND} -E make_directory "${GEN_DIR}"
         COMMAND atari7800recomp "${rom}" "${out}" ${args}
         DEPENDS ${deps}
         WORKING_DIRECTORY "${CMAKE_BINARY_DIR}" VERBATIM
         COMMENT "Recompiling ${name}")
-    add_library(${name}_code STATIC "${out}")
+    add_library(${name}_code STATIC "${out}" ${parts})
     target_link_libraries(${name}_code PUBLIC atari7800_core)
     target_compile_definitions(${name}_code PUBLIC ATARI_RECOMPILED=1)
     add_executable(${name}_headless "${CMAKE_SOURCE_DIR}/systems/atari7800/tests/headless.c")

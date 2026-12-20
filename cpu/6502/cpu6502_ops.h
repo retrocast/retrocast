@@ -11,7 +11,7 @@
 #if defined(CPU_OPS_OUTLINE) && defined(_MSC_VER)
 #define BUS_INLINE static __declspec(noinline)
 #elif defined(CPU_OPS_OUTLINE)
-#define BUS_INLINE static __attribute__((noinline))
+#define BUS_INLINE static __attribute__((noinline, unused))  /* unused: a part may need none */
 #else
 #define BUS_INLINE static inline
 #endif

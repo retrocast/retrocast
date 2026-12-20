@@ -56,13 +56,14 @@ function(sg_recompile name rom)
         list(APPEND args --no-rom)
     endif()
     set(out ${GEN_DIR}/${name}.c)
-    add_custom_command(OUTPUT ${out}
+    recomp_parts(parts ${out})
+    add_custom_command(OUTPUT ${out} BYPRODUCTS ${parts}
         COMMAND ${CMAKE_COMMAND} -E make_directory ${GEN_DIR}
         COMMAND sgrecomp "${rom}" -o ${out} ${args}
         DEPENDS ${deps}
         WORKING_DIRECTORY ${CMAKE_BINARY_DIR} VERBATIM
         COMMENT "Recompiling ${name}")
-    add_library(${name}_code STATIC ${out})
+    add_library(${name}_code STATIC ${out} ${parts})
     target_link_libraries(${name}_code PUBLIC sgcore)
     add_executable(${name}_headless ${CMAKE_SOURCE_DIR}/systems/sg1000/tests/sg_headless.c)
     target_link_libraries(${name}_headless PRIVATE sgcore ${name}_code)

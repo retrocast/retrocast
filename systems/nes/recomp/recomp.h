@@ -71,7 +71,7 @@ typedef struct {
 /* dispatch_at: an address recompiled code never chains to, so the runtime's
  * dispatcher sees it (the FDS BIOS disk check at $E445, nes.c); 0: none.
  * bios: the FDS BIOS to embed, or NULL. */
-void emit_program(Buf *out, Region *regions, int nregions, const char *rom_name, uint32_t prg_hash,
+void emit_program(Buf *out, Buf parts[RECOMP_PARTS], Region *regions, int nregions, const char *rom_name, uint32_t prg_hash,
                   int nbanks, int bank_reg, const uint8_t *rom, size_t rom_size, uint16_t dispatch_at,
                   const uint8_t *bios);
 
