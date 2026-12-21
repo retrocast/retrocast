@@ -44,7 +44,7 @@ build was configured with.
 CI (`.github/workflows/ci.yml`) builds and tests only the systems a change
 touches (`tools/release/ci_systems.py`): a change in `cpu/<x>/` tests the systems
 using that CPU, and shared code tests all of them. It builds with GCC, Clang
-(macOS, and Linux with ASan and UBSan), MSVC and MinGW-w64 GCC, warnings as errors.
+(macOS, and Linux with ASan and UBSan) and MinGW-w64 GCC, warnings as errors.
 
 ### A new system or CPU
 
