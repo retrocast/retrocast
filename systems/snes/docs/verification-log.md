@@ -2,6 +2,35 @@
 
 What was checked, how, and the result. Newest first.
 
+## 2026-12-22 · Both speed changes with GCC, over the whole library
+
+Main d36b485 against the branch with both speed changes, built with MinGW
+GCC 16.2, the compiler releases ship with.
+
+- A per-frame hash of the picture, the stereo samples, the CPU state,
+  WRAM, cartridge RAM and APU RAM, over 600 frames with Start held on
+  frames 300 to 309, matched for every game in the library: 3,845 games
+  ran, DSP-1 games with their firmware, SA-1 games and PAL games among
+  them; both builds refused the other 278.
+- `snes_headless ROM 3000 -`, each run pinned to one logical CPU at high
+  priority, three runs per build, median FPS:
+
+| Game | Main GCC | New GCC |
+|---|---:|---:|
+| Super Mario World | 658 | 835 |
+| Super Metroid | 743 | 973 |
+| Final Fantasy III | 623 | 771 |
+| Super Mario Kart | 615 | 872 |
+| Donkey Kong Country | 706 | 944 |
+| F-Zero | 722 | 902 |
+| Super Mario RPG | 426 | 535 |
+| Kirby Super Star | 383 | 495 |
+| Overall | 577.3 | 745.8 |
+
+- Overall divides 24,000 frames by the summed times: 29.2% faster.
+- All 14 SNES CTests (the DSP-1 firmware test with both dumps), both SNES
+  Python tests and the malformed-game test passed with the GCC build.
+
 ## 2026-12-22 · SA-1 polling loops and timer cost
 
 - Temporary instruction and bus counters over 600 frames showed 12.90
@@ -30,8 +59,7 @@ What was checked, how, and the result. Newest first.
   CPU and SA-1 state, cartridge RAM, WRAM and APU RAM. Both builds
   refused the DSP-1 tech demo, excluded from the count.
 - All 14 Clang SDL CTests, both SNES Python tests and the malformed-game
-  test passed. MSVC Release passed the 65816, SingleStepTests and SNES
-  machine checks. The new timer test covers raster and linear wrap with
+  test passed. The new timer test covers raster and linear wrap with
   compares off. Later gameplay and hardware captures were unchecked.
 
 ## 2026-12-22 · Recovering speed after the timing changes

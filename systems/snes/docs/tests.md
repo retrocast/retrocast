@@ -11,7 +11,7 @@ The latest totals and reference versions are recorded in the
 | Register accesses against bsnes, 620 frames | 7 games (Gangan Gan-chan, N-Warp Daisakusen, ActRaiser, Rocketeer, Street Fighter II (Europe), Rushing Beat Shura, Joushou Mahjong Tenpai) | 6 of 7 identical in every sound-port, pad and `$42xx` access, value, line and clock | bsnes 115 with its accesses logged | 2026-12-22 |
 | Sound port hangs, start moved in 24 steps | Hiouden, Robotrek, Slap Stick (Japan and beta), Fireteam Rogue (two) | 0 of 144 runs hang | Blank or frozen screen at frame 600 or 900 | 2026-12-21 |
 | Automatic pad read, start and end of its busy flag | NTSC and PAL, 80 cases | 80 of 80 | bsnes 115, the beam position a ROM latches | 2026-12-21 |
-| SNES CTests | Windows Clang 23 Release with SDL | 14 of 14 | Includes both SingleStepTests suites and DSP-1 firmware | 2026-12-22 |
+| SNES CTests | Windows MinGW GCC 16.2 Release with SDL | 14 of 14 | Includes both SingleStepTests suites and DSP-1 firmware | 2026-12-22 |
 | 65816, all 256 opcodes in both modes | `307c63f5` | 5,080,400 of 5,080,400 | SingleStepTests/65816 v1 | 2026-12-17 |
 | 65816 boundary cases | In-tree | 8 of 8 | Expected state and bus trace | 2026-12-17 |
 | SPC700, all 256 opcodes | `67d15f49` | 256,000 of 256,000 | SingleStepTests/spc700 v1 | 2026-12-17 |
