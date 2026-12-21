@@ -56,6 +56,10 @@ int main(int argc, char **argv)
     CHECK(snes_state_save(&oracle, path) == 0);
     CHECK(snes_state_load(&restored, path, error, sizeof error) != 0 && restored.apu.dsp.phase < 32);
     oracle.apu.dsp.phase = restored.apu.dsp.phase;
+    oracle.apu.to_queue.count = SNES_APU_PORT_WRITES + 1;
+    CHECK(snes_state_save(&oracle, path) == 0);
+    CHECK(snes_state_load(&restored, path, error, sizeof error) != 0 && !restored.apu.to_queue.count);
+    oracle.apu.to_queue.count = 0;
     unsigned char invalid = 2;
     memcpy(&oracle.cpu.e, &invalid, 1);
     CHECK(snes_state_save(&oracle, path) == 0);

@@ -174,15 +174,11 @@ static void hdma_line(snes_machine *s);
 
 static void advance_apu(snes_machine *s, unsigned clocks)
 {
-    uint64_t phase = s->apu_phase + (uint64_t)clocks * 24576000u;
+    uint64_t phase = s->apu_phase + (uint64_t)clocks * (SNES_SAMPLE_RATE * 768u);
     /* Each region has a fixed divisor, so the compiler can use a reciprocal. */
     unsigned cycles = (unsigned)(s->pal ? phase / 21281370u : phase / 21477272u);
     s->apu_phase = phase - (uint64_t)cycles * (s->pal ? 21281370u : 21477272u);
-    while (cycles > s->apu_credit) {
-        cycles -= s->apu_credit;
-        s->apu_credit = snes_apu_step(&s->apu, s->audio_emit, s->audio_context);
-    }
-    s->apu_credit -= cycles;
+    snes_apu_run(&s->apu, cycles, s->audio_emit, s->audio_context);
 }
 
 static void interrupt_timer(snes_machine *s, unsigned old, unsigned end)
@@ -272,7 +268,7 @@ static uint8_t io_read(snes_machine *s, unsigned address)
     if (address >= 0x2100 && address <= 0x213f)
         return snes_ppu_read(s, address & 63);
     if (address >= 0x2140 && address <= 0x217f)
-        return snes_apu_port_read(&s->apu, address & 3);
+        return snes_apu_port_read(&s->apu, address & 3, s->audio_emit, s->audio_context);
     if (address >= 0x4300 && address <= 0x437f)
         return s->dma[(address >> 4) & 7][address & 15];
     switch (address) {
@@ -545,11 +541,17 @@ static uint8_t cpu_cycle(void *context, cpu65816_cycle kind, uint32_t address, u
         snes_write(s, address, data);
         s->mdr = data;
         break;
-    default:
+    default: {
+        /* The CPU takes the data four clocks before the cycle ends; only a register can tell. */
+        unsigned low = address & 65535;
+        unsigned hold = !(address & 0x400000) && low >= 0x2000 && low < 0x6000 ? 4 : 0;
         s->bus_address = address;
-        advance(s, access_time(s, address));
-        s->mdr = snes_read(s, address);
+        advance(s, access_time(s, address) - hold);
+        uint8_t value = snes_read(s, address);
+        if (hold) advance(s, hold);
+        s->mdr = value;
         break;
+    }
     }
     return s->mdr;
 }

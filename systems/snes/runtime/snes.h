@@ -8,7 +8,7 @@
 #include "recompiled.h"
 #include "sa1.h"
 
-enum { SNES_WIDTH = 512, SNES_HEIGHT = 478, SNES_SAMPLE_RATE = 32000,
+enum { SNES_WIDTH = 512, SNES_HEIGHT = 478, SNES_SAMPLE_RATE = 32040,  /* as consoles measure, not the nominal 32000 */
        SNES_ROM_LIMIT = 4194304 + 512 };
 
 typedef struct {
@@ -39,7 +39,7 @@ typedef struct snes_machine {
     snes_dsp1 dsp1;
     uint8_t dma[8][16], dma_enable, hdma_enable, hdma_live;
     bool hdma_transfer[8], in_dma, refresh_early;
-    unsigned line, clock, frames, wram_port, apu_credit;
+    unsigned line, clock, frames, wram_port;
     unsigned dma_remaining, dma_index;
     uint64_t apu_phase;
     unsigned dsp1_phase;

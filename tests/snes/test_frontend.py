@@ -46,7 +46,7 @@ def check(exe, fixture):
             assert pixels.startswith(b"P6\n512 478\n255\n")
             pictures.append(pixels)
             with wave.open(str(audio), "rb") as wav:
-                assert (wav.getnchannels(), wav.getframerate(), wav.getsampwidth()) == (2, 32000, 2)
+                assert (wav.getnchannels(), wav.getframerate(), wav.getsampwidth()) == (2, 32040, 2)
                 assert 2110 <= wav.getnframes() <= 2150
         assert pictures[0] == pictures[1] == pictures[2]
         assert not list(root.glob("*.sav"))

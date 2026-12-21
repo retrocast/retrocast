@@ -66,7 +66,7 @@ int main(int argc, char **argv)
     Settings config = {0};
     SysInfo info = {0};
     CHECK(system->open(game, &config, &info, err, sizeof err) == 0);
-    CHECK(!strcmp(info.tag, "NTSC") && info.channels == 2 && info.sample_rate == 32000);
+    CHECK(!strcmp(info.tag, "NTSC") && info.channels == 2 && info.sample_rate == 32040);
     CHECK(info.width == SNES_WIDTH && info.height == SNES_HEIGHT);
     InputFrame input = {.pad = {PAD_B | PAD_Y | PAD_RIGHT | PAD_X | PAD_R,
                                 PAD_START | PAD_LEFT | PAD_A | PAD_L}};
