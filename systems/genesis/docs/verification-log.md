@@ -65,7 +65,10 @@ Checks of shared parts: [docs/verification-log.md](../../../docs/verification-lo
   editions, The Lawnmower Man, X-Men and Side Pocket match every mapped
   pixel. RAM differs by 5/1, 1/1, 5/8, 3/3 and 1/9 bytes.
 - Speed: 2,400 frames per game with no input, headless, three interleaved
-  runs each, Ryzen 9 9950X; median wall time, startup included.
+  runs each, Ryzen 9 9950X; median wall time, startup included. Retrocast
+  built with Clang (rechecked 2026-12-21: Clang 22 gives these figures
+  within 2%; an MSVC Release build runs 10-14% slower, 1,440, 1,628 and
+  1,531 FPS on the first three games, behind BlastEm).
 
   | Game | Retrocast FPS | BlastEm FPS |
   |---|---:|---:|
