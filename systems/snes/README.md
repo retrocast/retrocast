@@ -12,7 +12,7 @@ for tests and scripts. Every game tested:
 | CPU (65816) | ✅ works | `cpu/65816`; passes every SingleStepTests 65816 file, cycle by cycle |
 | Sound CPU (SPC700) and S-DSP | ✅ works | `cpu/spc700`; SingleStepTests spc700, blargg's SPC tests; the DSP checked against bsnes's |
 | Picture (PPU) | ✅ works | modes 0-7, windows, colour math, mosaic, hi-res and interlace, offset-per-tile |
-| DMA and HDMA | ✅ works | with their timing on the line |
+| DMA and HDMA | ✅ works | on the console's clocks, checked against bsnes access by access |
 | Cartridges | ✅ works | LoROM and HiROM up to 4 MB, copier headers, battery RAM |
 | DSP-1 | ✅ works | Pilotwings, Super Mario Kart and other DSP-1 games, with your firmware dump |
 | SA-1 | ✅ works | Kirby Super Star, Super Mario RPG, Kirby's Dream Land 3 and the others; its own code is interpreted, not recompiled |
