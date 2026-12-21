@@ -125,9 +125,21 @@ static bool test_bus_span_events(void)
     snes_write(&s, 0x4207, 0);
     snes_write(&s, 0x4208, 0);
     snes_write(&s, 0x4200, 0x10);
-    s.clock = 12;
+    s.line = 1;
+    s.clock = 4;
     snes_step(&s);
-    CHECK(s.clock == 18 && s.irq_flag == 128 && s.cpu.irq);
+    CHECK(s.clock == 10 && s.irq_flag == 128 && !s.cpu.irq);  /* the CPU's line follows the flag */
+    CHECK((snes_read(&s, 0x4211) & 128) && s.irq_flag);       /* and a read before it leaves the flag */
+    snes_step(&s);
+    CHECK(s.clock == 16 && s.cpu.irq);
+    CHECK((snes_read(&s, 0x4211) & 128) && !s.irq_flag && !s.cpu.irq);
+    s.line = 225;
+    s.clock = 2;
+    s.nmi_flag = 128;
+    CHECK((snes_read(&s, 0x4210) & 128) && s.nmi_flag);
+    s.clock = 6;
+    CHECK((snes_read(&s, 0x4210) & 128) && !s.nmi_flag);
+    s.line = 1;
 
     s.refresh_early = false;
     s.clock = 532;
@@ -508,6 +520,59 @@ static bool test_sa1_interrupts(void)
     return true;
 }
 
+/* DMA waits for the eight-clock grid and gives the CPU back after a whole number of its cycles. */
+static bool test_dma_clocks(void)
+{
+    static const uint8_t setup[] = {0, 0x22, 0, 0, 0x7e, 4, 0};
+    static const struct { uint8_t opcode; unsigned phase, clocks; } cases[] = {
+        {0xa5, 0, 8 + 48 + 8},  /* on the grid: a full wait; start, channel and four bytes; a CPU cycle of 8 */
+        {0xa5, 2, 6 + 48 + 2},
+        {0xa5, 4, 4 + 48 + 4},
+        {0x60, 0, 8 + 48 + 4},  /* RTS has no operand: its second cycle is 6 */
+        {0x60, 2, 6 + 48 + 6},
+    };
+    for (unsigned c = 0; c < sizeof(cases) / sizeof(*cases); ++c) {
+        make_rom(false);
+        CHECK(snes_power(&s, rom, sizeof(rom)));
+        for (unsigned i = 0; i < sizeof(setup); ++i) snes_write(&s, 0x4300 + i, setup[i]);
+        s.clock = 600;
+        s.clocks = cases[c].phase;
+        rom[0] = cases[c].opcode;
+        snes_write(&s, 0x420b, 1);
+        while (s.dma_enable) snes_step(&s);
+        CHECK(s.clocks == cases[c].phase + cases[c].clocks && s.clock == 600 + cases[c].clocks);
+    }
+
+    /* STA $420B with a 16-bit A: the CPU's extra cycle is the write to $420C. */
+    make_rom(false);
+    memcpy(rom, "\x8d\x0b\x42\x60", 4);
+    CHECK(snes_power(&s, rom, sizeof(rom)));
+    for (unsigned i = 0; i < sizeof(setup); ++i) snes_write(&s, 0x4300 + i, setup[i]);
+    s.cpu.e = false;
+    s.cpu.p &= (uint8_t)~0x20;
+    s.cpu.a = 1;
+    s.clock = 600;
+    s.clocks = 0;
+    snes_step(&s);
+    CHECK(s.clocks == 24 + 12 && s.dma_enable == 1);
+    while (s.dma_enable) snes_step(&s);
+    CHECK(s.clocks == 36 + 4 + 48 + 4);
+
+    /* A line's HDMA is due at 1104; the CPU sees it at 1110 and finishes that cycle first. */
+    make_rom(false);
+    CHECK(snes_power(&s, rom, sizeof(rom)));
+    s.cpu.stopped = true;
+    s.dma[0][10] = 2;
+    s.hdma_enable = 1;
+    s.line = 10;
+    s.clock = s.clocks = 1098;
+    for (unsigned i = 0; i < 3; ++i) snes_step(&s);
+    CHECK(s.clock == 1116 && s.dma[0][10] == 2);
+    snes_step(&s);
+    CHECK(s.clock == 1116 + 4 + 16 + 4 + 6 && s.dma[0][10] == 1);  /* the grid, the line, a CPU cycle of 6 */
+    return true;
+}
+
 static bool test_hdma_enabled_in_the_frame(void)
 {
     /* Itoi Shigesato no Bass Tsuri No. 1 sets the table's position itself, then enables HDMA. */
@@ -575,8 +640,8 @@ int main(void)
         !test_line_shortened_under_the_clock() ||
         !test_dsp1_core() || !test_dsp1_board(false) || !test_dsp1_board(true) ||
         !test_dsp1_lorom_sram_boards() || !test_sa1_memory() || !test_sa1_program() ||
-        !test_sa1_interrupts() || !test_hdma_enabled_in_the_frame() || !test_automatic_pad_read())
+        !test_sa1_interrupts() || !test_dma_clocks() || !test_hdma_enabled_in_the_frame() || !test_automatic_pad_read())
         return 1;
-    puts("SNES machine: 17 checks passed");
+    puts("SNES machine: 18 checks passed");
     return 0;
 }

@@ -24,7 +24,7 @@ static unsigned step(void)
 static bool until_port0(uint8_t value)
 {
     for (unsigned i = 0; i < 100000; ++i) {
-        if (snes_apu_port_read(&apu, 0, NULL, NULL) == value) return true;
+        if (snes_apu_port_read(&apu, 0) == value) return true;
         step();
     }
     return false;
@@ -33,14 +33,14 @@ static bool until_port0(uint8_t value)
 /* Uploads size bytes to address as a game's loader does; the next kick follows. */
 static bool upload(uint8_t *kick, unsigned address, const uint8_t *data, unsigned size)
 {
-    snes_apu_port_write(&apu, 2, (uint8_t)address);
-    snes_apu_port_write(&apu, 3, (uint8_t)(address >> 8));
-    snes_apu_port_write(&apu, 1, 1);
-    snes_apu_port_write(&apu, 0, *kick);
+    snes_apu_port_write(&apu, 2, (uint8_t)address, false);
+    snes_apu_port_write(&apu, 3, (uint8_t)(address >> 8), false);
+    snes_apu_port_write(&apu, 1, 1, false);
+    snes_apu_port_write(&apu, 0, *kick, false);
     CHECK(until_port0(*kick));
     for (unsigned i = 0; i < size; ++i) {
-        snes_apu_port_write(&apu, 1, data[i]);
-        snes_apu_port_write(&apu, 0, (uint8_t)i);
+        snes_apu_port_write(&apu, 1, data[i], false);
+        snes_apu_port_write(&apu, 0, (uint8_t)i, false);
         CHECK(until_port0((uint8_t)i));
     }
     *kick = (uint8_t)(size + 2);
@@ -54,7 +54,7 @@ static bool test_ipl_and_ports(void)
     CHECK(apu.cpu.pc == 0xffc0);
     CHECK(until_port0(0xaa));
     for (unsigned i = 0; i < 4; ++i) step(); /* port 1 follows port 0 */
-    CHECK(snes_apu_port_read(&apu, 1, NULL, NULL) == 0xbb);
+    CHECK(snes_apu_port_read(&apu, 1) == 0xbb);
 
     /* two blocks (the second over a page) and a jump to the first */
     static const uint8_t program[] = {0xe8, 0x21, 0x2f, 0xfe}; /* MOV A,#$21; BRA -2 */
@@ -62,10 +62,10 @@ static bool test_ipl_and_ports(void)
     for (unsigned i = 0; i < sizeof filler; ++i) filler[i] = (uint8_t)(i * 7);
     CHECK(upload(&kick, 0x0300, program, sizeof program));
     CHECK(upload(&kick, 0x0400, filler, sizeof filler));
-    snes_apu_port_write(&apu, 2, 0x00);
-    snes_apu_port_write(&apu, 3, 0x03);
-    snes_apu_port_write(&apu, 1, 0);
-    snes_apu_port_write(&apu, 0, kick);
+    snes_apu_port_write(&apu, 2, 0x00, false);
+    snes_apu_port_write(&apu, 3, 0x03, false);
+    snes_apu_port_write(&apu, 1, 0, false);
+    snes_apu_port_write(&apu, 0, kick, false);
     CHECK(until_port0(kick));
     for (unsigned i = 0; i < 20; ++i) step();
     CHECK(apu.cpu.a == 0x21 && apu.cpu.pc >= 0x0302 && apu.cpu.pc <= 0x0303);
@@ -83,12 +83,12 @@ static bool test_ipl_and_ports(void)
     memcpy(&apu.ram[0x200], code, sizeof(code));
     apu.cpu.pc = 0x200;
     snes_sdsp_write(&apu.dsp, 0, 0x12);
-    snes_apu_port_write(&apu, 0, 0x5a);
-    snes_apu_port_write(&apu, 2, 0x66);
+    snes_apu_port_write(&apu, 0, 0x5a, false);
+    snes_apu_port_write(&apu, 2, 0x66, false);
     step();
     CHECK(apu.cpu.a == 0x5a);
     step();
-    CHECK(snes_apu_port_read(&apu, 2, NULL, NULL) == 0x5a);
+    CHECK(snes_apu_port_read(&apu, 2) == 0x5a);
     for (unsigned i = 0; i < 3; ++i)
         step();
     CHECK(apu.cpu.a == 0x12);
@@ -110,13 +110,47 @@ static bool test_port_timing(void)
     snes_apu_power(&apu, NULL);
     memcpy(apu.ram, code, sizeof code);
     snes_apu_run(&apu, 50, NULL, NULL);        /* in the first instruction, before cycle 3 reads the port */
-    snes_apu_port_write(&apu, 0, 0x5a);
+    snes_apu_port_write(&apu, 0, 0x5a, false);
     snes_apu_run(&apu, 90, NULL, NULL);        /* MOV $F5,A runs from 72 to 168 */
-    CHECK(snes_apu_port_read(&apu, 1, NULL, NULL) == 0);
+    CHECK(snes_apu_port_read(&apu, 1) == 0);
     snes_apu_run(&apu, 27, NULL, NULL);
-    CHECK(snes_apu_port_read(&apu, 1, NULL, NULL) == 0);
+    CHECK(snes_apu_port_read(&apu, 1) == 0);
     snes_apu_run(&apu, 1, NULL, NULL);
-    CHECK(snes_apu_port_read(&apu, 1, NULL, NULL) == 0x5a);
+    CHECK(snes_apu_port_read(&apu, 1) == 0x5a);
+
+    /* The port is read at clock 60. A write at 60 is in time, one a fraction later is not. */
+    for (unsigned late = 0; late < 2; ++late) {
+        snes_apu_power(&apu, NULL);
+        memcpy(apu.ram, code, sizeof code);
+        snes_apu_run(&apu, 60, NULL, NULL);
+        snes_apu_port_write(&apu, 0, 0x5a, late);
+        snes_apu_run(&apu, 400, NULL, NULL);
+        CHECK(snes_apu_port_read(&apu, 1) == (late ? 0 : 0x5a));
+    }
+    return true;
+}
+
+/* The table that decides when an instruction may run is the core's own timing. */
+static bool test_cycles(void)
+{
+    for (unsigned opcode = 0; opcode < 256; ++opcode) {
+        unsigned least = 99;
+        static const uint8_t values[] = {0, 0xff, 1};  /* so that every branch falls through once */
+        for (unsigned i = 0; i < 3; ++i) {
+            snes_apu_power(&apu, NULL);
+            apu.cpu.pc = 0x200;
+            apu.cpu.psw = values[i] & 0xdf;  /* P clear: page zero */
+            apu.cpu.a = values[i];
+            apu.cpu.x = apu.cpu.y = 1;
+            memset(apu.ram + 0x10, values[i], 16);
+            apu.ram[0x200] = (uint8_t)opcode;
+            apu.ram[0x201] = apu.ram[0x202] = 0x10;
+            unsigned cycles = step() / 24;
+            if (cycles < least) least = cycles;
+        }
+        if (least != snes_apu_cycles[opcode]) printf("opcode %02x: %u\n", opcode, least);
+        CHECK(least == snes_apu_cycles[opcode]);
+    }
     return true;
 }
 
@@ -233,8 +267,8 @@ static bool test_dsp_reference(void)
 
 int main(void)
 {
-    if (!test_ipl_and_ports() || !test_timers() || !test_port_timing() || !test_dsp_reference())
+    if (!test_ipl_and_ports() || !test_timers() || !test_port_timing() || !test_cycles() || !test_dsp_reference())
         return 1;
-    puts("SNES APU: 4 checks passed");
+    puts("SNES APU: 5 checks passed");
     return 0;
 }

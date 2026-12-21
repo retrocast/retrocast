@@ -7,7 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { SNES_STATE_VERSION = 3 };
+enum { SNES_STATE_VERSION = 4 };
 
 typedef struct {
     uint64_t rom;
@@ -75,7 +75,7 @@ static bool valid(const snes_machine *s, const snes_machine *live)
                 &a->cpu.sleeping, &a->cpu.stopped, &a->has_ipl, &a->dsp_half,
                 &p->color_high, &p->field, &p->h_high, &p->v_high, &p->counter_latched,
                 &p->range_over, &p->time_over, &d->key_sample, &d->echo_readonly,
-                &s->in_dma, &s->refresh_early, &s->has_dsp1, &s->has_sa1, &s->joy_strobe);
+                &s->hdma_seen, &s->dma_seen, &s->dma_active, &s->refresh_early, &s->has_dsp1, &s->has_sa1, &s->joy_strobe);
     const snes_sa1 *a1 = &s->sa1;
     const cpu65816_state *c1 = &a1->cpu;
     CHECK_BOOLS(&c1->e, &c1->waiting, &c1->stopped, &c1->irq, &c1->nmi, &c1->nmi_edge,
@@ -120,7 +120,7 @@ static bool valid(const snes_machine *s, const snes_machine *live)
     unsigned speed = s->pal ? 21281370u : 21477272u;
     return (p->width == 256 || p->width == 512) &&
         (p->height == 224 || p->height == 239 || p->height == 448 || p->height == 478) &&
-        !s->in_dma && s->line <= (s->pal ? 312u : 262u) && s->clock < 1364 &&
+        s->hdma_pending <= 2 && s->line <= (s->pal ? 312u : 262u) && s->clock < 1364 &&
         s->apu_phase < speed && s->dsp1_phase < speed && s->dma_remaining <= 65536 &&
         (!s->dma_remaining || s->dma_enable) &&
         d->phase < 32 && d->echo_history_index < 8 && d->pitch <= 0x7fff &&

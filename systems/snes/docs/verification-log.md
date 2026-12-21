@@ -2,6 +2,43 @@
 
 What was checked, how, and the result. Newest first.
 
+## 2026-12-22 · Reset, DMA and interrupt timing
+
+- The machine now takes bsnes's clocks where it was simplified:
+  - Reset is 140 clocks longer.
+  - DMA and HDMA wait for the eight-clock grid, have their start-up clocks, and
+    give the CPU back after a whole number of its cycles. HDMA runs during a
+    DMA (it was skipped), stops a DMA on its own channel, and starts at clocks
+    12 and 1104, not 0 and 1096.
+  - The VBlank and timer flags rise first, and the CPU's NMI and IRQ follow four
+    clocks later; a read of `$4210` or `$4211` in between leaves the flag set.
+  - The sound CPU runs an instruction once all its cycles have passed. It used
+    to finish the one under way at a port read, and missed a write just after.
+- Every access to `$2140-$2143`, `$4016-$4017` and `$4200-$421F` was compared
+  with bsnes for 620 frames: its value, line and clock. No difference in Gangan
+  Gan-chan, N-Warp Daisakusen, ActRaiser, Rocketeer, Street Fighter II (Europe) and
+  Rushing Beat Shura (0.2 to 2.6 million accesses each). Joushou Mahjong Tenpai
+  differs from frame 316: its sound program is 16 cycles behind there. The
+  cause is not known; the game matches 83% at frame 600 (74% before).
+- Library sweep against bsnes 115, 4,123 archives: exact in 3,765 of 3,845 at
+  frame 120 and 3,676 of 3,844 at frame 600 (3,728 and 3,501 before). At frame
+  600, 167 archives gained and 6 lost 0.3 points or more: Miracle Casino Paradise
+  (100% to 89%), The Lawnmower Man (Europe), Rushing Beat Shura, Ball Bullet Gun
+  (100% to 95%) and two SD Gundam Gaiden. Rushing Beat Shura's accesses are
+  bsnes's, so its difference is in the drawing.
+- 825 of the archives at frame 1,800: 713 exact of 770 (645 before), 72 up and
+  3 down. An early version froze Rocketeer on its logo; the page's check does not see
+  that, as the screen is not blank. No drop in this run is a freeze.
+- The page: 2,244 titles boot, 17 are partial, 102 not yet, as before.
+- SA-1 Speed Test 5.1: the S-CPU's HDMA rows equal bsnes's (0.8 to 0.9% off
+  before), the DMA rows are 0.2% and 0.01% off (2.3% and 2.2%), "HDMA ROM" 0.4%
+  (0.2%).
+- Six games ran 1,800 frames of `snes_diff.py` identical to the interpreter.
+  About 10% slower (N-Warp Daisakusen, interpreted, pinned to one core). Save
+  states made before are refused.
+- Known limit: a DMA's bytes move one CPU cycle early, in the same total time,
+  as the 65816 core cannot pause inside an instruction.
+
 ## 2026-12-21 · The sound CPU's clock and its ports
 
 - Looked for why Gangan Gan-chan, Joushou Mahjong Tenpai and N-Warp Daisakusen
