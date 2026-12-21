@@ -481,6 +481,25 @@ static bool test_sa1_program(void)
     return true;
 }
 
+static bool test_sa1_timer_wrap(void)
+{
+    CHECK(sa1_begin());
+    CHECK(snes_power(&s, rom, sizeof rom));
+    /* Held in reset, the SA-1 still counts clocks with timer compares off. */
+    s.sa1.hcounter = 1360;
+    s.sa1.vcounter = 261;
+    snes_sa1_run(&s, 2);
+    CHECK(s.sa1.hcounter == 1362 && s.sa1.vcounter == 261);
+    snes_sa1_run(&s, 2);
+    CHECK(!s.sa1.hcounter && !s.sa1.vcounter);
+    s.sa1.reg[0x10] = 0x80;  /* linear counter */
+    snes_sa1_run(&s, 2046);
+    CHECK(s.sa1.hcounter == 2046 && !s.sa1.vcounter);
+    snes_sa1_run(&s, 2);
+    CHECK(!s.sa1.hcounter && s.sa1.vcounter == 1);
+    return true;
+}
+
 static bool test_sa1_interrupts(void)
 {
     CHECK(sa1_begin());
@@ -632,16 +651,48 @@ static bool test_automatic_pad_read(void)
     return true;
 }
 
+/* Compare the frame scheduler against one bus-timed instruction at a time.
+ * The program wakes on each timer IRQ, acknowledges it and exchanges APU data. */
+static bool test_frame_scheduler(void)
+{
+    static snes_machine single;
+    make_rom(false);
+    const uint8_t loop[] = {
+        0x78, 0xcb,              /* SEI, WAI */
+        0xad, 0x11, 0x42,        /* LDA $4211 */
+        0xad, 0x40, 0x21,        /* LDA $2140 */
+        0x8d, 0x41, 0x21,        /* STA $2141 */
+        0x80, 0xf4               /* BRA back to WAI */
+    };
+    memcpy(rom, loop, sizeof loop);
+    CHECK(snes_power(&s, rom, sizeof rom));
+    snes_write(&s, 0x4200, 0x91);  /* NMI, H timer and automatic pad read */
+    s.joy[0] = 0x1010;
+    single = s;
+    const unsigned dots[] = {0, 129, 271, 335};
+    for (unsigned i = 0; i < sizeof dots / sizeof *dots; ++i) {
+        snes_write(&s, 0x4207, (uint8_t)dots[i]);
+        snes_write(&s, 0x4208, (uint8_t)(dots[i] >> 8));
+        snes_write(&single, 0x4207, (uint8_t)dots[i]);
+        snes_write(&single, 0x4208, (uint8_t)(dots[i] >> 8));
+        snes_frame(&s);
+        while (single.frames < s.frames) snes_step(&single);
+        CHECK(!memcmp(&s, &single, sizeof s));
+    }
+    return true;
+}
+
 int main(void)
 {
     if (!test_maps(false) || !test_maps(true) || !test_dma_hdma() || !test_timing() ||
-        !test_bus_span_events() ||
+        !test_bus_span_events() || !test_frame_scheduler() ||
         !test_ppu_latches_and_color() || !test_ppu_tile_rows_and_windows() ||
         !test_line_shortened_under_the_clock() ||
         !test_dsp1_core() || !test_dsp1_board(false) || !test_dsp1_board(true) ||
         !test_dsp1_lorom_sram_boards() || !test_sa1_memory() || !test_sa1_program() ||
-        !test_sa1_interrupts() || !test_dma_clocks() || !test_hdma_enabled_in_the_frame() || !test_automatic_pad_read())
+        !test_sa1_interrupts() || !test_sa1_timer_wrap() ||
+        !test_dma_clocks() || !test_hdma_enabled_in_the_frame() || !test_automatic_pad_read())
         return 1;
-    puts("SNES machine: 18 checks passed");
+    puts("SNES machine: 20 checks passed");
     return 0;
 }

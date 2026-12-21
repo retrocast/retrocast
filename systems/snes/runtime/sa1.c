@@ -52,11 +52,14 @@ static void update_interrupts(snes_machine *s)
     snes_update_irq(s);
 }
 
-/* One SA-1 cycle is two master clocks. */
-static void tick(snes_machine *s, unsigned cycles)
+#if defined(_MSC_VER)
+__declspec(noinline)
+#else
+__attribute__((noinline))
+#endif
+static void timer_cycles(snes_machine *s, unsigned cycles)
 {
     snes_sa1 *a = &s->sa1;
-    a->credit -= (int)cycles * 2;
     while (cycles--) {
         a->hcounter += 2;
         if (a->reg[0x10] & 0x80) {
@@ -73,6 +76,19 @@ static void tick(snes_machine *s, unsigned cycles)
             update_interrupts(s);
         }
     }
+}
+
+/* One SA-1 cycle is two master clocks. With compares disabled, only a
+ * line wrap or mode change needs the per-cycle counter logic. */
+static inline void tick(snes_machine *s, unsigned cycles)
+{
+    snes_sa1 *a = &s->sa1;
+    a->credit -= (int)cycles * 2;
+    unsigned end = a->hcounter + 2 * cycles;
+    if (!(a->reg[0x10] & 3) && end < 1364)
+        a->hcounter = (uint16_t)end;
+    else
+        timer_cycles(s, cycles);
 }
 
 /* The S-CPU has priority: the SA-1 waits when both want the same memory. */
@@ -103,7 +119,7 @@ static uint8_t rom_read(const snes_machine *s, unsigned bank, unsigned address)
                       : (bank & 0x3f) << 16 | address;
     unsigned select = a->reg[0x20 + (at >> 20)];
     if (!low || (select & 0x80)) at = (select & 7) << 20 | (at & 0xfffff);
-    return s->rom[snes_mirror(at, s->rom_size)];
+    return s->rom[at < s->rom_size ? at : snes_mirror(at, s->rom_size)];
 }
 
 static uint8_t bwram_read(const snes_machine *s, unsigned address)

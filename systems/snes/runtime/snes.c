@@ -177,13 +177,31 @@ static void hdma_raise(snes_machine *s, unsigned kind, unsigned ago)
     s->hdma_raised = s->clocks - ago;
 }
 
-static void advance_apu(snes_machine *s, unsigned clocks)
+/* Only the four communication ports couple the two processors. Accumulate
+ * the exact clock numerator between accesses, settling it at least once
+ * per scanline and before returning control to the caller. */
+static void sync_apu(snes_machine *s)
 {
-    uint64_t phase = s->apu_phase + (uint64_t)clocks * (SNES_SAMPLE_RATE * 768u);
+    uint64_t phase = s->apu_phase;
     /* Each region has a fixed divisor, so the compiler can use a reciprocal. */
     unsigned cycles = (unsigned)(s->pal ? phase / 21281370u : phase / 21477272u);
     s->apu_phase = phase - (uint64_t)cycles * (s->pal ? 21281370u : 21477272u);
     snes_apu_run(&s->apu, cycles, s->audio_emit, s->audio_context);
+}
+
+/* DSP-1 can idle in a polling loop until the host touches its registers.
+ * Keep the accumulated numerator within the existing 32-bit state field. */
+static void run_dsp1(snes_machine *s, uint64_t phase)
+{
+    unsigned ticks = (unsigned)(s->pal ? phase / 21281370u : phase / 21477272u);
+    s->dsp1_phase = (unsigned)(phase - (uint64_t)ticks * (s->pal ? 21281370u : 21477272u));
+    snes_dsp1_run(&s->dsp1, ticks);
+}
+
+static void sync_devices(snes_machine *s)
+{
+    sync_apu(s);
+    if (s->has_dsp1) run_dsp1(s, s->dsp1_phase);
 }
 
 /* Where in its line the timer's flag rises, with the mode in $4200 */
@@ -213,14 +231,15 @@ static void advance_span(snes_machine *s, unsigned span)
     s->clock += span;
     unsigned total = (s->clocks & 255) + span;
     s->clocks += span;
-    for (unsigned at = (total - span) / 128 + 1; at <= total / 128; ++at)
-        joy_edge(s, s->clock - (total - at * 128), !(at & 1));
-    advance_apu(s, span);
+    if (s->joy_step < 33 || s->line == vblank_line(s)) {
+        for (unsigned at = (total - span) / 128 + 1; at <= total / 128; ++at)
+            joy_edge(s, s->clock - (total - at * 128), !(at & 1));
+    }
+    s->apu_phase += (uint64_t)span * (SNES_SAMPLE_RATE * 768u);
     if (s->has_dsp1) {
         uint64_t phase = s->dsp1_phase + (uint64_t)span * SNES_DSP1_CLOCK;
-        unsigned ticks = (unsigned)(s->pal ? phase / 21281370u : phase / 21477272u);
-        s->dsp1_phase = (unsigned)(phase - (uint64_t)ticks * (s->pal ? 21281370u : 21477272u));
-        snes_dsp1_run(&s->dsp1, ticks);
+        if (phase > UINT32_MAX) run_dsp1(s, phase);
+        else s->dsp1_phase = (unsigned)phase;
     }
     if (s->has_sa1) snes_sa1_run(s, span);
     interrupts(s, old, s->clock);
@@ -267,6 +286,7 @@ static void advance(snes_machine *s, unsigned clocks)
             if (draw) snes_render_line(&s->ppu, s->line - 1);
         }
         if (s->clock >= length) {
+            sync_apu(s);
             s->clock = 0;
             /* Refresh stays on the same eight-master-clock phase across lines. */
             if (length & 4) s->refresh_early = !s->refresh_early;
@@ -290,8 +310,10 @@ static uint8_t io_read(snes_machine *s, unsigned address)
 {
     if (address >= 0x2100 && address <= 0x213f)
         return snes_ppu_read(s, address & 63);
-    if (address >= 0x2140 && address <= 0x217f)
+    if (address >= 0x2140 && address <= 0x217f) {
+        sync_apu(s);
         return snes_apu_port_read(&s->apu, address & 3);
+    }
     if (address >= 0x4300 && address <= 0x437f)
         return s->dma[(address >> 4) & 7][address & 15];
     switch (address) {
@@ -341,6 +363,7 @@ static void io_write(snes_machine *s, unsigned address, uint8_t data)
         return;
     }
     if (address >= 0x2140 && address <= 0x217f) {
+        sync_apu(s);
         snes_apu_port_write(&s->apu, address & 3, data, s->apu_phase != 0);
         return;
     }
@@ -388,12 +411,21 @@ static void io_write(snes_machine *s, unsigned address, uint8_t data)
     }
 }
 
+static uint8_t rom_read(const snes_machine *s, unsigned bank, unsigned address)
+{
+    size_t at = s->hirom ? ((bank & 63u) << 16) | address : ((bank & 127u) << 15) | (address & 32767);
+    return s->rom[snes_mirror(at, s->rom_size)];
+}
+
 uint8_t snes_read(snes_machine *s, uint32_t full)
 {
     unsigned bank = (full >> 16) & 255, address = full & 65535;
     size_t at;
     int dsp = dsp1_register(s, bank, address);
-    if (dsp >= 0) return snes_dsp1_read(&s->dsp1, dsp != 0);
+    if (dsp >= 0) {
+        run_dsp1(s, s->dsp1_phase);
+        return snes_dsp1_read(&s->dsp1, dsp != 0);
+    }
     if (bank == 0x7e || bank == 0x7f)
         return s->wram[((bank & 1) << 16) | address];
     if (system_bank(bank)) {
@@ -403,8 +435,7 @@ uint8_t snes_read(snes_machine *s, uint32_t full)
     if (system_bank(bank) && address < 0x6000) return io_read(s, address);
     if (sram_address(s, bank, address, &at)) return s->sram[at];
     if (system_bank(bank) && address < 0x8000) return s->mdr;
-    at = s->hirom ? ((bank & 63u) << 16) | address : ((bank & 127u) << 15) | (address & 32767);
-    return s->rom[snes_mirror(at, s->rom_size)];
+    return rom_read(s, bank, address);
 }
 
 void snes_write(snes_machine *s, uint32_t full, uint8_t data)
@@ -412,9 +443,10 @@ void snes_write(snes_machine *s, uint32_t full, uint8_t data)
     unsigned bank = (full >> 16) & 255, address = full & 65535;
     size_t at;
     int dsp = dsp1_register(s, bank, address);
-    if (dsp >= 0)
+    if (dsp >= 0) {
+        run_dsp1(s, s->dsp1_phase);
         snes_dsp1_write(&s->dsp1, dsp != 0, data);
-    else if (bank == 0x7e || bank == 0x7f)
+    } else if (bank == 0x7e || bank == 0x7f)
         s->wram[((bank & 1) << 16) | address] = data;
     else if (system_bank(bank) && address < 8192)
         s->wram[address] = data;
@@ -654,7 +686,12 @@ static uint8_t cpu_cycle(void *context, cpu65816_cycle kind, uint32_t address, u
         unsigned hold = !(address & 0x400000) && low >= 0x2000 && low < 0x6000 ? 4 : 0;
         s->bus_address = address;
         advance(s, access_time(s, address) - hold);
-        uint8_t value = snes_read(s, address);
+        /* Ordinary cartridge instruction fetches bypass the I/O and SRAM decoders. */
+        unsigned bank = address >> 16;
+        uint8_t value;
+        if (low >= 0x8000 && !s->has_sa1 && !s->has_dsp1 && bank != 0x7e && bank != 0x7f)
+            value = rom_read(s, bank, low);
+        else value = snes_read(s, address);
         if (hold) advance(s, hold);
         s->mdr = value;
         break;
@@ -709,6 +746,7 @@ snes_cart_result snes_power_cart(snes_machine *s, const uint8_t *rom, size_t siz
     s->cpu.wrap_indirect_x = true;
     advance(s, 140);  /* the reset sequence, before the cycles cpu65816_reset runs */
     cpu65816_reset(&s->cpu, cpu_cycle, s);
+    sync_devices(s);
     return SNES_CART_OK;
 }
 
@@ -717,16 +755,47 @@ bool snes_power(snes_machine *s, const uint8_t *rom, size_t size)
     return snes_power_cart(s, rom, size, NULL, NULL) == SNES_CART_OK;
 }
 
-void snes_step(snes_machine *s)
+/* WAI repeats six-clock idle cycles. Stop at the first cycle that can
+ * see an interrupt, HDMA, refresh or a line boundary. SA-1 can signal
+ * the CPU at any point, so keep its normal bus polling. */
+static bool wait_cycles(snes_machine *s)
+{
+    if (s->cpu.nmi_edge || s->cpu.irq || s->cpu.irq_latched || s->hdma_pending || s->has_sa1)
+        return false;
+    unsigned refresh = s->refresh_early ? 534 : 538;
+    unsigned end = s->clock < refresh ? refresh : s->clock < 1104 ? 1104 : line_length(s);
+    if (s->clock < 20 && !s->line) return false;  /* HDMA initialization */
+    if (s->clock < 6 && s->line == vblank_line(s)) return false;
+    if (s->nmitimen & 0x30) {
+        unsigned irq = irq_clock(s) + 4;
+        if (s->clock < irq && irq < end) end = irq;
+    }
+    if (end <= s->clock + 6) return false;
+    s->dma_seen = false;
+    advance(s, (end - s->clock) / 6 * 6);
+    return true;
+}
+
+static void step(snes_machine *s)
 {
     if (s->dma_enable) dma_step(s);
     else cpu65816_step(&s->cpu, cpu_cycle, s);
 }
 
+void snes_step(snes_machine *s)
+{
+    step(s);
+    sync_devices(s);
+}
+
 void snes_frame(snes_machine *s)
 {
     unsigned frame = s->frames;
-    while (s->frames == frame) snes_step(s);
+    while (s->frames == frame) {
+        if (s->cpu.waiting && !s->dma_enable && wait_cycles(s)) continue;
+        step(s);
+    }
+    sync_devices(s);
 }
 
 void snes_frame_audio(snes_machine *s, snes_audio_sample emit, void *context)
@@ -803,9 +872,11 @@ void snes_frame_recompiled(snes_machine *s, const snes_recompiled *code)
 {
     frame_execution run = {s, s->frames};
     while (s->frames == run.frame) {
+        if (s->cpu.waiting && !s->dma_enable && wait_cycles(s)) continue;
         if (s->dma_enable || !code->run(&s->cpu, frame_bus, &run, frame_proceeds))
-            snes_step(s);
+            step(s);
     }
+    sync_devices(s);
 }
 
 typedef struct {
@@ -869,5 +940,7 @@ bool snes_diff_frame(snes_machine *reference, snes_machine *candidate,
         }
         if (reference->frames != candidate->frames) return false;
     }
+    sync_devices(reference);
+    sync_devices(candidate);
     return memcmp(reference, candidate, sizeof(*reference)) == 0;
 }

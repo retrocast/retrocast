@@ -2,6 +2,99 @@
 
 What was checked, how, and the result. Newest first.
 
+## 2026-12-22 · Both speed changes with GCC, over the whole library
+
+Main d36b485 against the branch with both speed changes, built with MinGW
+GCC 16.2, the compiler releases ship with.
+
+- A per-frame hash of the picture, the stereo samples, the CPU state,
+  WRAM, cartridge RAM and APU RAM, over 600 frames with Start held on
+  frames 300 to 309, matched for every game in the library: 3,845 games
+  ran, DSP-1 games with their firmware, SA-1 games and PAL games among
+  them; both builds refused the other 278.
+- `snes_headless ROM 3000 -`, each run pinned to one logical CPU at high
+  priority, three runs per build, median FPS:
+
+| Game | Main GCC | New GCC |
+|---|---:|---:|
+| Super Mario World | 658 | 835 |
+| Super Metroid | 743 | 973 |
+| Final Fantasy III | 623 | 771 |
+| Super Mario Kart | 615 | 872 |
+| Donkey Kong Country | 706 | 944 |
+| F-Zero | 722 | 902 |
+| Super Mario RPG | 426 | 535 |
+| Kirby Super Star | 383 | 495 |
+| Overall | 577.3 | 745.8 |
+
+- Overall divides 24,000 frames by the summed times: 29.2% faster.
+- All 14 SNES CTests (the DSP-1 firmware test with both dumps), both SNES
+  Python tests and the malformed-game test passed with the GCC build.
+
+## 2026-12-22 · SA-1 polling loops and timer cost
+
+- Temporary instruction and bus counters over 600 frames showed 12.90
+  million LDA direct and 12.88 million BEQ instructions in Super Mario
+  RPG. All four games below spent less than 0.01% of SA-1 cycles halted,
+  with timer compares off. The interpreter now dispatches short branches
+  directly. Timer increments that cannot wrap or trigger a compare skip
+  the per-cycle loop. In-range ROM reads skip the mirroring calculation.
+- Windows Clang 23 Release interpreter on Ryzen 9 9950X logical CPU 6,
+  US versions, 600 frames from reset, neutral input. Three rotating
+  runs per game using `snes_headless ROM 600 -` and bsnes 115 libretro
+  with `libretro_dump --bench`. FPS uses median wall times including
+  startup. Overall divides 2,400 by the sum of game medians.
+
+| Game | a6da37e FPS | Optimized FPS | bsnes FPS |
+|---|---:|---:|---:|
+| Super Mario RPG | 541.7 | 606.5 | 468.9 |
+| Kirby Super Star | 490.5 | 543.3 | 334.3 |
+| Kirby's Dream Land 3 | 598.1 | 673.1 | 398.4 |
+| PGA Tour 96 | 492.6 | 562.2 | 460.2 |
+| Overall | 527.2 | 592.3 | 407.9 |
+
+- Compared hashes against a6da37e every frame for 600 frames in 75
+  runs, including the 51 SA-1 images and the four named games. All
+  matched for picture dimensions and pixels, stereo samples and count,
+  CPU and SA-1 state, cartridge RAM, WRAM and APU RAM. Both builds
+  refused the DSP-1 tech demo, excluded from the count.
+- All 14 Clang SDL CTests, both SNES Python tests and the malformed-game
+  test passed. The new timer test covers raster and linear wrap with
+  compares off. Later gameplay and hardware captures were unchecked.
+
+## 2026-12-22 · Recovering speed after the timing changes
+
+Windows Clang 23 Release, interpreter, Ryzen 9 9950X logical CPU 6.
+Each game ran for 600 frames with neutral input, three runs per build
+in rotating order. Median wall time includes startup. Overall FPS divides
+3,600 frames by the sum of the six medians. The earlier build is f27af1e
+before #339, main is d36b485 after #341. Used `snes_headless ROM 600 -`
+and bsnes 115 libretro with the discard callbacks in `libretro_dump --bench`.
+
+| Game | Before #339 | Main | Optimized | bsnes |
+|---|---:|---:|---:|---:|
+| Super Mario World | 1061 | 799 | 1098 | 771 |
+| Super Metroid | 1234 | 880 | 1277 | 911 |
+| Final Fantasy III | 1207 | 888 | 1139 | 849 |
+| Super Mario Kart | 873 | 673 | 928 | 733 |
+| Donkey Kong Country | 1068 | 802 | 1096 | 779 |
+| F-Zero | 998 | 784 | 1006 | 869 |
+| Overall | 1059.2 | 797.8 | 1080.0 | 813.9 |
+
+- Clocking the APU at port accesses and scanline boundaries, batching WAI
+  cycles up to events, and reducing opcode and ROM lookup work recovered
+  most of the loss. Batching DSP-1 clocks until register accesses raised
+  Super Mario Kart from 826 to 928 FPS in successive runs.
+- Compared main and optimized hashes at every frame through 600 for
+  69 runs, including the 51 SA-1 images, NTSC and PAL games, Pilotwings
+  and Super Mario Kart. Frame dimensions and pixels, stereo sample counts
+  and values, WRAM and APU RAM all matched. Both builds refused the DSP-1
+  tech demo, excluded from the count.
+- The machine test compares frame execution with single stepping across
+  four H timer positions, with WAI, sound port traffic and NMI enabled.
+  All 14 SDL build CTests, both SNES Python tests and the malformed-game
+  test passed. The full library and other compilers were unchecked.
+
 ## 2026-12-22 · Reset, DMA and interrupt timing
 
 - The machine now takes bsnes's clocks where it was simplified:
