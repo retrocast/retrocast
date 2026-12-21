@@ -5,6 +5,33 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-22 · Plane rendering and FM envelope speed
+
+Windows Release headless builds on logical CPU 6 of a Ryzen 9 9950X.
+Three rotating runs of 2,400 frames per game with neutral input, median
+wall times including startup. Overall FPS divides 9,600 by the sum of
+the four medians. Main was d691064. Earlier Clang was the saved Dec 18
+build after the EEPROM change, before the VDP and sound changes.
+X-Men replaces Arcade Legends because the earlier build halted on Radica.
+
+| Game | Earlier Clang | Main Clang | New Clang | Main MSVC | New MSVC |
+|---|---:|---:|---:|---:|---:|
+| Sonic 2 | 1571 | 1617 | 1717 | 1390 | 1541 |
+| Streets of Rage 2 | 1729 | 1811 | 1925 | 1626 | 1784 |
+| Gunstar Heroes | 1680 | 1727 | 1854 | 1533 | 1668 |
+| X-Men | 1546 | 1600 | 1721 | 1453 | 1565 |
+| Overall | 1627.9 | 1684.7 | 1800.0 | 1495.3 | 1634.1 |
+
+- Clang 23 gained 6.8% over main and MSVC 19.51 gained 9.3%.
+  The new Clang build repeated at 1798.9 FPS alongside the MSVC runs.
+- Compared Clang builds before and after with `GEN_RAM`, `--frames 600`,
+  `--press 300:08`, `--wav` and `--ppm`. RAM logs, stereo recordings and
+  final pictures matched byte for byte for all four games above, both
+  Arcade Legends editions, Side Pocket, The Lawnmower Man and the
+  Micro Machines 2, Military and Turbo Tournament 96 J-Carts.
+- All nine Genesis Python tests, four frontend-off CTests and the
+  three Neo Geo machine, cartridge and YM2610 CTests passed.
+
 ## 2026-12-19 · Recompiled games take the vertical interrupt on time
 
 - Since the interrupt comes 28 clocks after the F flag (2026-12-09, in

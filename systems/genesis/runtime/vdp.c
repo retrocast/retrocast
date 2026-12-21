@@ -417,14 +417,35 @@ static void plane(const Md *m, int line, int b, uint8_t *out, int from, int w) {
     uint32_t nt = b ? (uint32_t)(R(4) & 7) << 13 : (uint32_t)(R(2) & 0x38) << 10;
     int hs = m->scan.hscroll[b] & 0x3FF;
     int h = th(m), sh = h == 16 ? 4 : 3, fl = h == 16 ? line * 2 + d->odd : line;  /* fl: the line in the field's units */
+    /* Whole-plane scroll keeps the same name table row for the full span.
+     * Decode complete tiles straight into the scanline, clipping only the edges. */
+    if (!(R(11) & 4)) {
+        int py = (fl + m->scan.vscroll[b]) & (ph * h - 1);
+        uint32_t base = nt + (uint32_t)((py >> sh) * pw) * 2;
+        int offset = (from - hs) & 7;
+        for (int x = from - offset; x < w; x += 8) {
+            unsigned column = (unsigned)(x - hs) >> 3 & (unsigned)(pw - 1);
+            uint16_t entry = vram16(d, base + column * 2);
+            if (x >= from && x + 8 <= w) {
+                decode_row(d, entry, py & (h - 1), h, out + x);
+            } else {
+                uint8_t row[8];
+                decode_row(d, entry, py & (h - 1), h, row);
+                int start = x < from ? from : x;
+                int end = x + 8 > w ? w : x + 8;
+                memcpy(out + start, row + (start - x), (size_t)(end - start));
+            }
+        }
+        return;
+    }
     for (int x = from; x < w;) {  /* a run of pixels from one tile row */
         /* per 2-cell column of the screen. shortcut: the partly shown column of a fine scroll is not special */
-        int vs = (R(11) & 4 ? d->vsram[(x >> 4) * 2 + b] : m->scan.vscroll[b]) & (h == 16 ? 0x7FF : 0x3FF);
+        int vs = d->vsram[(x >> 4) * 2 + b] & (h == 16 ? 0x7FF : 0x3FF);
         int px = (x - hs) & (pw * 8 - 1), py = (fl + vs) & (ph * h - 1);
         uint8_t row[8];
         decode_row(d, vram16(d, nt + (uint32_t)((py >> sh) * pw + (px >> 3)) * 2), py & (h - 1), h, row);
         int n = 8 - (px & 7);
-        if (R(11) & 4 && n > 16 - (x & 15)) n = 16 - (x & 15);  /* the next column's scroll */
+        if (n > 16 - (x & 15)) n = 16 - (x & 15);  /* the next column's scroll */
         if (n > w - x) n = w - x;
         memcpy(out + x, row + (px & 7), (size_t)n);
         x += n;
