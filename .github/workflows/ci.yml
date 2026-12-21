@@ -245,8 +245,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Every job passed or had nothing to do
-        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
-        run: exit 1
+        # only these two pass: a job no runner picked up was neither 'failure' nor 'cancelled' here
+        env:
+          RESULTS: ${{ toJSON(needs.*.result) }}
+        run: echo "$RESULTS" | jq -e 'all(. == "success" or . == "skipped")'
       - run: 'echo "systems tested - ${{ needs.changes.outputs.systems }}"'
       # a state saved by one build loads on the others (core/state_file.c): the same bytes from every compiler
       - uses: actions/checkout@v7
