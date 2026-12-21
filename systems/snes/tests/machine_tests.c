@@ -320,6 +320,238 @@ static bool test_dsp1_lorom_sram_boards(void)
     return true;
 }
 
+/* An SA-1 program, one "LDA #value, STA address" at a time. */
+static unsigned program;
+
+static void emit(const uint8_t *code, unsigned size)
+{
+    memcpy(rom + program, code, size);
+    program += size;
+}
+
+static void store(unsigned address, unsigned value)
+{
+    emit((uint8_t[]){0xa9, (uint8_t)value, 0x8d, (uint8_t)address, (uint8_t)(address >> 8)}, 5);
+}
+
+static void copy(unsigned from, unsigned to)
+{
+    emit((uint8_t[]){0xad, (uint8_t)from, (uint8_t)(from >> 8), 0x8d, (uint8_t)to, (uint8_t)(to >> 8)}, 6);
+}
+
+/* The cartridge, its S-CPU asleep in WAI and its SA-1 program open at $00:9000. */
+static bool sa1_begin(void)
+{
+    make_rom(false);
+    rom[0x7fd5] = 0x23;
+    rom[0x7fd6] = 0x35;
+    rom[0x7fd8] = 3;
+    program = 0x1000;
+    emit((uint8_t[]){0x18, 0xfb}, 2);  /* CLC, XCE: native mode, eight-bit registers */
+    store(0x222a, 0xff);
+    store(0x2227, 0x80);
+    return true;
+}
+
+static bool sa1_start(void)
+{
+    CHECK(snes_power(&s, rom, sizeof(rom)));
+    CHECK(s.has_sa1 && s.battery && s.sram_size == 8192 && s.sram[0] == 255);
+    snes_write(&s, 0x2203, 0x00);
+    snes_write(&s, 0x2204, 0x90);
+    snes_write(&s, 0x2200, 0x00);
+    return true;
+}
+
+static bool test_sa1_memory(void)
+{
+    static uint8_t large[0x400000];
+    CHECK(sa1_begin());
+    memcpy(large, rom, sizeof(rom));
+    for (unsigned i = 1; i < 4; ++i) large[i << 20] = (uint8_t)(0xa0 + i);
+    CHECK(snes_power(&s, large, sizeof(large)));
+    CHECK(snes_read(&s, 0x208000) == 0xa1 && snes_read(&s, 0x808000) == 0xa2 && snes_read(&s, 0xf00000) == 0xa3);
+    snes_write(&s, 0x2221, 0x03);  /* the bank moves in $D0-$DF, and in $20-$3F only with bit 7 */
+    CHECK(snes_read(&s, 0xd00000) == 0xa3 && snes_read(&s, 0x208000) == 0xa1);
+    snes_write(&s, 0x2221, 0x83);
+    CHECK(snes_read(&s, 0x208000) == 0xa3);
+
+    snes_write(&s, 0x3000, 0x11);  /* protected until $2229 */
+    CHECK(snes_read(&s, 0x3000) == 0);
+    snes_write(&s, 0x2229, 1);
+    snes_write(&s, 0x3000, 0x11);
+    snes_write(&s, 0x3100, 0x11);
+    CHECK(snes_read(&s, 0x803000) == 0x11 && snes_read(&s, 0x3100) == 0);
+
+    snes_write(&s, 0x2228, 0);  /* protects 256 bytes */
+    snes_write(&s, 0x4000ff, 0x22);
+    snes_write(&s, 0x400100, 0x22);
+    CHECK(snes_read(&s, 0x6000 + 0xff) == 0xff && snes_read(&s, 0x6100) == 0x22);
+    snes_write(&s, 0x2226, 0x80);
+    snes_write(&s, 0x60ff, 0x33);
+    CHECK(snes_read(&s, 0x4000ff) == 0x33);
+    return true;
+}
+
+static bool test_sa1_program(void)
+{
+    CHECK(sa1_begin());
+    store(0x2250, 0);                                /* -3 * 5 */
+    store(0x2251, 0xfd), store(0x2252, 0xff), store(0x2253, 5), store(0x2254, 0);
+    for (unsigned i = 0; i < 4; ++i) copy(0x2306 + i, 0x3000 + i);
+    store(0x2250, 1);                                /* -7 / 2, rounded down */
+    store(0x2251, 0xf9), store(0x2252, 0xff), store(0x2253, 2), store(0x2254, 0);
+    for (unsigned i = 0; i < 4; ++i) copy(0x2306 + i, 0x3004 + i);
+    store(0x2250, 2);                                /* 2 * 3 + 4 * 5 */
+    store(0x2251, 2), store(0x2252, 0), store(0x2253, 3), store(0x2254, 0);
+    store(0x2251, 4), store(0x2253, 5), store(0x2254, 0);
+    copy(0x2306, 0x3008);
+    store(0x2258, 0x83);                             /* three bits at a time from $00:A000 */
+    store(0x2259, 0), store(0x225a, 0xa0), store(0x225b, 0);
+    copy(0x230c, 0x3009), copy(0x230d, 0x300a), copy(0x230c, 0x300b);
+    store(0x223f, 0);                                /* a four-bit pixel in the bitmap view */
+    store(0x2225, 0x80);
+    store(0x6003, 0x07);
+    copy(0x6003, 0x300c);
+    store(0x2238, 4), store(0x2239, 0);              /* DMA: four bytes of ROM to I-RAM $0100 */
+    store(0x2230, 0x80);
+    store(0x2232, 0), store(0x2233, 0xa0), store(0x2234, 0);
+    store(0x2235, 0), store(0x2236, 1);
+    copy(0x2301, 0x300d);
+    store(0x2230, 0xa0), store(0x2231, 0);           /* type 2 conversion, 8 bits a pixel */
+    store(0x2235, 0), store(0x2236, 2);
+    for (unsigned i = 0; i < 8; ++i) store(0x2240 + i, 1u << i);
+    store(0x2230, 0xb0);                             /* type 1, from BW-RAM $1000 */
+    store(0x2232, 0), store(0x2233, 0x10), store(0x2234, 0);
+    store(0x2235, 0), store(0x2236, 3);
+    store(0x2209, 0x85);                             /* a message to the S-CPU */
+    emit((uint8_t[]){0xdb}, 1);                      /* STP */
+    memcpy(rom + 0x2000, "\x9a\x5c\x37\x01", 4);
+    CHECK(sa1_start());
+    s.cpu.stopped = true;
+    for (unsigned i = 0; i < 8; ++i) s.sram[0x1000 + i] = (uint8_t)(i & 1 ? 0x81 : 0x02);
+    snes_frame(&s);
+    CHECK(s.sa1.cpu.stopped);
+    static const uint8_t expected[] = {
+        0xf1, 0xff, 0xff, 0xff,  0xfc, 0xff, 1, 0,  26,
+        0x9a, 0x5c, (0x5c9a >> 3) & 255,  7,  0x20,
+    };
+    CHECK(!memcmp(s.sa1.iram, expected, sizeof(expected)));
+    CHECK(s.sram[1] == 0x7f);  /* the pixel's neighbour is untouched */
+    CHECK(!memcmp(s.sa1.iram + 0x100, rom + 0x2000, 4) && s.sa1.iram[0x104] == 0);
+    for (unsigned p = 0; p < 8; ++p)                 /* pixel x has only plane x set */
+        CHECK(s.sa1.iram[0x200 + ((p & 6) << 3) + (p & 1)] == 0x80 >> p);
+
+    CHECK(snes_read(&s, 0x2300) == 0xa5 && !s.cpu.irq);
+    snes_write(&s, 0x2201, 0x80);
+    CHECK(s.cpu.irq);
+    snes_write(&s, 0x2202, 0x80);
+    CHECK(!s.cpu.irq && snes_read(&s, 0x2300) == 0x25);
+    CHECK(snes_read(&s, 0x401000) == 0x55 && snes_read(&s, 0x401001) == 0xaa);  /* planes 0 and 1 */
+    CHECK(snes_read(&s, 0x401031) == 0x55);                                    /* plane 7 */
+    snes_write(&s, 0x2231, 0x80);
+    CHECK(snes_read(&s, 0x401000) == 0x02);
+    return true;
+}
+
+static bool test_sa1_interrupts(void)
+{
+    CHECK(sa1_begin());
+    store(0x2212, 100);
+    store(0x2210, 1);                                /* an interrupt a line */
+    store(0x220a, 0x50);
+    emit((uint8_t[]){0x58, 0xcb, 0x80, 0xfd}, 4);    /* CLI, WAI, back to WAI */
+    program = 0x1800;
+    emit((uint8_t[]){0xee, 0x00, 0x30}, 3);          /* IRQ: INC $3000 */
+    store(0x220b, 0x40);
+    emit((uint8_t[]){0x40}, 1);
+    program = 0x1900;
+    emit((uint8_t[]){0xee, 0x01, 0x30}, 3);          /* NMI: INC $3001 */
+    store(0x220b, 0x10);
+    emit((uint8_t[]){0x40}, 1);
+    CHECK(sa1_start());
+    snes_write(&s, 0x2206, 0x99);
+    snes_write(&s, 0x2208, 0x98);
+    snes_frame(&s);
+    uint8_t lines = s.sa1.iram[0];
+    snes_frame(&s);
+    CHECK((uint8_t)(s.sa1.iram[0] - lines) == (262 & 255));
+    snes_write(&s, 0x2200, 0x10);
+    snes_frame(&s);
+    CHECK(s.sa1.iram[1] == 1);
+    rom[0x1900 + 7] = 0xea, rom[0x1900 + 6] = 0xea, rom[0x1900 + 5] = 0xea;  /* the NMI's STA $220b */
+    for (unsigned i = 2; i < 5; ++i) {               /* each message interrupts, the last one cleared or not */
+        snes_write(&s, 0x2200, 0x10);
+        snes_frame(&s);
+        CHECK(s.sa1.iram[1] == i);
+    }
+    snes_write(&s, 0x2200, 0x40);                    /* told to wait: no more interrupts taken */
+    snes_frame(&s);
+    lines = s.sa1.iram[0];
+    snes_frame(&s);
+    CHECK(s.sa1.iram[0] == lines);
+    return true;
+}
+
+static bool test_hdma_enabled_in_the_frame(void)
+{
+    /* Itoi Shigesato no Bass Tsuri No. 1 sets the table's position itself, then enables HDMA. */
+    make_rom(false);
+    CHECK(snes_power(&s, rom, sizeof(rom)));
+    s.cpu.stopped = true;
+    memcpy(s.wram + 0x200, "\x81\x0f\x00", 3);
+    const uint8_t hdma[] = {0, 0, 0, 2, 0x7e, 0, 0, 0, 0, 2, 1};
+    for (unsigned i = 0; i < sizeof(hdma); ++i) snes_write(&s, 0x4300 + i, hdma[i]);
+    while (s.line < 50) snes_step(&s);
+    snes_write(&s, 0x420c, 1);
+    snes_frame(&s);
+    CHECK(s.ppu.reg[0] == 0x0f);
+    return true;
+}
+
+/* Steps to VBlank's line and past the clock; returns the position after VBlank's start. */
+static unsigned vblank_step(unsigned until)
+{
+    while (s.line < 225 || (s.line - 225) * 1364 + s.clock < until) snes_step(&s);
+    return (s.line - 225) * 1364 + s.clock;
+}
+
+static bool test_automatic_pad_read(void)
+{
+    make_rom(false);
+    CHECK(snes_power(&s, rom, sizeof(rom)));
+    s.joy[0] = 0x1000;
+    snes_write(&s, 0x4200, 1);
+    vblank_step(0);
+    CHECK(!(snes_read(&s, 0x4212) & 1));
+    /* busy for 33 * 128 clocks from a 256-clock boundary at clock 130-385 */
+    vblank_step(400);
+    CHECK(snes_read(&s, 0x4212) & 1);
+    vblank_step(130 + 33 * 128 - 32);
+    CHECK(snes_read(&s, 0x4212) & 1);
+    vblank_step(385 + 33 * 128);
+    CHECK(!(snes_read(&s, 0x4212) & 1));
+    CHECK(snes_read(&s, 0x4219) == 0x10);
+    CHECK((snes_read(&s, 0x4016) & 1) == 1);  /* the seventeenth bit: a pad, not a mouse */
+    snes_write(&s, 0x4016, 1);
+    snes_write(&s, 0x4016, 0);
+    CHECK((snes_read(&s, 0x4016) & 1) == 0);
+    snes_write(&s, 0x4200, 0);
+    CHECK(snes_read(&s, 0x4219) == 0x10);     /* the result stays */
+    /* turned on after the start: no read this frame; turned off in the middle: cancelled */
+    snes_frame(&s);
+    vblank_step(1000);
+    snes_write(&s, 0x4200, 1);
+    CHECK(!(snes_read(&s, 0x4212) & 1));
+    snes_frame(&s);
+    vblank_step(1000);
+    CHECK(snes_read(&s, 0x4212) & 1);
+    snes_write(&s, 0x4200, 0);
+    snes_write(&s, 0x4200, 1);
+    CHECK(!(snes_read(&s, 0x4212) & 1));
+    return true;
+}
+
 int main(void)
 {
     if (!test_maps(false) || !test_maps(true) || !test_dma_hdma() || !test_timing() ||
@@ -327,8 +559,9 @@ int main(void)
         !test_ppu_latches_and_color() || !test_ppu_tile_rows_and_windows() ||
         !test_line_shortened_under_the_clock() ||
         !test_dsp1_core() || !test_dsp1_board(false) || !test_dsp1_board(true) ||
-        !test_dsp1_lorom_sram_boards())
+        !test_dsp1_lorom_sram_boards() || !test_sa1_memory() || !test_sa1_program() ||
+        !test_sa1_interrupts() || !test_hdma_enabled_in_the_frame() || !test_automatic_pad_read())
         return 1;
-    puts("SNES machine: 12 checks passed");
+    puts("SNES machine: 17 checks passed");
     return 0;
 }

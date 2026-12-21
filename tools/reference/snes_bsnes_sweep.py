@@ -17,6 +17,10 @@ FIELDS = ("game", "frame", "status", "exact", "within_8", "ours_colors",
 # bsnes libretro's default video palette applies gamma 1.5 below the midpoint.
 BSNES_GAMMA = [int(32767 * (v * 257 / 32767) ** 1.5) >> 8 if v < 128 else v
                for v in range(256)] * 3
+# Its default lets a coprocessor ignore the S-CPU's use of the bus: an SA-1 then runs too fast.
+# Its default power-on memory is random, so a picture could differ from run to run.
+ACCURATE = ["--option", "bsnes_coprocessor_delayed_sync=OFF",
+            "--option", "bsnes_entropy=None"]
 
 
 def run(command, cwd):
@@ -80,7 +84,7 @@ def check(path, args, reference):
             if result.returncode:
                 status = "unsupported" if result.returncode == 3 else "headless error"
                 return [(path.name, "", status, "", "", "", "", result.stderr.strip()[:200])]
-            result = run([reference, args.core, rom, ",".join(map(str, args.frames)), folder], folder)
+            result = run([reference, args.core, rom, ",".join(map(str, args.frames)), folder, *ACCURATE], folder)
             if result.returncode:
                 raise ValueError("bsnes: " + result.stderr.strip()[:160])
             return [(path.name, frame, *compare(ppm, folder / f"{frame:05}.ppm"))

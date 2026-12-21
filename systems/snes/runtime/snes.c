@@ -16,11 +16,17 @@ unsigned snes_cart_map_mode(const uint8_t *header)
     return header[21];
 }
 
+bool snes_cart_sa1(const uint8_t *header)
+{
+    return header[21] == 0x23 && header[22] >> 4 == 3;
+}
+
 static int header_score(const uint8_t *rom, size_t size, size_t at, bool hi)
 {
     if (at + 64 > size) return -100;
     const uint8_t *h = rom + at;
     unsigned map = snes_cart_map_mode(h) & 15, pc = read16(h + 60);
+    if (!hi && snes_cart_sa1(h)) map = 0;  /* its header is where a LoROM cartridge's is */
     if (pc < 0x8000 || map != (hi ? 1u : 0u)) return -100;
     unsigned entry = hi ? pc : pc & 32767;
     if (entry >= size) return -100;
@@ -53,7 +59,7 @@ const uint8_t *snes_cart_header(const uint8_t **image, size_t *length, bool *hir
     return rom + (*hirom ? 0xffc0 : 0x7fc0);
 }
 
-static size_t mirror(size_t address, size_t size)
+size_t snes_mirror(size_t address, size_t size)
 {
     if (address < size) return address;
     if (!(size & (size - 1))) return address & (size - 1);
@@ -123,9 +129,44 @@ static void update_nmi(snes_machine *s)
     cpu65816_set_nmi(&s->cpu, (s->nmitimen & s->nmi_flag & 128) != 0);
 }
 
+void snes_update_irq(snes_machine *s)
+{
+    cpu65816_set_irq(&s->cpu, s->irq_flag || (s->has_sa1 && snes_sa1_cpu_irq(&s->sa1)));
+}
+
 static void joy_latch(snes_machine *s)
 {
     for (unsigned i = 0; i < 2; ++i) s->joy_serial[i] = s->joy[i];
+}
+
+static unsigned joy_bit(snes_machine *s, unsigned port)
+{
+    unsigned bit = s->joy_serial[port] >> 15;
+    if (!s->joy_strobe) s->joy_serial[port] = (uint16_t)((s->joy_serial[port] << 1) | 1);
+    return bit;
+}
+
+/* Every 128 clocks since reset. The automatic pad read starts on a 256-clock boundary in VBlank's
+ * first line, latches the pads and shifts one bit in every 256 clocks, off the same lines as a
+ * manual read: one after it finds a pad's trailing ones, by which games tell it from a mouse. */
+static void joy_edge(snes_machine *s, unsigned clock, bool even)
+{
+    if (even && s->line == vblank_line(s) && clock >= 130 && clock <= 384)
+        s->joy_step = 0;
+    else if (s->joy_step >= 33)
+        return;
+    else
+        ++s->joy_step;
+    if (s->joy_step == 1) {
+        joy_latch(s);
+    } else if (!(s->nmitimen & 1)) {
+        s->joy_step = 33;
+    } else if (s->joy_step == 0) {
+        s->joy_auto[0] = s->joy_auto[1] = 0;
+    } else if (s->joy_step & 1) {
+        for (unsigned i = 0; i < 2; ++i)
+            s->joy_auto[i] = (uint16_t)(s->joy_auto[i] << 1 | joy_bit(s, i));
+    }
 }
 
 static void hdma_init(snes_machine *s);
@@ -151,7 +192,7 @@ static void interrupt_timer(snes_machine *s, unsigned old, unsigned end)
     unsigned compare = mode & 0x10 ? s->htimer * 4 + 14 : 14;
     if (old < compare && end >= compare) {
         s->irq_flag = 128;
-        cpu65816_set_irq(&s->cpu, true);
+        snes_update_irq(s);
     }
 }
 
@@ -159,6 +200,10 @@ static void advance_span(snes_machine *s, unsigned span)
 {
     unsigned old = s->clock;
     s->clock += span;
+    unsigned total = s->clock_phase + span;
+    s->clock_phase = (uint8_t)total;
+    for (unsigned at = (total - span) / 128 + 1; at <= total / 128; ++at)
+        joy_edge(s, s->clock - (total - at * 128), !(at & 1));
     advance_apu(s, span);
     if (s->has_dsp1) {
         uint64_t phase = s->dsp1_phase + (uint64_t)span * SNES_DSP1_CLOCK;
@@ -166,6 +211,7 @@ static void advance_span(snes_machine *s, unsigned span)
         s->dsp1_phase = (unsigned)(phase - (uint64_t)ticks * (s->pal ? 21281370u : 21477272u));
         snes_dsp1_run(&s->dsp1, ticks);
     }
+    if (s->has_sa1) snes_sa1_run(s, span);
     interrupt_timer(s, old, s->clock);
 }
 
@@ -233,9 +279,7 @@ static uint8_t io_read(snes_machine *s, unsigned address)
     case 0x2180: return s->wram[s->wram_port++ & 131071];
     case 0x4016: case 0x4017: {
         unsigned port = address & 1;
-        unsigned data = s->joy_serial[port] >> 15;
-        if (!s->joy_strobe) s->joy_serial[port] = (uint16_t)((s->joy_serial[port] << 1) | 1);
-        return (uint8_t)((s->mdr & 0xfc) | (port ? 0x1c : 0) | data);
+        return (uint8_t)((s->mdr & 0xfc) | (port ? 0x1c : 0) | joy_bit(s, port));
     }
     case 0x4210: {
         uint8_t data = (uint8_t)((s->mdr & 0x70) | s->nmi_flag | 2);
@@ -246,13 +290,13 @@ static uint8_t io_read(snes_machine *s, unsigned address)
     case 0x4211: {
         uint8_t data = s->irq_flag | (s->mdr & 127);
         s->irq_flag = 0;
-        cpu65816_set_irq(&s->cpu, false);
+        snes_update_irq(s);
         return data;
     }
     case 0x4212:
         return (uint8_t)((s->line >= vblank_line(s) ? 128 : 0) |
                         (s->clock >= 1096 || s->clock < 4 ? 64 : 0) |
-                        ((s->nmitimen & 1) && s->line >= vblank_line(s) && s->line < vblank_line(s) + 3 ? 1 : 0) |
+                        ((s->nmitimen & 1) && s->joy_step < 33 ? 1 : 0) |
                         (s->mdr & 62));
     case 0x4213: return s->wrio;
     case 0x4214: return (uint8_t)s->quotient;
@@ -260,7 +304,7 @@ static uint8_t io_read(snes_machine *s, unsigned address)
     case 0x4216: return (uint8_t)s->product;
     case 0x4217: return (uint8_t)(s->product >> 8);
     case 0x4218: case 0x4219: case 0x421a: case 0x421b:
-        return !(s->nmitimen & 1) ? 0 : (uint8_t)(s->joy[(address - 0x4218) / 2] >> ((address & 1) * 8));
+        return (uint8_t)(s->joy_auto[(address - 0x4218) / 2] >> ((address & 1) * 8));
     case 0x421c: case 0x421d: case 0x421e: case 0x421f: return 0;
     default: return s->mdr;
     }
@@ -291,10 +335,11 @@ static void io_write(snes_machine *s, unsigned address, uint8_t data)
         break;
     case 0x4200:
         s->nmitimen = data;
+        if (!(data & 1) && s->joy_step >= 2) s->joy_step = 33;  /* off cancels the read */
         update_nmi(s);
         if (!(data & 0x30)) {
             s->irq_flag = 0;
-            cpu65816_set_irq(&s->cpu, false);
+            snes_update_irq(s);
         }
         break;
     case 0x4201:
@@ -314,7 +359,7 @@ static void io_write(snes_machine *s, unsigned address, uint8_t data)
     case 0x4209: s->vtimer = (uint16_t)((s->vtimer & 256) | data); break;
     case 0x420a: s->vtimer = (uint16_t)((s->vtimer & 255) | ((data & 1) << 8)); break;
     case 0x420b: s->dma_enable = data; break;
-    case 0x420c: s->hdma_enable = data; s->hdma_live &= data; break;
+    case 0x420c: s->hdma_enable = data; break;
     case 0x420d: s->memsel = data & 1; break;
     }
 }
@@ -329,12 +374,13 @@ uint8_t snes_read(snes_machine *s, uint32_t full)
         return s->wram[((bank & 1) << 16) | address];
     if (system_bank(bank)) {
         if (address < 8192) return s->wram[address];
-        if (address < 0x6000) return io_read(s, address);
     }
+    if (s->has_sa1 && snes_sa1_maps(bank, address)) return snes_sa1_cpu_read(s, bank, address);
+    if (system_bank(bank) && address < 0x6000) return io_read(s, address);
     if (sram_address(s, bank, address, &at)) return s->sram[at];
     if (system_bank(bank) && address < 0x8000) return s->mdr;
     at = s->hirom ? ((bank & 63u) << 16) | address : ((bank & 127u) << 15) | (address & 32767);
-    return s->rom[mirror(at, s->rom_size)];
+    return s->rom[snes_mirror(at, s->rom_size)];
 }
 
 void snes_write(snes_machine *s, uint32_t full, uint8_t data)
@@ -348,6 +394,8 @@ void snes_write(snes_machine *s, uint32_t full, uint8_t data)
         s->wram[((bank & 1) << 16) | address] = data;
     else if (system_bank(bank) && address < 8192)
         s->wram[address] = data;
+    else if (s->has_sa1 && snes_sa1_maps(bank, address))
+        snes_sa1_cpu_write(s, bank, address, data);
     else if (system_bank(bank) && address < 0x6000)
         io_write(s, address, data);
     else if (sram_address(s, bank, address, &at))
@@ -374,6 +422,7 @@ static void transfer(snes_machine *s, const uint8_t *d, uint32_t a, unsigned ste
     bool ram = bank == 0x7e || bank == 0x7f || (system && addr < 8192);
     bool invalid_a = system && ((addr & 0xff00) == 0x2100 || addr == 0x420b ||
                                 addr == 0x420c || (addr & 0xff80) == 0x4300);
+    s->bus_address = a;
     if (ram && b == 0x80) return;
     if (d[0] & 128) {
         if (!invalid_a) snes_write(s, a, snes_read(s, bus));
@@ -408,7 +457,8 @@ static void dma_step(snes_machine *s)
 static unsigned hdma_read(snes_machine *s, uint8_t *d)
 {
     unsigned addr = read16(d + 8);
-    unsigned value = snes_read(s, ((unsigned)d[4] << 16) | addr);
+    s->bus_address = ((unsigned)d[4] << 16) | addr;
+    unsigned value = snes_read(s, s->bus_address);
     set16(d + 8, addr + 1);
     advance(s, 8);
     return value;
@@ -428,12 +478,13 @@ static void hdma_reload(snes_machine *s, unsigned ch)
 
 static void hdma_init(snes_machine *s)
 {
-    s->hdma_live = s->hdma_enable;
-    if (!s->hdma_live) return;
+    s->hdma_live = 255;  /* a channel enabled later in the frame runs too, from its registers */
+    memset(s->hdma_transfer, s->hdma_enable != 0, sizeof s->hdma_transfer);
+    if (!s->hdma_enable) return;
     bool in_dma = s->in_dma;
     s->in_dma = true;
     for (unsigned ch = 0; ch < 8; ++ch) {
-        if (!(s->hdma_live & (1u << ch))) continue;
+        if (!(s->hdma_live & s->hdma_enable & (1u << ch))) continue;
         set16(s->dma[ch] + 8, read16(s->dma[ch] + 2));
         hdma_reload(s, ch);
     }
@@ -443,11 +494,11 @@ static void hdma_init(snes_machine *s)
 static void hdma_line(snes_machine *s)
 {
     static const unsigned lengths[8] = {1,2,2,4,4,4,2,4};
-    if (!s->hdma_live) return;
+    if (!(s->hdma_live & s->hdma_enable)) return;
     s->in_dma = true;
     advance(s, 8);
     for (unsigned ch = 0; ch < 8; ++ch) {
-        if (!(s->hdma_live & (1u << ch))) continue;
+        if (!(s->hdma_live & s->hdma_enable & (1u << ch))) continue;
         uint8_t *d = s->dma[ch];
         if (s->hdma_transfer[ch]) {
             uint8_t *pointer = d + (d[0] & 64 ? 5 : 8);
@@ -461,7 +512,7 @@ static void hdma_line(snes_machine *s)
         }
     }
     for (unsigned ch = 0; ch < 8; ++ch) {
-        if (!(s->hdma_live & (1u << ch))) continue;
+        if (!(s->hdma_live & s->hdma_enable & (1u << ch))) continue;
         uint8_t *d = s->dma[ch];
         --d[10];
         s->hdma_transfer[ch] = (d[10] & 128) != 0;
@@ -489,11 +540,13 @@ static uint8_t cpu_cycle(void *context, cpu65816_cycle kind, uint32_t address, u
         advance(s, 6);
         break;
     case CPU65816_WRITE: case CPU65816_LOCK_WRITE:
+        s->bus_address = address;
         advance(s, access_time(s, address));
         snes_write(s, address, data);
         s->mdr = data;
         break;
     default:
+        s->bus_address = address;
         advance(s, access_time(s, address));
         s->mdr = snes_read(s, address);
         break;
@@ -508,7 +561,8 @@ snes_cart_result snes_power_cart(snes_machine *s, const uint8_t *rom, size_t siz
     const uint8_t *h = snes_cart_header(&rom, &size, &high);
     if (!h) return SNES_CART_UNSUPPORTED;
     const uint8_t *firmware = NULL;
-    if (h[22] > 2) {
+    bool sa1 = !high && snes_cart_sa1(h);
+    if (h[22] > 2 && !sa1) {
         /* NEC boards share the type byte. Some Rockman X2 prototypes also
          * use the generic value for their Cx4. Use the internal title to
          * distinguish these cartridges. */
@@ -527,14 +581,19 @@ snes_cart_result snes_power_cart(snes_machine *s, const uint8_t *rom, size_t siz
     s->rom_size = size;
     s->hirom = high;
     s->pal = h[25] >= 2 && h[25] <= 12;
-    s->battery = h[22] == 2 || h[22] == 5;
+    s->battery = h[22] == 2 || h[22] == 5 || (sa1 && ((h[22] & 15) == 2 || (h[22] & 15) == 5));
+    s->has_sa1 = sa1;
+    if (sa1) snes_sa1_power(s);
     s->has_dsp1 = firmware != NULL;
     if (firmware) snes_dsp1_power(&s->dsp1, firmware);
     if (h[24] && h[24] <= 7) s->sram_size = (size_t)1024 << h[24];
+    memset(s->sram, 255, sizeof s->sram);  /* unsaved RAM: zeros pass for a save in some games */
     s->ppu.reg[0] = 128;
     s->ppu.width = 256;
     s->ppu.height = 224;
     s->wrio = 255;
+    s->hdma_live = 255;
+    s->joy_step = 33;
     s->htimer = s->vtimer = 511;
     memset(s->dma, 255, sizeof(s->dma));
     snes_apu_power(&s->apu, snes_apu_ipl);
@@ -590,6 +649,7 @@ bool snes_trace_opcode(const snes_machine *s, unsigned *address, unsigned *mode,
         return false;
     unsigned bank = cpu->pbr, pc = cpu->pc;
     if (dsp1_register(s, bank, pc) >= 0) return false;
+    if (s->has_sa1 && !(bank & 0x40) && pc >= 0x2200 && pc < 0x2400) return false;
     size_t at;
     /* RAM code too (routines a game copies there): a compiled entry checks the opcode it
      * fetches and reads its operands live, so code changed since the trace stays correct. */
@@ -597,13 +657,15 @@ bool snes_trace_opcode(const snes_machine *s, unsigned *address, unsigned *mode,
         *opcode = s->wram[((bank & 1u) << 16) | pc];
     else if (system_bank(bank) && pc < 0x2000)
         *opcode = s->wram[pc];
+    else if (s->has_sa1 && snes_sa1_maps(bank, pc))
+        *opcode = snes_read((snes_machine *)s, (bank << 16) | pc);
     else if (sram_address(s, bank, pc, &at))
         *opcode = s->sram[at];
     else if (system_bank(bank) && pc < 0x8000)
         return false;  /* I/O registers and open bus: reading them has effects */
     else {
         at = s->hirom ? ((bank & 63u) << 16) | pc : ((bank & 127u) << 15) | (pc & 32767);
-        *opcode = s->rom[mirror(at, s->rom_size)];
+        *opcode = s->rom[snes_mirror(at, s->rom_size)];
     }
     *address = (bank << 16) | pc;
     *mode = snes_cpu_mode(cpu);

@@ -6,19 +6,20 @@ In order of importance: the first item is the next one to do.
 
 | # | What | Why it matters |
 |---|---|---|
-| 1 | SA-1 (P5): a second 65816 at 10.74 MHz, its memory mapping, DMA and timers | Kirby Super Star, Super Mario RPG, Kirby's Dream Land 3 and about 30 more; reuses `cpu/65816` |
-| 2 | Super FX (GSU-1 and GSU-2) (P5) | Star Fox, Yoshi's Island, Stunt Race FX, Doom |
-| 3 | Cx4 (P5) | Mega Man X2 and X3 |
-| 4 | S-DD1 (P5) | Star Ocean, Street Fighter Alpha 2 |
-| 5 | DSP-2, DSP-3, DSP-4, ST010 and ST011 (P5): the same NEC DSP family as the DSP-1 | one game each (Dungeon Master, SD Gundam GX, Top Gear 3000, F1 ROC II, Morita Shogi) |
-| 6 | SPC7110 with its clock, OBC-1, S-RTC (P5) | Far East of Eden Zero and two Momotarou games, Metal Combat, Daikaijuu Monogatari II |
-| 7 | Audio compared with bsnes sample by sample, DSP-1 timing against a cartridge | not checked |
-| 8 | ST018 (P5): an ARM CPU | one game, Morita Shogi 2 |
+| 1 | Super FX (GSU-1 and GSU-2) (P5) | Star Fox, Yoshi's Island, Stunt Race FX, Doom |
+| 2 | Cx4 (P5) | Mega Man X2 and X3 |
+| 3 | S-DD1 (P5) | Star Ocean, Street Fighter Alpha 2 |
+| 4 | DSP-2, DSP-3, DSP-4, ST010 and ST011 (P5): the same NEC DSP family as the DSP-1 | one game each (Dungeon Master, SD Gundam GX, Top Gear 3000, F1 ROC II, Morita Shogi) |
+| 5 | SPC7110 with its clock, OBC-1, S-RTC (P5) | Far East of Eden Zero and two Momotarou games, Metal Combat, Daikaijuu Monogatari II |
+| 6 | Audio compared with bsnes sample by sample, DSP-1 timing against a cartridge | not checked |
+| 7 | ST018 (P5): an ARM CPU | one game, Morita Shogi 2 |
+| 8 | The SA-1's code recompiled, and its cycles interleaved with the S-CPU's inside an instruction | speed and exact timing; it is interpreted, whole instructions at a time |
 
 ## Done
 
 | Milestone | Content | Exit test |
 |---|---|---|
+| P5 · SA-1 | the second 65816 with its memory map, bus conflicts, DMA, both character conversions, timers, interrupts and arithmetic (`runtime/sa1.c`); HDMA enabled in mid-frame and the automatic pad read's clock, which its games showed wrong | `snes_machine_tests`; the 51 cartridges against bsnes; the SA-1 Speed Test's figures; eight games in lockstep |
 | Contra III header | The US title's final letter overwrites the mapper byte. The runtime and CMake recognize the ROM-only LoROM header by content. | Four dumps booted and compared with bsnes. The retail ZIP built and ran in lockstep. |
 | Rendering speed | Decode each tile row in spans, evaluate windows between their boundaries, and use packed RGB555 color math | Frame and audio comparisons with the previous renderer and headless throughput against bsnes |
 | P9 · release | in the default `SYSTEMS`, CI and the release kit (an SNES game in its check); `snesrecomp` in C, replacing the Python scripts, and the `ROMS` rule in CMake, so a build needs no Python; the sound IPL built in, so no dump is needed; the docs; the site's list (`site_data.py`) | the kit check's steps by hand; `tests/test_release_docs.py`, `tests/test_site_data.py` |
