@@ -203,29 +203,52 @@ unsigned snes_apu_step(snes_apu *apu, snes_audio_sample emit, void *context)
     return bus.clocks;
 }
 
-static void run_until(snes_apu *apu, uint32_t time, snes_audio_sample emit, void *context)
+/* Each instruction's cycles, a branch not taken */
+const uint8_t snes_apu_cycles[256] = {
+    2, 8, 4, 5, 3, 4, 3, 6, 2, 6, 5, 4, 5, 4, 6, 8,
+    2, 8, 4, 5, 4, 5, 5, 6, 5, 5, 6, 5, 2, 2, 4, 6,
+    2, 8, 4, 5, 3, 4, 3, 6, 2, 6, 5, 4, 5, 4, 5, 4,
+    2, 8, 4, 5, 4, 5, 5, 6, 5, 5, 6, 5, 2, 2, 3, 8,
+    2, 8, 4, 5, 3, 4, 3, 6, 2, 6, 4, 4, 5, 4, 6, 6,
+    2, 8, 4, 5, 4, 5, 5, 6, 5, 5, 4, 5, 2, 2, 4, 3,
+    2, 8, 4, 5, 3, 4, 3, 6, 2, 6, 4, 4, 5, 4, 5, 5,
+    2, 8, 4, 5, 4, 5, 5, 6, 5, 5, 5, 5, 2, 2, 3, 6,
+    2, 8, 4, 5, 3, 4, 3, 6, 2, 6, 5, 4, 5, 2, 4, 5,
+    2, 8, 4, 5, 4, 5, 5, 6, 5, 5, 5, 5, 2, 2, 12, 5,
+    3, 8, 4, 5, 3, 4, 3, 6, 2, 6, 4, 4, 5, 2, 4, 4,
+    2, 8, 4, 5, 4, 5, 5, 6, 5, 5, 5, 5, 2, 2, 3, 4,
+    3, 8, 4, 5, 4, 5, 4, 7, 2, 5, 6, 4, 5, 2, 4, 9,
+    2, 8, 4, 5, 5, 6, 6, 7, 4, 5, 5, 5, 2, 2, 6, 3,
+    2, 8, 4, 5, 3, 4, 3, 6, 2, 4, 5, 3, 4, 3, 4, 3,
+    2, 8, 4, 5, 4, 5, 5, 6, 3, 4, 5, 4, 2, 2, 4, 3,
+};
+
+/* The clocks from the next instruction's start to where both sides may see all it does with the
+ * ports: its end, or for the ones that write before their last cycle, the cycle before. */
+static unsigned next_clocks(const snes_apu *apu)
 {
-    while ((int32_t)(time - apu->time) > 0)
-        snes_apu_step(apu, emit, context);
-    ports_apply(&apu->to_queue, apu->to_apu, apu->time);
-    ports_apply(&apu->from_queue, apu->from_apu, apu->now);
+    uint16_t pc = apu->cpu.pc;
+    uint8_t opcode = ipl_visible(apu, pc) ? apu->ipl[pc - 0xffc0] : apu->ram[pc];
+    bool early = opcode == 0x6e || opcode == 0xaf || opcode == 0xda;  /* DBNZ d; MOV (X)+,A; MOVW d,YA */
+    return (snes_apu_cycles[opcode] - early) * 24u;
 }
 
 void snes_apu_run(snes_apu *apu, unsigned clocks, snes_audio_sample emit, void *context)
 {
     apu->now += clocks;
-    run_until(apu, apu->now - 12 * 24, emit, context);  /* the longest instruction, DIV, takes 12 cycles */
+    int32_t behind;
+    while ((behind = (int32_t)(apu->now - apu->time)) >= 24 && (unsigned)behind >= next_clocks(apu))
+        snes_apu_step(apu, emit, context);
+    if (apu->to_queue.count) ports_apply(&apu->to_queue, apu->to_apu, apu->time);
 }
 
-/* shortcut: the instruction under way is finished, so it misses a console write that follows
- * this read before its end; a resumable SPC700 core would not. */
-uint8_t snes_apu_port_read(snes_apu *apu, unsigned port, snes_audio_sample emit, void *context)
+uint8_t snes_apu_port_read(snes_apu *apu, unsigned port)
 {
-    run_until(apu, apu->now, emit, context);
+    ports_apply(&apu->from_queue, apu->from_apu, apu->now);
     return apu->from_apu[port & 3u];
 }
 
-void snes_apu_port_write(snes_apu *apu, unsigned port, uint8_t value)
+void snes_apu_port_write(snes_apu *apu, unsigned port, uint8_t value, bool fraction)
 {
-    ports_queue(&apu->to_queue, apu->to_apu, apu->now, port & 3u, value);
+    ports_queue(&apu->to_queue, apu->to_apu, apu->now + fraction, port & 3u, value);
 }

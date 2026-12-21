@@ -38,9 +38,11 @@ typedef struct snes_machine {
     snes_ppu ppu;
     snes_dsp1 dsp1;
     uint8_t dma[8][16], dma_enable, hdma_enable, hdma_live;
-    bool hdma_transfer[8], in_dma, refresh_early;
+    uint8_t hdma_pending;       /* the setup or line HDMA that waits for the CPU, since hdma_raised */
+    bool hdma_transfer[8], hdma_seen, dma_seen, dma_active, refresh_early;
     unsigned line, clock, frames, wram_port;
-    unsigned dma_remaining, dma_index;
+    unsigned dma_remaining, dma_index, dma_count;
+    uint32_t clocks, hdma_raised;  /* master clocks since power-on; they wrap */
     uint64_t apu_phase;
     unsigned dsp1_phase;
     bool has_dsp1, has_sa1;
@@ -50,8 +52,8 @@ typedef struct snes_machine {
     uint16_t dividend, quotient, product, htimer, vtimer;
     uint16_t joy[2], joy_serial[2];
     bool joy_strobe;
-    /* The automatic pad read: master clocks since reset, its step (33: done), its result */
-    uint8_t clock_phase, joy_step;
+    /* The automatic pad read: its step (33: done), its result */
+    uint8_t joy_step;
     uint16_t joy_auto[2];
     snes_audio_sample audio_emit;
     void *audio_context;

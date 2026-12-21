@@ -169,8 +169,13 @@ static void joy_edge(snes_machine *s, unsigned clock, bool even)
     }
 }
 
-static void hdma_init(snes_machine *s);
-static void hdma_line(snes_machine *s);
+enum { HDMA_NONE, HDMA_INIT, HDMA_LINE };
+
+static void hdma_raise(snes_machine *s, unsigned kind, unsigned ago)
+{
+    s->hdma_pending = (uint8_t)kind;
+    s->hdma_raised = s->clocks - ago;
+}
 
 static void advance_apu(snes_machine *s, unsigned clocks)
 {
@@ -181,23 +186,33 @@ static void advance_apu(snes_machine *s, unsigned clocks)
     snes_apu_run(&s->apu, cycles, s->audio_emit, s->audio_context);
 }
 
-static void interrupt_timer(snes_machine *s, unsigned old, unsigned end)
+/* Where in its line the timer's flag rises, with the mode in $4200 */
+static unsigned irq_clock(const snes_machine *s)
 {
+    return (s->nmitimen & 0x10) && s->htimer ? s->htimer * 4 + 14 : s->line ? 10 : 6;
+}
+
+/* The flags rise first and the CPU's lines follow four clocks later. A read of $4210 or $4211
+ * between the two does not clear the flag. */
+static void interrupts(snes_machine *s, unsigned old, unsigned end)
+{
+    if (old < 6 && s->line == vblank_line(s)) {
+        if (old < 2 && end >= 2) s->nmi_flag = 128;
+        if (end >= 6) update_nmi(s);
+    }
     unsigned mode = s->nmitimen & 0x30;
     if (!mode || ((mode & 0x20) && s->line != s->vtimer)) return;
-    unsigned compare = mode & 0x10 ? s->htimer * 4 + 14 : 14;
-    if (old < compare && end >= compare) {
-        s->irq_flag = 128;
-        snes_update_irq(s);
-    }
+    unsigned compare = irq_clock(s);
+    if (old < compare && end >= compare) s->irq_flag = 128;
+    if (old < compare + 4 && end >= compare + 4) snes_update_irq(s);
 }
 
 static void advance_span(snes_machine *s, unsigned span)
 {
     unsigned old = s->clock;
     s->clock += span;
-    unsigned total = s->clock_phase + span;
-    s->clock_phase = (uint8_t)total;
+    unsigned total = (s->clocks & 255) + span;
+    s->clocks += span;
     for (unsigned at = (total - span) / 128 + 1; at <= total / 128; ++at)
         joy_edge(s, s->clock - (total - at * 128), !(at & 1));
     advance_apu(s, span);
@@ -208,7 +223,19 @@ static void advance_span(snes_machine *s, unsigned span)
         snes_dsp1_run(&s->dsp1, ticks);
     }
     if (s->has_sa1) snes_sa1_run(s, span);
-    interrupt_timer(s, old, s->clock);
+    interrupts(s, old, s->clock);
+    if (s->clock < 1104) {
+        if (s->line || old >= 20 || s->clock < 12) return;
+        unsigned at = 12 + ((s->clocks - s->clock) & 7);
+        if (old < at && s->clock >= at) {
+            s->hdma_live = 255;  /* a channel enabled later in the frame runs too, from its registers */
+            memset(s->hdma_transfer, s->hdma_enable != 0, sizeof s->hdma_transfer);
+            if (s->hdma_enable) hdma_raise(s, HDMA_INIT, s->clock - at);
+        }
+    } else if (old < 1104) {
+        if (s->line < vblank_line(s) && (s->hdma_live & s->hdma_enable))
+            hdma_raise(s, HDMA_LINE, s->clock - 1104);
+    }
 }
 
 static void advance(snes_machine *s, unsigned clocks)
@@ -238,15 +265,12 @@ static void advance(snes_machine *s, unsigned clocks)
             clocks += 40;
         if (s->clock == 1096 && old < 1096 && s->line < vblank_line(s)) {
             if (draw) snes_render_line(&s->ppu, s->line - 1);
-            if (!s->in_dma) hdma_line(s);
         }
         if (s->clock >= length) {
             s->clock = 0;
             /* Refresh stays on the same eight-master-clock phase across lines. */
             if (length & 4) s->refresh_early = !s->refresh_early;
             if (++s->line == vblank_line(s)) {
-                s->nmi_flag = 128;
-                update_nmi(s);
                 if (!(s->ppu.reg[0] & 128))
                     s->ppu.oam_addr = s->ppu.oam_reload;
             }
@@ -257,7 +281,6 @@ static void advance(snes_machine *s, unsigned clocks)
                 s->ppu.range_over = s->ppu.time_over = false;
                 s->nmi_flag = 0;
                 update_nmi(s);
-                hdma_init(s);
             }
         }
     }
@@ -268,7 +291,7 @@ static uint8_t io_read(snes_machine *s, unsigned address)
     if (address >= 0x2100 && address <= 0x213f)
         return snes_ppu_read(s, address & 63);
     if (address >= 0x2140 && address <= 0x217f)
-        return snes_apu_port_read(&s->apu, address & 3, s->audio_emit, s->audio_context);
+        return snes_apu_port_read(&s->apu, address & 3);
     if (address >= 0x4300 && address <= 0x437f)
         return s->dma[(address >> 4) & 7][address & 15];
     switch (address) {
@@ -279,14 +302,19 @@ static uint8_t io_read(snes_machine *s, unsigned address)
     }
     case 0x4210: {
         uint8_t data = (uint8_t)((s->mdr & 0x70) | s->nmi_flag | 2);
-        s->nmi_flag = 0;
-        update_nmi(s);
+        if (s->line != vblank_line(s) || s->clock >= 6) {
+            s->nmi_flag = 0;
+            update_nmi(s);
+        }
         return data;
     }
     case 0x4211: {
         uint8_t data = s->irq_flag | (s->mdr & 127);
-        s->irq_flag = 0;
-        snes_update_irq(s);
+        if (((s->nmitimen & 0x20) && s->line != s->vtimer) ||
+            s->clock - irq_clock(s) >= 4) {  /* unsigned: before it too */
+            s->irq_flag = 0;
+            snes_update_irq(s);
+        }
         return data;
     }
     case 0x4212:
@@ -313,7 +341,7 @@ static void io_write(snes_machine *s, unsigned address, uint8_t data)
         return;
     }
     if (address >= 0x2140 && address <= 0x217f) {
-        snes_apu_port_write(&s->apu, address & 3, data);
+        snes_apu_port_write(&s->apu, address & 3, data, s->apu_phase != 0);
         return;
     }
     if (address >= 0x4300 && address <= 0x437f) {
@@ -421,101 +449,12 @@ static void transfer(snes_machine *s, const uint8_t *d, uint32_t a, unsigned ste
     s->bus_address = a;
     if (ram && b == 0x80) return;
     if (d[0] & 128) {
-        if (!invalid_a) snes_write(s, a, snes_read(s, bus));
-    } else
-        snes_write(s, bus, invalid_a ? 0 : snes_read(s, a));
-}
-
-static void dma_step(snes_machine *s)
-{
-    unsigned ch = 0;
-    while (!(s->dma_enable & (1u << ch))) ++ch;
-    uint8_t *d = s->dma[ch];
-    s->in_dma = true;
-    if (!s->dma_remaining) {
-        s->dma_remaining = read16(d + 5);
-        if (!s->dma_remaining) s->dma_remaining = 65536;
-        s->dma_index = 0;
-        advance(s, 8);
+        s->mdr = snes_read(s, bus);
+        if (!invalid_a) snes_write(s, a, s->mdr);
+    } else {
+        s->mdr = invalid_a ? 0 : snes_read(s, a);
+        snes_write(s, bus, s->mdr);
     }
-
-    unsigned address = read16(d + 2);
-    transfer(s, d, ((unsigned)d[4] << 16) | address, s->dma_index++);
-    unsigned adjust = d[0] & 8 ? 0 : d[0] & 16 ? 65535u : 1u;
-    set16(d + 2, address + adjust);
-    set16(d + 5, --s->dma_remaining);
-    advance(s, 8);
-    if (!s->dma_remaining)
-        s->dma_enable &= (uint8_t)~(1u << ch);
-    s->in_dma = false;
-}
-
-static unsigned hdma_read(snes_machine *s, uint8_t *d)
-{
-    unsigned addr = read16(d + 8);
-    s->bus_address = ((unsigned)d[4] << 16) | addr;
-    unsigned value = snes_read(s, s->bus_address);
-    set16(d + 8, addr + 1);
-    advance(s, 8);
-    return value;
-}
-
-static void hdma_reload(snes_machine *s, unsigned ch)
-{
-    uint8_t *d = s->dma[ch];
-    d[10] = (uint8_t)hdma_read(s, d);
-    s->hdma_transfer[ch] = d[10] != 0;
-    if (!d[10]) s->hdma_live &= (uint8_t)~(1u << ch);
-    if ((d[0] & 64) && d[10]) {
-        unsigned lo = hdma_read(s, d);
-        set16(d + 5, lo | (hdma_read(s, d) << 8));
-    }
-}
-
-static void hdma_init(snes_machine *s)
-{
-    s->hdma_live = 255;  /* a channel enabled later in the frame runs too, from its registers */
-    memset(s->hdma_transfer, s->hdma_enable != 0, sizeof s->hdma_transfer);
-    if (!s->hdma_enable) return;
-    bool in_dma = s->in_dma;
-    s->in_dma = true;
-    for (unsigned ch = 0; ch < 8; ++ch) {
-        if (!(s->hdma_live & s->hdma_enable & (1u << ch))) continue;
-        set16(s->dma[ch] + 8, read16(s->dma[ch] + 2));
-        hdma_reload(s, ch);
-    }
-    s->in_dma = in_dma;
-}
-
-static void hdma_line(snes_machine *s)
-{
-    static const unsigned lengths[8] = {1,2,2,4,4,4,2,4};
-    if (!(s->hdma_live & s->hdma_enable)) return;
-    s->in_dma = true;
-    advance(s, 8);
-    for (unsigned ch = 0; ch < 8; ++ch) {
-        if (!(s->hdma_live & s->hdma_enable & (1u << ch))) continue;
-        uint8_t *d = s->dma[ch];
-        if (s->hdma_transfer[ch]) {
-            uint8_t *pointer = d + (d[0] & 64 ? 5 : 8);
-            unsigned bank = (unsigned)d[d[0] & 64 ? 7 : 4] << 16;
-            for (unsigned i = 0; i < lengths[d[0] & 7]; ++i) {
-                unsigned addr = read16(pointer);
-                transfer(s, d, bank | addr, i);
-                set16(pointer, addr + 1);
-                advance(s, 8);
-            }
-        }
-    }
-    for (unsigned ch = 0; ch < 8; ++ch) {
-        if (!(s->hdma_live & s->hdma_enable & (1u << ch))) continue;
-        uint8_t *d = s->dma[ch];
-        --d[10];
-        s->hdma_transfer[ch] = (d[10] & 128) != 0;
-        if (!(d[10] & 127)) hdma_reload(s, ch);
-        else advance(s, 8);
-    }
-    s->in_dma = false;
 }
 
 static unsigned access_time(const snes_machine *s, uint32_t address)
@@ -528,9 +467,177 @@ static unsigned access_time(const snes_machine *s, uint32_t address)
     return 6;
 }
 
+/* DMA runs on an eight-clock grid from power-on. dma_count is what the CPU waited, which
+ * ends on a whole number of the CPU cycle it interrupted. */
+static void dma_clocks(snes_machine *s, unsigned clocks)
+{
+    s->dma_count += clocks;
+    advance(s, clocks);
+}
+
+static void dma_resume(snes_machine *s, unsigned cycle)
+{
+    dma_clocks(s, cycle - s->dma_count % cycle);
+}
+
+static unsigned hdma_read(snes_machine *s, uint8_t *d)
+{
+    unsigned addr = read16(d + 8);
+    s->bus_address = ((unsigned)d[4] << 16) | addr;
+    dma_clocks(s, 8);
+    s->mdr = snes_read(s, s->bus_address);
+    set16(d + 8, addr + 1);
+    return s->mdr;
+}
+
+static void hdma_reload(snes_machine *s, unsigned ch)
+{
+    uint8_t *d = s->dma[ch];
+    d[10] = (uint8_t)hdma_read(s, d);
+    s->hdma_transfer[ch] = d[10] != 0;
+    if (!d[10]) s->hdma_live &= (uint8_t)~(1u << ch);
+    if (d[0] & 64) {
+        unsigned value = hdma_read(s, d) << 8;
+        /* the last channel to finish skips the second byte */
+        if (d[10] || ((s->hdma_live & s->hdma_enable) >> ch))
+            value = value >> 8 | hdma_read(s, d) << 8;
+        set16(d + 5, value);
+    }
+}
+
+static void hdma_init(snes_machine *s)
+{
+    dma_clocks(s, 8);
+    for (unsigned ch = 0; ch < 8; ++ch) {
+        if (!(s->hdma_enable & (1u << ch))) continue;
+        set16(s->dma[ch] + 8, read16(s->dma[ch] + 2));
+        hdma_reload(s, ch);
+    }
+}
+
+static void hdma_line(snes_machine *s)
+{
+    static const unsigned lengths[8] = {1,2,2,4,4,4,2,4};
+    dma_clocks(s, 8);
+    for (unsigned ch = 0; ch < 8; ++ch) {
+        if (!(s->hdma_live & s->hdma_enable & (1u << ch))) continue;
+        uint8_t *d = s->dma[ch];
+        if (s->hdma_transfer[ch]) {
+            uint8_t *pointer = d + (d[0] & 64 ? 5 : 8);
+            unsigned bank = (unsigned)d[d[0] & 64 ? 7 : 4] << 16;
+            for (unsigned i = 0; i < lengths[d[0] & 7]; ++i) {
+                unsigned addr = read16(pointer);
+                dma_clocks(s, 8);
+                transfer(s, d, bank | addr, i);
+                set16(pointer, addr + 1);
+            }
+        }
+    }
+    for (unsigned ch = 0; ch < 8; ++ch) {
+        if (!(s->hdma_live & s->hdma_enable & (1u << ch))) continue;
+        uint8_t *d = s->dma[ch];
+        --d[10];
+        s->hdma_transfer[ch] = (d[10] & 128) != 0;
+        if (!(d[10] & 127)) {
+            hdma_reload(s, ch);
+        } else {  /* the next count is read, and dropped */
+            s->bus_address = ((unsigned)d[4] << 16) | read16(d + 8);
+            dma_clocks(s, 8);
+            s->mdr = snes_read(s, s->bus_address);
+        }
+    }
+}
+
+static bool hdma_due(const snes_machine *s, unsigned age)
+{
+    return s->hdma_pending && s->clocks - s->hdma_raised >= age;
+}
+
+static void hdma_run(snes_machine *s)
+{
+    unsigned kind = s->hdma_pending;
+    s->hdma_pending = HDMA_NONE;
+    if (!s->hdma_enable) return;
+    dma_clocks(s, 8 - (s->clocks & 7));
+    /* HDMA stops a DMA on its channel, for good */
+    unsigned stopped = s->dma_enable & s->hdma_enable & (kind == HDMA_INIT ? 255 : s->hdma_live);
+    if (stopped & (0u - s->dma_enable)) s->dma_remaining = 0;  /* the lowest channel is the one running */
+    s->dma_enable &= (uint8_t)~stopped;
+    if (kind == HDMA_INIT) hdma_init(s);
+    else hdma_line(s);
+}
+
+/* Before a CPU cycle. The CPU finishes one more cycle after it sees the request. */
+static void hdma_poll(snes_machine *s, unsigned cycle)
+{
+    if (!hdma_due(s, 1)) return;
+    if (!s->hdma_seen) {
+        s->hdma_seen = true;
+        return;
+    }
+    s->hdma_seen = false;
+    s->dma_count = 0;
+    hdma_run(s);
+    if (s->dma_count) dma_resume(s, cycle);
+}
+
+/* One byte, so that a frame can end inside a long DMA.
+ * shortcut: the console runs one more CPU cycle before a DMA starts; here it follows the DMA,
+ * whose clocks are the same. Exact order needs a 65816 core that can pause in an instruction. */
+static void dma_step(snes_machine *s)
+{
+    unsigned cycle = s->cpu.waiting || s->cpu.stopped ? 6 :
+        access_time(s, (uint32_t)s->cpu.pbr << 16 | s->cpu.pc);
+    if (!s->dma_active) {
+        s->dma_active = true;
+        if (hdma_due(s, 1)) hdma_run(s);
+        s->dma_count = 0;
+        dma_clocks(s, 8 - ((s->clocks + (s->dma_seen ? 0 : cycle)) & 7) + 8);
+        if (hdma_due(s, 1)) hdma_run(s);
+    }
+    if (s->dma_enable) {
+        unsigned ch = 0;
+        while (!(s->dma_enable & (1u << ch))) ++ch;
+        uint8_t *d = s->dma[ch];
+        if (!s->dma_remaining) {
+            s->dma_remaining = read16(d + 5);
+            if (!s->dma_remaining) s->dma_remaining = 65536;
+            s->dma_index = 0;
+            dma_clocks(s, 8);
+        }
+        if (hdma_due(s, 16)) hdma_run(s);
+        if (s->dma_enable & (1u << ch)) {
+            unsigned address = read16(d + 2);
+            dma_clocks(s, 8);
+            transfer(s, d, ((unsigned)d[4] << 16) | address, s->dma_index++);
+            unsigned adjust = d[0] & 8 ? 0 : d[0] & 16 ? 65535u : 1u;
+            set16(d + 2, address + adjust);
+            set16(d + 5, --s->dma_remaining);
+            if (!s->dma_remaining) s->dma_enable &= (uint8_t)~(1u << ch);
+        }
+    }
+    if (!s->dma_enable) {
+        /* The CPU goes on with its next instruction, or that one's second cycle: idle at an
+         * interrupt or without an operand. */
+        unsigned address, mode;
+        uint8_t opcode;
+        if (!s->dma_seen && (s->cpu.irq_latched || s->cpu.nmi_latched ||
+                (snes_trace_opcode(s, &address, &mode, &opcode) &&
+                 ((opcode & 15) == 8 || (opcode & 15) == 10 || (opcode & 15) == 11 ||
+                  opcode == 0x40 || opcode == 0x60))))
+            cycle = 6;
+        dma_resume(s, cycle);
+        s->dma_active = false;
+    }
+}
+
 static uint8_t cpu_cycle(void *context, cpu65816_cycle kind, uint32_t address, uint8_t data)
 {
     snes_machine *s = context;
+    bool idle = kind == CPU65816_IDLE || kind == CPU65816_LOCK_IDLE ||
+                kind == CPU65816_DUMMY_WRITE || kind == CPU65816_HALT;
+    s->dma_seen = s->dma_enable != 0;  /* a 16-bit write to $420B: its second cycle */
+    if (s->hdma_pending) hdma_poll(s, idle ? 6 : access_time(s, address));
     switch (kind) {
     case CPU65816_IDLE: case CPU65816_LOCK_IDLE: case CPU65816_DUMMY_WRITE: case CPU65816_HALT:
         advance(s, 6);
@@ -600,6 +707,7 @@ snes_cart_result snes_power_cart(snes_machine *s, const uint8_t *rom, size_t siz
     memset(s->dma, 255, sizeof(s->dma));
     snes_apu_power(&s->apu, snes_apu_ipl);
     s->cpu.wrap_indirect_x = true;
+    advance(s, 140);  /* the reset sequence, before the cycles cpu65816_reset runs */
     cpu65816_reset(&s->cpu, cpu_cycle, s);
     return SNES_CART_OK;
 }

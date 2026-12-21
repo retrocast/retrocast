@@ -1,6 +1,6 @@
 # SNES / Super Famicom compatibility
 
-Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frames and longer while the screen stays blank.
+Made 2026-12-22 by `tools/release/site_data.py`: each game runs up to 1200 frames and longer while the screen stays blank.
 **Automatic**: boots (a picture, the CPU running), partial (runs, blank screen), not yet (fails to load or halts).
 **Match**: the share of the last frame that agrees with bsnes 115 at frame 600 (libretro default viewport and palette, within 8 levels per channel).
 **Status** and **Notes**: from players' reports (the game report issue form); empty until someone reports.
@@ -21,7 +21,7 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | 7th Saga, The (USA) | ✅ boots | 100.0% |  |  |
 | 90 Minutes - European Prime Goal (Europe) | ✅ boots | 100.0% |  |  |
 | A.S.P. - Air Strike Patrol (USA) | ✅ boots | 98.9% |  |  |
-| Aaahh!!! Real Monsters (USA, Europe) | ✅ boots | 99.4% |  |  |
+| Aaahh!!! Real Monsters (USA, Europe) | ✅ boots | 100.0% |  |  |
 | ABC Monday Night Football (USA, Japan) | ✅ boots | 100.0% |  |  |
 | Accele Brid (Japan) | ✅ boots | 100.0% |  |  |
 | Ace o Nerae! (Japan) | ✅ boots | 100.0% |  |  |
@@ -85,7 +85,7 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Appleseed - Prometheus no Shintaku (Japan) | ✅ boots | 100.0% |  |  |
 | Aqutallion (Japan) | ✅ boots | 100.0% |  |  |
 | Arabian Nights - Sabaku no Seirei Ou (Japan) | ✅ boots | 100.0% |  |  |
-| Araiguma Rascal (Japan) | ✅ boots | 85.7% |  |  |
+| Araiguma Rascal (Japan) | ✅ boots | 100.0% |  |  |
 | Arcade's Greatest Hits - The Atari Collection 1 (USA, Europe) | ✅ boots | 100.0% |  |  |
 | Arcana (USA) | ✅ boots | 100.0% |  |  |
 | Archer Maclean's Super Dropzone (Europe) | ✅ boots | 100.0% |  |  |
@@ -116,7 +116,7 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Bakukyuu Renpatsu!! Super B-Daman (Japan) | ✅ boots | 100.0% |  |  |
 | Bakumatsu Kourinden Oni (Japan) | ✅ boots | 100.0% |  |  |
 | Bakutou Dochers - Bumps-jima wa Oosawagi (Japan) | ✅ boots | 100.0% |  |  |
-| Ball Bullet Gun (Japan) | ✅ boots | 100.0% |  |  |
+| Ball Bullet Gun (Japan) | ✅ boots | 94.5% |  |  |
 | Ballz 3D - Fighting at Its Ballziest (USA) | ✅ boots | 100.0% |  |  |
 | Barbarossa (Japan) | ✅ boots | 100.0% |  |  |
 | Barbie Super Model (USA) | ✅ boots | 100.0% |  |  |
@@ -126,7 +126,7 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | BASS Masters Classic (USA, Japan) | ✅ boots | 100.0% |  |  |
 | BASS Masters Classic - Pro Edition (USA, Europe) | ✅ boots | 100.0% |  |  |
 | Bassin's Black Bass (USA) | ✅ boots | 100.0% |  |  |
-| Bastard!! - Ankoku no Hakaishin (Japan) | ✅ boots | 94.2% |  |  |
+| Bastard!! - Ankoku no Hakaishin (Japan) | ✅ boots | 100.0% |  |  |
 | Batman (USA) | ✅ boots | 100.0% |  |  |
 | Batman - Revenge of the Joker (USA) | 🟡 partial | 73.1% |  |  |
 | Batman Forever (USA, Europe, Japan) | ✅ boots | 97.8% |  |  |
@@ -163,8 +163,8 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Best of the Best - Championship Karate (USA, Europe) | ✅ boots | 100.0% |  |  |
 | Best Shot Pro Golf (Japan) | ✅ boots | 100.0% |  |  |
 | Big Ichigeki! Pachi-Slot Daikouryaku (Japan) | ✅ boots | 100.0% |  |  |
-| Big Ichigeki! Pachi-Slot Daikouryaku 2 - Universal Collection (Japan) | ✅ boots | 97.9% |  |  |
-| Big Sky Trooper (USA, Europe) | ✅ boots | 97.9% |  |  |
+| Big Ichigeki! Pachi-Slot Daikouryaku 2 - Universal Collection (Japan) | ✅ boots | 100.0% |  |  |
+| Big Sky Trooper (USA, Europe) | ✅ boots | 100.0% |  |  |
 | Bijo to Yajuu (Japan) | ✅ boots | 100.0% |  |  |
 | Bike Daisuki! Hashiriya Tamashii (Japan) | ✅ boots | 100.0% |  |  |
 | Biker Mice from Mars (USA, Europe) | ✅ boots | 100.0% |  |  |
@@ -224,8 +224,8 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Brutal - Paws of Fury (USA, Europe) | ✅ boots | 100.0% |  |  |
 | BS-X - Sore wa Namae o Nusumareta Machi no Monogatari (Japan) | ❌ not yet |  |  |  |
 | Bubsy II (World, USA, Europe) | ✅ boots | 100.0% |  |  |
-| Bubsy in - Claws Encounters of the Furred Kind (World, USA, Europe, Germany) | ✅ boots | 66.8% |  |  |
-| Bubsy in Claws Encounters of the Furred Kind (USA) | ✅ boots | 97.9% |  |  |
+| Bubsy in - Claws Encounters of the Furred Kind (World, USA, Europe, Germany) | ✅ boots | 100.0% |  |  |
+| Bubsy in Claws Encounters of the Furred Kind (USA) | ✅ boots | 100.0% |  |  |
 | Buck Rogers - The Arcade Game (USA) | ❌ not yet |  |  |  |
 | Bucket (World) | ✅ boots | 100.0% |  |  |
 | Bugs Bunny - Hachamecha Daibouken (Japan) | ✅ boots | 100.0% |  |  |
@@ -235,7 +235,7 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Burn-in - Test Cartridge (USA) | ✅ boots | 100.0% |  |  |
 | Bushi Seiryuuden - Futari no Yuusha (Japan) | ✅ boots | 100.0% |  |  |
 | Bust-A-Move (USA) | ✅ boots | 100.0% |  |  |
-| Cacoma Knight (Japan) | ✅ boots | 96.9% |  |  |
+| Cacoma Knight (Japan) | ✅ boots | 100.0% |  |  |
 | Cacoma Knight in Bizyland (USA) | ✅ boots | 100.0% |  |  |
 | Cal Ripken Jr. Baseball (USA, Europe) | ✅ boots | 100.0% |  |  |
 | California Games II (USA, Europe, Japan) | ✅ boots | 100.0% |  |  |
@@ -243,7 +243,7 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Cannon Fodder (Europe) | ✅ boots | 100.0% |  |  |
 | Cannondale Cup (USA) | ✅ boots | 100.0% |  |  |
 | Capcom's MVP Football (USA) | ✅ boots | 100.0% |  |  |
-| Capcom's Soccer Shootout (USA) | ✅ boots | 98.5% |  |  |
+| Capcom's Soccer Shootout (USA) | ✅ boots | 100.0% |  |  |
 | Captain America and the Avengers (USA, Europe) | ✅ boots | 100.0% |  |  |
 | Captain Commando (USA, Europe, Japan) | ✅ boots | 100.0% |  |  |
 | Captain Novolin (USA) | ✅ boots | 100.0% |  |  |
@@ -275,7 +275,7 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Choplifter III (Europe) | ✅ boots | 100.0% |  |  |
 | Choplifter III - Rescue-Survive (USA, Japan) | ✅ boots | 100.0% |  |  |
 | Chou Aniki - Bakuretsu Rantou Hen (Japan) | 🟡 partial | 100.0% |  |  |
-| Chou Gojira - Super Godzilla (Japan) | ✅ boots | 90.4% |  |  |
+| Chou Gojira - Super Godzilla (Japan) | ✅ boots | 100.0% |  |  |
 | Chou Mahou Tairiku WOZZ (Japan) | ✅ boots | 100.0% |  |  |
 | Chou Makai Taisen! Dorabocchan (Japan) | ✅ boots | 100.0% |  |  |
 | Chou Makaimura (Japan) | ✅ boots | 100.0% |  |  |
@@ -337,7 +337,7 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Daibakushou Jinsei Gekijou (Japan) | ✅ boots | 100.0% |  |  |
 | Daibakushou Jinsei Gekijou - Dokidoki Seishun Hen (Japan) | ✅ boots | 100.0% |  |  |
 | Daibakushou Jinsei Gekijou - Ooedo Nikki (Japan) | ✅ boots | 100.0% |  |  |
-| Daibakushou Jinsei Gekijou - Zukkoke Salaryman Hen (Japan) | ✅ boots | 99.6% |  |  |
+| Daibakushou Jinsei Gekijou - Zukkoke Salaryman Hen (Japan) | ✅ boots | 100.0% |  |  |
 | Daikaijuu Monogatari (Japan) | ✅ boots | 100.0% |  |  |
 | Daikaijuu Monogatari II (Japan) | ❌ not yet |  |  |  |
 | Daikoukai Jidai II (Japan) | ✅ boots | 100.0% |  |  |
@@ -359,7 +359,7 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Dekitate High School (Japan) | ✅ boots | 100.0% |  |  |
 | Demolition Man (USA, Europe) | ✅ boots | 100.0% |  |  |
 | Demon's Blazon - Makaimura Monshou Hen (Japan) | ✅ boots | 100.0% |  |  |
-| Demon's Crest (USA, Europe) | ✅ boots | 98.6% |  |  |
+| Demon's Crest (USA, Europe) | ✅ boots | 100.0% |  |  |
 | Den'z Traffic Panic (Japan) | ✅ boots | 100.0% |  |  |
 | Dennis (Europe) | ✅ boots | 100.0% |  |  |
 | Dennis the Menace (USA) | ✅ boots | 100.0% |  |  |
@@ -436,7 +436,7 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Dragon's Lair (USA, Europe) | ✅ boots | 100.0% |  |  |
 | Dragon's Magic (Japan) | ✅ boots | 100.0% |  |  |
 | Drakkhen (USA, Europe, Japan, Germany) | ✅ boots | 100.0% |  |  |
-| Dream Basketball - Dunk & Hoop (Japan) | ✅ boots | 95.2% |  |  |
+| Dream Basketball - Dunk & Hoop (Japan) | ✅ boots | 100.0% |  |  |
 | Dream Maze - Kigurumi Daibouken (Japan) | ✅ boots | 100.0% |  |  |
 | Dream T.V. (USA) | ✅ boots | 100.0% |  |  |
 | Dream TV (USA) | ❌ not yet |  |  |  |
@@ -459,12 +459,12 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | E.V.O. - Search for Eden (USA) | ✅ boots | 100.0% |  |  |
 | Earth Defense Force (USA, Europe) | ✅ boots | 100.0% |  |  |
 | Earth Light (Japan) | ✅ boots | 100.0% |  |  |
-| Earth Light - Luna Strike (Japan) | ✅ boots | 97.5% |  |  |
+| Earth Light - Luna Strike (Japan) | ✅ boots | 100.0% |  |  |
 | EarthBound (USA) | ✅ boots | 100.0% |  |  |
 | Earthworm Jim (USA, Europe, Japan) | ✅ boots | 100.0% |  |  |
 | Earthworm Jim 2 (USA, Europe) | ✅ boots | 100.0% |  |  |
 | Edono Kiba (Japan) | ✅ boots | 100.0% |  |  |
-| Eek! The Cat (USA, Europe) | ✅ boots | 86.3% |  |  |
+| Eek! The Cat (USA, Europe) | ✅ boots | 100.0% |  |  |
 | Eien no Filerna (Japan) | ✅ boots | 100.0% |  |  |
 | Elfaria - The Isle of the Blest (Japan) | ✅ boots | 100.0% |  |  |
 | Elfaria II - The Quest of the Meld (Japan) | ✅ boots | 100.0% |  |  |
@@ -478,7 +478,7 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Energy Breaker (Japan) | ✅ boots | 100.0% |  |  |
 | Equinox (USA, Europe) | ✅ boots | 100.0% |  |  |
 | Eric Cantona Football Challenge (France) | ✅ boots | 100.0% |  |  |
-| Esparks - Ijikuu kara no Raihousha (Japan) | ✅ boots | 93.6% |  |  |
+| Esparks - Ijikuu kara no Raihousha (Japan) | ✅ boots | 100.0% |  |  |
 | ESPN Baseball Tonight (USA, Europe) | ✅ boots | 100.0% |  |  |
 | ESPN National Hockey Night (USA) | ✅ boots | 100.0% |  |  |
 | ESPN Speedworld (USA) | ✅ boots | 100.0% |  |  |
@@ -490,25 +490,25 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Europe Sensen (Japan) | ✅ boots | 100.0% |  |  |
 | Exertainment Mountain Bike Rally (USA) | ✅ boots | 100.0% |  |  |
 | Exertainment Mountain Bike Rally + Speed Racer (USA, Europe) | ✅ boots | 100.0% |  |  |
-| Exhaust Heat (Europe, Japan) | ✅ boots | 88.0% |  |  |
+| Exhaust Heat (Europe, Japan) | ✅ boots | 100.0% |  |  |
 | Exhaust Heat II - F1 Driver e no Michi (Japan) | ❌ not yet |  |  |  |
 | Extra Innings (USA) | ✅ boots | 100.0% |  |  |
 | Eye of the Beholder (Japan) | ✅ boots | 100.0% |  |  |
 | Eyra - The Crow Maiden (World) | ✅ boots | 100.0% |  |  |
-| F-1 Grand Prix (Japan) | ✅ boots | 1.9% |  |  |
+| F-1 Grand Prix (Japan) | ✅ boots | 100.0% |  |  |
 | F-1 Grand Prix - Part II (Japan) | ✅ boots | 100.0% |  |  |
 | F-1 Grand Prix - Part III (Japan) | ✅ boots | 100.0% |  |  |
 | F-15 Super Strike Eagle (Japan) | ✅ boots | 100.0% |  |  |
 | F-Zero (USA, Europe, Japan) | ✅ boots | 100.0% |  |  |
-| F1 Pole Position (USA, Europe) | ✅ boots | 97.1% |  |  |
+| F1 Pole Position (USA, Europe) | ✅ boots | 100.0% |  |  |
 | F1 Pole Position 2 (Europe) | ✅ boots | 100.0% |  |  |
-| F1 ROC - Race of Champions (USA) | ✅ boots | 87.1% |  |  |
+| F1 ROC - Race of Champions (USA) | ✅ boots | 100.0% |  |  |
 | F1 World Championship Edition (Europe) | ✅ boots | 100.0% |  |  |
 | F1-ROC II - Race of Champions (USA) | ❌ not yet |  |  |  |
 | Faceball 2000 (USA) | ✅ boots | 100.0% |  |  |
 | Falcon (USA) | ✅ boots | 100.0% |  |  |
 | Famicom Bunko - Hajimari no Mori (Japan) | ✅ boots | 100.0% |  |  |
-| Famicom Tantei Club Part II - Ushiro ni Tatsu Shoujo (Japan) | ✅ boots | 99.9% |  |  |
+| Famicom Tantei Club Part II - Ushiro ni Tatsu Shoujo (Japan) | ✅ boots | 100.0% |  |  |
 | Family Dog (USA, Europe) | ✅ boots | 100.0% |  |  |
 | Family Feud (USA) | ✅ boots | 100.0% |  |  |
 | Farland Story (Japan) | ✅ boots | 100.0% |  |  |
@@ -524,7 +524,7 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | FIFA International Soccer (USA, Europe, Japan) | ✅ boots | 100.0% |  |  |
 | FIFA Soccer 96 (USA, Europe) | ✅ boots | 100.0% |  |  |
 | FIFA Soccer 97 (USA) | ✅ boots | 100.0% |  |  |
-| Fighter's History (USA, Japan) | ✅ boots | 91.8% |  |  |
+| Fighter's History (USA, Japan) | ✅ boots | 100.0% |  |  |
 | Fighter's History - Mizoguchi Kikiippatsu!! (Japan) | ✅ boots | 100.0% |  |  |
 | Fighting Baseball (Japan) | ✅ boots | 100.0% |  |  |
 | Final Fantasy - Mystic Quest (USA) | ✅ boots | 99.9% |  |  |
@@ -547,7 +547,7 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Fire Emblem - Seisen no Keifu (Japan) | ✅ boots | 100.0% |  |  |
 | Fire Emblem - Thracia 776 (Japan) | ✅ boots | 100.0% |  |  |
 | Fire Fighting (Japan) | ✅ boots | 100.0% |  |  |
-| Fire Pro Joshi - All Star Dream Slam (Japan) | ✅ boots | 42.5% |  |  |
+| Fire Pro Joshi - All Star Dream Slam (Japan) | ✅ boots | 42.3% |  |  |
 | Firearm (USA) | ✅ boots | 100.0% |  |  |
 | Firemen, The (Europe, Japan) | ✅ boots | 100.0% |  |  |
 | Firepower 2000 (USA) | ✅ boots | 100.0% |  |  |
@@ -561,7 +561,7 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Flintstones, The (USA, Europe) | ✅ boots | 100.0% |  |  |
 | Flintstones, The - The Treasure of Sierra Madrock (USA, Europe, Japan) | ✅ boots | 100.0% |  |  |
 | Flying Hero - Bugyuru no Daibouken (Japan) | ✅ boots | 100.0% |  |  |
-| Football Fury (USA) | ✅ boots | 88.1% |  |  |
+| Football Fury (USA) | ✅ boots | 100.0% |  |  |
 | Foreman for Real (USA, Europe, Japan) | ✅ boots | 100.0% |  |  |
 | Fork Parker's Crunch Out (World) | ✅ boots | 100.0% |  |  |
 | Fortune Quest - Dice o Korogase (Japan) | ✅ boots | 100.0% |  |  |
@@ -577,7 +577,7 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Front Mission Series - Gun Hazard (Japan) | ✅ boots | 100.0% |  |  |
 | Full Power (Japan) | ✅ boots | 100.0% |  |  |
 | Full Throttle - All-American Racing (USA, Europe) | ✅ boots | 100.0% |  |  |
-| Fun 'n Games (USA, Europe) | ✅ boots | 99.5% |  |  |
+| Fun 'n Games (USA, Europe) | ✅ boots | 100.0% |  |  |
 | Funaki Masakatsu Hybrid Wrestler - Tougi Denshou (Japan) | ✅ boots | 100.0% |  |  |
 | Fune Tarou (Japan) | ✅ boots | 100.0% |  |  |
 | Furry RPG! (World) | ❌ not yet |  |  |  |
@@ -602,7 +602,7 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Ganbare Goemon 2 - Kiteretsu Shougun Magginesu (Japan) | ✅ boots | 100.0% |  |  |
 | Ganbare Goemon 3 - Shishi Juurokubee no Karakuri Manjigatame (Japan) | ✅ boots | 100.0% |  |  |
 | Ganbare Goemon Kirakira Douchuu - Boku ga Dancer ni Natta Wake (Japan) | ✅ boots | 100.0% |  |  |
-| Ganbare! Daiku no Gen-san (Japan) | ✅ boots | 21.3% |  |  |
+| Ganbare! Daiku no Gen-san (Japan) | ✅ boots | 100.0% |  |  |
 | Gangan Gan-chan (Japan) | ✅ boots | 100.0% |  |  |
 | Ganpuru - Gunman's Proof (Japan) | ✅ boots | 100.0% |  |  |
 | Ganso Pachi-Slot Nihonichi (Japan) | ✅ boots | 100.0% |  |  |
@@ -624,7 +624,7 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | George Foreman's KO Boxing (USA, Europe) | ✅ boots | 100.0% |  |  |
 | Gerry Anderson's Thunderbirds - Kokusai Kyuujotai Shutsudou Seyo!! (Japan) | ✅ boots | 100.0% |  |  |
 | Get in the Hole (Japan) | ✅ boots | 100.0% |  |  |
-| Getsumen no Anubis (Japan) | ✅ boots | 99.9% |  |  |
+| Getsumen no Anubis (Japan) | ✅ boots | 100.0% |  |  |
 | Ghost Chaser Densei (Japan) | ✅ boots | 100.0% |  |  |
 | Ghoul Patrol (USA, Europe, Japan) | ✅ boots | 100.0% |  |  |
 | Gindama Oyakata no Pachinko Hisshouhou (Japan) | ✅ boots | 100.0% |  |  |
@@ -635,7 +635,7 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Go Go Ackman 2 (Japan) | ✅ boots | 100.0% |  |  |
 | Go Go Ackman 3 (Japan) | ✅ boots | 100.0% |  |  |
 | Go! Go! Dodge League (Japan) | ✅ boots | 100.0% |  |  |
-| Goal! (USA) | ✅ boots | 40.9% |  |  |
+| Goal! (USA) | ✅ boots | 100.0% |  |  |
 | Gods (USA, Europe) | ✅ boots | 100.0% |  |  |
 | Gojira - Kaijuu Daikessen (Japan) | ✅ boots | 100.0% |  |  |
 | Gokinjo Boukentai (Japan) | ✅ boots | 100.0% |  |  |
@@ -669,7 +669,7 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Hagane - The Final Conflict (USA, Europe) | ✅ boots | 100.0% |  |  |
 | Haisei Mahjong - Ryouga (Japan) | ✅ boots | 100.0% |  |  |
 | Hakunetsu Pro Yakyuu '93 - Ganba League (Japan) | ✅ boots | 100.0% |  |  |
-| Hakunetsu Pro Yakyuu '94 - Ganba League 3 (Japan) | ✅ boots | 77.6% |  |  |
+| Hakunetsu Pro Yakyuu '94 - Ganba League 3 (Japan) | ✅ boots | 100.0% |  |  |
 | Hakunetsu Pro Yakyuu - Ganba League (Japan) | ✅ boots | 100.0% |  |  |
 | HAL's Hole in One Golf (USA, Europe) | ❌ not yet |  |  |  |
 | Hameln no Violin Hiki (Japan) | ✅ boots | 100.0% |  |  |
@@ -691,7 +691,7 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Havoc (USA) | ❌ not yet |  |  |  |
 | Hayazashi Nidan Morita Shougi (Japan) | ❌ not yet |  |  |  |
 | Hayazashi Nidan Morita Shougi 2 (Japan) | ❌ not yet |  |  |  |
-| Head-On Soccer (USA) | ✅ boots | 99.2% |  |  |
+| Head-On Soccer (USA) | ✅ boots | 100.0% |  |  |
 | Hebereke no Oishii Puzzle wa Irimasenka (Japan) | ✅ boots | 100.0% |  |  |
 | Hebereke no Popoon (Japan) | ✅ boots | 100.0% |  |  |
 | Hebereke's Popoitto (Europe) | ✅ boots | 100.0% |  |  |
@@ -721,7 +721,7 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Hissatsu Pachinko Collection 3 (Japan) | ✅ boots | 100.0% |  |  |
 | Hissatsu Pachinko Collection 4 (Japan) | ✅ boots | 100.0% |  |  |
 | Hisshou 777 Fighter - Pachi-Slot Ryuuguu Densetsu (Japan) | ✅ boots | 100.0% |  |  |
-| Hisshou 777 Fighter II - Pachi-Slot Maruhi Jouhou (Japan) | ✅ boots | 15.2% |  |  |
+| Hisshou 777 Fighter II - Pachi-Slot Maruhi Jouhou (Japan) | ✅ boots | 15.1% |  |  |
 | Hisshou 777 Fighter III - Kokuryuu Ou no Fukkatsu (Japan) | ✅ boots | 100.0% |  |  |
 | Hisshou Pachi-Slot Fun (Japan) | ✅ boots | 100.0% |  |  |
 | Hit the Ice - VHL - The Official Video Hockey League (USA) | ✅ boots | 99.9% |  |  |
@@ -740,7 +740,7 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Honkakuha Igo - Gosei (Japan) | ✅ boots | 100.0% |  |  |
 | Honke Hanafuda (Japan) | ✅ boots | 100.0% |  |  |
 | Honke Sankyo Fever - Jikki Simulation (Japan) | ✅ boots | 100.0% |  |  |
-| Honke Sankyo Fever 2 - Jikki Simulation (Japan) | ✅ boots | 0.0% |  |  |
+| Honke Sankyo Fever 2 - Jikki Simulation (Japan) | ✅ boots | 100.0% |  |  |
 | Honke Sankyo Fever 3 - Jikki Simulation (Japan) | ✅ boots | 100.0% |  |  |
 | Honoo no Toukyuuji - Dodge Danpei (Japan) | ✅ boots | 100.0% |  |  |
 | Hook (USA, Europe, Japan) | ✅ boots | 100.0% |  |  |
@@ -751,10 +751,10 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Hourai Gakuen no Bouken! - Tenkousei Scramble (Japan) | ✅ boots | 100.0% |  |  |
 | Human Baseball (Japan) | ✅ boots | 100.0% |  |  |
 | Human Grand Prix (Japan) | ✅ boots | 100.0% |  |  |
-| Human Grand Prix 2 (Japan) | ✅ boots | 97.3% |  |  |
+| Human Grand Prix 2 (Japan) | ✅ boots | 100.0% |  |  |
 | Human Grand Prix II (Japan) | ✅ boots | 99.2% |  |  |
 | Human Grand Prix III - F1 Triple Battle (Japan) | ✅ boots | 100.0% |  |  |
-| Human Grand Prix IV - F1 Dream Battle (Japan) | ✅ boots | 81.5% |  |  |
+| Human Grand Prix IV - F1 Dream Battle (Japan) | ✅ boots | 100.0% |  |  |
 | Humans, The (World, Europe, Germany) | ✅ boots | 100.0% |  |  |
 | Hungry Dinosaurs (Europe) | ✅ boots | 100.0% |  |  |
 | Hunt for Red October, The (USA, Europe) | ✅ boots | 100.0% |  |  |
@@ -792,7 +792,7 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Itchy & Scratchy Game, The (USA, Europe) | ✅ boots | 100.0% |  |  |
 | Itoi Shigesato no Bass Tsuri No. 1 (Japan) | ✅ boots | 100.0% |  |  |
 | Itou Hatasu Rokudan no Shougi Doujou (Japan) | ✅ boots | 100.0% |  |  |
-| Izzy's Quest for the Olympic Rings (USA, Europe) | ✅ boots | 98.4% |  |  |
+| Izzy's Quest for the Olympic Rings (USA, Europe) | ✅ boots | 100.0% |  |  |
 | J.League '96 Dream Stadium (Japan) | ✅ boots | 100.0% |  |  |
 | J.League Excite Stage '94 (Japan) | ✅ boots | 100.0% |  |  |
 | J.League Excite Stage '95 (Japan) | ✅ boots | 100.0% |  |  |
@@ -807,7 +807,7 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Jack Nicklaus Golf (USA, Europe, France) | ✅ boots | 100.0% |  |  |
 | Jaleco Rally Big Run - The Supreme 4WD Challenge (Japan) | ✅ boots | 100.0% |  |  |
 | James Bond Jr (USA, Europe) | ✅ boots | 100.0% |  |  |
-| James Pond's Crazy Sports (Europe) | ✅ boots | 52.0% |  |  |
+| James Pond's Crazy Sports (Europe) | ✅ boots | 100.0% |  |  |
 | Jammes (Japan) | ✅ boots | 100.0% |  |  |
 | Janyuuki - Gokuu Randa (Japan) | ✅ boots | 100.0% |  |  |
 | JB The Super Bass (Japan) | ✅ boots | 100.0% |  |  |
@@ -831,7 +831,7 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Jikkyou Powerful Pro Yakyuu 3 - '97 Haru (Japan) | ✅ boots | 100.0% |  |  |
 | Jikkyou World Soccer - Perfect Eleven (Japan) | ✅ boots | 100.0% |  |  |
 | Jikkyou World Soccer 2 - Fighting Eleven (Japan) | ✅ boots | 100.0% |  |  |
-| Jim Lee's WildC.A.T.S - Covert-Action-Teams (USA) | ✅ boots | 4.9% |  |  |
+| Jim Lee's WildC.A.T.S - Covert-Action-Teams (USA) | ✅ boots | 100.0% |  |  |
 | Jim Power - The Lost Dimension in 3D (World, USA, Europe) | ✅ boots | 99.9% |  |  |
 | Jimmy Connors Pro Tennis Tour (USA, Europe, Japan, France, Germany) | ✅ boots | 100.0% |  |  |
 | Jimmy Houston's Bass Tournament U.S.A. (USA) | ✅ boots | 100.0% |  |  |
@@ -848,13 +848,13 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Joe & Mac (USA) | ✅ boots | 100.0% |  |  |
 | Joe & Mac - Caveman Ninja (Europe) | ✅ boots | 100.0% |  |  |
 | Joe & Mac - Tatakae Genshijin (Japan) | ✅ boots | 100.0% |  |  |
-| Joe & Mac - Ultimate Caveman Collection (Europe) | ✅ boots | 95.3% |  |  |
+| Joe & Mac - Ultimate Caveman Collection (Europe) | ✅ boots | 100.0% |  |  |
 | Joe & Mac 2 - Lost in the Tropics (USA) | ✅ boots | 100.0% |  |  |
 | Joe & Mac 3 - Lost in the Tropics (Europe) | ✅ boots | 100.0% |  |  |
 | John Madden Football (USA) | ✅ boots | 100.0% |  |  |
 | John Madden Football '93 (USA, Europe) | ✅ boots | 100.0% |  |  |
 | JoJo no Kimyou na Bouken (Japan) | ✅ boots | 100.0% |  |  |
-| Joushou Mahjong Tenpai (Japan) | ✅ boots | 74.3% |  |  |
+| Joushou Mahjong Tenpai (Japan) | ✅ boots | 83.1% |  |  |
 | JRA PAT (Japan) | ✅ boots | 100.0% |  |  |
 | JRA PAT - Wide Taiouban (Japan) | ✅ boots | 100.0% |  |  |
 | Judge Dredd (USA, Europe, Japan) | ✅ boots | 100.0% |  |  |
@@ -868,7 +868,7 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Jurassic Park (USA, Europe, Japan, France, Germany, Italy, Spain) | ✅ boots | 100.0% |  |  |
 | Jurassic Park II - The Chaos Continues (USA) | ✅ boots | 100.0% |  |  |
 | Jurassic Park Part 2 - The Chaos Continues (USA, Europe) | ✅ boots | 100.0% |  |  |
-| Justice League Task Force (USA, Europe, Japan) | ✅ boots | 94.0% |  |  |
+| Justice League Task Force (USA, Europe, Japan) | ✅ boots | 100.0% |  |  |
 | Jutei Senki (Japan) | ✅ boots | 100.0% |  |  |
 | Juusou Kihei Valken (World, Japan) | ✅ boots | 100.0% |  |  |
 | JWP Joshi Pro Wres - Pure Wrestle Queens (Japan) | ✅ boots | 100.0% |  |  |
@@ -891,7 +891,7 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Katou Hifumi Kudan - Shougi Club (Japan) | ✅ boots | 100.0% |  |  |
 | Kawa no Nushi Tsuri 2 (Japan) | ✅ boots | 100.0% |  |  |
 | Kawasaki Caribbean Challenge (USA) | ✅ boots | 100.0% |  |  |
-| Kawasaki Superbike Challenge (USA, Europe) | ✅ boots | 94.1% |  |  |
+| Kawasaki Superbike Challenge (USA, Europe) | ✅ boots | 100.0% |  |  |
 | Keeper (Japan) | ✅ boots | 100.0% |  |  |
 | Keeping SNES Alive (World) | ✅ boots | 100.0% |  |  |
 | Keiba Eight Special (Japan) | ✅ boots | 100.0% |  |  |
@@ -920,7 +920,7 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Kiki Kaikai - Tsukiyo Soushi (Japan) | ✅ boots | 100.0% |  |  |
 | Kikou Keisatsu Metal Jack (Japan) | ✅ boots | 100.0% |  |  |
 | Kikuni Masahiko no Jantoushi Doraou (Japan) | ✅ boots | 100.0% |  |  |
-| Kikuni Masahiko no Jantoushi Doraou 2 (Japan) | ✅ boots | 97.8% |  |  |
+| Kikuni Masahiko no Jantoushi Doraou 2 (Japan) | ✅ boots | 100.0% |  |  |
 | Killer Instinct (USA, Europe) | ✅ boots | 100.0% |  |  |
 | Kindai Mahjong Special (Japan) | ✅ boots | 100.0% |  |  |
 | King Arthur & The Knights of Justice (USA) | ✅ boots | 100.0% |  |  |
@@ -940,7 +940,7 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Kirby's Dream Course (USA, Europe) | ✅ boots | 100.0% |  |  |
 | Kirby's Dream Land 3 (USA) | ✅ boots | 100.0% |  |  |
 | Kirby's Fun Pak (Europe) | ✅ boots | 100.0% |  |  |
-| Kirby's Ghost Trap (Europe) | ✅ boots | 38.5% |  |  |
+| Kirby's Ghost Trap (Europe) | ✅ boots | 99.7% |  |  |
 | Kishin Douji Zenki - Battle Raiden (Japan) | ✅ boots | 100.0% |  |  |
 | Kishin Douji Zenki - Denei Raibu (Japan) | ✅ boots | 100.0% |  |  |
 | Kishin Douji Zenki - Tenchi Meidou (Japan) | ✅ boots | 100.0% |  |  |
@@ -957,9 +957,9 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Kousoku Shikou Shougi Ou (Japan) | ✅ boots | 100.0% |  |  |
 | Koutetsu no Kishi (Japan) | ✅ boots | 100.0% |  |  |
 | Koutetsu no Kishi 2 - Sabaku no Rommel Gundan (Japan) | ✅ boots | 100.0% |  |  |
-| Koutetsu no Kishi 3 - Gekitotsu Europe Sensen (Japan) | ✅ boots | 99.9% |  |  |
-| Krusty World (Japan) | ✅ boots | 88.3% |  |  |
-| Krusty's Super Fun House (USA, Europe) | ✅ boots | 88.3% |  |  |
+| Koutetsu no Kishi 3 - Gekitotsu Europe Sensen (Japan) | ✅ boots | 100.0% |  |  |
+| Krusty World (Japan) | ✅ boots | 100.0% |  |  |
+| Krusty's Super Fun House (USA, Europe) | ✅ boots | 100.0% |  |  |
 | Kunio no Oden (Japan) | ✅ boots | 100.0% |  |  |
 | Kunio-kun no Dodge Ball Da yo Zenin Shuugou! (Japan) | ✅ boots | 100.0% |  |  |
 | Kunio-kun no Dodge Ball Da yo Zenin Shuugou! - Tournament Special (Japan) | ✅ boots | 100.0% |  |  |
@@ -968,13 +968,13 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Kyuuyaku Megami Tensei (Japan) | ✅ boots | 100.0% |  |  |
 | La Wares (Japan) | ✅ boots | 100.0% |  |  |
 | Lady Stalker - Kako kara no Chousen (Japan) | ✅ boots | 100.0% |  |  |
-| Lagoon (USA, Europe, Japan, Germany) | ✅ boots | 99.0% |  |  |
+| Lagoon (USA, Europe, Japan, Germany) | ✅ boots | 100.0% |  |  |
 | Lamborghini American Challenge (USA, Europe) | ✅ boots | 100.0% |  |  |
 | Langrisser, Der (Japan) | ✅ boots | 100.0% |  |  |
 | Laplace no Ma (Japan) | ✅ boots | 100.0% |  |  |
 | Larry Nixon's Super Bass Fishing (Japan) | ✅ boots | 100.0% |  |  |
 | Las Vegas Dream in Golden Paradise (Japan) | ✅ boots | 100.0% |  |  |
-| Last Action Hero (USA, Europe) | ✅ boots | 62.9% |  |  |
+| Last Action Hero (USA, Europe) | ✅ boots | 100.0% |  |  |
 | Last Battle, The (Japan) | ✅ boots | 100.0% |  |  |
 | Last Bible III (Japan) | ✅ boots | 100.0% |  |  |
 | Last Super, The (World) | ✅ boots | 100.0% |  |  |
@@ -996,7 +996,7 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Liberty or Death (USA) | ✅ boots | 100.0% |  |  |
 | Light Fantasy (Japan) | ✅ boots | 99.1% |  |  |
 | Light Fantasy II (Japan) | ✅ boots | 100.0% |  |  |
-| Lion King, The (World, USA, Europe, Japan) | ✅ boots | 99.3% |  |  |
+| Lion King, The (World, USA, Europe, Japan) | ✅ boots | 100.0% |  |  |
 | Little Magic (Europe, Japan) | ✅ boots | 100.0% |  |  |
 | Little Master - Nijiiro no Maseki (Japan) | ✅ boots | 100.0% |  |  |
 | Little Medusa (USA) | ✅ boots | 100.0% |  |  |
@@ -1031,7 +1031,7 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Madden NFL 98 (USA) | ✅ boots | 100.0% |  |  |
 | Madou Monogatari - Hanamaru Daiyouchienji (Japan) | ✅ boots | 100.0% |  |  |
 | Maerchen Adventure Cotton 100% (USA, Japan) | ✅ boots | 100.0% |  |  |
-| Magic Boy (USA, Europe) | ✅ boots | 99.9% |  |  |
+| Magic Boy (USA, Europe) | ✅ boots | 100.0% |  |  |
 | Magic Johnson no Super Slam Dunk (Japan) | ✅ boots | 100.0% |  |  |
 | Magic Knight Rayearth (Japan) | ✅ boots | 100.0% |  |  |
 | Magic Sword (USA, Europe, Japan) | ✅ boots | 100.0% |  |  |
@@ -1134,15 +1134,15 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Mighty Morphin Power Rangers - The Movie (USA, Europe) | ✅ boots | 100.0% |  |  |
 | Milandra (Japan) | ✅ boots | 100.0% |  |  |
 | Militia (Japan) | ✅ boots | 100.0% |  |  |
-| Mini Yonku Let's & Go!! - Power WGP 2 (Japan) | ✅ boots | 99.9% |  |  |
+| Mini Yonku Let's & Go!! - Power WGP 2 (Japan) | ✅ boots | 100.0% |  |  |
 | Mini Yonku Shining Scorpion - Let's & Go!! (Japan) | ✅ boots | 100.0% |  |  |
-| Miracle Casino Paradise (Japan) | ✅ boots | 100.0% |  |  |
+| Miracle Casino Paradise (Japan) | ✅ boots | 89.1% |  |  |
 | Miracle Girls (Japan) | ✅ boots | 100.0% |  |  |
 | Miracle Piano Teaching System, The (USA) | ✅ boots | 100.0% |  |  |
 | Miyaji Shachou no Pachinko Fan - Shouri Sengen 2 (Japan) | ✅ boots | 100.0% |  |  |
-| Mizuki Shigeru no Youkai Hyakkiyakou (Japan) | ✅ boots | 99.7% |  |  |
+| Mizuki Shigeru no Youkai Hyakkiyakou (Japan) | ✅ boots | 100.0% |  |  |
 | MLBPA Baseball (USA) | ✅ boots | 100.0% |  |  |
-| Mohawk & Headphone Jack (USA, Europe) | ✅ boots | 37.5% |  |  |
+| Mohawk & Headphone Jack (USA, Europe) | ✅ boots | 100.0% |  |  |
 | Momotarou Dentetsu Happy (Japan) | ❌ not yet |  |  |  |
 | Monopoly (USA, Japan) | ✅ boots | 100.0% |  |  |
 | Monopoly Game 2, The (Japan) | ✅ boots | 100.0% |  |  |
@@ -1189,7 +1189,7 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Naxat Super Pinball - Jaki Crush (Japan) | ✅ boots | 100.0% |  |  |
 | NBA All-Star Challenge (USA, Europe, Japan) | ✅ boots | 100.0% |  |  |
 | NBA Give 'n Go (USA, Europe) | ✅ boots | 100.0% |  |  |
-| NBA Hang Time (USA, Europe) | ✅ boots | 81.9% |  |  |
+| NBA Hang Time (USA, Europe) | ✅ boots | 100.0% |  |  |
 | NBA Jam (USA, Europe, Japan) | ✅ boots | 100.0% |  |  |
 | NBA Jam - Tournament Edition (USA, Europe, Japan) | ✅ boots | 100.0% |  |  |
 | NBA Jam XXX (USA) | ✅ boots | 100.0% |  |  |
@@ -1203,7 +1203,7 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | NBA Showdown (USA) | ✅ boots | 100.0% |  |  |
 | NCAA Basketball (USA) | ✅ boots | 100.0% |  |  |
 | NCAA Final Four Basketball (USA) | ✅ boots | 100.0% |  |  |
-| NCAA Football (USA) | ✅ boots | 96.8% |  |  |
+| NCAA Football (USA) | ✅ boots | 100.0% |  |  |
 | Nekketsu Tairiku - Burning Heroes (Japan) | ✅ boots | 100.0% |  |  |
 | Nekotako (Japan) | ✅ boots | 100.0% |  |  |
 | Neugier - Umi to Kaze no Kodou (Japan) | ✅ boots | 100.0% |  |  |
@@ -1218,8 +1218,8 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Newman Haas IndyCar featuring Nigel Mansell (USA, Europe) | ✅ boots | 100.0% |  |  |
 | NFL Football (USA, Europe, Japan) | ✅ boots | 100.0% |  |  |
 | NFL Pro Football '94 (Japan) | ✅ boots | 100.0% |  |  |
-| NFL Quarterback Club (USA, Europe) | ✅ boots | 18.7% |  |  |
-| NFL Quarterback Club '95 (Japan) | ✅ boots | 15.8% |  |  |
+| NFL Quarterback Club (USA, Europe) | ✅ boots | 68.8% |  |  |
+| NFL Quarterback Club '95 (Japan) | ✅ boots | 67.8% |  |  |
 | NFL Quarterback Club 96 (USA, Europe, Japan) | ✅ boots | 100.0% |  |  |
 | NHL '94 (USA) | ✅ boots | 100.0% |  |  |
 | NHL '97 (USA) | ✅ boots | 100.0% |  |  |
@@ -1229,7 +1229,7 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | NHL 98 (USA) | ✅ boots | 100.0% |  |  |
 | NHL Hockey '94 (Europe) | ✅ boots | 100.0% |  |  |
 | NHL Pro Hockey '94 (Japan) | ✅ boots | 100.0% |  |  |
-| NHL Stanley Cup (USA) | ✅ boots | 68.2% |  |  |
+| NHL Stanley Cup (USA) | ✅ boots | 100.0% |  |  |
 | NHLPA Hockey 93 (USA, Europe) | ✅ boots | 100.0% |  |  |
 | Nice de Shot (Japan) | ✅ boots | 100.0% |  |  |
 | Nichibutsu Arcade Classics (Japan) | ✅ boots | 100.0% |  |  |
@@ -1253,7 +1253,7 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Nintendo Power Menu Program (Japan) | ✅ boots | 100.0% |  |  |
 | Nintendo Scope 6 (Europe) | ✅ boots | 100.0% |  |  |
 | Nishijin Pachinko 3 (Japan) | ✅ boots | 100.0% |  |  |
-| Nishijin Pachinko Monogatari (Japan) | ✅ boots | 99.4% |  |  |
+| Nishijin Pachinko Monogatari (Japan) | ✅ boots | 99.3% |  |  |
 | Nishijin Pachinko Monogatari 2 (Japan) | ✅ boots | 100.0% |  |  |
 | Nitropunks - Might Heads (Japan) | ✅ boots | 100.0% |  |  |
 | No Escape (USA) | ✅ boots | 100.0% |  |  |
@@ -1350,7 +1350,7 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Parlor! Parlor! IV CR (Japan) | ✅ boots | 100.0% |  |  |
 | Parodius (Europe) | ✅ boots | 100.0% |  |  |
 | Parodius Da! - Shinwa kara Owarai e (Japan) | ✅ boots | 100.0% |  |  |
-| Peace Keepers, The (USA) | ✅ boots | 18.2% |  |  |
+| Peace Keepers, The (USA) | ✅ boots | 100.0% |  |  |
 | Pebble Beach no Hatou New - Tournament Edition (Japan) | ✅ boots | 100.0% |  |  |
 | Peru - Operation Chavin de Huantar (USA) | ✅ boots | 100.0% |  |  |
 | PGA European Tour (USA, Europe) | ✅ boots | 100.0% |  |  |
@@ -1386,7 +1386,7 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Planet's Champ TG 3000, The (Japan) | ❌ not yet |  |  |  |
 | Plok (USA, Europe, France, Germany) | ✅ boots | 100.0% |  |  |
 | Plok! (Japan) | ✅ boots | 100.0% |  |  |
-| Pocky & Rocky (USA, Europe) | ✅ boots | 15.6% |  |  |
+| Pocky & Rocky (USA, Europe) | ✅ boots | 100.0% |  |  |
 | Pocky & Rocky 2 (USA, Europe) | ✅ boots | 100.0% |  |  |
 | Pokonyan! - Henpokorin Adventure (Japan) | ✅ boots | 100.0% |  |  |
 | Pop'n TwinBee (USA, Europe, Japan) | ✅ boots | 100.0% |  |  |
@@ -1413,7 +1413,7 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | PowerMonger - Mashou no Bouryaku (Japan) | ✅ boots | 100.0% |  |  |
 | Prehistorik Man (USA, Europe) | ✅ boots | 100.0% |  |  |
 | Primal Rage (USA, Europe) | ✅ boots | 100.0% |  |  |
-| Prime (USA) | ✅ boots | 59.0% |  |  |
+| Prime (USA) | ✅ boots | 100.0% |  |  |
 | Prince of Persia (USA, Europe, Japan) | ✅ boots | 100.0% |  |  |
 | Prince of Persia 2 (USA, Europe) | ✅ boots | 100.0% |  |  |
 | Prince of Persia 2 - The Shadow & the Flame (USA) | ✅ boots | 100.0% |  |  |
@@ -1422,7 +1422,7 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Pro Action Replay (Europe) | ❌ not yet |  |  |  |
 | Pro Action Replay MK2 (Europe) | ❌ not yet |  |  |  |
 | Pro Action Replay MK3 (Europe) | ❌ not yet |  |  |  |
-| Pro Football (Japan) | ✅ boots | 56.2% |  |  |
+| Pro Football (Japan) | ✅ boots | 100.0% |  |  |
 | Pro Football '93 (Japan) | ✅ boots | 100.0% |  |  |
 | Pro Kishi Jinsei Simulation - Shougi no Hanamichi (Japan) | ✅ boots | 100.0% |  |  |
 | Pro Mahjong Kiwame (Japan) | ✅ boots | 100.0% |  |  |
@@ -1489,7 +1489,7 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Rin Kaihou Kudan no Igo Taidou (Japan) | ✅ boots | 100.0% |  |  |
 | Ring ni Kakero (Japan) | ✅ boots | 100.0% |  |  |
 | Rise of the Phoenix (USA) | ✅ boots | 100.0% |  |  |
-| Rise of the Robots (USA, Europe, Japan) | ✅ boots | 94.0% |  |  |
+| Rise of the Robots (USA, Europe, Japan) | ✅ boots | 100.0% |  |  |
 | Rival Turf (Europe) | ✅ boots | 100.0% |  |  |
 | Rival Turf! (USA) | ✅ boots | 100.0% |  |  |
 | River City Girls Zero (USA) | ✅ boots | 100.0% |  |  |
@@ -1511,7 +1511,7 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Rockman X3 (World, Japan) | ❌ not yet |  |  |  |
 | Rockman's Soccer (Japan) | ✅ boots | 100.0% |  |  |
 | Rocko's Modern Life - Spunky's Dangerous Day (USA) | ✅ boots | 100.0% |  |  |
-| Rocky Rodent (USA, Europe) | ✅ boots | 66.4% |  |  |
+| Rocky Rodent (USA, Europe) | ✅ boots | 100.0% |  |  |
 | Roger Clemens' MVP Baseball (USA) | ✅ boots | 100.0% |  |  |
 | Rokudenashi Blues - Taiketsu! Tokyo Shitennou (Japan) | ✅ boots | 100.0% |  |  |
 | Romance of the Three Kingdoms II (USA) | ✅ boots | 100.0% |  |  |
@@ -1529,7 +1529,7 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Run Saber (USA, Europe) | ✅ boots | 100.0% |  |  |
 | Rushing Beat (Japan) | ✅ boots | 100.0% |  |  |
 | Rushing Beat Ran - Fukusei Toshi (Japan) | ✅ boots | 100.0% |  |  |
-| Rushing Beat Shura (Japan) | ✅ boots | 6.0% |  |  |
+| Rushing Beat Shura (Japan) | ✅ boots | 0.0% |  |  |
 | Ryuukiheidan Dunzarv (Japan) | ✅ boots | 100.0% |  |  |
 | Ryuuko no Ken (Japan) | ✅ boots | 100.0% |  |  |
 | Ryuuko no Ken 2 (Japan) | ✅ boots | 100.0% |  |  |
@@ -1551,13 +1551,13 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Sankyo Fever! Fever! (Japan) | ✅ boots | 100.0% |  |  |
 | Sanrio Shanghai (Japan) | ✅ boots | 100.0% |  |  |
 | Sanrio World Smash Ball! (Japan) | ✅ boots | 100.0% |  |  |
-| Sanspo Fishing - Keiryuu Ou (Japan) | ✅ boots | 34.2% |  |  |
+| Sanspo Fishing - Keiryuu Ou (Japan) | ✅ boots | 100.0% |  |  |
 | Saturday Night Slam Masters (USA, Europe) | ✅ boots | 100.0% |  |  |
 | Scooby-Doo Mystery (USA) | ✅ boots | 100.0% |  |  |
 | SD F-1 Grand Prix (Japan) | ✅ boots | 100.0% |  |  |
 | SD Gundam - Power Formation Puzzle (Japan) | ✅ boots | 100.0% |  |  |
 | SD Gundam G Next (Japan) | ✅ boots | 94.8% |  |  |
-| SD Gundam Gaiden - Knight Gundam Monogatari - Ooinaru Isan (Japan) | ✅ boots | 90.7% |  |  |
+| SD Gundam Gaiden - Knight Gundam Monogatari - Ooinaru Isan (Japan) | ✅ boots | 88.6% |  |  |
 | SD Gundam Gaiden 2 - Entaku no Kishi (Japan) | ✅ boots | 100.0% |  |  |
 | SD Gundam GX (Japan) | ❌ not yet |  |  |  |
 | SD Hiryuu no Ken (Japan) | ✅ boots | 100.0% |  |  |
@@ -1565,7 +1565,7 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | SD Kidou Senshi Gundam 2 (Japan) | ✅ boots | 100.0% |  |  |
 | SD The Great Battle - Aratanaru Chousen (Japan) | ✅ boots | 100.0% |  |  |
 | seaQuest DSV (USA, Europe) | ✅ boots | 100.0% |  |  |
-| Secret of Evermore (USA, Europe, France, Germany, Spain, Unknown) | ✅ boots | 99.0% |  |  |
+| Secret of Evermore (USA, Europe, France, Germany, Spain, Unknown) | ✅ boots | 100.0% |  |  |
 | Secret of Mana (World, USA, Europe, France, Germany) | ✅ boots | 100.0% |  |  |
 | Seifuku Densetsu - Pretty Fighter (Japan) | ✅ boots | 100.0% |  |  |
 | Seijuu Maden Beasts & Blades (Japan) | ✅ boots | 100.0% |  |  |
@@ -1574,7 +1574,7 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Sengoku Denshou (Japan) | ✅ boots | 100.0% |  |  |
 | Sengoku no Hasha - Tenkafubu e no Michi (Japan) | ✅ boots | 100.0% |  |  |
 | Sensible Soccer - European Champions (Europe) | ✅ boots | 100.0% |  |  |
-| Septentrion (Japan) | ✅ boots | 98.5% |  |  |
+| Septentrion (Japan) | ✅ boots | 100.0% |  |  |
 | Serizawa Nobuo no Birdie Try (Japan) | ✅ boots | 100.0% |  |  |
 | Sgt. Saunders' Combat! (Japan) | ✅ boots | 100.0% |  |  |
 | Shadow, The (USA) | ✅ boots | 100.0% |  |  |
@@ -1584,7 +1584,7 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Shanghai II - Dragon's Eye (USA, Europe) | ✅ boots | 100.0% |  |  |
 | Shanghai III (Japan) | ✅ boots | 100.0% |  |  |
 | Shaq-Fu (USA, Europe) | ✅ boots | 100.0% |  |  |
-| Shichuusuimeigaku Nyuumon - Shin Tougenkyou (Japan) | ✅ boots | 58.1% |  |  |
+| Shichuusuimeigaku Nyuumon - Shin Tougenkyou (Japan) | ✅ boots | 100.0% |  |  |
 | Shien - The Blade Chaser (Japan) | ✅ boots | 100.0% |  |  |
 | Shien's Revenge (USA) | ✅ boots | 100.0% |  |  |
 | Shijou Saikyou League Serie A - Ace Striker (Japan) | ✅ boots | 100.0% |  |  |
@@ -1606,11 +1606,11 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Shin Shougi Club (Japan) | ✅ boots | 100.0% |  |  |
 | Shin Star Trek - Ooinaru Isan IFD no Nazo o Oe (Japan) | ✅ boots | 100.0% |  |  |
 | Shinchou Kouki (Japan) | ✅ boots | 100.0% |  |  |
-| Shinri Game 2, The - Magical Trip (Japan) | ✅ boots | 95.8% |  |  |
+| Shinri Game 2, The - Magical Trip (Japan) | ✅ boots | 99.5% |  |  |
 | Shinri Game 3, The (Japan) | ✅ boots | 100.0% |  |  |
 | Shinri Game, The - Akuma no Kokoroji (Japan) | ✅ boots | 100.0% |  |  |
 | Shinseiki GPX - Cyber Formula (Japan) | ✅ boots | 100.0% |  |  |
-| Shinseiki Odysselya (Japan) | ✅ boots | 99.6% |  |  |
+| Shinseiki Odysselya (Japan) | ✅ boots | 100.0% |  |  |
 | Shinseiki Odysselya II (Japan) | ✅ boots | 100.0% |  |  |
 | Shinzui Taikyoku Igo - Go Sennin (Japan) | ✅ boots | 100.0% |  |  |
 | Shiroi Ring e - Twinkle Little Star (Japan) | ✅ boots | 100.0% |  |  |
@@ -1636,8 +1636,8 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | SimCity 2000 - The Ultimate City Simulator (USA, Europe, Japan) | ✅ boots | 100.0% |  |  |
 | SimCity Jr. (Japan) | ✅ boots | 100.0% |  |  |
 | SimEarth - The Living Planet (USA, Japan) | ✅ boots | 100.0% |  |  |
-| Simpsons, The - Bart no Fushigi na Yume no Daibouken (Japan) | ✅ boots | 11.2% |  |  |
-| Simpsons, The - Bart's Nightmare (USA, Europe) | ✅ boots | 11.2% |  |  |
+| Simpsons, The - Bart no Fushigi na Yume no Daibouken (Japan) | ✅ boots | 100.0% |  |  |
+| Simpsons, The - Bart's Nightmare (USA, Europe) | ✅ boots | 100.0% |  |  |
 | Simulation Pro Yakyuu (Japan) | ✅ boots | 100.0% |  |  |
 | Ski Paradise with Snowboard (Japan) | ✅ boots | 100.0% |  |  |
 | Skipp and Friends - Unexpected Journey (World) | ✅ boots | 100.0% |  |  |
@@ -1660,23 +1660,23 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Smash Tennis (Europe) | ✅ boots | 100.0% |  |  |
 | Smurfs Travel the World, The (Europe) | ✅ boots | 100.0% |  |  |
 | Smurfs, The (Europe) | ✅ boots | 100.0% |  |  |
-| Snake Blaster (World) | ✅ boots | 81.5% |  |  |
+| Snake Blaster (World) | ✅ boots | 100.0% |  |  |
 | sNESert Golfing (World) | ✅ boots | 100.0% |  |  |
 | Snoopy Concert (Japan) | ✅ boots | 100.0% |  |  |
 | Snow White in Happily Ever After (USA) | ✅ boots | 100.0% |  |  |
 | SNSP Aging Ver 1.02 (Japan) | ❌ not yet |  |  |  |
 | Soccer Kid (Europe, Japan) | ✅ boots | 100.0% |  |  |
-| Soccer Shootout (Europe) | ✅ boots | 90.2% |  |  |
+| Soccer Shootout (Europe) | ✅ boots | 100.0% |  |  |
 | Socks the Cat Rocks the Hill (World) | ✅ boots | 100.0% |  |  |
 | Soldiers of Fortune (USA) | ✅ boots | 100.0% |  |  |
 | Solid Runner (Japan) | ✅ boots | 100.0% |  |  |
 | Solstice II (Japan) | ✅ boots | 100.0% |  |  |
-| Song Master (Japan) | ✅ boots | 4.9% |  |  |
+| Song Master (Japan) | ✅ boots | 100.0% |  |  |
 | Sonic Blast Man (USA, Europe, Japan) | ✅ boots | 100.0% |  |  |
 | Sonic Blast Man II (USA, Japan) | ✅ boots | 100.0% |  |  |
 | Sonic Wings (Japan) | ✅ boots | 100.0% |  |  |
 | Soreyuke Ebisumaru Karakuri Meiro - Kieta Goemon no Nazo!! (Japan) | ✅ boots | 100.0% |  |  |
-| SOS (USA) | ✅ boots | 99.1% |  |  |
+| SOS (USA) | ✅ boots | 100.0% |  |  |
 | Sotsugyou Bangai Hen - Nee Mahjong Shiyo! (Japan) | ✅ boots | 100.0% |  |  |
 | Sougou Kakutougi - Astral Bout (Japan) | ✅ boots | 100.0% |  |  |
 | Sougou Kakutougi - Astral Bout 2 - The Total Fighters (Japan) | ✅ boots | 100.0% |  |  |
@@ -1707,7 +1707,7 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Spider-Man - Venom - Maximum Carnage (USA, Europe) | ✅ boots | 100.0% |  |  |
 | Spider-Man - X-Men - Arcade's Revenge (USA, Europe) | ✅ boots | 100.0% |  |  |
 | Spider-Man and the X-Men in Arcade's Revenge (USA) | ✅ boots | 100.0% |  |  |
-| Spindizzy Worlds (USA, Europe, Japan) | ✅ boots | 87.9% |  |  |
+| Spindizzy Worlds (USA, Europe, Japan) | ✅ boots | 100.0% |  |  |
 | Spirou (Europe) | 🟡 partial | 14.6% |  |  |
 | Sporting News Baseball, The (USA) | ✅ boots | 100.0% |  |  |
 | Sports Illustrated - Championship Football & Baseball (USA) | ✅ boots | 100.0% |  |  |
@@ -1757,7 +1757,7 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Supapoon DX (Japan) | ✅ boots | 100.0% |  |  |
 | Super 3D Baseball (Japan) | ✅ boots | 100.0% |  |  |
 | Super 3D Noah's Ark (World, USA) | ❌ not yet |  |  |  |
-| Super 4WD - The Baja (Japan) | ✅ boots | 78.0% |  |  |
+| Super 4WD - The Baja (Japan) | ✅ boots | 100.0% |  |  |
 | Super 8 (USA) | ❌ not yet |  |  |  |
 | Super Adventure Island (USA, Europe) | ✅ boots | 100.0% |  |  |
 | Super Adventure Island II (USA, Europe) | ✅ boots | 100.0% |  |  |
@@ -1790,10 +1790,10 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Super Block'em Sock'em (World) | ✅ boots | 100.0% |  |  |
 | Super Bomberman (USA, Europe, Japan) | ✅ boots | 99.9% |  |  |
 | Super Bomberman - Panic Bomber W (Japan) | ✅ boots | 99.9% |  |  |
-| Super Bomberman 2 (USA, Europe, Japan) | ✅ boots | 92.2% |  |  |
-| Super Bomberman 3 (Europe, Japan) | ✅ boots | 82.5% |  |  |
+| Super Bomberman 2 (USA, Europe, Japan) | ✅ boots | 100.0% |  |  |
+| Super Bomberman 3 (Europe, Japan) | ✅ boots | 100.0% |  |  |
 | Super Bomberman 4 (Japan) | ✅ boots | 100.0% |  |  |
-| Super Bomberman 5 (Japan) | ✅ boots | 99.9% |  |  |
+| Super Bomberman 5 (Japan) | ✅ boots | 100.0% |  |  |
 | Super Bombliss (Japan) | ✅ boots | 100.0% |  |  |
 | Super Bonk (USA) | ✅ boots | 100.0% |  |  |
 | Super Boss Gaiden (World) | ✅ boots | 100.0% |  |  |
@@ -1811,7 +1811,7 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Super Chinese World 3 - Chou Jigen Daisakusen (Japan) | ✅ boots | 100.0% |  |  |
 | Super Conflict (USA, Europe) | ✅ boots | 100.0% |  |  |
 | Super Copa (Brazil, Latin America) | ✅ boots | 100.0% |  |  |
-| Super Cup Soccer (Japan) | ✅ boots | 51.4% |  |  |
+| Super Cup Soccer (Japan) | ✅ boots | 100.0% |  |  |
 | Super Daikoukai Jidai (Japan) | ✅ boots | 100.0% |  |  |
 | Super Dany (France) | ✅ boots | 100.0% |  |  |
 | Super Dogfight (Japan) | ✅ boots | 100.0% |  |  |
@@ -1819,12 +1819,12 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Super Donkey Kong (Japan) | ✅ boots | 99.7% |  |  |
 | Super Donkey Kong 2 - Dixie & Diddy (Japan) | ✅ boots | 100.0% |  |  |
 | Super Donkey Kong 3 - Nazo no Kremis-tou (Japan) | ✅ boots | 100.0% |  |  |
-| Super Double Dragon (USA, Europe) | ✅ boots | 99.8% |  |  |
+| Super Double Dragon (USA, Europe) | ✅ boots | 100.0% |  |  |
 | Super Double Yakuman (Japan) | ✅ boots | 100.0% |  |  |
 | Super Double Yakuman II (Japan) | ✅ boots | 100.0% |  |  |
 | Super Drakkhen (Japan) | ✅ boots | 100.0% |  |  |
 | Super Drift Out - World Rally Championships (USA, Japan) | ✅ boots | 100.0% |  |  |
-| Super Dunk Shot (Japan) | ✅ boots | 95.1% |  |  |
+| Super Dunk Shot (Japan) | ✅ boots | 100.0% |  |  |
 | Super Dunk Star (Japan) | ✅ boots | 100.0% |  |  |
 | Super E.D.F. (Japan) | ✅ boots | 100.0% |  |  |
 | Super F1 Circus (Japan) | ✅ boots | 100.0% |  |  |
@@ -1846,7 +1846,7 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Super Final Match Tennis (Japan) | ✅ boots | 100.0% |  |  |
 | Super Fire Pro Wrestling (Japan) | ✅ boots | 99.9% |  |  |
 | Super Fire Pro Wrestling - Queen's Special (Japan) | ✅ boots | 100.0% |  |  |
-| Super Fire Pro Wrestling 2 (Japan) | ✅ boots | 96.6% |  |  |
+| Super Fire Pro Wrestling 2 (Japan) | ✅ boots | 97.0% |  |  |
 | Super Fire Pro Wrestling 3 (Japan) | ✅ boots | 100.0% |  |  |
 | Super Fire Pro Wrestling III - Easy Type (Japan) | ✅ boots | 100.0% |  |  |
 | Super Fire Pro Wrestling III - Final Bout (Japan) | ✅ boots | 100.0% |  |  |
@@ -1870,7 +1870,7 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Super Genjin (Japan) | ✅ boots | 100.0% |  |  |
 | Super Genjin 2 (Japan) | ✅ boots | 100.0% |  |  |
 | Super Ghouls 'N Ghosts (USA, Europe) | ✅ boots | 100.0% |  |  |
-| Super Goal! (Europe) | ✅ boots | 50.0% |  |  |
+| Super Goal! (Europe) | ✅ boots | 100.0% |  |  |
 | Super Goal! 2 (USA) | ✅ boots | 100.0% |  |  |
 | Super Godzilla (USA) | ✅ boots | 100.0% |  |  |
 | Super Gomoku Narabe - Renju (Japan) | ✅ boots | 100.0% |  |  |
@@ -1880,8 +1880,8 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Super H.Q. - Criminal Chaser (Japan) | ✅ boots | 100.0% |  |  |
 | Super Hanafuda (Japan) | ✅ boots | 100.0% |  |  |
 | Super Hanafuda 2 (Japan) | ✅ boots | 100.0% |  |  |
-| Super High Impact (USA, Japan) | ✅ boots | 98.1% |  |  |
-| Super Hockey (Europe, France) | ✅ boots | 97.8% |  |  |
+| Super High Impact (USA, Japan) | ✅ boots | 100.0% |  |  |
+| Super Hockey (Europe, France) | ✅ boots | 100.0% |  |  |
 | Super Hockey '94 (Japan) | ✅ boots | 100.0% |  |  |
 | Super Honmei - GI Seiha (Japan) | ✅ boots | 100.0% |  |  |
 | Super Ice Hockey (Europe) | ✅ boots | 100.0% |  |  |
@@ -1893,7 +1893,7 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Super James Pond II (Japan) | ✅ boots | 100.0% |  |  |
 | Super Jangou (Japan) | ✅ boots | 100.0% |  |  |
 | Super Jinsei Game (Japan) | ✅ boots | 100.0% |  |  |
-| Super Jinsei Game 2 (Japan) | ✅ boots | 95.6% |  |  |
+| Super Jinsei Game 2 (Japan) | ✅ boots | 100.0% |  |  |
 | Super Jinsei Game 3 (Japan) | ✅ boots | 100.0% |  |  |
 | Super Keiba (Japan) | ✅ boots | 100.0% |  |  |
 | Super Keiba 2 (Japan) | ✅ boots | 100.0% |  |  |
@@ -1929,7 +1929,7 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Super Moero!! Pro Yakyuu (Japan) | ✅ boots | 100.0% |  |  |
 | Super Momotarou Dentetsu DX (Japan) | ✅ boots | 100.0% |  |  |
 | Super Momotarou Dentetsu II (Japan) | ❌ not yet |  |  |  |
-| Super Momotarou Dentetsu III (Japan) | ✅ boots | 97.2% |  |  |
+| Super Momotarou Dentetsu III (Japan) | ✅ boots | 100.0% |  |  |
 | Super Morph (Europe) | ✅ boots | 100.0% |  |  |
 | Super Naxat Open - Golf de Shoubu da Dorabocchan (Japan) | ✅ boots | 100.0% |  |  |
 | Super Nazo Puyo - Rulue no Roux (Japan) | ✅ boots | 100.0% |  |  |
@@ -1947,8 +1947,8 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Super Nobunaga no Yabou - Zenkoku Ban (Japan) | ✅ boots | 100.0% |  |  |
 | Super Nova (USA) | ✅ boots | 100.0% |  |  |
 | Super Off Road (USA, Europe, Japan) | ✅ boots | 100.0% |  |  |
-| Super Off Road - The Baja (USA) | ✅ boots | 83.2% |  |  |
-| Super Okumanchouja Game (Japan) | ✅ boots | 97.5% |  |  |
+| Super Off Road - The Baja (USA) | ✅ boots | 100.0% |  |  |
+| Super Okumanchouja Game (Japan) | ✅ boots | 100.0% |  |  |
 | Super Oozumou - Nessen Ooichiban (Japan) | ✅ boots | 100.0% |  |  |
 | Super Pachi-Slot Mahjong (Japan) | ✅ boots | 100.0% |  |  |
 | Super Pachinko Taisen (Japan) | ✅ boots | 100.0% |  |  |
@@ -1962,15 +1962,15 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Super Power League 4 (Japan) | ❌ not yet |  |  |  |
 | Super Probotector - Alien Rebels (World, Europe) | ✅ boots | 100.0% |  |  |
 | Super Professional Baseball (Japan) | ✅ boots | 100.0% |  |  |
-| Super Professional Baseball II (Japan) | ✅ boots | 68.6% |  |  |
+| Super Professional Baseball II (Japan) | ✅ boots | 100.0% |  |  |
 | Super Punch-Out!! (World, USA, Europe, Japan) | ✅ boots | 100.0% |  |  |
 | Super Putty (USA, Europe) | ✅ boots | 100.0% |  |  |
-| Super Puyo Puyo (Japan) | ✅ boots | 99.4% |  |  |
+| Super Puyo Puyo (Japan) | ✅ boots | 99.7% |  |  |
 | Super Puyo Puyo 2 (USA, Europe) | ✅ boots | 100.0% |  |  |
 | Super Puyo Puyo Tsuu (Japan) | ✅ boots | 100.0% |  |  |
 | Super Puyo Puyo Tsuu Remix (Japan) | ✅ boots | 100.0% |  |  |
 | Super R-Type (USA, Europe, Japan) | ✅ boots | 100.0% |  |  |
-| Super R.B.I. Baseball (USA) | ✅ boots | 98.9% |  |  |
+| Super R.B.I. Baseball (USA) | ✅ boots | 100.0% |  |  |
 | Super Rambler (World) | ✅ boots | 100.0% |  |  |
 | Super Real Mahjong PIV (Japan) | ✅ boots | 100.0% |  |  |
 | Super Real Mahjong PV Paradise - All-Star 4-nin Uchi (Japan) | ✅ boots | 100.0% |  |  |
@@ -1986,7 +1986,7 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Super Shougi (Japan) | ✅ boots | 100.0% |  |  |
 | Super Shougi 2 (Japan) | ✅ boots | 100.0% |  |  |
 | Super Shougi 3 - Kitaihei (Japan) | ✅ boots | 100.0% |  |  |
-| Super Siika (World) | ✅ boots | 60.4% |  |  |
+| Super Siika (World) | ✅ boots | 98.8% |  |  |
 | Super Slam Dunk (USA) | ✅ boots | 100.0% |  |  |
 | Super Slap Shot (USA, Japan) | ✅ boots | 100.0% |  |  |
 | Super Smash T.V. (USA, Europe) | ✅ boots | 100.0% |  |  |
@@ -2009,8 +2009,8 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Super Sudoku (World) | ✅ boots | 100.0% |  |  |
 | Super SWIV (Europe, Japan) | ✅ boots | 100.0% |  |  |
 | Super Tekkyuu Fight! (Japan) | ✅ boots | 100.0% |  |  |
-| Super Tennis (USA, Europe) | ✅ boots | 59.8% |  |  |
-| Super Tennis - World Circuit (Japan) | ✅ boots | 74.1% |  |  |
+| Super Tennis (USA, Europe) | ✅ boots | 100.0% |  |  |
+| Super Tennis - World Circuit (Japan) | ✅ boots | 98.3% |  |  |
 | Super Tetris 2 + Bombliss (Japan) | ✅ boots | 100.0% |  |  |
 | Super Tetris 2 + Bombliss Genteiban (Japan) | ✅ boots | 100.0% |  |  |
 | Super Tetris 3 (Japan) | ✅ boots | 100.0% |  |  |
@@ -2043,10 +2043,10 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Supercooked! (World) | ✅ boots | 100.0% |  |  |
 | Superman (USA) | ❌ not yet |  |  |  |
 | Supplication (World) | ✅ boots | 100.0% |  |  |
-| Sure Instinct (World) | ✅ boots | 99.4% |  |  |
+| Sure Instinct (World) | ✅ boots | 99.5% |  |  |
 | Sutobasu Yarou Show (Japan) | ✅ boots | 100.0% |  |  |
 | Sutte Hakkun (Japan) | ✅ boots | 100.0% |  |  |
-| Suzuka 8 Hours (USA, Japan) | ✅ boots | 99.1% |  |  |
+| Suzuka 8 Hours (USA, Japan) | ✅ boots | 100.0% |  |  |
 | Suzuki Aguri no F-1 Super Driving (Japan) | ✅ boots | 100.0% |  |  |
 | SWAT Kats - The Radical Squadron (USA) | ✅ boots | 100.0% |  |  |
 | Sword Maniac (Japan) | ✅ boots | 100.0% |  |  |
@@ -2059,7 +2059,7 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Table Game Daishuugou!! (Japan) | ✅ boots | 100.0% |  |  |
 | Tactical Soccer (Japan) | ✅ boots | 100.0% |  |  |
 | Tactics Ogre - Let Us Cling Together (Japan) | ✅ boots | 100.0% |  |  |
-| Tadaima Yuusha Boshuuchuu Okawari (Japan) | ✅ boots | 99.5% |  |  |
+| Tadaima Yuusha Boshuuchuu Okawari (Japan) | ✅ boots | 100.0% |  |  |
 | Taekwon-Do (Japan, Korea) | ✅ boots | 100.0% |  |  |
 | Taiketsu!! Brass Numbers (Japan) | ✅ boots | 100.0% |  |  |
 | Taikou Risshiden (Japan) | ✅ boots | 100.0% |  |  |
@@ -2067,13 +2067,13 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Taikyoku Igo - Idaten (Japan) | ✅ boots | 100.0% |  |  |
 | Taiwan 16 Mahjong II - Horoscope Girls Edition (Hong Kong) | ✅ boots | 100.0% |  |  |
 | Takahashi Meijin no Daibouken-jima (Japan) | ✅ boots | 100.0% |  |  |
-| Takahashi Meijin no Daibouken-jima II (Japan) | ✅ boots | 97.4% |  |  |
+| Takahashi Meijin no Daibouken-jima II (Japan) | ✅ boots | 100.0% |  |  |
 | Take Yutaka GI Memory (Japan) | ✅ boots | 100.0% |  |  |
 | Takeda Nobuhiro no Super Cup Soccer (Japan) | ✅ boots | 100.0% |  |  |
 | Takeda Nobuhiro no Super League Soccer (Japan) | ✅ boots | 100.0% |  |  |
 | Takemiya Masaki Kudan no Igo Taishou (Japan) | ✅ boots | 100.0% |  |  |
 | Tales of Phantasia (Japan) | ❌ not yet |  |  |  |
-| Tamagotch Town (Japan) | ✅ boots | 96.7% |  |  |
+| Tamagotch Town (Japan) | ✅ boots | 100.0% |  |  |
 | Targa (Europe) | ✅ boots | 100.0% |  |  |
 | Tarot Mystery (Japan) | ✅ boots | 100.0% |  |  |
 | Tarzan - Lord of the Jungle (USA) | ✅ boots | 100.0% |  |  |
@@ -2156,7 +2156,7 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Total Football (Europe) | ❌ not yet |  |  |  |
 | Tottemo! Lucky Man - Lucky Cookie Roulette de Totsugekii (Japan) | ✅ boots | 100.0% |  |  |
 | Touge Densetsu - Saisoku Battle (Japan) | ✅ boots | 100.0% |  |  |
-| Tower Dream (Japan) | ✅ boots | 82.1% |  |  |
+| Tower Dream (Japan) | ✅ boots | 100.0% |  |  |
 | Toy Story (USA, Europe, Japan) | ✅ boots | 100.0% |  |  |
 | Toys - Let the Toy Wars begin! (USA, Europe) | ✅ boots | 100.0% |  |  |
 | Traverse - Starlight & Prairie (Japan) | ✅ boots | 100.0% |  |  |
@@ -2173,7 +2173,7 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Trump Island (Japan) | ✅ boots | 100.0% |  |  |
 | Tsukikomori (Japan) | ✅ boots | 100.0% |  |  |
 | Tsuppari Oozumou - Risshinshusse Hen (Japan) | ✅ boots | 100.0% |  |  |
-| Tsuri Tarou (Japan) | ✅ boots | 99.6% |  |  |
+| Tsuri Tarou (Japan) | ✅ boots | 100.0% |  |  |
 | Tsuyoshi Shikkari Shinasai - Taisen Puzzle Dama (Japan) | ✅ boots | 100.0% |  |  |
 | Tuff E Nuff (USA, Europe) | ✅ boots | 100.0% |  |  |
 | Turbo Toons (USA, Europe) | ✅ boots | 100.0% |  |  |
@@ -2215,7 +2215,7 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Universal Soldier (USA) | ✅ boots | 100.0% |  |  |
 | Untitled Racing Game (Unknown) | ❌ not yet |  |  |  |
 | Untouchables, The (USA) | ✅ boots | 100.0% |  |  |
-| Urban Strike (USA, Europe) | ✅ boots | 59.6% |  |  |
+| Urban Strike (USA, Europe) | ✅ boots | 100.0% |  |  |
 | USA Ice Hockey (Japan) | ✅ boots | 100.0% |  |  |
 | Ushio to Tora (Japan) | ✅ boots | 100.0% |  |  |
 | Utopia (Japan, Germany) | ✅ boots | 100.0% |  |  |
@@ -2229,16 +2229,16 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Virtual Bart (USA, Europe, Japan) | ✅ boots | 100.0% |  |  |
 | Virtual Soccer (USA, Europe) | ✅ boots | 100.0% |  |  |
 | Virtual Wars (Japan) | ✅ boots | 100.0% |  |  |
-| Volleyball Twin (Japan) | ✅ boots | 97.5% |  |  |
+| Volleyball Twin (Japan) | ✅ boots | 100.0% |  |  |
 | Vortex (USA, Europe, Japan) | ❌ not yet |  |  |  |
 | Vs. Collection (Japan) | ✅ boots | 100.0% |  |  |
 | Wacky Races (Europe) | 🟡 partial | 100.0% |  |  |
-| Wagyan Paradise (Japan) | ✅ boots | 98.6% |  |  |
+| Wagyan Paradise (Japan) | ✅ boots | 100.0% |  |  |
 | Wakataka Oozumou - Yume no Kyoudai Taiketsu (Japan) | ✅ boots | 100.0% |  |  |
 | Wakuwaku Ski Wonder Spur (Japan) | ✅ boots | 100.0% |  |  |
 | Wally o Sagase! - Ehon no Kuni no Daibouken (Japan) | ✅ boots | 100.0% |  |  |
 | War 2410 (USA) | ✅ boots | 100.0% |  |  |
-| War 3010 - The Revolution (USA) | ✅ boots | 99.9% |  |  |
+| War 3010 - The Revolution (USA) | ✅ boots | 100.0% |  |  |
 | Waratte Iitomo! Tamolympic (Japan) | ✅ boots | 100.0% |  |  |
 | Wario's Woods (USA, Europe) | ✅ boots | 100.0% |  |  |
 | Warlock (USA, Europe, Japan) | ✅ boots | 100.0% |  |  |
@@ -2293,7 +2293,7 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | World Cup USA 94 (USA, Europe, Japan) | ✅ boots | 100.0% |  |  |
 | World Heroes (USA, Europe, Japan) | ✅ boots | 100.0% |  |  |
 | World Heroes 2 (USA, Japan) | ✅ boots | 100.0% |  |  |
-| World League Basketball (Europe) | ✅ boots | 91.5% |  |  |
+| World League Basketball (Europe) | ✅ boots | 100.0% |  |  |
 | World League Soccer (USA) | ✅ boots | 100.0% |  |  |
 | World Masters Golf (Europe) | ✅ boots | 100.0% |  |  |
 | World Soccer (Europe, Japan) | ✅ boots | 100.0% |  |  |
@@ -2333,8 +2333,8 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Young Merlin (USA, Europe) | ✅ boots | 100.0% |  |  |
 | Ys III - Wanderers from Ys (USA, Japan) | ✅ boots | 100.0% |  |  |
 | Ys IV - Mask of the Sun (Japan) | ✅ boots | 100.0% |  |  |
-| Ys V - Expert (Japan) | ✅ boots | 96.4% |  |  |
-| Ys V - Ushinawareta Suna no Miyako Kefin (Japan) | ✅ boots | 99.3% |  |  |
+| Ys V - Expert (Japan) | ✅ boots | 100.0% |  |  |
+| Ys V - Ushinawareta Suna no Miyako Kefin (Japan) | ✅ boots | 100.0% |  |  |
 | Yu Yu Hakusho (Japan) | ✅ boots | 50.7% |  |  |
 | Yu Yu Hakusho - Tokubetsu Hen (Japan) | ✅ boots | 100.0% |  |  |
 | Yu Yu Hakusho 2 - Kakutou no Shou (Japan) | ✅ boots | 100.0% |  |  |
@@ -2348,11 +2348,11 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Zaitaku Touhyou System - SPAT4-Wide (Japan) | ✅ boots | 100.0% |  |  |
 | Zakuro no Aji (Japan) | ✅ boots | 100.0% |  |  |
 | Zan II Spirits (Japan) | ✅ boots | 100.0% |  |  |
-| Zan III Spirits (Japan) | ✅ boots | 99.9% |  |  |
+| Zan III Spirits (Japan) | ✅ boots | 100.0% |  |  |
 | Zelda no Densetsu - Kamigami no Triforce (Japan) | ✅ boots | 100.0% |  |  |
 | Zen-Nihon GT Senshuken (Japan) | ✅ boots | 100.0% |  |  |
 | Zen-Nihon Pro Wres (Japan) | ✅ boots | 100.0% |  |  |
-| Zen-Nihon Pro Wres - Fight da Pon! (Japan) | ✅ boots | 99.5% |  |  |
+| Zen-Nihon Pro Wres - Fight da Pon! (Japan) | ✅ boots | 100.0% |  |  |
 | Zen-Nihon Pro Wres 2 - 3-4 Budoukan (Japan) | ✅ boots | 100.0% |  |  |
 | Zen-Nihon Pro Wres' - Sekai Saikyou Tag (Japan) | ✅ boots | 100.0% |  |  |
 | Zenkoku Juudan Ultra Shinri Game (Japan) | ✅ boots | 100.0% |  |  |
@@ -2369,4 +2369,4 @@ Made 2026-12-21 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Zool - Ninja of the 'Nth' Dimension (USA, Europe) | ✅ boots | 100.0% |  |  |
 | Zool no Yume Bouken (Japan) | ✅ boots | 100.0% |  |  |
 | Zoop (USA, Europe) | ✅ boots | 100.0% |  |  |
-| Zootto Mahjong! (Japan) | ✅ boots | 98.2% |  |  |
+| Zootto Mahjong! (Japan) | ✅ boots | 100.0% |  |  |

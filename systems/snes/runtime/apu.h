@@ -32,17 +32,19 @@ typedef struct {
 } snes_apu;
 
 /* the console's boot program, built in */
+extern const uint8_t snes_apu_cycles[256];
 extern const uint8_t snes_apu_ipl[SNES_APU_IPL_SIZE];
 /* The machine passes snes_apu_ipl; NULL maps none (the APU's own tests). */
 void snes_apu_power(snes_apu *apu, const uint8_t *ipl);
 /* Run one SPC700 instruction or halted bus iteration. The return value
  * is elapsed APU oscillator clocks, independent of the main CPU clock. */
 unsigned snes_apu_step(snes_apu *apu, snes_audio_sample emit, void *context);
-/* The console's side. Run lets clocks oscillator clocks pass; the SPC700 stays
- * an instruction behind and catches up when a port is read, so that both sides
- * see a port change at the cycle that makes it. */
+/* The console's side. Run lets clocks oscillator clocks pass; the SPC700 runs an
+ * instruction once all its cycles have passed, so that both sides see a port change
+ * at the cycle that makes it. */
 void snes_apu_run(snes_apu *apu, unsigned clocks, snes_audio_sample emit, void *context);
-uint8_t snes_apu_port_read(snes_apu *apu, unsigned port, snes_audio_sample emit, void *context);
-void snes_apu_port_write(snes_apu *apu, unsigned port, uint8_t value);
+uint8_t snes_apu_port_read(snes_apu *apu, unsigned port);
+/* fraction: the console is part of a clock past the ones it ran, so a read at that clock comes first. */
+void snes_apu_port_write(snes_apu *apu, unsigned port, uint8_t value, bool fraction);
 
 #endif
