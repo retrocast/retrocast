@@ -41,14 +41,16 @@ Legends because the earlier build halted on Radica.
   final pictures matched byte for byte for all four games above, both
   Arcade Legends editions, Side Pocket, The Lawnmower Man and the
   Micro Machines 2, Military and Turbo Tournament 96 J-Carts.
-- Compared GCC builds before and after on 34 more games (30 spread
-  over the library from A to M, plus the four above) with
-  `--frames 900`, `--press 300:80`, `--wav` and `--ppm`: recordings,
-  pictures and output matched byte for byte.
-- `core/audio/opn.c` is shared with the Neo Geo's YM2610, so 20 Neo Geo
-  sets spread over the library ran 1,200 frames with a coin at frame 400
-  (`NEOGEO_PCM`, `NEOGEO_FRAME`): sound, last frame and frame CRC
-  matched byte for byte before and after.
+- Compared GCC builds before and after on the whole Genesis library,
+  2,613 games, 900 frames each with `--press 300:80`, `--wav` and
+  `--ppm`: recordings, pictures and output matched byte for byte for
+  2,612. Both builds refuse the other, Phantasy Star Fukkokuban, a
+  Master System game.
+- `core/audio/opn.c` is shared with the Neo Geo's YM2610, so all 282 Neo
+  Geo sets ran 1,200 frames with a coin at frame 400 (`NEOGEO_PCM`,
+  `NEOGEO_FRAME`): sound, last frame and frame CRC matched byte for
+  byte for 279. Both builds refuse the other three (dragonsh, lbowling,
+  trally) for chips MAME has no dump of.
 - All nine Genesis Python tests, four frontend-off CTests and the
   three Neo Geo machine, cartridge and YM2610 CTests passed.
 
