@@ -5,6 +5,55 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-22 · Plane rendering and FM envelope speed
+
+Windows Release headless builds. Main was d691064.
+
+MinGW GCC 16.2, the compiler releases ship with: each run pinned to one
+logical CPU at high priority, 6,000 frames with neutral input, best of
+three, old and new alternating.
+
+| Game | Main GCC | New GCC | Gain |
+|---|---:|---:|---:|
+| Sonic 2 | 1188 | 1355 | +14.1% |
+| Streets of Rage 2 | 1591 | 1684 | +5.8% |
+| Gunstar Heroes | 1648 | 1740 | +5.6% |
+| X-Men | 1583 | 1689 | +6.7% |
+| Mean | 1502.6 | 1616.6 | +7.6% |
+
+Clang 23 on logical CPU 6: three rotating runs of 2,400 frames per game,
+median wall times including startup; overall FPS divides 9,600 by the sum
+of the four medians. Earlier Clang was the saved Dec 18 build after the
+EEPROM change, before the VDP and sound changes. X-Men replaces Arcade
+Legends because the earlier build halted on Radica.
+
+| Game | Earlier Clang | Main Clang | New Clang |
+|---|---:|---:|---:|
+| Sonic 2 | 1571 | 1617 | 1717 |
+| Streets of Rage 2 | 1729 | 1811 | 1925 |
+| Gunstar Heroes | 1680 | 1727 | 1854 |
+| X-Men | 1546 | 1600 | 1721 |
+| Overall | 1627.9 | 1684.7 | 1800.0 |
+
+- Clang gained 6.8% over main; a repeat run gave 1798.9 FPS.
+- Compared Clang builds before and after with `GEN_RAM`, `--frames 600`,
+  `--press 300:08`, `--wav` and `--ppm`. RAM logs, stereo recordings and
+  final pictures matched byte for byte for all four games above, both
+  Arcade Legends editions, Side Pocket, The Lawnmower Man and the
+  Micro Machines 2, Military and Turbo Tournament 96 J-Carts.
+- Compared GCC builds before and after on the whole Genesis library,
+  2,613 games, 900 frames each with `--press 300:80`, `--wav` and
+  `--ppm`: recordings, pictures and output matched byte for byte for
+  2,612. Both builds refuse the other, Phantasy Star Fukkokuban, a
+  Master System game.
+- `core/audio/opn.c` is shared with the Neo Geo's YM2610, so all 282 Neo
+  Geo sets ran 1,200 frames with a coin at frame 400 (`NEOGEO_PCM`,
+  `NEOGEO_FRAME`): sound, last frame and frame CRC matched byte for
+  byte for 279. Both builds refuse the other three (dragonsh, lbowling,
+  trally) for chips MAME has no dump of.
+- All nine Genesis Python tests, four frontend-off CTests and the
+  three Neo Geo machine, cartridge and YM2610 CTests passed.
+
 ## 2026-12-19 · Recompiled games take the vertical interrupt on time
 
 - Since the interrupt comes 28 clocks after the F flag (2026-12-09, in

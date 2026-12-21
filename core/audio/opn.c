@@ -58,7 +58,9 @@ static int channel(Opn *y, int c, int clip) {
             adj >>= 2;
             fn2 = (fn2 + (st & 16 ? -adj : adj)) & 0xFFF;
         }
-        fm_eg_step(o, kc, y->eg_cnt, y->eg_sub == 0);
+        /* Between envelope ticks only key edges and SSG-EG cycles can change state. */
+        if (!y->eg_sub || o->key != o->keyed || ((o->ssg & 8) && o->att >= 0x200))
+            fm_eg_step(o, kc, y->eg_cnt, y->eg_sub == 0);
         uint32_t inc = ((uint32_t)((fn2 << bl) >> 2) + (uint32_t)fm_detune(o->dt, kc)) & 0x1FFFF;
         inc = o->mul ? inc * o->mul : inc >> 1;
         o->phase = (o->phase + inc) & 0xFFFFF;
