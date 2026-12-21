@@ -2,6 +2,38 @@
 
 What was checked, how, and the result. Newest first.
 
+## 2026-12-22 · SA-1 polling loops and timer cost
+
+- Temporary instruction and bus counters over 600 frames showed 12.90
+  million LDA direct and 12.88 million BEQ instructions in Super Mario
+  RPG. All four games below spent less than 0.01% of SA-1 cycles halted,
+  with timer compares off. The interpreter now dispatches short branches
+  directly. Timer increments that cannot wrap or trigger a compare skip
+  the per-cycle loop. In-range ROM reads skip the mirroring calculation.
+- Windows Clang 23 Release interpreter on Ryzen 9 9950X logical CPU 6,
+  US versions, 600 frames from reset, neutral input. Three rotating
+  runs per game using `snes_headless ROM 600 -` and bsnes 115 libretro
+  with `libretro_dump --bench`. FPS uses median wall times including
+  startup. Overall divides 2,400 by the sum of game medians.
+
+| Game | a6da37e FPS | Optimized FPS | bsnes FPS |
+|---|---:|---:|---:|
+| Super Mario RPG | 541.7 | 606.5 | 468.9 |
+| Kirby Super Star | 490.5 | 543.3 | 334.3 |
+| Kirby's Dream Land 3 | 598.1 | 673.1 | 398.4 |
+| PGA Tour 96 | 492.6 | 562.2 | 460.2 |
+| Overall | 527.2 | 592.3 | 407.9 |
+
+- Compared hashes against a6da37e every frame for 600 frames in 75
+  runs, including the 51 SA-1 images and the four named games. All
+  matched for picture dimensions and pixels, stereo samples and count,
+  CPU and SA-1 state, cartridge RAM, WRAM and APU RAM. Both builds
+  refused the DSP-1 tech demo, excluded from the count.
+- All 14 Clang SDL CTests, both SNES Python tests and the malformed-game
+  test passed. MSVC Release passed the 65816, SingleStepTests and SNES
+  machine checks. The new timer test covers raster and linear wrap with
+  compares off. Later gameplay and hardware captures were unchecked.
+
 ## 2026-12-22 · Recovering speed after the timing changes
 
 Windows Clang 23 Release, interpreter, Ryzen 9 9950X logical CPU 6.

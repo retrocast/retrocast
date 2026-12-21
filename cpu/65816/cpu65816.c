@@ -689,10 +689,6 @@ static void execute_special(execution *run, uint8_t opcode)
     switch (opcode) {
     case 0x00: interrupt_entry(run, 0xffe6, 0xfffe, true); break;
     case 0x02: interrupt_entry(run, 0xffe4, 0xfff4, true); break;
-    case 0x10: case 0x30: case 0x50: case 0x70: case 0x80:
-    case 0x90: case 0xb0: case 0xd0: case 0xf0:
-        branch(run, opcode);
-        break;
     case 0x82: {                                 /* BRL */
         uint16_t displacement = word_operand(run);
         idle(run);
@@ -807,10 +803,18 @@ void cpu65816_reset(cpu65816_state *cpu, cpu65816_bus bus, void *context)
 }
 #endif
 
-static inline void execute_opcode(execution *run, uint8_t opcode, instruction ins,
-                                  unsigned width_flags)
+/* Keep the short-branch path in the interpreter loop. The other opcode
+ * families can remain out of line. */
+#if defined(_MSC_VER)
+static __forceinline void execute_opcode(
+#else
+static inline __attribute__((always_inline)) void execute_opcode(
+#endif
+    execution *run, uint8_t opcode, instruction ins, unsigned width_flags)
 {
-    if (ins.operation == SPECIAL)
+    if ((opcode & 0x1f) == 0x10 || opcode == 0x80)
+        branch(run, opcode);
+    else if (ins.operation == SPECIAL)
         execute_special(run, opcode);
     else
         execute_data(run, ins, width_flags);

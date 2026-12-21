@@ -481,6 +481,25 @@ static bool test_sa1_program(void)
     return true;
 }
 
+static bool test_sa1_timer_wrap(void)
+{
+    CHECK(sa1_begin());
+    CHECK(snes_power(&s, rom, sizeof rom));
+    /* Held in reset, the SA-1 still counts clocks with timer compares off. */
+    s.sa1.hcounter = 1360;
+    s.sa1.vcounter = 261;
+    snes_sa1_run(&s, 2);
+    CHECK(s.sa1.hcounter == 1362 && s.sa1.vcounter == 261);
+    snes_sa1_run(&s, 2);
+    CHECK(!s.sa1.hcounter && !s.sa1.vcounter);
+    s.sa1.reg[0x10] = 0x80;  /* linear counter */
+    snes_sa1_run(&s, 2046);
+    CHECK(s.sa1.hcounter == 2046 && !s.sa1.vcounter);
+    snes_sa1_run(&s, 2);
+    CHECK(!s.sa1.hcounter && s.sa1.vcounter == 1);
+    return true;
+}
+
 static bool test_sa1_interrupts(void)
 {
     CHECK(sa1_begin());
@@ -671,8 +690,9 @@ int main(void)
         !test_line_shortened_under_the_clock() ||
         !test_dsp1_core() || !test_dsp1_board(false) || !test_dsp1_board(true) ||
         !test_dsp1_lorom_sram_boards() || !test_sa1_memory() || !test_sa1_program() ||
-        !test_sa1_interrupts() || !test_dma_clocks() || !test_hdma_enabled_in_the_frame() || !test_automatic_pad_read())
+        !test_sa1_interrupts() || !test_sa1_timer_wrap() ||
+        !test_dma_clocks() || !test_hdma_enabled_in_the_frame() || !test_automatic_pad_read())
         return 1;
-    puts("SNES machine: 19 checks passed");
+    puts("SNES machine: 20 checks passed");
     return 0;
 }
