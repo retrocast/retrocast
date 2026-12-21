@@ -19,7 +19,7 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
 
 ## 2026-12-21 · Windows builds with MinGW-w64, not MSVC
 - The interpreters of every system, one game each, built with MSVC (Release: /O2 /Ob2), MSVC /O2 /Ob3 /GL /LTCG, Clang 22 -O3 and GCC 16.2 (WinLibs, MinGW-w64 UCRT) -O3, all for plain x86-64; Ryzen 9 9950X, each run pinned to one core at high priority, median of 5, interleaved. Output byte for byte the same from every build.
-- Against default MSVC, GCC: NES +6%, Game Boy +24%, Master System -3%, Game Gear -3%, SG-1000 +27%, ColecoVision +12%, MSX +21%, PC Engine +5%, SNES +22%, 2600 +29%, 5200 +21%, 7800 +38%, CPS-1 +15%, CPS-2 +12%, Neo Geo +3%. Clang is close to GCC (PC Engine -8%, SNES +29%). MSVC with /GL /Ob3 gains 1-22%, nothing on SNES or NES.
+- Against default MSVC, GCC: NES +6%, Game Boy +24%, Genesis +15 to +16% (Sonic 2, Streets of Rage 2, Gunstar Heroes), Master System -3%, Game Gear -3%, SG-1000 +27%, ColecoVision +12%, MSX +21%, PC Engine +5%, SNES +22%, 2600 +29%, 5200 +21%, 7800 +38%, CPS-1 +15%, CPS-2 +12%, Neo Geo +3%. Clang is close to GCC (PC Engine -8%, SNES +29%). MSVC with /GL /Ob3 gains 1-22%, nothing on SNES or NES.
 - AVX2 (-march=x86-64-v3, /arch:AVX2) moves each build by -6% to +6%: kept off. Starting a program and loading its ROM takes 5-6 ms with every compiler.
 - So the Windows releases build with MinGW-w64, linked statically (GCC on x64; on Arm64 llvm-mingw's Clang, as GCC has no Windows Arm64 target), and CI's MSVC job is gone; the frontend job builds with MinGW GCC. The kit's prebuilt SDL3 is MinGW's: Windows users recompile with MinGW (dist/README.txt).
 
