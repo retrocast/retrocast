@@ -8,6 +8,8 @@ The latest totals and reference versions are recorded in the
 | Contra III header | Four US-derived dumps, raw/copier/ZIP inputs for retail | Four booted. Retail reached stage 1 and recompiled in lockstep for 1,800 frames. | bsnes 115 pictures and Retrocast interpreter | 2026-12-17 |
 | SA-1 cartridges, frames 120 / 600 / 1,200 / 1,800 | 51 images | 51 boot, 35 match at all four frames (99.95% or more of the pixels) | bsnes 115 with bus conflicts on and power-on memory constant | 2026-12-21 |
 | SA-1 cartridges in recompiler lockstep, 600 frames | 8 games | 8 of 8 identical | The interpreter, per instruction and per frame | 2026-12-21 |
+| Register accesses against bsnes, 620 frames | 7 games (Gangan Gan-chan, N-Warp Daisakusen, ActRaiser, Rocketeer, Street Fighter II (Europe), Rushing Beat Shura, Joushou Mahjong Tenpai) | 6 of 7 identical in every sound-port, pad and `$42xx` access, value, line and clock | bsnes 115 with its accesses logged | 2026-12-22 |
+| Sound port hangs, start moved in 24 steps | Hiouden, Robotrek, Slap Stick (Japan and beta), Fireteam Rogue (two) | 0 of 144 runs hang | Blank or frozen screen at frame 600 or 900 | 2026-12-21 |
 | Automatic pad read, start and end of its busy flag | NTSC and PAL, 80 cases | 80 of 80 | bsnes 115, the beam position a ROM latches | 2026-12-21 |
 | SNES CTests | Windows GCC Release with SDL, WSL GCC ASan/UBSan headless | 12 of 12 and 7 of 7 run (without the SingleStepTests data, and the firmware in WSL) | Synthetic fixtures | 2026-12-21 |
 | 65816, all 256 opcodes in both modes | `307c63f5` | 5,080,400 of 5,080,400 | SingleStepTests/65816 v1 | 2026-12-17 |

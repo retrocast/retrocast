@@ -66,7 +66,7 @@ What was checked, how, and the result. Newest first.
 - Gangan Gan-chan and N-Warp Daisakusen are at 100%. Joushou Mahjong Tenpai stays
   at 74%: in a trial it reached 100% with the sound clock and bsnes's timing of reset (140
   clocks longer) and of DMA (aligned to eight clocks, with its overhead), which
-  ours does not have yet.
+  ours does not have yet (added in the next entry, 2026-12-22).
 - Compatibility page: 2,244 of 2,363 titles boot, 17 are partial, 102 not yet
   (2,234, 27 and 102 before). Ten titles now boot; none went down.
 - Six games ran 1,800 frames of `snes_diff.py` identical to the interpreter.
