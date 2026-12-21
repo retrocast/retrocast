@@ -6,6 +6,7 @@
 #include "cpu65816.h"
 #include "dsp1.h"
 #include "recompiled.h"
+#include "sa1.h"
 
 enum { SNES_WIDTH = 512, SNES_HEIGHT = 478, SNES_SAMPLE_RATE = 32000,
        SNES_ROM_LIMIT = 4194304 + 512 };
@@ -26,7 +27,7 @@ typedef enum {
     SNES_CART_OK, SNES_CART_UNSUPPORTED, SNES_CART_NEEDS_DSP1, SNES_CART_NEEDS_DSP1B
 } snes_cart_result;
 
-typedef struct {
+typedef struct snes_machine {
     const uint8_t *rom;
     size_t rom_size, sram_size;
     bool hirom, pal, battery;
@@ -42,11 +43,16 @@ typedef struct {
     unsigned dma_remaining, dma_index;
     uint64_t apu_phase;
     unsigned dsp1_phase;
-    bool has_dsp1;
+    bool has_dsp1, has_sa1;
+    snes_sa1 sa1;               /* its BW-RAM is sram */
+    uint32_t bus_address;       /* the S-CPU's last access, which the SA-1 waits for */
     uint8_t mdr, nmitimen, memsel, wrio, multiplicand, nmi_flag, irq_flag;
     uint16_t dividend, quotient, product, htimer, vtimer;
     uint16_t joy[2], joy_serial[2];
     bool joy_strobe;
+    /* The automatic pad read: master clocks since reset, its step (33: done), its result */
+    uint8_t clock_phase, joy_step;
+    uint16_t joy_auto[2];
     snes_audio_sample audio_emit;
     void *audio_context;
 } snes_machine;
@@ -65,6 +71,7 @@ int snes_state_load(snes_machine *s, const char *path, char *error, size_t lengt
 const uint8_t *snes_cart_header(const uint8_t **rom, size_t *size, bool *hirom);
 /* Effective map mode of a complete internal header. */
 unsigned snes_cart_map_mode(const uint8_t *header);
+bool snes_cart_sa1(const uint8_t *header);
 bool snes_recompiled_matches(const snes_machine *s, const snes_recompiled *code);
 uint64_t snes_rom_hash(const snes_machine *s);
 void snes_frame_recompiled(snes_machine *s, const snes_recompiled *code);
@@ -73,6 +80,8 @@ bool snes_diff_frame(snes_machine *reference, snes_machine *candidate,
                      uint64_t *interpreted);
 bool snes_trace_opcode(const snes_machine *s, unsigned *address, unsigned *mode, uint8_t *opcode);
 void snes_step(snes_machine *s);
+void snes_update_irq(snes_machine *s);
+size_t snes_mirror(size_t address, size_t size);
 uint8_t snes_read(snes_machine *s, uint32_t address);
 void snes_write(snes_machine *s, uint32_t address, uint8_t value);
 uint8_t snes_ppu_read(snes_machine *s, unsigned reg);

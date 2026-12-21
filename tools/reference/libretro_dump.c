@@ -4,9 +4,10 @@
  * 16-bit word's bytes, for cores that keep it as host-order words) and
  * OUT/NNNNN.ppm (the frame the core last showed) at the given frames; --press F
  * holds Start on pad 1 for 6 frames from frame F (as genesis_headless --press);
- * --replay FILE plays a retrocast --record file's pads instead. Use
+ * --replay FILE plays a retrocast --record file's pads instead;
+ * --option KEY=VALUE sets one of the core's options. Use
  * --bench to discard the core's output and use OUT only for system files.
- *   libretro_dump CORE.dll ROM FRAMES(a,b,...) OUT [--bench] [--swap16] [--press F]... [--replay FILE]
+ *   libretro_dump CORE.dll ROM FRAMES(a,b,...) OUT [--bench] [--swap16] [--press F]... [--replay FILE] [--option KEY=VALUE]...
  * Built with gcc by the harness (a .dll on Windows, a .so elsewhere);
  * libretro.h's few definitions are below. */
 #include <stdarg.h>
@@ -27,12 +28,15 @@ typedef void *Lib;
 #endif
 
 struct game_info { const char *path; const void *data; size_t size; const char *meta; };
-enum { ENV_GET_CAN_DUPE = 3, ENV_SET_PIXEL_FORMAT = 10, ENV_GET_SYSTEM_DIRECTORY = 9, ENV_GET_SAVE_DIRECTORY = 31,
+enum { ENV_GET_CAN_DUPE = 3, ENV_SET_PIXEL_FORMAT = 10, ENV_GET_VARIABLE = 15, ENV_GET_SYSTEM_DIRECTORY = 9, ENV_GET_SAVE_DIRECTORY = 31,
        ENV_GET_LOG_INTERFACE = 27, FMT_0RGB1555 = 0, FMT_XRGB8888 = 1, FMT_RGB565 = 2, MEMORY_SYSTEM_RAM = 2 };
 
 static unsigned fmt = FMT_0RGB1555, fw, fh;
 static uint32_t frame[1024 * 1024];
 static const char *dir;
+struct variable { const char *key, *value; };
+static const char *option[16];  /* KEY=VALUE */
+static int noption;
 
 static void log_cb(int level, const char *f, ...) { (void)level; (void)f; }
 static int env(unsigned cmd, void *data) {
@@ -41,6 +45,15 @@ static int env(unsigned cmd, void *data) {
     case ENV_GET_CAN_DUPE: *(int *)data = 1; return 1;
     case ENV_GET_SYSTEM_DIRECTORY: case ENV_GET_SAVE_DIRECTORY: *(const char **)data = dir; return 1;
     case ENV_GET_LOG_INTERFACE: *(void **)data = (void *)log_cb; return 1;
+    case ENV_GET_VARIABLE: {
+        struct variable *v = data;
+        v->value = NULL;
+        for (int k = 0; v->key && k < noption; k++) {
+            size_t n = strlen(v->key);
+            if (!strncmp(option[k], v->key, n) && option[k][n] == '=') v->value = option[k] + n + 1;
+        }
+        return v->value != NULL;
+    }
     default: return 0;
     }
 }
@@ -132,6 +145,7 @@ int main(int argc, char **argv) {
         if (!strcmp(argv[i], "--swap16")) swap = 1;
         else if (!strcmp(argv[i], "--bench")) bench = 1;
         else if (!strcmp(argv[i], "--press") && i + 1 < argc && npress < 64) press[npress++] = strtol(argv[++i], NULL, 10);
+        else if (!strcmp(argv[i], "--option") && i + 1 < argc && noption < 16) option[noption++] = argv[++i];
         else if (!strcmp(argv[i], "--replay") && i + 1 < argc && load_replay(argv[++i])) return 2;
     dir = argv[4];
     Lib core = OPEN(argv[1]);

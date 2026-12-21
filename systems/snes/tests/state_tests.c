@@ -60,7 +60,32 @@ int main(int argc, char **argv)
     memcpy(&oracle.cpu.e, &invalid, 1);
     CHECK(snes_state_save(&oracle, path) == 0);
     CHECK(snes_state_load(&restored, path, error, sizeof error) != 0 && restored.cpu.e);
+    CHECK(snes_power_cart(&oracle, rom, sizeof rom, NULL, firmware) == SNES_CART_OK);
+    CHECK(snes_state_save(&oracle, path) == 0);
+
+    /* The same bytes as an SA-1 cartridge: its header is at $7FC0. */
+    memcpy(rom + 0x7fc0, rom + 0xffc0, 64);
+    memset(rom + 0xffc0, 0, 64);
+    rom[0x7fd5] = 0x23;
+    rom[0x7fd6] = 0x35;
+    memcpy(rom, "\x78\xcb", 2);
+    memcpy(rom + 0x1000, "\xe6\x00\x80\xfc", 4);  /* INC $00, BRA back */
+    CHECK(snes_power(&oracle, rom, sizeof rom) && snes_power(&restored, rom, sizeof rom));
+    CHECK(snes_state_load(&restored, path, error, sizeof error) != 0 && restored.has_sa1);
+    snes_write(&oracle, 0x2229, 0xff);
+    snes_write(&oracle, 0x2204, 0x90);
+    snes_write(&oracle, 0x2200, 0);
+    snes_write(&oracle, 0x3001, 0x5a);
+    snes_frame(&oracle);
+    CHECK(snes_state_save(&oracle, path) == 0);
+    CHECK(snes_state_load(&restored, path, error, sizeof error) == 0);
+    snes_frame(&oracle);
+    snes_frame(&restored);
+    CHECK(restored.sa1.iram[1] == 0x5a && !memcmp(&restored.sa1, &oracle.sa1, sizeof oracle.sa1));
+    oracle.sa1.credit = 1 << 30;
+    CHECK(snes_state_save(&oracle, path) == 0);
+    CHECK(snes_state_load(&restored, path, error, sizeof error) != 0 && restored.sa1.credit <= 0);
     remove(path);
-    puts("SNES state: DSP handshake, SRAM, deterministic resume and invalid payload rejection passed");
+    puts("SNES state: SA-1, DSP handshake, SRAM, deterministic resume and invalid payload rejection passed");
     return 0;
 }

@@ -7,7 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { SNES_STATE_VERSION = 1 };
+enum { SNES_STATE_VERSION = 2 };
 
 typedef struct {
     uint64_t rom;
@@ -16,7 +16,7 @@ typedef struct {
 
 static StateIdentity identity(const snes_machine *s)
 {
-    StateIdentity id = {.rom = snes_rom_hash(s), .chips = s->apu.has_ipl | (s->has_dsp1 << 1)};
+    StateIdentity id = {.rom = snes_rom_hash(s), .chips = s->apu.has_ipl | (s->has_dsp1 << 1) | (s->has_sa1 << 2)};
     if (s->apu.has_ipl) id.ipl = zip_crc32(s->apu.ipl, sizeof s->apu.ipl);
     if (s->has_dsp1) {
         id.dsp_program = zip_crc32((const uint8_t *)s->dsp1.program, sizeof s->dsp1.program);
@@ -75,7 +75,14 @@ static bool valid(const snes_machine *s, const snes_machine *live)
                 &a->cpu.sleeping, &a->cpu.stopped, &a->has_ipl, &a->dsp_half,
                 &p->color_high, &p->field, &p->h_high, &p->v_high, &p->counter_latched,
                 &p->range_over, &p->time_over, &d->key_sample, &d->echo_readonly,
-                &s->in_dma, &s->refresh_early, &s->has_dsp1, &s->joy_strobe);
+                &s->in_dma, &s->refresh_early, &s->has_dsp1, &s->has_sa1, &s->joy_strobe);
+    const snes_sa1 *a1 = &s->sa1;
+    const cpu65816_state *c1 = &a1->cpu;
+    CHECK_BOOLS(&c1->e, &c1->waiting, &c1->stopped, &c1->irq, &c1->nmi, &c1->nmi_edge,
+                &c1->nmi_latched, &c1->irq_latched, &c1->wrap_indirect_x,
+                &a1->overflow, &a1->dma, &a1->convert_dma);
+    /* A long debt would stop the SA-1; a long credit would stop the emulator. */
+    if (a1->bit > 7 || a1->credit > 0 || a1->credit < -4096) return false;
     for (unsigned i = 0; i < 8; ++i) {
         const sdsp_voice *v = &d->voice[i];
         CHECK_BOOLS(&v->end, &v->looped, &s->hdma_transfer[i]);
@@ -88,7 +95,7 @@ static bool valid(const snes_machine *s, const snes_machine *live)
         CHECK_BOOLS(&t->stage, &t->line);
         if (t->divider >= (i == 2 ? 16u : 128u) || t->output > 15) return false;
     }
-    if (s->has_dsp1 != live->has_dsp1 || a->has_ipl != live->apu.has_ipl ||
+    if (s->has_dsp1 != live->has_dsp1 || s->has_sa1 != live->has_sa1 || a->has_ipl != live->apu.has_ipl ||
         c->wrap_indirect_x != live->cpu.wrap_indirect_x) return false;
     for (unsigned i = 0; i < 2; ++i) {
         const snes_dsp1_flags *f = &s->dsp1.flags[i];

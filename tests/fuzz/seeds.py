@@ -118,14 +118,20 @@ def games(out):
     write("game.col", rom)
     # a stand-in BIOS beside it, which starts the cartridge as the real one does: DI; LD HL,($800A); JP (HL)
     write("coleco.rom", b"\xf3\x2a\x0a\x80\xe9" + bytes(0x2000 - 5))
-    rom = bytearray(0x8000)  # SNES LoROM, at $8000: SEI; BRA -2
-    rom[0:3] = b"\x78\x80\xfe"
-    rom[0x7FC0:0x7FD5] = b"RETROCAST TEST GAME  "
-    rom[0x7FD5], rom[0x7FD7], rom[0x7FD9] = 0x20, 5, 1  # LoROM, 32 KB, USA
-    rom[0x7FFC:0x7FFE] = b"\x00\x80"
-    total = sum(rom) + 0x1FE  # the checksum and its complement add 0x1FE
-    rom[0x7FDC:0x7FE0] = ((total & 0xFFFF) ^ 0xFFFF).to_bytes(2, "little") + (total & 0xFFFF).to_bytes(2, "little")
-    write("game.sfc", rom)
+    # SNES LoROM, at $8000: SEI; BRA -2
+    # SA-1: LDA #$90; STA $2204; STZ $2200 starts it at $9000: INC $00; LDA $2302; BRA -7
+    for name, board, code, sa1 in (
+            ("game.sfc", b"\x20\x00\x05\x00", b"\x78\x80\xfe", b""),
+            ("sa1.sfc", b"\x23\x35\x05\x03", b"\xa9\x90\x8d\x04\x22\x9c\x00\x22\x80\xfe",
+             b"\xe6\x00\xad\x02\x23\x80\xf9")):
+        rom = bytearray(0x8000)
+        rom[0:len(code)], rom[0x1000:0x1000 + len(sa1)] = code, sa1
+        rom[0x7FC0:0x7FD5] = b"RETROCAST TEST GAME  "
+        rom[0x7FD5:0x7FD9], rom[0x7FD9] = board, 1  # map, chips, 32 KB, RAM; USA
+        rom[0x7FFC:0x7FFE] = b"\x00\x80"
+        total = sum(rom) + 0x1FE  # the checksum and its complement add 0x1FE
+        rom[0x7FDC:0x7FE0] = ((total & 0xFFFF) ^ 0xFFFF).to_bytes(2, "little") + (total & 0xFFFF).to_bytes(2, "little")
+        write(name, rom)
 
 
 if __name__ == "__main__":

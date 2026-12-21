@@ -2,6 +2,70 @@
 
 What was checked, how, and the result. Newest first.
 
+## 2026-12-21 · SA-1
+
+- Added the SA-1 (`runtime/sa1.c`): the second 65816, its memory map, bus
+  conflicts, DMA, character conversion, timers, interrupts and arithmetic,
+  adapted from ares. It runs whole instructions behind the S-CPU and is
+  interpreted; the S-CPU's own code is recompiled.
+- All 51 SA-1 images in the library boot. Against bsnes 115 at frames 120,
+  600, 1,200 and 1,800, 35 match on 99.95% or more of the pixels at all
+  four. The others were looked at next to bsnes: the same screens, a fade
+  or an animation at another phase. Marvelous scores 57-64% because bsnes
+  draws it 512 pixels wide; MesenCE 2.2.1 agrees with ours.
+- SA-1 Speed Test 5.1: the CPU rows are within 0.03% of bsnes, the DMA and
+  HDMA rows 0.3 to 2.2% off (measured before the pad read's fix below).
+- The games showed three faults of the machine, fixed for every cartridge:
+  - An HDMA channel enabled in mid-frame did not run until the next frame.
+  - The automatic pad read had no clock: `$4212` said busy for three whole
+    lines, a manual read after it returned zeros instead of a pad's ones,
+    and `$4200` could neither cancel it nor start it too late. It now takes
+    bsnes's steps. A ROM that latches the beam position when the flag
+    changes gave the same position in 80 of 80 cases, NTSC and PAL (0 of 80
+    before).
+  - Cartridge RAM without a save read as zeros; it is `$FF` now.
+- **The reference was not repeatable:** bsnes fills memory with random
+  values at power-on by default, so Pachinko Monogatari 2 showed another
+  picture in 2 of 6 runs. `snes_bsnes_sweep.py` now sets
+  `bsnes_entropy=None`, and `bsnes_coprocessor_delayed_sync=OFF`, without
+  which bsnes ignores the SA-1's bus conflicts.
+- Library sweep, 4,123 archives, 3,845 compared: 3,571 exact at frame 120
+  and 3,118 at frame 600 (3,478 and 2,999 of 3,790 before, with bsnes's
+  random memory). On the compatibility page (frame 600), 50 titles gained
+  and 11 lost 0.3 points or more. NHL '94, Bushi Seiryuuden and Koushien 4 went from 0-1% to 100%.
+  The losses:
+  - Rushing Beat Shura (54% to 7%) is in a white fade, a frame apart.
+  - Soccer Shootout (Europe) and Capcom's Soccer Shootout pick another team.
+  - Gangan Gan-chan (100% to 74%) shows its sprites at other positions.
+  - Shin Nihon Pro Wrestling '94 flickers at the other phase.
+  - Bahamut Lagoon (69%), Kunio no Oden (41%) and Astrohawk (4%, its beta)
+    score the same with the build before the SA-1, so only the reference changed (bsnes's random
+    memory in the sweep before).
+  - Joushou Mahjong Tenpai (83% to 74%), Gangan Gan-chan and N-Warp Daisakusen
+    (100% to 79%) change with the pad read's busy flag: with the old flag
+    alone they score as before.
+  - F1 Pole Position (99.9% to 97%) shows the same screens some frames apart,
+    from cartridge RAM's `$FF`. bsnes starts there too: a save full of `$FF`
+    gives its pictures without a save, one full of zeros does not.
+- Regenerated the compatibility page: of 2,363 titles 2,234 boot, 27 are
+  partial, 102 not yet (2,195, 28 and 140 of 2,363 before). 39 titles now
+  boot; none went down.
+- Eight SA-1 games ran 600 frames of `snes_diff.py` identical to the
+  interpreter. The tool now takes the normal build with `SYSTEMS=snes`;
+  the standalone one (`cmake -S systems/snes`), broken since #335 and used by
+  nothing else, is gone.
+- An NMI message to the SA-1 interrupts it even when its handler did not
+  clear the one before, as in ares; `snes_machine_tests` checks it. The 51 images' pictures at frames
+  300, 600, 1,200 and 1,800 are the same with and without this.
+- Six SA-1 games ran 900 frames of `--play` under GCC's ASan and UBSan
+  without a report.
+- Speed, 2,400 frames, median of five: Super Mario World 4.85 s (4.67
+  before), F-Zero 4.71 s (4.55): 3 to 4% slower for the pad read's clock.
+  Kirby Super Star and Super Mario RPG run at about 290 frames/s.
+- Save states are version 2; older SNES states are refused.
+- Not checked: any game to its end, the SA-1's sound output against bsnes,
+  and the SingleStepTests data (`cpu/65816` is unchanged).
+
 ## 2026-12-17 · Contra III boots with its original header
 
 - The US title occupies 22 bytes and overwrites the map mode with `$53`.
