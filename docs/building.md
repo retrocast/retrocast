@@ -4,8 +4,8 @@
 
 | Tool | Version | Notes |
 |---|---|---|
-| CMake | 3.20 or newer | any generator: Visual Studio, Ninja, Makefiles |
-| C compiler | C11 | GCC, Clang or MSVC |
+| CMake | 3.20 or newer | Ninja or Makefiles |
+| C compiler | C11 | GCC or Clang; on Windows MinGW-w64 GCC (the releases' compiler; [WinLibs](https://winlibs.com) has GCC, CMake and Ninja in one zip) |
 | SDL3 | | downloaded and built by CMake, unless a prebuilt static SDL3 is in `sdl3/` (or `-DSDL3_PREFIX=...`) |
 | Python | 3.11 or newer | only for the tests |
 
@@ -22,15 +22,17 @@ build again.
 ## Build
 
 ```
-cmake -S . -B build
-cmake --build build --config Release
+cmake -S . -B build -G Ninja
+cmake --build build
 build/retrocast path/to/game
 ```
 
-- Build **Release**: tests, timings and full-speed play assume it. With
-  Visual Studio (the default generator with MSVC), keep `--config Release`,
-  or you get a Debug build too slow to play. Ninja and Makefiles build
-  Release anyway.
+- Build **Release**: tests, timings and full-speed play assume it. Ninja
+  and Makefiles build Release unless told otherwise.
+- On Windows, name the generator (`-G Ninja`, with MinGW-w64 GCC on
+  `PATH`): without it CMake picks Visual Studio. MSVC still compiles the
+  code, but its programs run 10-40% slower on most systems, so neither the
+  releases nor CI use it.
 - Programs go straight into `build/`, with no `Release/` or `Debug/`
   subfolder, whatever the generator.
 - On Windows the game programs open no console window; use the

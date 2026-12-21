@@ -1,7 +1,7 @@
 # Build and test the systems a change touches (tools/release/ci_systems.py: a
 # system's own folders and its CPU's (cpu/<cpu>/) select it, shared code
 # selects every system, docs none) in one job per compiler (GCC, Clang on macOS, Clang with
-# ASan and UBSan, MSVC, MinGW-w64 GCC), warnings as errors. Test data (public test ROMs, nestest,
+# ASan and UBSan, MinGW-w64 GCC as in the Windows release), warnings as errors. Test data (public test ROMs, nestest,
 # SingleStepTests 2A03, sm83, z80, m68000, huc6280, 65816 and spc700, Acid5200) is fetched once
 # per version of tests/fetch_test_roms.py and kept in the Actions cache; it is never committed. No game ROMs: the tests of recompiled
 # games skip. The required check is ci-ok, which sums up the rest.
@@ -81,12 +81,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        cc: [gcc, clang, clang-asan, cl, mingw]
+        cc: [gcc, clang, clang-asan, mingw]
         include:
           - {cc: gcc, os: ubuntu-latest}
           - {cc: clang, os: macos-latest}   # arm64, Apple's Clang and libm: states must match the x64 builds'
           - {cc: clang-asan, os: ubuntu-latest}  # Clang with -DSANITIZE=ON: the same tests, memory and UB errors fail them
-          - {cc: cl, os: windows-latest}
           - {cc: mingw, os: windows-latest}   # GCC on Windows: the only one that checks the _WIN32 code with GCC's warnings
     runs-on: ${{ matrix.os }}
     env:
@@ -146,15 +145,6 @@ jobs:
           cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=gcc -DCMAKE_C_COMPILER_LAUNCHER=ccache -DWERROR=ON -DTESTS=ON "-DSYSTEMS=$env:BUILD"
           if ($LASTEXITCODE) { exit 1 }
           cmake --build build
-      - name: Configure and build (Windows, MSVC)
-        if: matrix.cc == 'cl'
-        shell: cmd
-        # MSVC environment from Visual Studio itself (vswhere ships with it)
-        run: |
-          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do set VSDIR=%%i
-          call "%VSDIR%\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
-          cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=cl -DCMAKE_C_COMPILER_LAUNCHER=ccache -DWERROR=ON -DTESTS=ON "-DSYSTEMS=%BUILD%" || exit /b 1
-          cmake --build build
       - name: Test each system
         shell: bash
         run: |
@@ -187,8 +177,9 @@ jobs:
           path: states-${{ matrix.cc }}.txt
 
   # The window program (retrocast, SDL3 built from source) with the touched
-  # systems: MSVC; and the system detection over the same build (its C part
-  # needs every system: it runs when shared code changed).
+  # systems: MinGW-w64 GCC, as the Windows release; and the system detection
+  # over the same build (its C part needs every system: it runs when shared
+  # code changed).
   frontend:
     needs: changes
     if: needs.changes.outputs.systems != '[]'
@@ -201,12 +192,20 @@ jobs:
           key: frontend
           max-size: 500M
           save: ${{ github.ref == 'refs/heads/main' }}  # PRs restore main's cache
+      - id: msys2
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          install: mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja
       - name: Configure and build
-        shell: cmd
+        shell: pwsh
+        # its bin on PATH for the tests too (cmake, and the compiler for any test that builds)
         run: |
-          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do set VSDIR=%%i
-          call "%VSDIR%\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
-          cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=cl -DCMAKE_C_COMPILER_LAUNCHER=ccache -DWERROR=ON -DTESTS=ON "-DSYSTEMS=${{ needs.changes.outputs.cmake }}" || exit /b 1
+          $bin = "${{ steps.msys2.outputs.msys2-location }}/ucrt64/bin"
+          $bin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          $env:PATH = "$bin;$env:PATH"
+          cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=gcc -DCMAKE_C_COMPILER_LAUNCHER=ccache -DWERROR=ON -DTESTS=ON "-DSYSTEMS=${{ needs.changes.outputs.cmake }}"
+          if ($LASTEXITCODE) { exit 1 }
           cmake --build build
       - name: Test system detection
         env:

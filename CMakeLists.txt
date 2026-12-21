@@ -233,6 +233,12 @@ add_compile_options($<$<NOT:$<C_COMPILER_ID:MSVC>>:-ffp-contract=off>)
 # A recompiled game's part can still hold tens of thousands of functions,
 # past MSVC's default object-file section limit (C1128); gcc and clang have none.
 add_compile_options($<$<C_COMPILER_ID:MSVC>:/bigobj>)
+# MinGW-w64 (the Windows releases: GCC on x64, llvm-mingw's Clang on Arm64):
+# the C runtime support libraries linked in, so the programs need no DLLs
+# of the compiler's beside them.
+if(MINGW)
+    add_link_options(-static)
+endif()
 
 # The RECOMP_PARTS (core/recomp/template.h) files a recompiler writes beside
 # SOURCE (NAME.c or NAME.inc: NAME_00.c ...), into out. A recompiler

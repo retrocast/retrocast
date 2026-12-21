@@ -139,15 +139,19 @@ RECOMPILING A GAME (the kit)
 
 A recompiled game is C code compiled on your machine; it then runs the game
 natively. You need CMake 3.20 or newer and a C compiler:
-  Windows: Visual Studio or its Build Tools ("Desktop development with C++")
-           - the prebuilt SDL3 is built with MSVC, so MinGW will not link it
+  Windows: MinGW-w64 GCC; the WinLibs zip (https://winlibs.com, UCRT,
+           x86_64) has GCC, CMake and Ninja: unzip it and put its
+           mingw64\bin on PATH (Windows on Arm: llvm-mingw's aarch64
+           zip, https://github.com/mstorsjo/llvm-mingw, and CMake and
+           Ninja). The prebuilt SDL3 is built with these, so Visual
+           Studio's compiler will not link it.
   Linux:   gcc or clang (e.g. sudo apt install build-essential cmake)
   macOS:   Xcode command line tools (xcode-select --install) and CMake
 
 From the folder this file is in:
 
-  cmake -S kit -B build -DROMS="/path/to/My Game.nes"
-  cmake --build build --config Release
+  cmake -S kit -B build -DROMS="/path/to/My Game.nes"      (Windows: add -G Ninja)
+  cmake --build build
 
 The program is build/my_game (build/my_game.exe on Windows), plus
 build/my_game_headless. Several games: separate the paths with ";".
