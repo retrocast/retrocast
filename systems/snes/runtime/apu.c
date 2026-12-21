@@ -54,6 +54,27 @@ static void advance(apu_bus *bus, unsigned clocks, unsigned timer_clocks)
     }
 }
 
+static void ports_apply(snes_apu_port_queue *q, uint8_t *ports, uint32_t time)
+{
+    unsigned n = 0;
+    while (n < q->count && (int32_t)(time - q->write[n].time) >= 0) {
+        ports[q->write[n].port] = q->write[n].value;
+        ++n;
+    }
+    if (!n) return;
+    q->count -= n;
+    memmove(q->write, q->write + n, q->count * sizeof *q->write);
+}
+
+static void ports_queue(snes_apu_port_queue *q, uint8_t *ports, uint32_t time,
+                        unsigned port, uint8_t value)
+{
+    if (q->count == SNES_APU_PORT_WRITES) ports_apply(q, ports, q->write[0].time);
+    q->write[q->count].time = time;
+    q->write[q->count].port = (uint8_t)port;
+    q->write[q->count++].value = value;
+}
+
 static bool ipl_visible(const snes_apu *apu, uint16_t address)
 {
     return address >= 0xffc0 && apu->has_ipl && (apu->control & CONTROL_IPL);
@@ -78,7 +99,7 @@ static uint8_t read_io(snes_apu *apu, uint16_t address)
     return 0;
 }
 
-static void write_io(snes_apu *apu, uint16_t address, uint8_t value)
+static void write_io(snes_apu *apu, uint16_t address, uint8_t value, uint32_t time)
 {
     if (address == 0xf0) {
         if (!(apu->cpu.psw & 0x20)) {
@@ -92,6 +113,7 @@ static void write_io(snes_apu *apu, uint16_t address, uint8_t value)
             if (enabled & (1u << i))
                 apu->timer[i].count = apu->timer[i].output = 0;
         }
+        ports_apply(&apu->to_queue, apu->to_apu, time);
         if (value & 0x10)
             apu->to_apu[0] = apu->to_apu[1] = 0;
         if (value & 0x20)
@@ -102,7 +124,7 @@ static void write_io(snes_apu *apu, uint16_t address, uint8_t value)
     } else if (address == 0xf3) {
         snes_sdsp_write(&apu->dsp, apu->dsp_address, value);
     } else if (address >= 0xf4 && address <= 0xf7) {
-        apu->from_apu[address - 0xf4] = value;
+        ports_queue(&apu->from_queue, apu->from_apu, time, address - 0xf4u, value);
     } else if (address == 0xf8 || address == 0xf9) {
         apu->aux[address - 0xf8] = value;
     } else if (address >= 0xfa && address <= 0xfc) {
@@ -122,6 +144,7 @@ static uint8_t cycle(void *context, spc700_cycle kind, uint16_t address, uint8_t
 
     if (kind == SPC700_READ && (address & 0xfffcu) == 0x00f4u) {
         advance(bus, clocks / 2, timer_clocks / 2);
+        ports_apply(&apu->to_queue, apu->to_apu, apu->time + bus->clocks);
         data = read_io(apu, address);
         advance(bus, clocks / 2, timer_clocks / 2);
         return data;
@@ -132,7 +155,7 @@ static uint8_t cycle(void *context, spc700_cycle kind, uint16_t address, uint8_t
         if ((apu->test & (TEST_RAM_WRITE | TEST_RAM_DISABLE)) == TEST_RAM_WRITE)
             apu->ram[address] = data;
         if (io)
-            write_io(apu, address, data);
+            write_io(apu, address, data, apu->time + bus->clocks);
     } else if (kind == SPC700_READ) {
         if (io)
             return read_io(apu, address);
@@ -176,15 +199,33 @@ unsigned snes_apu_step(snes_apu *apu, snes_audio_sample emit, void *context)
 {
     apu_bus bus = {.apu = apu, .emit = emit, .context = context};
     spc700_step(&apu->cpu, cycle, &bus);
+    apu->time += bus.clocks;
     return bus.clocks;
 }
 
-uint8_t snes_apu_port_read(const snes_apu *apu, unsigned port)
+static void run_until(snes_apu *apu, uint32_t time, snes_audio_sample emit, void *context)
 {
+    while ((int32_t)(time - apu->time) > 0)
+        snes_apu_step(apu, emit, context);
+    ports_apply(&apu->to_queue, apu->to_apu, apu->time);
+    ports_apply(&apu->from_queue, apu->from_apu, apu->now);
+}
+
+void snes_apu_run(snes_apu *apu, unsigned clocks, snes_audio_sample emit, void *context)
+{
+    apu->now += clocks;
+    run_until(apu, apu->now - 12 * 24, emit, context);  /* the longest instruction, DIV, takes 12 cycles */
+}
+
+/* shortcut: the instruction under way is finished, so it misses a console write that follows
+ * this read before its end; a resumable SPC700 core would not. */
+uint8_t snes_apu_port_read(snes_apu *apu, unsigned port, snes_audio_sample emit, void *context)
+{
+    run_until(apu, apu->now, emit, context);
     return apu->from_apu[port & 3u];
 }
 
 void snes_apu_port_write(snes_apu *apu, unsigned port, uint8_t value)
 {
-    apu->to_apu[port & 3u] = value;
+    ports_queue(&apu->to_queue, apu->to_apu, apu->now, port & 3u, value);
 }

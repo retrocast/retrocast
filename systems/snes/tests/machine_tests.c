@@ -88,6 +88,12 @@ static bool test_dma_hdma(void)
     return true;
 }
 
+static void count_sample(void *context, int16_t left, int16_t right)
+{
+    (void)left; (void)right;
+    ++*(unsigned *)context;
+}
+
 static bool test_timing(void)
 {
     make_rom(false);
@@ -99,6 +105,15 @@ static bool test_timing(void)
     CHECK(s.refresh_early);
     CHECK(s.wram[16] == 2);
     CHECK(s.frames == 2);
+    /* 600 frames give 319,873 samples (319,474 at the nominal 32,000 Hz) */
+    unsigned samples = 0;
+    while (s.frames < 602) snes_frame_audio(&s, count_sample, &samples);
+    CHECK(samples >= 319870 && samples <= 319876);
+    /* A register is read four clocks before its bus cycle ends. */
+    memcpy(rom, "\xad\x37\x21", 3);  /* LDA $2137 latches the beam */
+    CHECK(snes_power(&s, rom, sizeof(rom)));
+    snes_step(&s);
+    CHECK(s.cpu.pc == 0x8003 && s.ppu.latched_h == (s.clock - 4) / 4 && s.clock % 4 == 0);
     return true;
 }
 

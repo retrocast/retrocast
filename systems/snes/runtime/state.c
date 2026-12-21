@@ -7,7 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { SNES_STATE_VERSION = 2 };
+enum { SNES_STATE_VERSION = 3 };
 
 typedef struct {
     uint64_t rom;
@@ -94,6 +94,15 @@ static bool valid(const snes_machine *s, const snes_machine *live)
         const snes_apu_timer *t = &a->timer[i];
         CHECK_BOOLS(&t->stage, &t->line);
         if (t->divider >= (i == 2 ? 16u : 128u) || t->output > 15) return false;
+    }
+    /* A long debt would stop the emulator, a long lead the sound. */
+    int32_t lead = (int32_t)(a->time - a->now);
+    if (lead < -4096 || lead > 4096) return false;
+    const snes_apu_port_queue *queues[] = {&a->to_queue, &a->from_queue};
+    for (unsigned q = 0; q < 2; ++q) {
+        if (queues[q]->count > SNES_APU_PORT_WRITES) return false;
+        for (unsigned i = 0; i < queues[q]->count; ++i)
+            if (queues[q]->write[i].port > 3) return false;
     }
     if (s->has_dsp1 != live->has_dsp1 || s->has_sa1 != live->has_sa1 || a->has_ipl != live->apu.has_ipl ||
         c->wrap_indirect_x != live->cpu.wrap_indirect_x) return false;

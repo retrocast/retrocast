@@ -12,12 +12,20 @@
 
 static snes_apu apu;
 
+/* One instruction, with the console's clock at its end. */
+static unsigned step(void)
+{
+    unsigned clocks = snes_apu_step(&apu, NULL, NULL);
+    apu.now = apu.time;
+    return clocks;
+}
+
 /* Runs the SPC700 until port 0 shows value: the CPU side of the boot handshake. */
 static bool until_port0(uint8_t value)
 {
     for (unsigned i = 0; i < 100000; ++i) {
-        if (snes_apu_port_read(&apu, 0) == value) return true;
-        snes_apu_step(&apu, NULL, NULL);
+        if (snes_apu_port_read(&apu, 0, NULL, NULL) == value) return true;
+        step();
     }
     return false;
 }
@@ -45,8 +53,8 @@ static bool test_ipl_and_ports(void)
     snes_apu_power(&apu, snes_apu_ipl);
     CHECK(apu.cpu.pc == 0xffc0);
     CHECK(until_port0(0xaa));
-    for (unsigned i = 0; i < 4; ++i) snes_apu_step(&apu, NULL, NULL); /* port 1 follows port 0 */
-    CHECK(snes_apu_port_read(&apu, 1) == 0xbb);
+    for (unsigned i = 0; i < 4; ++i) step(); /* port 1 follows port 0 */
+    CHECK(snes_apu_port_read(&apu, 1, NULL, NULL) == 0xbb);
 
     /* two blocks (the second over a page) and a jump to the first */
     static const uint8_t program[] = {0xe8, 0x21, 0x2f, 0xfe}; /* MOV A,#$21; BRA -2 */
@@ -59,7 +67,7 @@ static bool test_ipl_and_ports(void)
     snes_apu_port_write(&apu, 1, 0);
     snes_apu_port_write(&apu, 0, kick);
     CHECK(until_port0(kick));
-    for (unsigned i = 0; i < 20; ++i) snes_apu_step(&apu, NULL, NULL);
+    for (unsigned i = 0; i < 20; ++i) step();
     CHECK(apu.cpu.a == 0x21 && apu.cpu.pc >= 0x0302 && apu.cpu.pc <= 0x0303);
     CHECK(!memcmp(&apu.ram[0x400], filler, sizeof filler));
     for (unsigned i = 0x10; i < 0xf0; ++i) CHECK(apu.ram[i] == 0); /* the boot cleared the direct page */
@@ -77,21 +85,38 @@ static bool test_ipl_and_ports(void)
     snes_sdsp_write(&apu.dsp, 0, 0x12);
     snes_apu_port_write(&apu, 0, 0x5a);
     snes_apu_port_write(&apu, 2, 0x66);
-    snes_apu_step(&apu, NULL, NULL);
+    step();
     CHECK(apu.cpu.a == 0x5a);
-    snes_apu_step(&apu, NULL, NULL);
-    CHECK(snes_apu_port_read(&apu, 2) == 0x5a);
+    step();
+    CHECK(snes_apu_port_read(&apu, 2, NULL, NULL) == 0x5a);
     for (unsigned i = 0; i < 3; ++i)
-        snes_apu_step(&apu, NULL, NULL);
+        step();
     CHECK(apu.cpu.a == 0x12);
     CHECK(apu.ram[0xf3] == 3);
-    snes_apu_step(&apu, NULL, NULL);
+    step();
     CHECK(apu.to_apu[0] == 0 && apu.to_apu[2] == 0x66);
     apu.cpu.pc = 0xffc0;
     apu.ram[0xffc0] = 0xe8;
     apu.ram[0xffc1] = 0x47;
-    snes_apu_step(&apu, NULL, NULL);
+    step();
     CHECK(apu.cpu.a == 0x47);
+    return true;
+}
+
+/* Both sides see a port change at the cycle that makes it, not at the instruction's start. */
+static bool test_port_timing(void)
+{
+    static const uint8_t code[] = {0xe4, 0xf4, 0xc4, 0xf5, 0x2f, 0xfe};  /* MOV A,$F4; MOV $F5,A; BRA -2 */
+    snes_apu_power(&apu, NULL);
+    memcpy(apu.ram, code, sizeof code);
+    snes_apu_run(&apu, 50, NULL, NULL);        /* in the first instruction, before cycle 3 reads the port */
+    snes_apu_port_write(&apu, 0, 0x5a);
+    snes_apu_run(&apu, 90, NULL, NULL);        /* MOV $F5,A runs from 72 to 168 */
+    CHECK(snes_apu_port_read(&apu, 1, NULL, NULL) == 0);
+    snes_apu_run(&apu, 27, NULL, NULL);
+    CHECK(snes_apu_port_read(&apu, 1, NULL, NULL) == 0);
+    snes_apu_run(&apu, 1, NULL, NULL);
+    CHECK(snes_apu_port_read(&apu, 1, NULL, NULL) == 0x5a);
     return true;
 }
 
@@ -104,16 +129,16 @@ static bool test_timers(void)
     snes_apu_power(&apu, NULL);
     memcpy(apu.ram, code, sizeof(code));
     for (unsigned i = 0; i < 4; ++i)
-        snes_apu_step(&apu, NULL, NULL);
+        step();
     unsigned clocks = 20 * 24;
     while (clocks < 128 * 24)
-        clocks += snes_apu_step(&apu, NULL, NULL);
+        clocks += step();
     CHECK(clocks == 128 * 24);
     CHECK(apu.timer[0].output == 1 && apu.timer[1].output == 1);
     CHECK(apu.timer[2].output == 7);
     apu.ram[apu.cpu.pc] = 0xe4;
     apu.ram[apu.cpu.pc + 1] = 0xff;
-    snes_apu_step(&apu, NULL, NULL);
+    step();
     CHECK(apu.cpu.a == 7 && apu.timer[2].output == 0);
     return true;
 }
@@ -208,8 +233,8 @@ static bool test_dsp_reference(void)
 
 int main(void)
 {
-    if (!test_ipl_and_ports() || !test_timers() || !test_dsp_reference())
+    if (!test_ipl_and_ports() || !test_timers() || !test_port_timing() || !test_dsp_reference())
         return 1;
-    puts("SNES APU: 3 checks passed");
+    puts("SNES APU: 4 checks passed");
     return 0;
 }

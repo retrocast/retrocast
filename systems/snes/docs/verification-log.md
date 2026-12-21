@@ -2,6 +2,40 @@
 
 What was checked, how, and the result. Newest first.
 
+## 2026-12-21 · The sound CPU's clock and its ports
+
+- Looked for why Gangan Gan-chan, Joushou Mahjong Tenpai and N-Warp Daisakusen
+  lost their match with bsnes to the pad read's fix. That fix was right; it only
+  tipped games that were already off. Traces of every register access in both,
+  aligned from reset, agree until the game uploads its sound program, and there
+  ours fell behind. Three faults, fixed for every cartridge:
+  - The sound CPU ran at the nominal 32,000 Hz x 768. Consoles measure about
+    32,040, which bsnes uses. The sample rate is 32,040 Hz too.
+  - It ran whole instructions at their first cycle, so it saw a port write up
+    to an instruction late and its own showed as early. This could hang a game:
+    Slap Stick (Japan) hung on a blank screen, and with the start moved in 24
+    small steps, Hiouden, Robotrek and Slap Stick (Japan and its beta) hung in
+    30 of 96 runs. With each port change on its own cycle: 0 of 96, at either clock.
+  - The CPU read a register at the end of its bus cycle, not four clocks before
+    it. Fireteam Rogue needs this: with the ports fixed alone it hung in 40 of
+    48 runs, with both in 0.
+- Library sweep against bsnes 115, 4,123 archives: exact in 3,728 of 3,845 at
+  frame 120 and 3,501 of 3,844 at frame 600 (3,571 and 3,118 before). At frame
+  600, 442 archives gained and 46 lost 0.3 points or more. Of the 46, 37 show
+  bsnes's exact picture within 12 frames. Not explained: Super Professional
+  Baseball II (100% to 69%), Kawasaki Superbike Challenge (100% to 94%), Pro
+  Football, Goal! and Shichuusuimeigaku Nyuumon. Super 20 Hab (a pirate, one
+  colour in both) can no longer be compared: its picture is 478 lines high.
+- Gangan Gan-chan and N-Warp Daisakusen are at 100%. Joushou Mahjong Tenpai stays
+  at 74%: in a trial it reached 100% with the sound clock and bsnes's timing of reset (140
+  clocks longer) and of DMA (aligned to eight clocks, with its overhead), which
+  ours does not have yet.
+- Compatibility page: 2,244 of 2,363 titles boot, 17 are partial, 102 not yet
+  (2,234, 27 and 102 before). Ten titles now boot; none went down.
+- Six games ran 1,800 frames of `snes_diff.py` identical to the interpreter.
+  About 5% slower (N-Warp Daisakusen, interpreted, pinned to one core). Save
+  states made before are refused.
+
 ## 2026-12-21 · SA-1
 
 - Added the SA-1 (`runtime/sa1.c`): the second 65816, its memory map, bus
