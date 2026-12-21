@@ -237,7 +237,10 @@ void snes_apu_run(snes_apu *apu, unsigned clocks, snes_audio_sample emit, void *
 {
     apu->now += clocks;
     int32_t behind;
-    while ((behind = (int32_t)(apu->now - apu->time)) >= 24 && (unsigned)behind >= next_clocks(apu))
+    /* DIV is the longest entry in snes_apu_cycles. Only peek at the
+     * opcode when the remaining budget might end inside an instruction. */
+    while ((behind = (int32_t)(apu->now - apu->time)) >= 48 &&
+           (behind >= 12 * 24 || (unsigned)behind >= next_clocks(apu)))
         snes_apu_step(apu, emit, context);
     if (apu->to_queue.count) ports_apply(&apu->to_queue, apu->to_apu, apu->time);
 }
