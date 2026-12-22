@@ -2,6 +2,35 @@
 
 Newest first.
 
+## 2026-12-23 · Cache misses in recompiled code
+
+`vr4300_block.h`: a missing line of either cache is filled inside the block,
+where before each miss left for the interpreter. The console's time is the same.
+
+| | Instructions interpreted, before and now | CPU, ms per field | all, ms per field |
+|---|---|---|---|
+| Ocarina of Time | 8.5, 4.2% | 3.2, 2.7 | 7.0, 6.5 |
+| Majora's Mask | 10.7, 5.7% | 2.1, 1.8 | 5.3, 5.0 |
+
+- Those: a session of random input from a state where the player walks about, its
+  own code recompiled; 4,000 fields, and the time over 700 fields, the mean of
+  three runs. Recompiled programs grow by 14%.
+- What Ocarina of Time still interprets: 2.2% for too little time before the next
+  event and delay slots, 1.0% not recompiled, 0.8% misses.
+- Both games in play, two sessions of 2,500 fields each in lockstep with the
+  interpreter, RDRAM and the caches compared: no difference. Star Fox 64, Paper
+  Mario, Turok, GoldenEye and Banjo-Kazooie, 700 fields: no difference; CPU
+  instructions recompiled: 94.3, 96.7, 92.8, 97.1, 96.6% (92.3, 94.8, 90.2,
+  95.9, 93.7% before).
+- n64-systemtest's base set, its CPU code recompiled, 700 fields in lockstep: no
+  difference, 6 of 4689 fail as before.
+- n64_random_tests: 2,988,241 instructions the same. A new function writes a line
+  of its own that the code cache has not and pushes it out to RDRAM. The test
+  fails if any of the checks is taken out: the page's counter, the time of
+  either miss, of writing back, of the rest of the stretch, a stale line.
+- CTest 10 of 10; the Python tests pass. Linux: GCC and Clang with warnings as
+  errors; ASan with UBSan, and TSan: no reports, the same states.
+
 ## 2026-12-23 · What matching moved overlays would gain
 
 Measured before building it; not built. A build with the code one playthrough

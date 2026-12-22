@@ -19,6 +19,7 @@ In order of importance: the first item is the next one to do.
 
 | Milestone | Content | Exit test |
 |---|---|---|
+| Speed · cache misses in recompiled code | a missing line of either cache filled without leaving for the interpreter, in the time it takes | seven games and n64-systemtest in lockstep with the interpreter; a function that changes a line of its own the cache has not, in CI |
 | Accuracy · the RDP's timing | a primitive's time by its mode, the pixels that pass, RDRAM's banks and the VI | Thar0's 100 console times within 3%; five games in lockstep with the interpreter |
 | Accuracy · the RSP's timing | a scalar and a vector instruction in one cycle, the waits for registers and DMEM, a taken branch's lost cycle; the cartridge's DMA by its header's speed; the same in recompiled code | n64-systemtest's RSP timing test; the RSP's count in the 6105's IPL3 in a console's range; five games in lockstep with the interpreter |
 | Accuracy · the VR4300's pipeline | the wait for a value just loaded or computed by the FPU, the FPU's times by operand, the exceptions', COP0 writes and skipped slots; the same in recompiled code | n64-systemtest's timing set, the VI's and the RSP's tests aside; five games in lockstep with the interpreter |

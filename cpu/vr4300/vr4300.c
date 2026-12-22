@@ -341,6 +341,24 @@ static uint32_t code_fetch(vr4300 *c, uint64_t address, uint32_t physical)
     return (uint32_t)vr4300_be_read(k->code[i] + (physical & 31), 4);
 }
 
+bool vr4300_data_miss(vr4300 *c, uint32_t physical, unsigned more)
+{
+    const unsigned i = physical >> 4 & (VR4300_LINES - 1);
+    const bool dirty = (c->cache.dtag[i] & VR4300_VALID) && c->cache.dirty[i];
+    if (physical >= VR4300_RAM || c->cycles + DATA_MISS + (dirty ? WRITE_BACK : 0) + more > c->until) return false;
+    data_line(c, physical, physical);
+    return true;
+}
+
+bool vr4300_code_miss(vr4300 *c, uint32_t address, uint32_t page, unsigned more)
+{
+    const unsigned i = address >> 5 & (VR4300_LINES - 1);
+    const uint32_t physical = page << 12 | (address & 0xfff);
+    if (c->cache.itag[i] == vr4300_tag(physical) || c->cycles + CODE_MISS + more > c->until) return false;
+    code_fill(c, i, physical);
+    return true;
+}
+
 /* The common case at once: kseg0, and the line is there (tag: of lines of 1 << bits bytes) */
 static inline bool hit(const vr4300 *c, uint64_t address, unsigned size, const uint32_t *tag, unsigned bits, uint32_t *physical)
 {

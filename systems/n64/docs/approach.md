@@ -62,18 +62,20 @@ alone does not name the code.
   compares the region's words with RDRAM again. A mismatch runs the
   interpreter, and the miss feeds the next build. A wrong guess costs
   speed, never correctness: the same rule as banks on the other systems.
-- **Only the common case is compiled**: a load or store the data cache has, an
+- **Only the common case is compiled**: a load or store of cached RDRAM, an
   addition that does not overflow, an FPU operation with the FPU on.
-  Anything else (a miss, a register of the RCP, CACHE, COP0, a trap) leaves before the instruction and the interpreter runs it,
-  so its rules exist once.
+  Anything else (a register of the RCP, CACHE, COP0, a trap) leaves before the
+  instruction and the interpreter runs it, so its rules exist once.
 - **Time**: a stretch of code runs only if its cycles fit before the next
   event, and pays them at its start; the rest is interpreted up to the
   event. So both reach every event at the same instruction.
-- **The code cache**: a stretch lies within one of its lines, and runs only
-  while the line is there with the same words as RDRAM. A block never writes
-  to RDRAM (a store stays in the data cache; writing a line back is part of a
-  miss), so one check at a stretch's start is enough. A line that is missing
-  or stale is the interpreter's.
+- **The caches**: a stretch lies within one line of the code cache, and runs
+  only while the line is there with the same words as RDRAM. A line that
+  either cache misses is filled by the interpreter's own functions, if the time
+  it takes fits before the next event too. Filling a data line may write
+  another back to RDRAM, even over the running code: the stretch goes on, as the
+  code cache still has it, but no code line is filled any more once the page's
+  counter has moved. A stale line is the interpreter's.
 - **TLB**: mapped code (GoldenEye, Perfect Dark, Conker) is translated by
   the dispatcher first; its regions carry their virtual address. Loads and
   stores through the TLB are the interpreter's.

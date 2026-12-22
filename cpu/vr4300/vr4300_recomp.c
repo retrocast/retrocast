@@ -107,8 +107,9 @@ static void analyse(Code *k, const vr4300_region *r)
     }
 }
 
-/* One instruction that does not branch. `leave`: how to stop before it. */
-static void plain(Buf *o, uint32_t w, uint32_t pc, bool slot, unsigned left, unsigned time, const char *leave)
+/* One instruction that does not branch. `leave`: how to stop before it; more:
+ * the cycles the stretch may still take beyond `time`. */
+static void plain(Buf *o, uint32_t w, uint32_t pc, bool slot, unsigned left, unsigned time, unsigned more, const char *leave)
 {
     static const struct { uint8_t size, sign; } loads[8] = {{1, 1}, {2, 1}, {0, 0}, {4, 1}, {1, 0}, {2, 0}, {0, 0}, {4, 0}};
     unsigned op = w >> 26, rs = (w >> 21) & 31;
@@ -124,19 +125,19 @@ static void plain(Buf *o, uint32_t w, uint32_t pc, bool slot, unsigned left, uns
         break;
     case 0x08: bprintf(o, "ADD_CHECKED(0x%08X, VR_IMM, %s);\n", (unsigned)w, leave); break;
     case 0x20: case 0x21: case 0x23: case 0x24: case 0x25: case 0x27:
-        bprintf(o, "LOAD(0x%08X, %u, %u, %s);\n", (unsigned)w, loads[op & 7].size, loads[op & 7].sign, leave);
+        bprintf(o, "LOAD(0x%08X, %u, %u, %u, %s);\n", (unsigned)w, loads[op & 7].size, loads[op & 7].sign, more, leave);
         break;
-    case 0x37: bprintf(o, "LOAD(0x%08X, 8, 0, %s);\n", (unsigned)w, leave); break;
+    case 0x37: bprintf(o, "LOAD(0x%08X, 8, 0, %u, %s);\n", (unsigned)w, more, leave); break;
     case 0x28: case 0x29: case 0x2b: case 0x3f:
-        bprintf(o, "STORE(0x%08X, %u, %s);\n", (unsigned)w, op == 0x3f ? 8 : 1 << (op & 3) >> (op == 0x2b), leave);
+        bprintf(o, "STORE(0x%08X, %u, %u, %s);\n", (unsigned)w, op == 0x3f ? 8 : 1 << (op & 3) >> (op == 0x2b), more, leave);
         break;
-    case 0x31: case 0x35: bprintf(o, "LOAD_FPU(0x%08X, %d, %s);\n", (unsigned)w, op == 0x31 ? 4 : 8, leave); break;
-    case 0x39: case 0x3d: bprintf(o, "STORE_FPU(0x%08X, %d, %s);\n", (unsigned)w, op == 0x39 ? 4 : 8, leave); break;
+    case 0x31: case 0x35: bprintf(o, "LOAD_FPU(0x%08X, %d, %u, %s);\n", (unsigned)w, op == 0x31 ? 4 : 8, more, leave); break;
+    case 0x39: case 0x3d: bprintf(o, "STORE_FPU(0x%08X, %d, %u, %s);\n", (unsigned)w, op == 0x39 ? 4 : 8, more, leave); break;
     case 0x1a: case 0x1b: case 0x22: case 0x26:
-        bprintf(o, "LEFT_RIGHT(0x%08X, %d, 0, %s);\n", (unsigned)w, op < 0x20 ? 8 : 4, leave);
+        bprintf(o, "LEFT_RIGHT(0x%08X, %d, 0, %u, %s);\n", (unsigned)w, op < 0x20 ? 8 : 4, more, leave);
         break;
     case 0x2a: case 0x2c: case 0x2d: case 0x2e:
-        bprintf(o, "LEFT_RIGHT(0x%08X, %d, 1, %s);\n", (unsigned)w, op == 0x2c || op == 0x2d ? 8 : 4, leave);
+        bprintf(o, "LEFT_RIGHT(0x%08X, %d, 1, %u, %s);\n", (unsigned)w, op == 0x2c || op == 0x2d ? 8 : 4, more, leave);
         break;
     case 0x11:
         if (rs == 0 || rs == 1 || rs == 4 || rs == 5) bprintf(o, "MOVE_FPU(0x%08X, %s);\n", (unsigned)w, leave);
@@ -177,7 +178,7 @@ static void branch(Buf *o, const Code *k, unsigned i)
         }
         snprintf(leave, sizeof leave, "LEAVE_SLOT(0x%08X, taken ? PC(0x%08X) : PC(0x%08X))", (unsigned)pc + 4, (unsigned)to, (unsigned)pc + 8);
         bprintf(o, "        ");
-        plain(o, slot, pc + 4, true, 1, 1, leave);
+        plain(o, slot, pc + 4, true, 1, 1, 0, leave);
         if (!interpreted(slot)) {
             bprintf(o, likely(w) ? "        " : "        if (taken) ");
             go(o, k, to, slot);
@@ -198,7 +199,7 @@ static void branch(Buf *o, const Code *k, unsigned i)
         if (flow == VR4300_CALL) bprintf(o, "        c->r[31] = PC(0x%08X);\n", (unsigned)pc + 8);
         if (flow == VR4300_CALL_REGISTER && (w >> 11) & 31) bprintf(o, "        c->r[%u] = PC(0x%08X);\n", (unsigned)(w >> 11) & 31, (unsigned)pc + 8);
         bprintf(o, "        ");
-        plain(o, slot, pc + 4, true, 1, 1, leave);
+        plain(o, slot, pc + 4, true, 1, 1, 0, leave);
         if (!interpreted(slot)) {
             bprintf(o, "        ");
             if (known) go(o, k, to, slot);
@@ -228,7 +229,7 @@ static void function(Buf *o, const Code *k, const char *name)
     bprintf(o, "    static const uint8_t left[%u][3] = {", last - first + 1);
     for (unsigned i = first; i <= last; ++i) bprintf(o, "%s{%u,%u,%u},", (i - first) % 12 ? "" : "\n        ", k->count[i], k->time[i], k->most[i]);
     bprintf(o, "\n    };\n    const unsigned at = ((uint32_t)c->pc >> 2 & 1023) - %u;\n", first);
-    bprintf(o, "    if (at >= %u || !CACHED(c->pc) || !CACHED(c->pc + 4 * left[at][0] - 4)) return true;\n", last - first + 1);
+    bprintf(o, "    const uint32_t written = c->written[page];\n    if (at >= %u || (!CACHED(c->pc) && !vr4300_code_miss(c, (uint32_t)c->pc, page, left[at][2] + 1)) ||\n        !CACHED(c->pc + 4 * left[at][0] - 4)) return true;\n", last - first + 1);
     bprintf(o, "    unsigned pending = c->pending;\n    const unsigned wait = ENTRY_WAIT;\n");
     bprintf(o, "    if (c->cycles + wait + left[at][2] > c->until) return true;\n");
     bprintf(o, "    c->cycles += left[at][1] + wait;\n    c->steps += left[at][0];\n    switch (at + %u) {\n", first);
@@ -246,7 +247,7 @@ static void function(Buf *o, const Code *k, const char *name)
         char leave[64];
         snprintf(leave, sizeof leave, "LEAVE(PC(0x%08X), %u, %u, 0, true)", (unsigned)pc, k->count[i], k->time[i]);
         bprintf(o, "    ");
-        plain(o, w, pc, false, k->count[i], k->time[i], leave);
+        plain(o, w, pc, false, k->count[i], k->time[i], k->most[i] - k->time[i], leave);
         if (k->count[i] == 1) {
             bprintf(o, "    ");
             go(o, k, pc + 4, w);

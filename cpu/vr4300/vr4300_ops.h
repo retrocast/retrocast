@@ -139,6 +139,11 @@ static inline uint64_t vr4300_branch_target(const vr4300 *c, uint32_t w)
     return c->next + (VR_IMM << 2);
 }
 
+/* For recompiled code: fill the missing line with this data in RAM (its kseg0
+ * address), or code. False: not done, as it and `more` cycles do not fit before
+ * c->until, or it is not in RAM, or the code's line is there and holds old words. */
+bool vr4300_data_miss(vr4300 *c, uint32_t physical, unsigned more);
+bool vr4300_code_miss(vr4300 *c, uint32_t address, uint32_t page, unsigned more);
 void vr4300_store_left_right(vr4300 *c, uint32_t w);
 void vr4300_load_left_right(vr4300 *c, uint32_t w);
 void vr4300_load_linked(vr4300 *c, uint32_t w);

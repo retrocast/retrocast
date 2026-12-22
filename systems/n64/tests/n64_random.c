@@ -7,7 +7,7 @@
  * The program calls random functions in turn, some through a TLB mapping.
  * Before each round it copies one of two versions of a page of functions
  * over the other (an overlay) and changes an instruction of a third page;
- * one function changes its own next instruction.
+ * one function changes its own next instruction, another one a few lines on.
  * Their loads, stores and FPU operations fault now and then; the handler
  * skips the instruction. Interrupts come at random, and the mapping moves. */
 #include <stdio.h>
@@ -79,18 +79,26 @@ static uint32_t plain(void)
     }
 }
 
-/* One function: forward branches over a few instructions, a counted loop now and then, jr ra. */
-static void function(uint32_t start, bool patches_itself)
+/* One function: forward branches over a few instructions, a counted loop now and then, jr ra.
+ * patches: the word of its own it changes first, or 0. */
+static void function(uint32_t start, unsigned patches)
 {
     at = start;
-    if (patches_itself) {                                                                           /* the instruction after the store */
+    if (patches) {
         put(0x40194800);                                                                            /* mfc0 r25, Count */
         put(itype(0x0c, 25, 25, 3));
         put(itype(0x0f, 0, 24, 0x24a5));                                                            /* addiu r5, r5, 0 to 3 */
         put(24u << 21 | 25u << 16 | 25u << 11 | 0x25);
-        address(24, 0x80000000 | (start + 28));
+        address(24, 0x80000000 | (start + 4 * patches));
+        if (patches > 7) {                                                                          /* its line is not in the code cache, */
+            put(itype(0x2f, 24, 0x10, 0));
+            put(0);
+        }
         put(itype(0x2b, 24, 25, 0));
+        if (patches > 7) put(itype(0x23, 24, 12, 0x2000));                                          /* and RAM has the new word */
+        while (at < start + 4 * patches) put(0);
         put(0x24a50000);
+        put(itype(0x2b, 16, 5, 0x40));                                                              /* what it did stays to be compared */
     }
     uint32_t end = start + 4 * (40 + rnd(80));
     bool loop = rnd(2);
@@ -148,12 +156,12 @@ static void make(void)
     for (unsigned i = 0; i < sizeof handler / 4; ++i) put(handler[i]);
     memcpy(image, image + 0x180, sizeof handler);                                                   /* the refill vector */
     for (uint32_t page = 0; page < PAGES; ++page)
-        for (uint32_t f = 0; f < PER_PAGE; ++f) function(FUNCTIONS + page * 0x1000 + f * 0x2a8, page == 1 && f == 0);
+        for (uint32_t f = 0; f < PER_PAGE; ++f) function(FUNCTIONS + page * 0x1000 + f * 0x2a8, page != 1 ? 0 : f == 0 ? 7 : f == 4 ? 16 : 0);
     store(FUNCTIONS + PAGES * 0x1000, 0x03e00008);                                                  /* jr ra, for code that runs past them */
     for (uint32_t page = 0; page <= PAGES; ++page)                                                  /* what the mapping changes to */
         memcpy(image + ELSEWHERE + FUNCTIONS + page * 0x1000, image + FUNCTIONS + (page < PAGES ? (page + 1) % PAGES : page) * 0x1000, 0x1000);
     memcpy(image + SPARE, image + OVERLAY, 0x1000);
-    for (uint32_t f = 1; f < PER_PAGE; f += 2) function(SPARE + 0x1000 + f * 0x2a8, false);
+    for (uint32_t f = 1; f < PER_PAGE; f += 2) function(SPARE + 0x1000 + f * 0x2a8, 0);
     for (uint32_t f = 0; f < PER_PAGE; f += 2) memcpy(image + SPARE + 0x1000 + f * 0x2a8, image + OVERLAY + f * 0x2a8, 0x2a8);
     for (uint32_t i = 0; i < 64; ++i) store(PATCHES + 4 * i, itype(0x09, i % 16, 5, i * 1021));
     for (uint32_t i = 0; i < 0x10000; i += 4) {
