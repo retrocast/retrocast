@@ -25,6 +25,7 @@
 #include <string.h>
 
 #include "n64.h"
+#include "pool.h"
 
 enum { WIDTH = 640, LINE = 3200 };  /* LINE: the farthest pixel X_SCALE can reach, and its neighbours */
 
@@ -126,9 +127,63 @@ static unsigned root(unsigned v)
     return r;
 }
 
+typedef struct scan {
+    const N64 *n;
+    uint32_t control;
+    int count, lines, xs, xadd, ys, yadd, hstart, first, last;
+    uint32_t *out;
+} scan;
+enum { BAND = 16 };                                              /* lines a thread takes at a time */
+
+static uint8_t gamma[256 << 6];                                  /* by a channel and 6 bits of noise */
+
+static void scan_band(void *context, unsigned band)
+{
+    const scan *s = context;
+    const uint32_t control = s->control;
+    const int count = s->count, yadd = s->yadd;
+    const bool scale = (control >> 8 & 3) < 3, repeats = yadd < 1024;
+    static _Thread_local pixel kept[3][LINE];                    /* lines filtered, by number * 2 + broken */
+    int key[3] = {-1, -1, -1}, slot = 0;
+    for (int y = (int)band * BAND; y < min(s->lines, ((int)band + 1) * BAND); ++y) {
+        int at = y * yadd + s->ys, line = at >> 10, fy = at >> 5 & 31;
+        bool broken = repeats && y && line == (at - yadd) >> 10 && line != (at + yadd) >> 10;
+        int want[2] = {line * 2, line * 2 + 2 + broken};
+        const pixel *row[2] = {NULL, NULL};
+        for (int k = 0; k < (scale ? 2 : 1); ++k) {
+            for (int i = 0; i < 3; ++i) if (key[i] == want[k]) row[k] = kept[i];
+            if (row[k]) continue;
+            if (row[0] == kept[slot] || (k == 0 && key[slot] == want[1])) slot = (slot + 1) % 3;
+            filter(s->n, want[k] >> 1, count, want[k] & 1, repeats, kept[slot]);
+            key[slot] = want[k];
+            row[k] = kept[slot];
+            slot = (slot + 1) % 3;
+        }
+        uint32_t *out = s->out + y * WIDTH, noise = ((s->n->frames + 1) * 2654435761u ^ (uint32_t)y * 2246822519u) | 1;
+        for (int x = s->first; x < s->last; ++x) {
+            int ax = (x - s->hstart) * s->xadd + s->xs, px = min(ax >> 10, count - 2), fx = ax >> 5 & 31;
+            uint32_t rgb = 0;
+            for (int i = 0; i < 3; ++i) {
+                int c = row[0][px].c[i];
+                if (scale) c = lerp(lerp(c, row[1][px].c[i], fy), lerp(row[0][px + 1].c[i], row[1][px + 1].c[i], fy), fx);
+                int random = 0;
+                if (control & 4) {                               /* gamma dither: the console's noise; ours repeats with the field */
+                    noise ^= noise << 13;
+                    noise ^= noise >> 17;
+                    noise ^= noise << 5;
+                    random = (int)(noise >> 26);
+                }
+                if (control & 8) c = gamma[c << 6 | random];
+                else c = min(c + (random & 1), 255);
+                rgb = rgb << 8 | (uint32_t)c;
+            }
+            out[x] = rgb;
+        }
+    }
+}
+
 void vi_scanout(N64 *n)
 {
-    static uint8_t gamma[256 << 6];                              /* by a channel and 6 bits of noise */
     if (!gamma[sizeof gamma - 1]) for (unsigned i = 0; i < sizeof gamma; ++i) gamma[i] = (uint8_t)(root(i) << 1);
     uint32_t control = n->vi[VI_CONTROL];
     bool pal = (n->vi[VI_V_SYNC] & 0x3ff) > 550;
@@ -156,44 +211,7 @@ void vi_scanout(N64 *n)
     if (hend > WIDTH) last = hend = WIDTH;
     if (!(control & 2) || !(n->vi[VI_ORIGIN] & 0xffffff) || first >= last || lines <= 0) return;
 
-    int count = min(((xs + (last - hstart) * xadd) >> 10) + 2, LINE);
-    bool scale = (control >> 8 & 3) < 3, repeats = yadd < 1024;
-    static _Thread_local pixel kept[3][LINE];                    /* lines filtered, by number * 2 + broken */
-    int key[3] = {-1, -1, -1}, slot = 0;
-    uint32_t noise = (n->frames + 1) * 2654435761u | 1;
-    for (int y = 0; y < lines; ++y) {
-        int at = y * yadd + ys, line = at >> 10, fy = at >> 5 & 31;
-        bool broken = repeats && y && line == (at - yadd) >> 10 && line != (at + yadd) >> 10;
-        int want[2] = {line * 2, line * 2 + 2 + broken};
-        const pixel *row[2] = {NULL, NULL};
-        for (int k = 0; k < (scale ? 2 : 1); ++k) {
-            for (int i = 0; i < 3; ++i) if (key[i] == want[k]) row[k] = kept[i];
-            if (row[k]) continue;
-            if (row[0] == kept[slot] || (k == 0 && key[slot] == want[1])) slot = (slot + 1) % 3;
-            filter(n, want[k] >> 1, count, want[k] & 1, repeats, kept[slot]);
-            key[slot] = want[k];
-            row[k] = kept[slot];
-            slot = (slot + 1) % 3;
-        }
-        uint32_t *out = n->picture + (vstart + y) * WIDTH;
-        for (int x = first; x < last; ++x) {
-            int ax = (x - hstart) * xadd + xs, px = min(ax >> 10, count - 2), fx = ax >> 5 & 31;
-            uint32_t rgb = 0;
-            for (int i = 0; i < 3; ++i) {
-                int c = row[0][px].c[i];
-                if (scale) c = lerp(lerp(c, row[1][px].c[i], fy), lerp(row[0][px + 1].c[i], row[1][px + 1].c[i], fy), fx);
-                int random = 0;
-                if (control & 4) {                               /* gamma dither: the console's noise; ours repeats with the field */
-                    noise ^= noise << 13;
-                    noise ^= noise >> 17;
-                    noise ^= noise << 5;
-                    random = (int)(noise >> 26);
-                }
-                if (control & 8) c = gamma[c << 6 | random];
-                else c = min(c + (random & 1), 255);
-                rgb = rgb << 8 | (uint32_t)c;
-            }
-            out[x] = rgb;
-        }
-    }
+    scan c = {n, control, min(((xs + (last - hstart) * xadd) >> 10) + 2, LINE), lines, xs, xadd, ys, yadd, hstart, first, last,
+              n->picture + vstart * WIDTH};
+    pool_run(scan_band, &c, (unsigned)(lines + BAND - 1) / BAND);
 }

@@ -2,6 +2,19 @@
 
 Newest first.
 
+## 2026-12-22 · The VI's filters on several threads
+
+`runtime/vi.c`: bands of 16 lines, on the RDP's threads. The gamma dither's
+noise now starts again at each line, so its dots differ from before.
+
+- 19 games, 700 fields with input: every picture is the same as the ones
+  of the loop without threads (with the same change of noise); 16 of the
+  games use the gamma dither.
+- n64_tests' picture still has angrylion's hash. ThreadSanitizer,
+  AddressSanitizer and UBSan over three games on Linux: nothing.
+- ms a field: 1.6 to 3.3 before, 0.4 to 0.7 with 8 threads.
+- Not checked: macOS, Arm64.
+
 ## 2026-12-22 · The RDP on several threads
 
 `runtime/rdp.c` (a faster pixel path; primitives wait in a queue until their

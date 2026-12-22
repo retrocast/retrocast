@@ -1,4 +1,4 @@
-/* The threads behind the RDP's software renderer (pool.h). */
+/* The threads that draw the RDP's primitives and the VI's picture (pool.h). */
 #include "pool.h"
 
 #if defined __EMSCRIPTEN__ && !defined __EMSCRIPTEN_PTHREADS__
