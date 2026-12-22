@@ -2,6 +2,23 @@
 
 Newest first.
 
+## 2026-12-22 · Mapped memory, faster
+
+`cpu/vr4300/vr4300.c`: the pages the TLB translated lately are kept, so
+code and data in mapped memory (GoldenEye, Perfect Dark) do not search its
+32 entries for every access.
+
+- 19 games, 900 fields with input: the state after every 100 fields and all
+  of the sound are the same bytes as without it.
+- n64-systemtest (base): 52 of 4689 tests fail, as before; the random code
+  with a moving TLB, and recompiled Star Fox 64 and Paper Mario over 1000
+  fields: no difference. New check: a TLBWI, another ASID and a page that is
+  not writable each end what was kept.
+- ms a field for the CPU and the rest, interpreted: GoldenEye 7.0, now 4.4;
+  Perfect Dark 7.0, now 5.0. The whole field over eight games: 2.7 to
+  11.8 ms (GoldenEye 10.5; it took 43.5 before this day's changes).
+- Not checked: Linux and macOS for this change.
+
 ## 2026-12-22 · The VI's filters on several threads
 
 `runtime/vi.c`: bands of 16 lines, on the RDP's threads. The gamma dither's

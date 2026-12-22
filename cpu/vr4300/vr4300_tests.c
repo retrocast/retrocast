@@ -125,6 +125,38 @@ static bool test_tlb_refill(void)
     return true;
 }
 
+/* A page found once is found again until the TLB or the ASID changes. */
+static bool test_tlb_pages(void)
+{
+    const uint32_t words[] = {
+        0x8c014000,  /* lw r1, 0x4000(r0) */
+        0x8c024000,  /* lw r2, 0x4000(r0) */
+        0x42000002,  /* tlbwi: the page elsewhere */
+        0x8c034000,  /* lw r3, 0x4000(r0) */
+        0xac004000,  /* sw r0, 0x4000(r0): not writable */
+    };
+    for (unsigned way = 0; way < 2; ++way) {
+        program(words, 5);
+        put_be(rdram + 0x3000, 0x33, 4);
+        put_be(rdram + 0x5000, 0x55, 4);
+        cpu.tlb[0] = (vr4300_tlb){0x4000, {3 << 6 | 2, 0}, 0};
+        cpu.cop0[2] = 5 << 6 | 2;                                /* EntryLo0; Index is 0 */
+        cpu.cop0[10] = 0x4000;                                   /* EntryHi */
+        vr4300_step(&cpu);
+        vr4300_step(&cpu);
+        CHECK(cpu.r[1] == 0x33 && cpu.r[2] == 0x33);
+        if (way) cpu.cop0[10] |= 7;                              /* another ASID: a miss */
+        else vr4300_step(&cpu);
+        if (way) cpu.pc += 4, cpu.next += 4;
+        vr4300_step(&cpu);
+        CHECK(cpu.r[3] == (way ? 0 : 0x55) && (((cpu.cop0[13] >> 2) & 31) == 2) == (way == 1));
+        if (way) continue;
+        vr4300_step(&cpu);
+        CHECK(((cpu.cop0[13] >> 2) & 31) == 1);                  /* modified */
+    }
+    return true;
+}
+
 static bool test_timer(void)
 {
     const uint32_t words[] = {
@@ -190,8 +222,8 @@ static bool test_fpu(void)
 
 static int builtin(void)
 {
-    if (!test_delay_slot() || !test_exceptions() || !test_tlb_refill() || !test_timer() || !test_idle() || !test_fpu()) return 1;
-    puts("VR4300: 6 checks passed");
+    if (!test_delay_slot() || !test_exceptions() || !test_tlb_refill() || !test_tlb_pages() || !test_timer() || !test_idle() || !test_fpu()) return 1;
+    puts("VR4300: 7 checks passed");
     return 0;
 }
 

@@ -272,6 +272,7 @@ int main(int argc, char **argv)
             vr4300_set_line(&cpu[m], 2, line);
             if (remap) cpu[m].tlb[3].lo[0] ^= ELSEWHERE >> 12 << 6;
         }
+        vr4300_tlb_changed();
     }
     if (memcmp(ram[0], ram[1], VR4300_RAM)) return printf("FAIL RAM differs\n"), 1;
     if (trace) {

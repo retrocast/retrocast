@@ -67,6 +67,8 @@ void vr4300_step(vr4300 *c);
 void vr4300_run(vr4300 *c);
 /* Set or clear an external interrupt line (2 to 6; 2 is the RCP's). */
 void vr4300_set_line(vr4300 *c, unsigned line, bool level);
+/* After anything but the CPU itself wrote to its tlb[] (a save state). */
+void vr4300_tlb_changed(void);
 
 /* For the instruction bodies (vr4300_ops.h) */
 void vr4300_exception(vr4300 *c, unsigned code, unsigned coprocessor);

@@ -111,10 +111,45 @@ static bool address_error(vr4300 *c, uint64_t address, bool write)
 
 /* -- the TLB --------------------------------------------------------- */
 
+/* Pages found lately, of the CPU that looked last: code and data in mapped
+ * memory would search the TLB for every access. Not part of the machine. */
+static struct {
+    const vr4300 *cpu;
+    unsigned asid;
+    struct { uint32_t page, frame; bool writable; } at[64];      /* page: its number + 1; 0: none */
+} found;
+
+void vr4300_tlb_changed(void) { found.cpu = NULL; }
+
+static bool found_page(const vr4300 *c, uint64_t address, bool write, uint32_t *physical)
+{
+    uint32_t page = (uint32_t)address >> 12;
+    if (found.cpu != c || found.asid != (c->cop0[R_ENTRYHI] & 0xff) || found.at[page % 64].page != page + 1 ||
+        (uint64_t)(int64_t)(int32_t)address != address || (write && !found.at[page % 64].writable)) return false;
+    *physical = found.at[page % 64].frame | ((uint32_t)address & 0xfff);
+    return true;
+}
+
+static void keep_page(const vr4300 *c, uint64_t address, uint32_t physical, bool writable)
+{
+    if ((uint64_t)(int64_t)(int32_t)address != address) return;
+    unsigned asid = c->cop0[R_ENTRYHI] & 0xff;
+    if (found.cpu != c || found.asid != asid) {
+        memset(&found, 0, sizeof found);
+        found.cpu = c;
+        found.asid = asid;
+    }
+    uint32_t page = (uint32_t)address >> 12;
+    found.at[page % 64].page = page + 1;
+    found.at[page % 64].frame = physical & ~0xfffu;
+    found.at[page % 64].writable = writable;
+}
+
 /* 32-bit user mode matches the sign-extended low half of the address;
  * the other modes match all of it, bits 61:40 aside. */
 static bool tlb_lookup(vr4300 *c, uint64_t address, bool write, uint32_t *physical)
 {
+    if (found_page(c, address, write, physical)) return true;
     unsigned asid = c->cop0[R_ENTRYHI] & 0xff;
     uint64_t key = user32(c) ? (uint64_t)(int64_t)(int32_t)address : address;
     for (unsigned i = 0; i < 32; ++i) {
@@ -135,6 +170,7 @@ static bool tlb_lookup(vr4300 *c, uint64_t address, bool write, uint32_t *physic
             return false;
         }
         *physical = (uint32_t)((((uint64_t)lo & 0x3fffffc0) << 6) + (address & low));
+        keep_page(c, address, *physical, lo & 4);
         return true;
     }
     bad_address(c, address);
@@ -150,6 +186,7 @@ bool vr4300_probe(vr4300 *c, uint64_t a, uint32_t *physical)
         *physical = (uint32_t)a & 0x1fffffff;
         return true;
     }
+    if (found_page(c, a, false, physical)) return true;
     unsigned asid = c->cop0[R_ENTRYHI] & 0xff;
     for (unsigned i = 0; i < 32; ++i) {
         const vr4300_tlb *e = &c->tlb[i];
@@ -424,6 +461,7 @@ static void cop0_write(vr4300 *c, unsigned n, uint64_t v)
 static void tlb_write(vr4300 *c, unsigned i)
 {
     if (i >= 32) return;
+    vr4300_tlb_changed();
     vr4300_tlb *e = &c->tlb[i];
     uint32_t mask = c->cop0[R_PAGEMASK] & (0xaaau << 13);
     mask |= mask >> 1;
@@ -1064,6 +1102,7 @@ void vr4300_run(vr4300 *c)
 void vr4300_reset(vr4300 *c, vr4300_bus bus)
 {
     memset(c, 0, sizeof *c);
+    vr4300_tlb_changed();
     c->bus = bus;
     c->cop0[R_STATUS] = 0x34000000;   /* CU0, CU1 and FR, as the PIF leaves them */
     c->cop0[R_CONFIG] = 0x00008003;   /* big-endian; Config reads 0x7006e463 */
