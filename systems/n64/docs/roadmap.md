@@ -7,13 +7,13 @@ In order of importance: the first item is the next one to do.
 | # | What | Why it matters |
 |---|---|---|
 | 1 | P8 · release | the default `SYSTEMS`, CI, the release kit, the docs and the site |
-| 2 | Overlays loaded at varying addresses matched with their relocations masked | recompiled coverage of games such as Ocarina of Time |
-| 3 | A GPU renderer for the RDP (compute shaders), checked against the software one | higher resolutions |
-| 4 | The Rumble Pak, a Controller Pak for players 2 to 4, and the clock chip of one game (Doubutsu no Mori) | rumble in many games; the rest rarely |
-| 5 | The Transfer Pak, the mouse, the VRU and the 64DD | few games each |
-| 6 | Maybe: high-level graphics as an option for a single recompiled game, its microcode known | higher resolutions and speed; not for the general player |
-| 7 | Code the pipeline has fetched before it is changed, and RDRAM slowed by the VI | n64-systemtest's cycle set and 3 of its timing tests; no game is known to need them |
-| 8 | The RDP reading its list at its own pace (DPC_CURRENT, and its busy counters, which read 0), and console times for triangles, fills and texture loads | how long an RSP task waits for room in its buffer; needs a test on a console |
+| 2 | A GPU renderer for the RDP (compute shaders), checked against the software one | higher resolutions |
+| 3 | The Rumble Pak, a Controller Pak for players 2 to 4, and the clock chip of one game (Doubutsu no Mori) | rumble in many games; the rest rarely |
+| 4 | The Transfer Pak, the mouse, the VRU and the 64DD | few games each |
+| 5 | Maybe: high-level graphics as an option for a single recompiled game, its microcode known | higher resolutions and speed; not for the general player |
+| 6 | Code the pipeline has fetched before it is changed, and RDRAM slowed by the VI | n64-systemtest's cycle set and 3 of its timing tests; no game is known to need them |
+| 7 | The RDP reading its list at its own pace (DPC_CURRENT, and its busy counters, which read 0), and console times for triangles, fills and texture loads | how long an RSP task waits for room in its buffer; needs a test on a console |
+| 8 | Overlays loaded at varying addresses matched with their relocations masked | recompiled coverage of Ocarina of Time; measured to be worth 1 to 3% of the time at most, and nothing in Majora's Mask |
 
 ## Done
 

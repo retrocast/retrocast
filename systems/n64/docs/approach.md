@@ -78,10 +78,10 @@ alone does not name the code.
   the dispatcher first; its regions carry their virtual address. Loads and
   stores through the TLB are the interpreter's.
 - **Overlays loaded at varying addresses** (Ocarina of Time's actors) give
-  different words wherever their relocations land. The first version
-  interprets those and lists them as misses. If coverage is poor, a later
-  step matches them by words with the relocated immediates masked, as
-  N64Recomp's relocations do (roadmap).
+  different words wherever their relocations land. The interpreter runs
+  those, and they are listed as misses. Matching them by words with the
+  relocated immediates masked, as N64Recomp's relocations do, was measured to
+  gain little (roadmap; the log, 2026-12-23).
 - **Indirect jumps** (`jr`, `jalr`) go through the dispatcher's lookup.
   Calls are not turned into C calls, because a game can return through a
   changed `$ra` or switch threads with `eret`. Blocks chain as on the other

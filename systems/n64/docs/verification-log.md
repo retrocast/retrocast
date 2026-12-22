@@ -2,6 +2,27 @@
 
 Newest first.
 
+## 2026-12-23 · What matching moved overlays would gain
+
+Measured before building it; not built. A build with the code one playthrough
+ran, then sessions of another: 6,000 fields of random input each from a state
+where the player walks about. "Moved" adds the overlays' code that differs only
+by its address and relocated immediates, at its new address: the most the
+feature could reach.
+
+| Instructions interpreted | another playthrough's code | and the moved | and all of its own |
+|---|---|---|---|
+| Ocarina of Time, two sessions | 12.5, 12.8% | 9.1, 9.3% | 8.5, 8.6% |
+| Majora's Mask, two sessions | 10.8, 10.6% | 10.7, 10.6% | not measured |
+
+- Time, 1,500 fields of Ocarina of Time, two runs each: 10.4 and 11.1 s without
+  the moved code, 10.3 and 10.7 s with it. The feature itself would gain less:
+  its code has to read the immediates at run time.
+- With all code known the rest is data cache misses (Ocarina 2.6%, Majora 2.6%),
+  lines the code cache has not (2.3, 3.2%), and too little time before the next
+  event or a delay slot (2.5, 2.9%).
+- Not checked: later parts of the games, and other games with overlays.
+
 ## 2026-12-23 · The RDP's timing
 
 `rdp.c`: a primitive takes what a console was measured to need, by its mode,
