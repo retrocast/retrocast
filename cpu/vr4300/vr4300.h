@@ -10,7 +10,8 @@
 
 /* Reads and writes of 1, 2, 4 or 8 bytes at a physical address, aligned to
  * their size. Values are right-aligned, in the console's (big-endian)
- * order. */
+ * order. A narrow store passes the whole register: the low bytes are the
+ * value, and the RCP's registers see the rest (n64-systemtest). */
 typedef struct vr4300_bus {
     uint64_t (*read)(void *context, uint32_t address, unsigned size);
     void (*write)(void *context, uint32_t address, uint64_t value, unsigned size);

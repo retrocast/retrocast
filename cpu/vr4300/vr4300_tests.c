@@ -1,9 +1,9 @@
 /* VR4300 tests.
  *   vr4300_tests                 the built-in checks
  *   vr4300_tests dillon DIR      dillonb's n64-tests: each ROM's result in r30
- *   vr4300_tests systemtest ROM  n64-systemtest: its report through the ISViewer port
  * The test ROMs run on a bare bus: 8 MB of RDRAM, SP memory, the
- * cartridge and the ISViewer's buffer. Exit 77 skips (no data), unless
+ * cartridge and the PI's DMA. (n64-systemtest needs the whole machine:
+ * n64_headless runs it.) Exit 77 skips (no data), unless
  * SST_REQUIRED is set. */
 #include "vr4300.h"
 
@@ -14,12 +14,10 @@
 
 #define CHECK(x) do { if (!(x)) { printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #x); return false; } } while (0)
 
-static uint8_t rdram[8 << 20], sp[0x2000], isv[0x10000];
+static uint8_t rdram[8 << 20], sp[0x2000];
 static uint32_t pi_dram, pi_cart;
 static uint8_t *rom;
 static size_t rom_size;
-static char text[1 << 20];
-static size_t text_length;
 
 static uint64_t get_be(const uint8_t *p, unsigned size)
 {
@@ -38,7 +36,6 @@ static uint64_t bus_read(void *context, uint32_t a, unsigned size)
     (void)context;
     if (a < sizeof rdram) return get_be(rdram + a, size);
     if (a >= 0x04000000 && a < 0x04002000) return get_be(sp + (a & 0x1fff), size);
-    if (a >= 0x13ff0000 && a < 0x14000000) return get_be(isv + (a & 0xffff), size);
     if (a >= 0x10000000 && a - 0x10000000 + size <= rom_size) return get_be(rom + (a - 0x10000000), size);
     return 0;  /* the PI's status among them: never busy */
 }
@@ -58,17 +55,6 @@ static void bus_write(void *context, uint32_t a, uint64_t v, unsigned size)
         for (uint32_t i = 0; i <= ((uint32_t)v & 0xffffff); ++i) {
             uint32_t from = pi_cart + i - 0x10000000;
             if (pi_dram + i < sizeof rdram) rdram[pi_dram + i] = from < rom_size ? rom[from] : 0;
-        }
-    } else if (a >= 0x13ff0000 && a < 0x14000000) {
-        put_be(isv + (a & 0xffff), v, size);
-        if ((a & 0xffff) == 0x14) {  /* the length: the buffer at 0x20 is printed */
-            uint32_t n = (uint32_t)v;
-            if (n > sizeof isv - 0x20) n = sizeof isv - 0x20;
-            if (text_length + n < sizeof text) {
-                memcpy(text + text_length, isv + 0x20, n);
-                text_length += n;
-                text[text_length] = 0;
-            }
         }
     }
 }
@@ -203,31 +189,19 @@ static bool load_rom(const char *path)
 
 /* As the boot code leaves it: 1 MB of the cartridge from 0x1000 copied to
  * RDRAM, the stack in SP memory, the game's entry point from the header. */
-static void boot_clear(void)
+static void boot(void)
 {
     memset(rdram, 0, sizeof rdram);
     memset(sp, 0, sizeof sp);
-}
-
-static void boot_cpu(uint32_t entry)
-{
+    memcpy(sp, rom, 0x1000);
+    size_t n = rom_size - 0x1000 < 0x100000 ? rom_size - 0x1000 : 0x100000;
+    uint32_t entry = (uint32_t)get_be(rom + 8, 4);
+    memcpy(rdram + (entry & 0x7fffff), rom + 0x1000, n);
     put_be(rdram + 0x318, sizeof rdram, 4);                      /* the RAM size, where libultra keeps it */
     vr4300_reset(&cpu, bus);
     cpu.r[29] = 0xffffffffa4001ff0ull;
     cpu.pc = (uint64_t)(int64_t)(int32_t)entry;
     cpu.next = cpu.pc + 4;
-    text_length = 0;
-    text[0] = 0;
-}
-
-static void boot(void)
-{
-    boot_clear();
-    memcpy(sp, rom, 0x1000);
-    size_t n = rom_size - 0x1000 < 0x100000 ? rom_size - 0x1000 : 0x100000;
-    uint32_t entry = (uint32_t)get_be(rom + 8, 4);
-    memcpy(rdram + (entry & 0x7fffff), rom + 0x1000, n);
-    boot_cpu(entry);
 }
 
 static int dillon(const char *dir)
@@ -267,60 +241,8 @@ static int dillon(const char *dir)
     return failed != 0;
 }
 
-/* What libdragon's IPL3 does: find the ELF in the cartridge, 256-byte
- * aligned after 0x1000, copy its segments to RDRAM, leave the RAM size and
- * the ELF's offset in DMEM and jump to its entry point. */
-static bool load_elf(void)
-{
-    size_t elf = 0x1000;
-    while (elf + 64 <= rom_size && (memcmp(rom + elf, "\177ELF", 4) || rom[elf + 5] != 2)) elf += 256;
-    if (elf + 64 > rom_size || (rom[elf + 4] != 1 && rom[elf + 4] != 2)) return false;
-    const uint8_t *e = rom + elf;
-    bool wide = e[4] == 2;  /* ELF64: the same fields, wider */
-    unsigned w = wide ? 8 : 4;
-    size_t size = rom_size - elf, ph = (size_t)get_be(e + (wide ? 32 : 28), w);
-    unsigned phsize = (unsigned)get_be(e + (wide ? 54 : 42), 2), phn = (unsigned)get_be(e + (wide ? 56 : 44), 2);
-    if (phsize < (wide ? 56u : 32u) || ph > size || (size_t)phn * phsize > size - ph) return false;
-    boot_clear();
-    for (unsigned i = 0; i < phn; ++i) {
-        const uint8_t *h = e + ph + i * phsize;
-        uint64_t off = get_be(h + (wide ? 8 : 4), w), filesz = get_be(h + (wide ? 32 : 16), w);
-        uint32_t at = (uint32_t)get_be(h + (wide ? 16 : 8), w) & 0x7fffff;
-        if (get_be(h, 4) != 1 || !filesz || at < 0x400) continue;  /* PT_LOAD with contents, not the ELF's own headers */
-        if (off > size || filesz > size - off || filesz > sizeof rdram - at) return false;
-        memcpy(rdram + at, e + off, (size_t)filesz);
-    }
-    put_be(sp + 0, sizeof rdram, 4);
-    put_be(sp + 12, (uint32_t)(elf >> 8) << 16, 4);
-    boot_cpu((uint32_t)get_be(e + 24, w));
-    return true;
-}
-
-static int systemtest(const char *path)
-{
-    if (!load_rom(path)) return skip("no n64-systemtest (build it: see systems/n64/docs/tests.md)");
-    if (!load_elf()) {
-        puts("n64-systemtest: no ELF in the cartridge");
-        return 1;
-    }
-    for (unsigned long steps = 0; steps < 2000000000ul; ++steps) {
-        vr4300_step(&cpu);
-        if ((steps & 0xffff) == 0 && strstr(text, "Done!")) break;
-    }
-    fputs(text, stdout);
-    const char *done = strstr(text, "Done!");
-    unsigned tests = 0, failed = 0;
-    if (!done || sscanf(done, "Done! Tests: %u. Failed: %u", &tests, &failed) != 2) {
-        puts("n64-systemtest: did not finish");
-        return 1;
-    }
-    printf("n64-systemtest: %u of %u passed\n", tests - failed, tests);
-    return 0;
-}
-
 int main(int argc, char **argv)
 {
     if (argc == 3 && !strcmp(argv[1], "dillon")) return dillon(argv[2]);
-    if (argc == 3 && !strcmp(argv[1], "systemtest")) return systemtest(argv[2]);
     return builtin();
 }

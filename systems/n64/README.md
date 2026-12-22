@@ -10,7 +10,7 @@ in the default `SYSTEMS` or the release yet. How it will work:
 |---|---|---|
 | CPU (VR4300) | ✅ interpreter | MIPS III, COP0 with the TLB, COP1; [tests](docs/tests.md) |
 | RSP and RDP | ❌ missing | next (P3); low level: the RSP interpreted, the RDP in software |
-| Machine (PI, SI, VI, AI, boot) | ❌ missing | boots through the game's own IPL3, no PIF ROM |
+| Machine (PI, SI, VI, AI, boot) | 🟡 in progress | boots through the game's own IPL3, no PIF ROM; the VI's filters not yet |
 | Recompiler | ❌ missing | traced blocks, checked against what is in RAM |
 | Window | ❌ missing | |
 | Save states | ❌ missing | |

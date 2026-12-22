@@ -199,7 +199,7 @@ bool vr4300_store(vr4300 *c, uint64_t address, unsigned size, uint64_t value)
     uint32_t physical;
     if (address & (size - 1)) return address_error(c, address, true);
     if (!vr4300_translate(c, address, true, &physical)) return false;
-    c->bus.write(c->bus.context, endian(c, physical, size), size == 8 ? value : value & ((1ull << (size * 8)) - 1), size);
+    c->bus.write(c->bus.context, endian(c, physical, size), value, size);  /* the whole register: narrow writes to the RCP keep it all */
     return true;
 }
 
@@ -214,7 +214,9 @@ void vr4300_load_left_right(vr4300 *c, uint32_t w)
     }
     unsigned size = doubleword ? 8 : 4;
     uint64_t address = VR_RS + VR_IMM, memory, rt = VR_RT;
-    if (!vr4300_load(c, address & ~(uint64_t)(size - 1), size, &memory)) return;
+    uint32_t physical;
+    if (!vr4300_translate(c, address, false, &physical)) return;  /* a fault names the address itself */
+    memory = c->bus.read(c->bus.context, endian(c, physical & ~(size - 1), size), size);
     unsigned k = (address ^ (reversed(c) ? size - 1 : 0)) & (size - 1), shift;  /* reverse endian: mirrored */
     switch (op) {
     case 0x22: {                                                                             /* LWL */
@@ -253,7 +255,8 @@ void vr4300_store_left_right(vr4300 *c, uint32_t w)
     unsigned size = doubleword ? 8 : 4;
     uint64_t address = VR_RS + VR_IMM, rt = VR_RT;
     uint32_t physical;
-    if (!vr4300_translate(c, address & ~(uint64_t)(size - 1), true, &physical)) return;
+    if (!vr4300_translate(c, address, true, &physical)) return;
+    physical &= ~(size - 1);
     unsigned k = address & (size - 1);
     if (reversed(c)) {  /* the mirrored bytes, written big-endian */
         k ^= size - 1;
@@ -377,7 +380,7 @@ static void tlb_write(vr4300 *c, unsigned i)
     e->hi = (c->cop0[R_ENTRYHI] & 0xc0000000000000ffull) |
             (c->cop0[R_ENTRYHI] & 0xffffffe000ull & ~(uint64_t)mask) | (global ? 0x1000 : 0);
     for (unsigned j = 0; j < 2; ++j)
-        e->lo[j] = ((uint32_t)c->cop0[R_LO0 + j] & ~1u) | global;
+        e->lo[j] = ((uint32_t)c->cop0[R_LO0 + j] & 0x03fffffe) | global;  /* a 20-bit PFN */
 }
 
 void vr4300_cop0(vr4300 *c, uint32_t w)
@@ -971,7 +974,10 @@ void vr4300_step(vr4300 *c)
             vr4300_execute(c, w);
         }
     }
-    c->random = c->random <= (c->cop0[R_WIRED] & 31) ? 31 : c->random - 1;
+    /* Random counts down to Wired, then wraps to 31; with Wired above 31 it
+     * runs through all 64 values (n64-systemtest; ares uses a random number) */
+    unsigned wired = c->cop0[R_WIRED] & 63;
+    c->random = wired > 31 ? (c->random - 1) & 63 : c->random <= wired ? 31 : c->random - 1;
     vr4300_advance(c, 1);
     c->pc = c->next;
     c->next = c->after;

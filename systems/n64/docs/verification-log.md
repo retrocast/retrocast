@@ -2,6 +2,38 @@
 
 Newest first.
 
+## 2026-12-22 · P3, part 1: the machine without the RSP and RDP
+
+`systems/n64/runtime/`: the physical memory map, MI's interrupts, the PI
+(its DMA in ares's blocks, the bus latch, a CPU write in flight), the SI
+and the PIF's RAM with the joybus (one standard pad), the VI's lines,
+interrupt and a plain scanout (no filters yet), the AI's two buffers, RI
+and RDRAM's registers, SP memory and its DMA (the RSP stays halted), and
+the ISViewer port. The boot leaves the console as IPL2 does and runs the
+game's own IPL3; the CIC comes from IPL2's checksum of the boot code.
+
+- Super Mario 64 (6102), Star Fox 64 (6101), Banjo-Kazooie (6103),
+  Ocarina of Time (6105, its challenge through PIF RAM) and Yoshi's Story
+  (6106), USA: each boots through its IPL3 into the game and starts the
+  RSP within 200 fields (`n64_headless ROM --frames 200`).
+- n64-systemtest's base set (`n64_headless n64-systemtest-base.z64
+  --until "Slowest tests"`) runs to its end: 4334 of 4689 pass. The 355
+  failures: 293 RSP, 5 SP and 5 RDP (the RSP and RDP are next), 46 the
+  caches (roadmap), 5 MI's repeat mode and 1 RDRAM register read (IPL3's
+  RDRAM setup, which the boot skips).
+- Fixed in the VR4300 by the machine's tests: EntryLo keeps a 20-bit PFN
+  in the TLB; Random runs through all 64 values when Wired is above 31;
+  LWL/LWR/SWL/SWR faults name the address itself; a narrow store passes
+  the whole register to the bus, which the RCP sees.
+- The CPU runner no longer runs n64-systemtest: the suite needs the
+  machine. `vr4300_tests` and dillonb's 26 ROMs still pass.
+- `n64_tests` (CTest `n64_machine`): byte orders, refusals, the joybus.
+  All 9 CTests pass with MinGW GCC 16.2 and `-DWERROR=ON`; GCC 15 with
+  ASan and UBSan in WSL: n64-systemtest and the five games (60 fields
+  each) without reports.
+- Speed, interpreter only: Super Mario 64 waiting for the RSP runs 1.7
+  times real time on one core.
+
 ## 2026-12-22 · P2: the VR4300
 
 `cpu/vr4300/`: MIPS III with 64-bit registers, delay slots and likely

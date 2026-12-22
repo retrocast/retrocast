@@ -1,0 +1,87 @@
+/* The Nintendo 64 machine (systems/n64/docs/roadmap.md P3): RDRAM, the
+ * RCP's interfaces (MI, PI, SI, VI, AI, RI, SP memory and DMA), the PIF's
+ * RAM and joybus, the cartridge, and the boot through the game's own IPL3.
+ * The CPU is cpu/vr4300. Timing is in CPU cycles (93.75 MHz) on one
+ * timeline: each interface's next event is a cycle number. */
+#ifndef N64_H
+#define N64_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#include "vr4300.h"
+
+enum { N64_RDRAM = 8 << 20, N64_CLOCK = 93750000 };
+
+/* MI interrupt bits (MI_INTR) */
+enum { MI_SP = 1, MI_SI = 2, MI_AI = 4, MI_VI = 8, MI_PI = 16, MI_DP = 32 };
+
+/* CIC types: the boot chip, told by a hash of the boot code (IPL3) */
+enum { CIC_6101, CIC_6102, CIC_6103, CIC_6105, CIC_6106, CIC_7102, CIC_UNKNOWN };
+
+typedef struct N64 {
+    vr4300 cpu;
+    uint8_t *rdram;                 /* N64_RDRAM bytes, big endian */
+    uint8_t *rom;                   /* big endian (.v64 and .n64 converted on load) */
+    uint32_t rom_size;
+    uint8_t sp_mem[0x2000];         /* DMEM, then IMEM */
+    uint8_t pif_ram[64];
+    bool pif_joybus;                /* the joybus runs before the next read */
+    int cic;
+    bool pal;
+
+    uint32_t mi_mode, mi_intr, mi_mask;
+    uint32_t sp_status, sp_mem_addr, sp_dram_addr, sp_semaphore, sp_pc;
+    uint32_t sp_rd_len, sp_wr_len;
+    bool rsp_warned;
+    /* PI: addresses, lengths, the domains' timing, status, the bus latch */
+    uint32_t pi_dram, pi_cart, pi_rd_len, pi_wr_len, pi_status, pi_latch;
+    uint32_t pi_bsd[8];
+    /* SI */
+    uint32_t si_dram, si_status;
+    bool si_to_rdram;
+    /* VI: the 14 registers; the line and field being scanned */
+    uint32_t vi[14];
+    uint32_t vi_line, vi_field, vi_idle;
+    uint64_t vi_fraction;
+    /* AI: the two queued buffers */
+    uint32_t ai_addr[2], ai_len[2], ai_count, ai_control, ai_dacrate, ai_bitrate;
+    uint64_t ai_started;            /* when the playing buffer began */
+    uint32_t ri[8];
+    uint32_t rdram_regs[10];
+
+    /* the timeline: the cycle of each pending event, UINT64_MAX if none */
+    uint64_t pi_done, si_done, vi_next, ai_next;
+    uint64_t pi_write_done;          /* a CPU write to the cartridge in flight */
+
+    uint16_t pad[4];                /* buttons held (N64 order, as the joybus sends them) */
+    int8_t stick[4][2];
+    uint32_t frames;                /* fields scanned out */
+    bool frame_done;
+
+    /* ISViewer (a development cartridge's text port): what the game printed */
+    uint8_t isv[0x10000];
+    char *text;
+    size_t text_length, text_cap;
+
+    /* the picture of the last field: width x height, 0x00RRGGBB */
+    uint32_t *picture;
+    unsigned width, height;
+    /* sound: 16-bit stereo samples at ai_rate Hz, appended as the AI plays */
+    int16_t *sound;
+    size_t sound_length, sound_cap;
+} N64;
+
+/* Load a ROM (copied; .z64, .v64 or .n64) and power on. */
+int n64_load(N64 *n, const uint8_t *rom, size_t size, char *err, size_t errlen);
+void n64_free(N64 *n);
+/* Run until the VI has scanned out a field (or a frame's time with the VI off). */
+void n64_run_frame(N64 *n);
+/* The boot chip of a ROM's boot code (bytes 0x40-0xFFF). */
+int n64_cic(const uint8_t *rom);
+/* Change a ROM to big-endian order in place; false if the first word is not a known order. */
+bool n64_byteswap(uint8_t *rom, size_t size);
+unsigned n64_ai_rate(const N64 *n);
+
+#endif
