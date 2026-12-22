@@ -1,0 +1,76 @@
+/* The NEC VR4300 (MIPS III), the Nintendo 64's CPU: 64-bit registers,
+ * COP0 with a 32-entry TLB and exceptions, COP1 (the FPU). The system gives
+ * it a bus of physical addresses; the CPU translates virtual addresses
+ * itself. No caches are modelled: every access goes to the bus. */
+#ifndef VR4300_H
+#define VR4300_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
+/* Reads and writes of 1, 2, 4 or 8 bytes at a physical address, aligned to
+ * their size. Values are right-aligned, in the console's (big-endian)
+ * order. */
+typedef struct vr4300_bus {
+    uint64_t (*read)(void *context, uint32_t address, unsigned size);
+    void (*write)(void *context, uint32_t address, uint64_t value, unsigned size);
+    void *context;
+} vr4300_bus;
+
+typedef struct vr4300_tlb {
+    uint64_t hi;          /* EntryHi: R, VPN2, ASID */
+    uint32_t lo[2];       /* EntryLo0 and EntryLo1: PFN, C, D, V; G is kept in hi's bit 12 */
+    uint32_t mask;        /* PageMask */
+} vr4300_tlb;
+
+enum {
+    VR4300_EXC_INT = 0, VR4300_EXC_MOD = 1, VR4300_EXC_TLBL = 2, VR4300_EXC_TLBS = 3,
+    VR4300_EXC_ADEL = 4, VR4300_EXC_ADES = 5, VR4300_EXC_SYS = 8, VR4300_EXC_BP = 9,
+    VR4300_EXC_RI = 10, VR4300_EXC_CPU = 11, VR4300_EXC_OV = 12, VR4300_EXC_TR = 13,
+    VR4300_EXC_FPE = 15, VR4300_EXC_WATCH = 23
+};
+
+typedef struct vr4300 {
+    uint64_t r[32], hi, lo;
+    uint64_t pc, next, after;    /* this instruction, the next and the one after */
+    bool delay, in_delay;        /* the next (this) instruction is in a delay slot */
+    uint64_t branch_pc;          /* the branch whose delay slot that is */
+    bool llbit;
+    uint64_t cop0[32];           /* the stored part of each register */
+    uint64_t latch;              /* the last value written to COP0: unused registers read it */
+    uint64_t cop2_latch;
+    uint64_t fpr[32];
+    uint32_t fcr31;
+    vr4300_tlb tlb[32];
+    uint64_t count2;             /* Count times two: it runs at half the pipeline clock */
+    uint64_t cycles;             /* pipeline cycles, 93.75 MHz */
+    uint8_t random;
+    uint8_t lines;               /* external interrupt lines, Cause.IP2 to IP6 (bits 2 to 6) */
+    vr4300_bus bus;
+} vr4300;
+
+/* Power-on, as the PIF leaves the CPU before the game's boot code. */
+void vr4300_reset(vr4300 *c, vr4300_bus bus);
+/* Run one instruction (or take a pending interrupt). */
+void vr4300_step(vr4300 *c);
+/* Set or clear an external interrupt line (2 to 6; 2 is the RCP's). */
+void vr4300_set_line(vr4300 *c, unsigned line, bool level);
+
+/* For the instruction bodies (vr4300_ops.h) */
+void vr4300_exception(vr4300 *c, unsigned code, unsigned coprocessor);
+bool vr4300_load(vr4300 *c, uint64_t address, unsigned size, uint64_t *value);
+bool vr4300_store(vr4300 *c, uint64_t address, unsigned size, uint64_t value);
+bool vr4300_translate(vr4300 *c, uint64_t address, bool write, uint32_t *physical);
+void vr4300_cop0(vr4300 *c, uint32_t word);
+void vr4300_cop1(vr4300 *c, uint32_t word);
+void vr4300_cop2(vr4300 *c, uint32_t word);
+void vr4300_advance(vr4300 *c, unsigned cycles);
+bool vr4300_kernel64_ok(vr4300 *c);   /* a 64-bit instruction is allowed here */
+uint32_t vr4300_fpr32(const vr4300 *c, unsigned n);
+void vr4300_set_fpr32(vr4300 *c, unsigned n, uint32_t value);
+uint64_t vr4300_fpr64(const vr4300 *c, unsigned n);
+void vr4300_set_fpr64(vr4300 *c, unsigned n, uint64_t value);
+
+enum { VR4300_STATUS = 12, VR4300_CAUSE = 13 };
+
+#endif

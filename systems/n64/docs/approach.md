@@ -91,8 +91,9 @@ the interpreter and the blocks handle the same way.
   LL/SC.
 - COP1: single and double, conversions, the rounding modes, the cause and
   flag bits and unimplemented-operation exceptions, as the hardware
-  traps them. The host's floating point gives the values; the flags are
-  computed, not read from the host.
+  traps them. The host's IEEE operations give the values and flags, in
+  the console's rounding mode; the VR4300's own rules (subnormal inputs
+  and results, NaN inputs, out-of-range conversions) are applied on top.
 - Timing: one cycle per instruction at 93.75 MHz with Count at half that
   rate, plus fixed stalls for RDRAM, cartridge and register access. It is
   deterministic: no host time anywhere.
@@ -146,7 +147,8 @@ As on every system ([verification ladder](../../../docs/architecture.md)):
 
 1. The CPU against independent test ROMs: dillonb's n64-tests (each
    reports its result in `r30`) and n64-systemtest (it prints its result
-   through the ISViewer port, so a test reads it as text). n64-systemtest
+   through the ISViewer port, so a test reads it as text; project64's
+   release ROMs, booted as libdragon's IPL3 boots them). n64-systemtest
    also checks the RSP and other hardware, and its failures are listed by
    name until they pass.
 2. The machine against a reference frame for frame, over the library:

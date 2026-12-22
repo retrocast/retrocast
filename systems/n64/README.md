@@ -8,8 +8,8 @@ in the default `SYSTEMS` or the release yet. How it will work:
 
 | Part | State | Notes |
 |---|---|---|
-| CPU (VR4300) | ❌ missing | next (P2) |
-| RSP and RDP | ❌ missing | low level: the RSP interpreted, the RDP in software |
+| CPU (VR4300) | ✅ interpreter | MIPS III, COP0 with the TLB, COP1; [tests](docs/tests.md) |
+| RSP and RDP | ❌ missing | next (P3); low level: the RSP interpreted, the RDP in software |
 | Machine (PI, SI, VI, AI, boot) | ❌ missing | boots through the game's own IPL3, no PIF ROM |
 | Recompiler | ❌ missing | traced blocks, checked against what is in RAM |
 | Window | ❌ missing | |

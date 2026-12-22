@@ -2,7 +2,7 @@
 # system's own folders and its CPU's (cpu/<cpu>/) select it, shared code
 # selects every system, docs none) in one job per compiler (GCC, Clang on macOS, Clang with
 # ASan and UBSan, MinGW-w64 GCC as in the Windows release), warnings as errors. Test data (public test ROMs, nestest,
-# SingleStepTests 2A03, sm83, z80, m68000, huc6280, 65816 and spc700, Acid5200) is fetched once
+# SingleStepTests 2A03, sm83, z80, m68000, huc6280, 65816 and spc700, Acid5200, n64-tests) is fetched once
 # per version of tests/fetch_test_roms.py and kept in the Actions cache; it is never committed. No game ROMs: the tests of recompiled
 # games skip. The required check is ci-ok, which sums up the rest.
 name: ci
@@ -70,7 +70,7 @@ jobs:
           key: ${{ steps.key.outputs.key }}
           enableCrossOsArchive: true
       - name: Fetch test data (verified, or downloaded on a cache miss)
-        run: python tests/fetch_test_roms.py --sst --sst-sm83 --sst-z80 --sst-m68k --sst-huc6280 --sst-snes
+        run: python tests/fetch_test_roms.py --sst --sst-sm83 --sst-z80 --sst-m68k --sst-huc6280 --sst-snes --n64
 
   # One job per compiler: one build of every selected system, then each
   # system's tests in a group of the log (a failure is named at the end).

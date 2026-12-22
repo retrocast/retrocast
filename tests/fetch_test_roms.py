@@ -531,6 +531,35 @@ NTR_FILES = {
 }
 
 
+# dillonb's n64-tests (github.com/Dillonb/n64-tests): the release's ROMs, each
+# reporting its result in r30. The release is named "latest", so the hash pins it.
+DILLON_URL = "https://github.com/Dillonb/n64-tests/releases/download/latest/dillon-n64-tests.zip"
+DILLON_SHA = "28ee0af7a7939bcafb1a35a392243647d01866f56c85d7138de6da0a51ffe490"
+
+
+def fetch_n64():
+    """Return n64/dillon/, the 26 test ROMs of dillonb's n64-tests."""
+    import io
+    import zipfile
+    path = os.path.join(ROMS, "n64", "dillon")
+    stamp = os.path.join(path, ".sha256")
+    if os.path.exists(stamp) and open(stamp).read() == DILLON_SHA:
+        return path
+    req = urllib.request.Request(DILLON_URL, headers={"User-Agent": "retrocast-tests"})
+    data = urllib.request.urlopen(req, timeout=120).read()
+    if hashlib.sha256(data).hexdigest() != DILLON_SHA:
+        raise RuntimeError("dillon-n64-tests.zip: hash mismatch")
+    os.makedirs(path, exist_ok=True)
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        for name in z.namelist():
+            if name.endswith(".z64") and "/" not in name:
+                with open(os.path.join(path, name), "wb") as f:
+                    f.write(z.read(name))
+    with open(stamp, "w") as f:
+        f.write(DILLON_SHA)
+    return path
+
+
 def fetch_ntr(path):
     """Return the local path of a test ROM from the pinned mirror."""
     local = os.path.join(ROMS, "ntr", *path.split("/"))
@@ -581,6 +610,8 @@ if __name__ == "__main__":
         with ThreadPoolExecutor(8) as ex:
             for p in ex.map(fetch_sst_huc6280, range(256)):
                 print(p)
+    if "--n64" in sys.argv:  # Nintendo 64 CPU: 18 MB download, 40 MB on disk
+        print("n64-tests ->", fetch_n64())
     if "--sst-snes" in sys.argv:  # 65816 and SPC700: ~470 MB download, ~465 MB packed
         from concurrent.futures import ThreadPoolExecutor
         with ThreadPoolExecutor(8) as ex:

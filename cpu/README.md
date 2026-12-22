@@ -15,6 +15,7 @@ calls, so every system with the same CPU uses the same code.
 | HuC6280 (a 65C02 with an MMU, block transfers and the T flag) | PC Engine / TurboGrafx-16 | SingleStepTests huc6280 | [huc6280/](huc6280/) |
 | 65816 | Super Nintendo / Super Famicom (main CPU) | SingleStepTests 65816 | [65816/](65816/) |
 | SPC700 | Super Nintendo / Super Famicom (sound CPU) | SingleStepTests spc700 | [spc700/](spc700/) |
+| VR4300 (MIPS III, with its TLB and FPU) | Nintendo 64 (in progress) | dillonb n64-tests, n64-systemtest | [vr4300/](vr4300/) |
 
 ## What a CPU folder holds
 - The instruction templates, written once: the opcode table and C per
@@ -36,7 +37,10 @@ calls, so every system with the same CPU uses the same code.
 - `CMakeLists.txt`: the library and generator targets.
 
 The 65816 and the SPC700 have no templates or generator: each is one
-interpreter in C (`cpu65816.c`, `spc700.c`).
+interpreter in C (`cpu65816.c`, `spc700.c`). The VR4300 has no generator
+either: its instructions are one inline function of the instruction word
+(`vr4300_ops.h`), which the interpreter calls with the word it fetched and
+recompiled code will call with the word as a constant.
 
 ## How a system uses a CPU
 1. The root `CMakeLists.txt` maps systems to CPUs (`set(CPU_nes 6502)`)
