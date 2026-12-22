@@ -1,0 +1,98 @@
+# Higher resolutions: the design
+
+Status: proposed. Nothing of it is in the program yet; the measurements are from
+a prototype (2026-12-23).
+
+## In short
+
+- The software renderer stays, and stays the machine: it draws RDRAM as now, at
+  the console's resolution. Games, save states, timing and recordings see only that.
+- A second, scaled picture is drawn from the same primitives, for the window alone.
+  The machine never reads it, so it never waits for it.
+- The scaled pass comes first in C, on the threads the renderer has. That is
+  enough for 2x here. It is also what a GPU version is then checked against, as
+  no reference renderer's scaled picture has to be trusted.
+- The GPU version is the same pass as a compute shader, for 4x and more.
+
+## Why not the GPU alone
+
+A game can read what the RDP drew, with the CPU or as a texture, at any time. If
+only the GPU drew, the machine would wait for it in the middle of a field. The software pass costs 0.2 to 1.8 ms a field in 15 games,
+so there is little to win by dropping it, and it works where there is no GPU.
+
+ParaLLEl-RDP, which this renderer's pixels are adapted from, does the same on
+the GPU: a pass at 1x for RDRAM and a scaled one beside it. Taking it whole was
+considered. It is C++ on Vulkan 1.1 with 8- and 16-bit storage and imports the
+host's memory; retrocast's window is SDL's GPU API (Direct3D 12, Metal or Vulkan).
+It would be a second graphics stack beside that, with nothing for the web build.
+
+## The scaled pass
+
+`S` is 2 or 4. The pass runs where `flush()` has drawn the queue, over the same jobs.
+
+| Part | Rule |
+|---|---|
+| Memory | scaled RDRAM of `S * S * 8` MB and its ninth bits. An image at address `a`, `w` wide, lies at `a * S * S`, `S * w` wide: the address arithmetic of now, with other numbers |
+| Edges, colours, depth, texture coordinates | ParaLLEl-RDP's: the console's value at each console pixel, the slopes divided by `S` between them, so errors do not add up along a line |
+| Rectangles | they cover whole console pixels. Pictures made of strips end inside a pixel; finer lines show gaps there (Kirby 64, Paper Mario) |
+| LOD | from a console pixel's step, so textures keep the level the game meant |
+| Copy mode | each pixel repeated |
+| Textures | from the console's own TMEM. One made from a drawn picture is therefore not scaled |
+| Images scaled | 16 and 32 bits, 256 pixels wide or more, and their depth. Smaller ones are textures in the making |
+
+**When something else writes the image** (the CPU, a DMA, a loaded state): a copy
+of RDRAM as the RDP left it is compared with RDRAM before each pass and before
+the picture is shown. A pixel that differs is copied to its `S * S`. This took
+0.0 to 0.7 ms a field, and needs no notice from anyone: a save state holds
+nothing new.
+
+**Shown** by `vi.c`'s filters, reading the scaled image with the steps divided by `S`:
+640 x 480 at 2x, 1280 x 960 at 4x (the window takes 480 lines at most now: `MAX_H`). A setting of the system, `resolution = 1x | 2x | 4x`,
+1x by default. The picture in a state and `n64_headless --ppm` stay at 1x.
+
+## What the prototype measured
+
+15 games, fields 900 to 1,100, on a 32-thread desktop, 8 of them drawing; ms a field:
+
+| | 1x | 2x beside it | 4x beside it |
+|---|---|---|---|
+| Mean of the games | 0.8 | 2.5 | 9.4 |
+| The game that takes longest (Majora's Mask) | 1.7 | 5.5 | 23.0 |
+| The worst single field of any | | 16.3 (with 1x) | 58.0 (with 1x) |
+
+- RDRAM was the same, byte for byte, at 1x, 2x and 4x in all 15.
+- The worst field is a whole picture drawn at once: a game at 20 pictures a second
+  draws one field in three. At 4x that is over the 16.7 ms there are, so 4x in C is
+  for checking, not for playing.
+- Pictures were looked at, not compared: the faults found were the rectangles'
+  gaps (the rule above). The VI's filters were not in the prototype.
+
+## The GPU version
+
+A compute shader in HLSL, compiled by `tools/gen/shaders.py` like the display
+shaders (it needs a compute profile there).
+
+- **Input**, once a flush: the primitives, the register states with their TMEM, and
+  the pixels that differ from the copy of RDRAM. All of it is in `queue` already.
+- **Work:** first a list of the primitives of each 8 x 8 tile; then each tile, on
+  its own, runs its primitives in order through the pixel pipeline. Between tiles
+  the order does not matter, as between lines now.
+- **Integers only,** 32 bits wide. So every GPU must give the C pass's bytes, and
+  the test compares bytes, not likeness.
+- **Output** stays on the GPU: the window's renderer has the same device
+  (`SDL_GetGPURendererDevice`) and draws the texture. The display shaders follow as now.
+- **Without a GPU renderer** (another SDL driver, the web page): the C pass, up to 2x.
+
+Not known yet: how fast it is, and whether one large shader compiles acceptably on
+all three back ends. Step 3 answers both with one mode before the rest is written.
+
+## Steps
+
+| # | What | Done when |
+|---|---|---|
+| 1 | The scaled pass in C, with the setting and the VI | 1x is unchanged byte for byte in 19 games; RDRAM, sound and states are the same at 2x; `n64_tests` draws its lists at 2x and 4x and keeps their hashes; the games by eye |
+| 2 | The pass on its own thread, if fields run late | the worst field of 2x under 10 ms on 4 threads |
+| 3 | One mode on the GPU: one-cycle shaded and textured triangles with depth | the C pass's bytes at 1x, 2x and 4x on Direct3D 12 and Vulkan (Metal in CI). **Stop here** if 4x takes over 5 ms on a middling GPU |
+| 4 | The rest of the modes, then the window | the 64 random lists and 19 games the same as in C |
+
+Step 1 is useful by itself.

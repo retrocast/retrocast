@@ -7,7 +7,7 @@ In order of importance: the first item is the next one to do.
 | # | What | Why it matters |
 |---|---|---|
 | 1 | P8 · release | the default `SYSTEMS`, CI, the release kit, the docs and the site |
-| 2 | A GPU renderer for the RDP (compute shaders), checked against the software one | higher resolutions |
+| 2 | Higher resolutions: a scaled pass beside the RDP's own, in C first, then as a compute shader checked against it ([design](renderer.md)) | higher resolutions |
 | 3 | The Rumble Pak, a Controller Pak for players 2 to 4, and the clock chip of one game (Doubutsu no Mori) | rumble in many games; the rest rarely |
 | 4 | The Transfer Pak, the mouse, the VRU and the 64DD | few games each |
 | 5 | Maybe: high-level graphics as an option for a single recompiled game, its microcode known | higher resolutions and speed; not for the general player |

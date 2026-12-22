@@ -147,8 +147,8 @@ is known; the player itself stays at low level.
   is interpreted.
 - **RDP**: a software renderer of the RDP commands, aiming for the same
   pixels as angrylion's renderer and ParaLLEl-RDP (which matches
-  angrylion), so reference pictures compare exactly. A GPU path can come
-  later, checked against it.
+  angrylion), so reference pictures compare exactly. Higher resolutions, and
+  the GPU's part in them, have their own [design](renderer.md).
 - **The RDP's timing**: primitives are drawn late, on several threads, and
   their time depends on which pixels passed. Each keeps when it could start,
   and the times are added up in order once they are drawn; the interrupt of
