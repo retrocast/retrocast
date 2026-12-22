@@ -115,12 +115,8 @@ static int sys_frame(const InputFrame *in, uint32_t *rgb, float *samples, int ma
 }
 
 static const char *sys_halted(char *buf, size_t len) { (void)buf, (void)len; return NULL; }
-static int sys_state_save(const char *path) { (void)path; return -1; }
-static int sys_state_load(const char *path, char *err, size_t errlen) {
-    (void)path;
-    snprintf(err, errlen, "the Nintendo 64 has no save states yet");
-    return -1;
-}
+static int sys_state_save(const char *path) { return n64_state_save(&n64, path); }
+static int sys_state_load(const char *path, char *err, size_t errlen) { return n64_state_load(&n64, path, err, errlen); }
 static const char *sys_key(int key, char *buf, size_t len) { (void)key, (void)buf, (void)len; return NULL; }
 
 static void write_save(const char *path, const uint8_t *data, size_t size, bool written) {

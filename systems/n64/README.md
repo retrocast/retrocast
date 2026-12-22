@@ -14,7 +14,7 @@ in the default `SYSTEMS` or the release yet. How it will work:
 | Machine (PI, SI, VI, AI, boot) | 🟡 in progress | boots through the game's own IPL3, no PIF ROM; the VI's filters done; the save chips and player 1's Controller Pak |
 | Recompiler | ✅ CPU code | traced code, one C function per region, run only while RAM holds the same words; `ROMS` does not know the N64 yet |
 | Window | ✅ `retrocast` plays it | four pads, 48 kHz sound, saves beside the ROM; built only with `-DSYSTEMS=n64` for now |
-| Save states | ❌ missing | |
+| Save states | ✅ works | F2 and F4 in `retrocast`, the same bytes from every compiler; 13 MB each |
 
 ## Playing
 
@@ -34,4 +34,5 @@ in the default `SYSTEMS` or the release yet. How it will work:
 - **Saves:** `ROM.sav` holds the cartridge's EEPROM, SRAM or FlashRAM, and
   `ROM.pak` player 1's Controller Pak, both written on quitting if the game
   changed them. The chip is known by the game's ID; homebrew names it in its
-  header.
+  header. A save state holds both too, so loading one brings them back as
+  they were.

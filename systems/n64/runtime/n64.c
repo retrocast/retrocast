@@ -10,6 +10,7 @@
 
 #include "pif.h"
 #include "save.h"
+#include "zip.h"  /* zip_crc32 */
 
 enum { NEVER = 0 };  /* an event time of 0: none pending */
 enum { RSP_SLICE = 128 };  /* the RSP runs at most this many CPU cycles behind; an access to its side catches it up */
@@ -845,6 +846,7 @@ int n64_load(N64 *n, const uint8_t *rom, size_t size, char *err, size_t errlen)
         snprintf(err, errlen, "not a Nintendo 64 ROM: its first word is no known byte order");
         return -1;
     }
+    n->rom_hash = zip_crc32(n->rom, size);
     n->cic = n64_cic(n->rom);
     if (n->cic == CIC_UNKNOWN) {
         n64_free(n);
@@ -908,9 +910,11 @@ static void events(N64 *n)
 
 void n64_run_frame(N64 *n)
 {
+    const uint64_t late = n->cpu.cycles + N64_CLOCK / 25;        /* two fields: a VI whose picture starts past its last line has none */
     n->frame_done = false;
-    while (!n->frame_done) {
+    while (!n->frame_done && n->cpu.cycles < late) {
         uint64_t until = next_event(n);
+        if (until > late) until = late;
         if (!(n->sp_status & 1) && until > now(n) + RSP_SLICE) until = now(n) + RSP_SLICE;
         n->cpu.until = until;
         vr4300_run(&n->cpu);

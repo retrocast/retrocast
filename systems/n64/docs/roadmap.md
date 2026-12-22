@@ -6,23 +6,23 @@ In order of importance: the first item is the next one to do.
 
 | # | What | Why it matters |
 |---|---|---|
-| 1 | P6 · save states | F2/F4 |
-| 2 | P7 · the build contract | `ROMS`, `AUTO_HINTS`, `EMBED_ROM`, `FRONTEND` |
-| 3 | P8 · release | the default `SYSTEMS`, CI, the release kit, the docs and the site |
-| 4 | The VR4300's caches: the 16 KB instruction and 8 KB data caches, their tags and the CACHE operations | n64-systemtest's 46 cache tests; few games depend on them; with their misses timed, IPL3's checksum takes as long as a console's and its count need not be given |
-| 5 | The RSP's timing: a scalar and a vector instruction in one cycle, load and vector stalls (each instruction takes one cycle now) | how long a task takes; ares models it, n64-systemtest has no test for it |
-| 6 | The RDP's timing: a list is drawn at once and only its estimated length is on the timeline | when a game sees its picture done |
-| 7 | Overlays loaded at varying addresses matched with their relocations masked | recompiled coverage of games such as Ocarina of Time |
-| 8 | The RSP's microcode recompiled | speed: with the RDP and the VI's filters, what is left of the time |
-| 9 | A GPU renderer for the RDP (compute shaders), checked against the software one | speed at higher resolutions |
-| 10 | The Rumble Pak, a Controller Pak for players 2 to 4, and the clock chip of one game (Doubutsu no Mori) | rumble in many games; the rest rarely |
-| 11 | The Transfer Pak, the mouse, the VRU and the 64DD | few games each |
-| 12 | Maybe: high-level graphics as an option for a single recompiled game, its microcode known | higher resolutions and speed; not for the general player |
+| 1 | P7 · the build contract | `ROMS`, `AUTO_HINTS`, `EMBED_ROM`, `FRONTEND` |
+| 2 | P8 · release | the default `SYSTEMS`, CI, the release kit, the docs and the site |
+| 3 | The VR4300's caches: the 16 KB instruction and 8 KB data caches, their tags and the CACHE operations | n64-systemtest's 46 cache tests; few games depend on them; with their misses timed, IPL3's checksum takes as long as a console's and its count need not be given |
+| 4 | The RSP's timing: a scalar and a vector instruction in one cycle, load and vector stalls (each instruction takes one cycle now) | how long a task takes; ares models it, n64-systemtest has no test for it |
+| 5 | The RDP's timing: a list is drawn at once and only its estimated length is on the timeline | when a game sees its picture done |
+| 6 | Overlays loaded at varying addresses matched with their relocations masked | recompiled coverage of games such as Ocarina of Time |
+| 7 | The RSP's microcode recompiled | speed: with the RDP and the VI's filters, what is left of the time |
+| 8 | A GPU renderer for the RDP (compute shaders), checked against the software one | speed at higher resolutions |
+| 9 | The Rumble Pak, a Controller Pak for players 2 to 4, and the clock chip of one game (Doubutsu no Mori) | rumble in many games; the rest rarely |
+| 10 | The Transfer Pak, the mouse, the VRU and the 64DD | few games each |
+| 11 | Maybe: high-level graphics as an option for a single recompiled game, its microcode known | higher resolutions and speed; not for the general player |
 
 ## Done
 
 | Milestone | Content | Exit test |
 |---|---|---|
+| P6 · save states | the machine, the saves, the picture and RDRAM in a PNG as on the other systems; a changed state refused by its values | a game goes on from a state exactly as if it had not stopped; the same bytes from every compiler |
 | P5 · the window | four pads with the C buttons and the stick, sound at 48 kHz, the save chips and the Controller Pak beside the game, reset, the detector | `retrocast` plays it, and a save made in the window loads again |
 | P4 · the recompiler | code traced as RAM held it, joined into regions, one C function each; matched by its words, checked again when its page is written; the uncommon cases left to the interpreter; the RSP in slices, idle loops skipped | five games and n64-systemtest in lockstep with the interpreter; random code with overlays, self-changing code and a moving TLB in CI |
 | P3 · the machine | the memory map and the RCP's interfaces, the boot through the game's IPL3, the RSP's interpreter, the RDP as a software renderer, the VI's filters | n64-systemtest, the caches and MI's repeat mode aside; real frames redrawn as angrylion's renderer draws them |

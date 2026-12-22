@@ -2,6 +2,35 @@
 
 Newest first.
 
+## 2026-12-22 · P6: save states
+
+`runtime/state.c`; `n64_run_frame` (n64.c) got a limit.
+
+- A state after 700 fields with input, then 300 more: loaded in the same
+  machine 30 fields on, and in another one, against a machine that never
+  stopped. All 19 games of P5 end with the same machine (every byte of the
+  next state, so RDRAM, registers and picture) and the same sound; again
+  with the state after 450 fields. Star Fox 64, Ocarina of Time and Super
+  Mario 64 the same with recompiled code.
+- `tests/state_hashes.py`, with dillonb's `basic.z64`: MinGW's and Linux
+  GCC's builds save the same bytes. The game is in `fuzz/run.sh` too.
+- Values changed at random in the registers of eight games, and what the
+  checks accept run a field or two under ASan and UBSan. It found a sound
+  buffer at an odd address (a read past RDRAM) and a line of the VI years
+  away (a hang), both now refused; then 37,641 tries, 29,076 accepted, none
+  bad. `fuzz_state_n64` (Clang): about 1,300 runs, nothing found; a 13 MB
+  state makes it slow.
+- Found on the way: a VI whose picture starts past its last line never ended
+  `n64_run_frame`, which would hang the window. A field now takes two
+  fields' time at most; none of 1000 fields of each of the 19 games
+  reaches it.
+- `n64_tests`: there and back; six altered states and another game's
+  refused, the machine unchanged. n64-systemtest: 52 failures, as before.
+- The window: Ocarina of Time, F2 wrote its state and F4 kept it running;
+  the file loads in `retrocast --headless`. Saving or loading takes about
+  30 ms, the file is 13 MB (RDRAM and its ninth bits, not packed).
+- Not checked: Arm64 and big or 32-bit machines, the web page.
+
 ## 2026-12-22 · P5: the window
 
 `systems/n64/frontend.c`, `runtime/save.c`, `runtime/detect.c`; the pads

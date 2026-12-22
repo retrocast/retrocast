@@ -89,10 +89,10 @@ typedef struct N64 {
     uint64_t eeprom_busy;           /* until when it writes */
     uint64_t sound_at;              /* samples made since power-on */
 
-    /* -- from here on: kept over a reset (n64_reset) -- */
+    /* -- from here on: kept over a reset (n64_reset); before: in a save state (state.c) -- */
 
     uint8_t *rom;                   /* big endian (.v64 and .n64 converted on load) */
-    uint32_t rom_size;
+    uint32_t rom_size, rom_hash;    /* the hash: its CRC-32, which a save state names */
     int cic;
     bool pal;
     uint8_t *rdram;                 /* N64_RDRAM bytes, big endian */
@@ -127,10 +127,13 @@ int n64_load(N64 *n, const uint8_t *rom, size_t size, char *err, size_t errlen);
 void n64_free(N64 *n);
 /* Power off and on: the saves, the recompiled code and what the owner keeps in it stay. */
 void n64_reset(N64 *n);
+/* Save states (state.c): 0, or -1, for a load with why in err and the game as it was. */
+int n64_state_save(const N64 *n, const char *path);
+int n64_state_load(N64 *n, const char *path, char *err, size_t errlen);
 /* Recompiled code on or off (at power-on: on, if the program has any); record:
  * what the interpreter runs goes to n->cpu.code->record. False: out of memory. */
 bool n64_use_code(N64 *n, bool on, bool record);
-/* Run until the VI has scanned out a field (or a frame's time with the VI off). */
+/* Run until the VI has scanned out a field, or for a frame's time with none coming. */
 void n64_run_frame(N64 *n);
 /* The boot chip of a ROM's boot code (bytes 0x40-0xFFF). */
 int n64_cic(const uint8_t *rom);

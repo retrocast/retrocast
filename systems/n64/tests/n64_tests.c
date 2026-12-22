@@ -340,6 +340,46 @@ static int sound(N64 *n)
     return 0;
 }
 
+/* A save state brings all of it back; one with a value out of range is refused and changes nothing. */
+static int states(N64 *n)
+{
+    static const char path[] = "n64_tests.state";
+    char err[200];
+    n->cpu.timer_at = n->vi_next = n->cpu.cycles + 1000;         /* a machine between two fields */
+    n->sound_at = n->cpu.cycles * 8 / (N64_CLOCK / 6000);
+    n->rsp.clock = n->cpu.cycles * 2;
+    n->cpu.bus.ram = n->rdram;
+    n->cpu.r[5] = 77;
+    n->rdram[0x1234] = 0x5a;
+    n->save[3] = n->pak[4] = 9;
+    n->save_written = n->pak_written = false;
+    CHECK(!n64_state_save(n, path));
+    uint32_t picture = n->picture[1000], generation = n->cpu.written[1];
+    n->cpu.r[5] = 0;
+    n->rdram[0x1234] = 0;
+    n->save[3] = 0;
+    n->picture[1000] ^= 1;
+    CHECK(!n64_state_load(n, path, err, sizeof err));
+    CHECK(n->cpu.r[5] == 77 && n->rdram[0x1234] == 0x5a && n->save[3] == 9 && n->picture[1000] == picture);
+    CHECK(n->save_written && !n->pak_written);                   /* the chip changed: the file beside the game must follow */
+    CHECK(n->cpu.written[1] == generation + 1 && n->cpu.bus.ram == n->rdram);  /* recompiled code is checked again */
+
+    uint32_t *const wrong[] = {&n->rdp.count, &n->rdp.tile[3].size, &n->rsp.pc, &n->sp_now.length, &n->vi_line, &n->ai_count};
+    for (unsigned i = 0; i < sizeof wrong / sizeof *wrong; ++i) {
+        uint32_t good = *wrong[i];
+        *wrong[i] = 0x10001;
+        CHECK(!n64_state_save(n, path));
+        *wrong[i] = good;
+        n->rdram[0x1234] = (uint8_t)i;
+        CHECK(n64_state_load(n, path, err, sizeof err) == -1 && strstr(err, "damaged"));
+        CHECK(*wrong[i] == good && n->rdram[0x1234] == i);
+    }
+    n->rom_hash ^= 1;
+    CHECK(n64_state_load(n, path, err, sizeof err) == -1 && strstr(err, "another game"));
+    remove(path);
+    return 0;
+}
+
 int main(void)
 {
     uint8_t z64[8] = {0x80, 0x37, 0x12, 0x40, 1, 2, 3, 4};
@@ -381,6 +421,17 @@ int main(void)
         printf("FAIL: the display lists drew %08x, the VI showed %08x\n", (unsigned)drawn, (unsigned)shown);
         return 1;
     }
+    if (states(&n)) return 1;
+    n.cpu.pc = 0xffffffff80001000ull;                            /* "b self; nop" under a VI whose picture starts past its last line */
+    n.cpu.next = n.cpu.pc + 4;
+    n.cpu.cop0[VR4300_STATUS] = 0;
+    memcpy(n.rdram + 0x1000, "\x10\x00\xff\xff\0\0\0\0", 8);
+    n.vi[VI_CONTROL] = 2;
+    n.vi[VI_V_SYNC] = 100;
+    n.vi[VI_V_START] = 600u << 16;
+    n.vi[VI_H_SYNC] = 3093;
+    n64_run_frame(&n);
+    CHECK(!n.frame_done);
     n64_free(&n);
     puts("n64 machine: checks passed");
     return 0;
