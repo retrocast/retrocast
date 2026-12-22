@@ -2,6 +2,36 @@
 
 Newest first.
 
+## 2026-12-23 · Twice the resolution
+
+`scaled.c`, `rdp.c`, `vi.c`: with `resolution = 2x` each primitive is drawn a
+second time, into a scaled copy of RDRAM, and the VI shows that.
+
+- **The game is the same.** 19 games, 900 fields, the state and the sound every
+  100: identical to the version before with the pass off, at 1x and at 2x. Five
+  recompiled games, 700 fields in lockstep with the interpreter, at 1x and at 2x:
+  no difference.
+- **The pass is right at 1x.** In the same 19 games it gave RDRAM again in
+  410 million comparisons of 64 bytes, and the VI's picture in every field. Left
+  out: a line that starts before address 0, which the copy does not hold.
+- **At 2x** no reference exists. 15 games' pictures at field 1,100, halved, were
+  0.0 to 5.3 of 255 from the console's on average, and were looked at.
+- **Time,** ms a field, 200 fields of play, 32 threads, 8 of them drawing:
+
+| | before | off | 2x | worst field, off and 2x |
+|---|---|---|---|---|
+| GoldenEye | 5.6 | 5.6 | 12.2 | 10.8, 22.7 |
+| Majora's Mask | 5.8 | 5.8 | 12.6 | 6.8, 14.2 |
+| Perfect Dark | 8.4 | 8.6 | 9.8 | 14.7, 21.1 |
+| Smash Bros. | 3.6 | 3.6 | 7.0 | 4.8, 7.9 |
+| Kirby 64 | 2.0 | 2.0 | 4.0 | 9.9, 11.0 |
+| Mystical Ninja | 5.4 | 5.5 | 9.1 | 8.3, 13.9 |
+
+- A field has 16.7 ms: at 2x single fields of GoldenEye and Perfect Dark are late.
+- The window at 2x: one NTSC and one PAL game, 900 fields each, by eye.
+- CTest 10 of 10; the Python tests pass. Linux: GCC and Clang with warnings as
+  errors; ASan with UBSan, and TSan: no reports (the scaled pass in `n64_tests` only).
+
 ## 2026-12-23 · Cache misses in recompiled code
 
 `vr4300_block.h`: a missing line of either cache is filled inside the block,

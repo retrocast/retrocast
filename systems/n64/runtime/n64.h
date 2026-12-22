@@ -13,6 +13,7 @@
 #include "rdp.h"
 #include "rsp.h"
 #include "rsp_code.h"
+#include "scaled.h"
 #include "vr4300_code.h"
 
 enum { N64_RDRAM = 8 << 20, N64_CLOCK = 93750000 };
@@ -117,6 +118,7 @@ typedef struct N64 {
     /* the picture of the last field: width x height, 0x00RRGGBB */
     uint32_t *picture;
     unsigned width, height;
+    n64_scaled scaled;              /* and the same at a higher resolution, if n64_scale asked for it */
     /* sound: 16-bit stereo samples at N64_SOUND_RATE, appended field by field; the owner takes them */
     int16_t *sound;
     size_t sound_length, sound_cap;

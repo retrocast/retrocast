@@ -28,9 +28,12 @@ in the default `SYSTEMS` or the release yet. How it will work:
 | Back, Start | Right Shift, Enter | L, Start |
 | Right stick | I, K, J, L | C up, down, left, right |
 
-- **Setting:** `arrows` (in the menu, at once): `stick`, or `dpad` for games
-  that play with the D-pad, such as Kirby 64. A gamepad's left stick is
-  always the stick.
+- **Settings** (in the menu):
+  - `arrows` (at once): `stick`, or `dpad` for games that play with the D-pad,
+    such as Kirby 64. A gamepad's left stick is always the stick.
+  - `resolution` (when the game is opened again): `1x`, the console's, or `2x`,
+    which draws edges and distant things finer. The game itself, its saves and
+    its recordings are the same with both. 2x takes a faster computer.
 - **Saves:** `ROM.sav` holds the cartridge's EEPROM, SRAM or FlashRAM, and
   `ROM.pak` player 1's Controller Pak, both written on quitting if the game
   changed them. The chip is known by the game's ID; homebrew names it in its

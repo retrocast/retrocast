@@ -62,21 +62,30 @@ void rdp_init(void)
     }
 }
 
-/* -- memory: RDRAM with its ninth bits (two per 16 bits, in n->hidden) --- */
+/* -- memory: RDRAM with its ninth bits (two per 16 bits, in n->hidden),
+ * -- or its scaled copy (scaled.h) ---------------------------------------- */
 
 static uint32_t ram8(const N64 *n, uint32_t a) { a &= 0xffffff; return a < N64_RDRAM ? n->rdram[a] : 0; }
 static uint32_t ram16(const N64 *n, uint32_t a) { return ram8(n, a) << 8 | ram8(n, a + 1); }
 
-static void put16(N64 *n, uint32_t a, uint32_t v, unsigned hidden)
+static uint32_t get8(const rdp_plane *o, uint32_t a) { a &= o->mask; return a < o->size ? o->ram[a] : 0; }
+static uint32_t get16(const rdp_plane *o, uint32_t a) { return get8(o, a) << 8 | get8(o, a + 1); }
+static unsigned hidden16(const rdp_plane *o, uint32_t a) { a &= o->mask; return a < o->size ? o->hidden[a >> 1] : 0; }
+
+static void put16(const rdp_plane *o, uint32_t a, uint32_t v, unsigned hidden)
 {
-    a &= 0xfffffe;
-    if (a >= N64_RDRAM) return;
-    n->rdram[a] = (uint8_t)(v >> 8);
-    n->rdram[a + 1] = (uint8_t)v;
-    n->hidden[a >> 1] = (uint8_t)hidden;
+    a &= o->mask & ~1u;
+    if (a >= o->size) return;
+    o->ram[a] = (uint8_t)(v >> 8);
+    o->ram[a + 1] = (uint8_t)v;
+    o->hidden[a >> 1] = (uint8_t)hidden;
 }
 
-static unsigned hidden16(const N64 *n, uint32_t a) { a &= 0xffffff; return a < N64_RDRAM ? n->hidden[a >> 1] : 0; }
+/* What a value has grown by after so many of the 2^log2 steps in a pixel of the console's. */
+static inline int32_t steps(int32_t slope, int32_t count, unsigned log2)
+{
+    return (count >> log2) * slope + (count & ((1 << log2) - 1)) * (slope >> log2);
+}
 
 /* -- the primitive and its spans ----------------------------------------- */
 
@@ -85,7 +94,7 @@ enum { S, T, Z, W };
 typedef struct prim {
     int32_t xh, xm, xl, dxhdy, dxmdy, dxldy;    /* 16.15 */
     int32_t yh, ym, yl;                         /* 12.2 */
-    bool flip, offset;                          /* offset: attributes latched on the last subline */
+    bool flip, offset, rectangle;               /* offset: attributes latched on the last subline */
     uint32_t tile, max_level;
     int32_t c[4], cdx[4], cde[4], cdy[4];       /* RGBA, 16.16 */
     int32_t t[4], tdx[4], tde[4], tdy[4];       /* S, T, Z, W */
@@ -114,7 +123,7 @@ typedef struct modes {
 } modes;
 
 static void attribute(int32_t out[4], const int32_t v[4], const int32_t dx[4], const int32_t de[4], const int32_t dy[4],
-                      int32_t lines, int32_t xfrac, bool offset)
+                      int32_t lines, int32_t xfrac, bool offset, unsigned log2)
 {
     for (int i = 0; i < 4; ++i) {
         int32_t diff = 0;
@@ -122,33 +131,42 @@ static void attribute(int32_t out[4], const int32_t v[4], const int32_t dx[4], c
             int32_t e = de[i] & ~0x1ff, y = dy[i] & ~0x1ff;
             diff = e - (e >> 2) - y + (y >> 2);
         }
-        out[i] = (((v[i] + de[i] * lines) & ~0x1ff) + diff - ((dx[i] >> 8) & ~1) * xfrac) & ~0x3ff;
+        out[i] = (((v[i] + steps(de[i], lines, log2)) & ~0x1ff) + diff - steps((dx[i] >> 8) & ~1, xfrac, log2)) & ~0x3ff;
     }
 }
 
-static void span_setup(const rdp *r, const prim *p, const modes *m, int32_t y, span *s)
+/* Line y of a picture 2^log2 times the console's. A rectangle covers whole
+ * pixels of the console: pictures made of strips would show gaps between them. */
+static void span_setup(const rdp *r, const prim *p, const modes *m, int32_t y, unsigned log2, span *s)
 {
-    int32_t lines = y - (p->yh >> 2), xh = p->xh + lines * (p->dxhdy << 2);
-    if (p->offset) xh += 3 * p->dxhdy;
+    const bool whole = log2 && p->rectangle;
+    const int32_t top = (p->yh & ~3) << log2, pixel = 8 << log2;
+    int32_t lines = y - (top >> 2), xh = (p->xh << log2) + lines * (p->dxhdy << 2);
+    if (p->offset) xh += (3 << log2) * p->dxhdy;
     int32_t xfrac = m->cycle == CYCLE_COPY ? 0 : xh >> 7 & 0xff;
     s->base_x = xh >> 15;
-    attribute(s->c, p->c, p->cdx, p->cde, p->cdy, lines, xfrac, p->offset);
-    attribute(s->t, p->t, p->tdx, p->tde, p->tdy, lines, xfrac, p->offset);
+    attribute(s->c, p->c, p->cdx, p->cde, p->cdy, lines, xfrac, p->offset, log2);
+    attribute(s->t, p->t, p->tdx, p->tde, p->tdy, lines, xfrac, p->offset, log2);
 
-    int32_t lo = r->sxlo << 1, hi = r->sxhi << 1, ylo = max(p->yh, r->sylo), yhi = min(p->yl, r->syhi);
+    int32_t lo = r->sxlo << (1 + log2), hi = r->sxhi << (1 + log2);
+    int32_t ylo = max(whole ? p->yh & ~3 : p->yh, r->sylo) << log2, yhi = min(whole ? (p->yl + 3) & ~3 : p->yl, r->syhi) << log2;
     bool over = true, under = true, any = false;
     s->start = 0xffff;
     s->end = 0;
     int32_t most_left = 0, least_right = 0xffff;
     for (int i = 0; i < 4; ++i) {
         int32_t sub = y * 4 + i;
-        int32_t h = p->xh + (sub - (p->yh & ~3)) * p->dxhdy;
-        int32_t l = sub < p->ym ? p->xm + (sub - (p->yh & ~3)) * p->dxmdy : p->xl + (sub - p->ym) * p->dxldy;
-        h = sext((uint32_t)h, 27);
-        l = sext((uint32_t)l, 27);
+        int32_t h = (p->xh << log2) + (sub - top) * p->dxhdy;
+        int32_t l = sub < p->ym << log2 ? (p->xm << log2) + (sub - top) * p->dxmdy : (p->xl << log2) + (sub - (p->ym << log2)) * p->dxldy;
+        h = sext((uint32_t)h, 27 + log2);
+        l = sext((uint32_t)l, 27 + log2);
         h = h >> 12 | ((h & 0xfff) != 0);
         l = l >> 12 | ((l & 0xfff) != 0);
         int32_t left = p->flip ? h : l, right = p->flip ? l : h;
+        if (whole) {
+            left &= -pixel;
+            right = (right + pixel - 1) & -pixel;
+        }
         bool invalid = left >> 1 > right >> 1 || sub < ylo || sub >= yhi;
         over &= min(left, right) >= hi;
         under &= max(left, right) < lo;
@@ -164,7 +182,7 @@ static void span_setup(const rdp *r, const prim *p, const modes *m, int32_t y, s
     s->full_end = least_right >> 3;
     s->start >>= 3;
     s->end >>= 3;
-    s->valid = any && !over && !under && !(r->interlace && (y & 1) != r->keep_odd);
+    s->valid = any && !over && !under && !(r->interlace && (y >> log2 & 1) != r->keep_odd);
     s->lod_length = p->flip ? s->end - s->base_x : s->base_x - s->start;
 }
 
@@ -691,113 +709,114 @@ static void blender(const brush *b, const modes *m, int cycle, bool final, const
 
 /* -- the framebuffer ---------------------------------------------------------- */
 
-static uint32_t color_address(const rdp *r, int32_t x, int32_t y)
+static uint32_t color_address(const rdp *r, int32_t x, int32_t y, unsigned log2)
 {
-    uint32_t i = r->color_width * (uint32_t)y + (uint32_t)x;
-    return r->color_size == 3 ? (r->color_addr & ~3u) + i * 4 : r->color_size == 2 ? (r->color_addr & ~1u) + i * 2 : r->color_addr + i;
+    uint32_t i = (r->color_width << log2) * (uint32_t)y + (uint32_t)x, a = r->color_addr;
+    return r->color_size == 3 ? ((a & ~3u) << 2 * log2) + i * 4 : r->color_size == 2 ? ((a & ~1u) << 2 * log2) + i * 2 : (a << 2 * log2) + i;
 }
 
 /* A pixel of the colour image: red the lowest byte, then green, blue and
  * alpha, whose top three bits are the coverage. */
-static uint32_t load_color(const N64 *n, const rdp *r, uint32_t a, bool image_read)
+static uint32_t load_color(const rdp_plane *o, const rdp *r, uint32_t a, bool image_read)
 {
     uint32_t c = 0, alpha = 0xe0;
     if (r->color_size == 1) {
-        c = ram8(n, a) * 0x10101;
+        c = get8(o, a) * 0x10101;
     } else if (r->color_size == 2) {
-        uint32_t v = ram16(n, a);
+        uint32_t v = get16(o, a);
         if (r->color_fmt) {
             c = (v >> 8) * 0x10101;
             alpha = v & 0xe0;
         } else {
             c = (v >> 8 & 0xf8) | (v << 5 & 0xf800) | (v << 18 & 0xf80000);
-            alpha = (v & 1) << 7 | hidden16(n, a) << 5;
+            alpha = (v & 1) << 7 | hidden16(o, a) << 5;
         }
     } else if (r->color_size == 3) {
-        c = ram8(n, a) | ram8(n, a + 1) << 8 | ram8(n, a + 2) << 16;
-        alpha = ram8(n, a + 3) & 0xe0;
+        c = get8(o, a) | get8(o, a + 1) << 8 | get8(o, a + 2) << 16;
+        alpha = get8(o, a + 3) & 0xe0;
     }
     return c | (image_read ? alpha : 0xe0) << 24;
 }
 
 static void bytes(uint32_t v, int32_t out[4]) { for (int i = 0; i < 4; ++i) out[i] = (int32_t)(v >> (8 * i) & 0xff); }
 
-static void store_color(N64 *n, const rdp *r, uint32_t a, const int32_t c[3], int32_t alpha)
+static void store_color(const rdp_plane *o, const rdp *r, uint32_t a, const int32_t c[3], int32_t alpha)
 {
     if (r->color_size < 2) {
         uint32_t v = r->color_size == 0 ? 0 : (uint32_t)c[0];    /* 4 bits: only zeros */
-        a &= 0xffffff;
-        if (a >= N64_RDRAM) return;
-        n->rdram[a] = (uint8_t)v;
-        if ((a & 1) && r->color_size) n->hidden[a >> 1] = (uint8_t)((v & 1) * 3);
+        a &= o->mask;
+        if (a >= o->size) return;
+        o->ram[a] = (uint8_t)v;
+        if ((a & 1) && r->color_size) o->hidden[a >> 1] = (uint8_t)((v & 1) * 3);
     } else if (r->color_size == 2) {
         if (r->color_fmt) {
-            put16(n, a, (uint32_t)(c[0] << 8 | alpha), (alpha & 1) * 3);
+            put16(o, a, (uint32_t)(c[0] << 8 | alpha), (alpha & 1) * 3);
         } else {
-            put16(n, a, (uint32_t)((c[0] & 0xf8) << 8 | (c[1] & 0xf8) << 3 | (c[2] & 0xf8) >> 2 | alpha >> 7), alpha >> 5 & 3);
+            put16(o, a, (uint32_t)((c[0] & 0xf8) << 8 | (c[1] & 0xf8) << 3 | (c[2] & 0xf8) >> 2 | alpha >> 7), alpha >> 5 & 3);
         }
     } else {
-        put16(n, a, (uint32_t)(c[0] << 8 | c[1]), (c[1] & 1) * 3);
-        put16(n, a + 2, (uint32_t)(c[2] << 8 | alpha), (alpha & 1) * 3);
+        put16(o, a, (uint32_t)(c[0] << 8 | c[1]), (c[1] & 1) * 3);
+        put16(o, a + 2, (uint32_t)(c[2] << 8 | alpha), (alpha & 1) * 3);
     }
 }
 
 /* -- a pixel ------------------------------------------------------------------- */
 
-static void fill_pixel(N64 *n, const rdp *r, int32_t x, int32_t y)
+static void fill_pixel(const rdp_plane *o, const rdp *r, int32_t x, int32_t y)
 {
-    uint32_t a = color_address(r, x, y), v = r->fill;
+    uint32_t a = color_address(r, x, y, o->log2), at = color_address(r, x >> o->log2, y >> o->log2, 0), v = r->fill;
     if (r->color_size == 3) {
-        put16(n, a, v >> 16, (v >> 16 & 1) * 3);
-        put16(n, a + 2, v & 0xffff, (v & 1) * 3);
+        put16(o, a, v >> 16, (v >> 16 & 1) * 3);
+        put16(o, a + 2, v & 0xffff, (v & 1) * 3);
     } else if (r->color_size == 2) {
-        v = a & 2 ? v & 0xffff : v >> 16;
-        put16(n, a, v, (v & 1) * 3);
+        v = at & 2 ? v & 0xffff : v >> 16;
+        put16(o, a, v, (v & 1) * 3);
     } else if (r->color_size == 1) {
-        int32_t c = (int32_t)(v >> (8 * (~a & 3)) & 0xff);
-        store_color(n, r, a, (int32_t[3]){c, c, c}, 0);
+        int32_t c = (int32_t)(v >> (8 * (~at & 3)) & 0xff);
+        store_color(o, r, a, (int32_t[3]){c, c, c}, 0);
     }
 }
 
-static void copy_pixel(N64 *n, const rdp *r, const prim *p, const modes *m, const span *s, int32_t x, int32_t y)
+static void copy_pixel(const rdp_plane *o, const rdp *r, const prim *p, const modes *m, const span *s, int32_t x, int32_t y)
 {
     static const uint8_t log[4] = {0, 3, 2, 1};                  /* pixels a cycle */
-    int32_t dx = p->flip ? x - s->start : s->end - x, per = 1 << log[r->color_size];
+    int32_t dx = (p->flip ? x - s->start : s->end - x) >> o->log2, per = 1 << log[r->color_size];
     int32_t steps = (dx >> log[r->color_size]) * (p->flip ? 1 : -1), st[2];
     if (r->color_size == 0) steps = p->flip ? dx : -dx;
     bool overflow = false;
     divide_st(m, s->t[S] + (p->tdx[S] & ~0x1f) * steps, s->t[T] + (p->tdx[T] & ~0x1f) * steps,
               s->t[W] + (p->tdx[W] & ~0x1f) * steps, st, &overflow);
-    uint32_t v = sample_copy(r, m, &r->tile[p->tile], st, dx & (per - 1)), a = color_address(r, x, y);
+    uint32_t v = sample_copy(r, m, &r->tile[p->tile], st, dx & (per - 1)), a = color_address(r, x, y, o->log2);
     if (r->color_size == 2) {
         if (m->alpha_test && !(v & 1)) return;
-        if (r->color_fmt == 0) put16(n, a, v, (v & 1) * 3);
+        if (r->color_fmt == 0) put16(o, a, v, (v & 1) * 3);
     } else if (r->color_size < 2) {
         /* 8 bits: each of the later four of the eight tests a pair */
         if (m->alpha_test && (int32_t)sample_copy(r, m, &r->tile[p->tile], st, 4 + (dx >> 1 & 3)) < channel(r->blend, 3)) return;
-        store_color(n, r, a, (int32_t[3]){(int32_t)v, (int32_t)v, (int32_t)v}, 0);
+        store_color(o, r, a, (int32_t[3]){(int32_t)v, (int32_t)v, (int32_t)v}, 0);
     }
 }
 
 /* The shade at a pixel's first covered sample. */
-static int32_t shade_at(const prim *p, const span *s, int i, int32_t dx, unsigned mask)
+static int32_t shade_at(const prim *p, const span *s, int i, int32_t dx, unsigned mask, unsigned log2)
 {
     int32_t first = mask ? __builtin_ctz(mask) : 0, sy = first >> 1, sx = (first & 1) * 2 + (sy & 1);
-    int32_t c = (s->c[i] + (p->cdx[i] & ~0x1f) * dx) >> 14;
-    return clamp9((c * 4 + sx * (p->cdx[i] >> 14) + sy * (p->cdy[i] >> 14)) >> 4);
+    int32_t c = (s->c[i] + ((p->cdx[i] & ~0x1f) >> log2) * dx) >> 14;
+    return clamp9((c * (4 << log2) + sx * (p->cdx[i] >> 14) + sy * (p->cdy[i] >> 14)) >> (4 + log2));
 }
 
-static void draw_pixel(N64 *n, const rdp *r, brush *b, const prim *p, const modes *m, const span *s, const span *next,
+static inline __attribute__((always_inline)) void draw_pixel(const rdp_plane *o, const rdp *r, brush *b, const prim *p, const modes *m, const span *s, const span *next,
                        int32_t x, int32_t y)
 {
     unsigned mask = coverage_mask(s, x);
-    uint32_t at = color_address(r, x, y), zat = (r->z_addr & ~1u) + (r->color_width * (uint32_t)y + (uint32_t)x) * 2;
-    uint32_t color = load_color(n, r, at, m->image_read), last_color = b->color;
+    const unsigned log2 = o->log2;
+    uint32_t at = color_address(r, x, y, log2), zat = ((r->z_addr & ~1u) << 2 * log2) + ((r->color_width << log2) * (uint32_t)y + (uint32_t)x) * 2;
+    uint32_t color = load_color(o, r, at, m->image_read), last_color = b->color;
     b->color = color;
     int32_t shift[2] = {0, min(15 - p->dz_log, 4)}, last_shift[2] = {shift[0], shift[1]};
     uint32_t mem_z = 0;
     if (m->z_compare) {
-        mem_z = ram16(n, zat) << 2 | hidden16(n, zat);
+        mem_z = get16(o, zat) << 2 | hidden16(o, zat);
         depth_shifts(p, mem_z, shift);
         for (int i = 0; i < 2; ++i) {
             last_shift[i] = b->shift[i];
@@ -810,8 +829,8 @@ static void draw_pixel(N64 *n, const rdp *r, brush *b, const prim *p, const mode
 
     int32_t z = 0, mem_cvg = (int32_t)(color >> 29), tested_cvg = cvg;
     if (m->z_compare || m->z_update) {
-        z = (s->t[Z] + p->tdx[Z] * dx) >> 10;
-        z = (z * 4 + sx * (p->tdx[Z] >> 10) + sy * (p->tdy[Z] >> 10)) >> 5;
+        z = (s->t[Z] + steps(p->tdx[Z], dx, log2)) >> 10;
+        z = (z * (4 << log2) + sx * (p->tdx[Z] >> 10) + sy * (p->tdy[Z] >> 10)) >> (5 + log2);
         z = clamp(sext((uint32_t)(z - (1 << 17)), 19) + (1 << 17), 0, 0x3ffff);
     }
     depth_result d;
@@ -824,14 +843,14 @@ static void draw_pixel(N64 *n, const rdp *r, brush *b, const prim *p, const mode
     inputs *in = &b->in, *later = &b->later;
     unsigned later_mask = m->cycle == CYCLE_2 ? coverage_mask(s, x + dir) : 0;
     if (m->shade) {
-        for (int i = 0; i < 4; ++i) in->shade[i] = shade_at(p, s, i, dx, mask);
-        later->shade[3] = m->cycle == CYCLE_2 ? shade_at(p, s, 3, dx + dir, later_mask) : in->shade[3];
+        for (int i = 0; i < 4; ++i) in->shade[i] = shade_at(p, s, i, dx, mask, log2);
+        later->shade[3] = m->cycle == CYCLE_2 ? shade_at(p, s, 3, dx + dir, later_mask, log2) : in->shade[3];
     }
 
     if (m->texel0 || m->texel1 || m->later0 || m->later1 || m->lod) {
         int32_t a[4], st[2], st1[2];
         bool overflow = false, known = b->x == x, sampled0 = known && b->sampled0, sampled1 = known && b->sampled1;
-        for (int i = 0; i < 4; ++i) a[i] = s->t[i] + (p->tdx[i] & ~0x1f) * dx;
+        for (int i = 0; i < 4; ++i) a[i] = s->t[i] + ((p->tdx[i] & ~0x1f) >> log2) * dx;
         if (known) {
             memcpy(st, b->st, sizeof st);
             overflow = b->overflow;
@@ -843,11 +862,12 @@ static void draw_pixel(N64 *n, const rdp *r, brush *b, const prim *p, const mode
         /* In one cycle the pipeline is a pixel ahead: texel 1 is the next
          * pixel's texel 0, and the LOD comes from the two pixels after this
          * one. There, at a long span's end the next pixel is the next line's first,
-         * and just before it (or at the end of one of 7) the last stands in-> */
+         * and just before it (or at the end of one of 7) the last stands in->
+         * Scaled, the next pixel is the console's, 2^log2 on; the line's end is not looked for. */
         int32_t step[4], ahead[4], left = dir * ((p->flip ? s->end : s->start) - x);
-        bool next_line = m->cycle == CYCLE_1 && left == 0 && s->lod_length >= 8 && next->valid;
+        bool next_line = !log2 && m->cycle == CYCLE_1 && left == 0 && s->lod_length >= 8 && next->valid;
         for (int i = 0; i < 4; ++i) {
-            step[i] = dir * (p->tdx[i] & ~0x1f);
+            step[i] = dir * (((p->tdx[i] & ~0x1f) >> log2) << log2);
             ahead[i] = next_line ? next->t[i] : a[i] + step[i];
         }
         if (m->lod) {
@@ -859,7 +879,7 @@ static void draw_pixel(N64 *n, const rdp *r, brush *b, const prim *p, const mode
                 in->lod_frac = lod_two_cycles(r, p, m, a, step, st, overflow, &tile0, &tile1);
             } else {
                 int32_t at[2], sdx[2], far[4];
-                bool back = next->valid && ((left == 1 && s->lod_length >= 8) || (left == 0 && s->lod_length == 7));
+                bool back = !log2 && next->valid && ((left == 1 && s->lod_length >= 8) || (left == 0 && s->lod_length == 7));
                 for (int i = 0; i < 4; ++i) far[i] = back ? a[i] - step[i] : ahead[i] + step[i];
                 overflow = false;
                 divide_st(m, ahead[S], ahead[T], ahead[W], at, &overflow);
@@ -887,7 +907,7 @@ static void draw_pixel(N64 *n, const rdp *r, brush *b, const prim *p, const mode
                 b->tile0 = tile0;
                 b->tile1 = tile1;
             }
-            if (m->cycle == CYCLE_2 || (!m->lod && !next_line)) {
+            if (!log2 && (m->cycle == CYCLE_2 || (!m->lod && !next_line))) {
                 b->x = x + dir;
                 memcpy(b->st, st1, sizeof st1);
                 b->overflow = overflow;
@@ -969,10 +989,10 @@ static void draw_pixel(N64 *n, const rdp *r, brush *b, const prim *p, const mode
         b->group = x >> 3;
         ++b->written;
     }
-    store_color(n, r, at, c, out << 5);
+    store_color(o, r, at, c, out << 5);
     if (m->z_update) {
         uint32_t v = z_compress(z) << 4 | (uint32_t)p->dz_log;
-        put16(n, zat, v >> 2, v & 3);
+        put16(o, zat, v >> 2, v & 3);
     }
 }
 
@@ -1111,27 +1131,43 @@ static struct {
     line line[LINES];
 } queue;
 
-static void draw_line(N64 *n, const job *j, brush *b, line *l, int32_t y)
+static inline __attribute__((always_inline)) void draw_line_in(const rdp_plane *o, const job *j, brush *b, line *l, int32_t y)
 {
     const rdp *r = j->r;
     const prim *p = &j->p;
     const modes *m = &j->m;
     const span *s = &l->s;
     if (!s->valid || s->start > s->end) return;
-    int32_t end = min(s->end, (int32_t)r->color_width - 1), dir = p->flip ? 1 : -1;
+    int32_t end = min(s->end, ((int32_t)r->color_width << o->log2) - 1), dir = p->flip ? 1 : -1;
     b->x = b->group = INT32_MIN;
     b->written = 0;
     for (int32_t x = p->flip ? s->start : s->end; x >= s->start && x <= s->end; x += dir) {
         if (x > end) {
-            if (m->cycle == CYCLE_2 && queue.chained) b->color = load_color(n, r, color_address(r, x, y), m->image_read);
-        } else if (m->cycle == CYCLE_FILL) fill_pixel(n, r, x, y);
-        else if (m->cycle == CYCLE_COPY) copy_pixel(n, r, p, m, s, x, y);
-        else draw_pixel(n, r, b, p, m, s, &l[1].s, x, y);
+            if (m->cycle == CYCLE_2 && queue.chained) b->color = load_color(o, r, color_address(r, x, y, o->log2), m->image_read);
+        } else if (m->cycle == CYCLE_FILL) fill_pixel(o, r, x, y);
+        else if (m->cycle == CYCLE_COPY) copy_pixel(o, r, p, m, s, x, y);
+        else draw_pixel(o, r, b, p, m, s, &l[1].s, x, y);
     }
     l->drew = end >= s->start && m->cycle < CYCLE_COPY;
     l->color = b->color;
     l->written = b->written;
     memcpy(l->shift, b->shift, sizeof l->shift);
+}
+
+/* RDRAM, its numbers known to the compiler; and the scaled copy */
+static rdp_plane native(N64 *n) { return (rdp_plane){n->rdram, n->hidden, 0xffffff, N64_RDRAM, 0}; }
+static void draw_line(N64 *n, const job *j, brush *b, line *l, int32_t y)
+{
+    const rdp_plane o = native(n);
+    draw_line_in(&o, j, b, l, y);
+}
+
+static void draw_line_scaled(const N64 *n, const job *j, brush *b, int32_t y)
+{
+    line l[2];
+    span_setup(j->r, &j->p, &j->m, y, n->scaled.plane.log2, &l[0].s);
+    span_setup(j->r, &j->p, &j->m, y + 1, n->scaled.plane.log2, &l[1].s);
+    draw_line_in(&n->scaled.plane, j, b, l, y);
 }
 
 static uint64_t job_time(const job *j)
@@ -1179,6 +1215,43 @@ static void draw_lane(void *context, unsigned lane)
     }
 }
 
+static void draw_lane_scaled(void *context, unsigned lane)
+{
+    N64 *n = context;
+    const unsigned log2 = n->scaled.plane.log2;
+    const int32_t lanes = (int32_t)queue.lanes;
+    for (unsigned i = 0; i < queue.jobs; ++i) {
+        const job *j = &queue.job[i];
+        const int32_t first = j->first << log2, last = ((j->last + 1) << log2) - 1;
+        brush b = j->b;
+        for (int32_t y = first + ((int32_t)lane - first % lanes + lanes) % lanes; y <= last; y += lanes) draw_line_scaled(n, j, &b, y);
+    }
+}
+
+/* Is the queue's image one to scale (scaled.h)? */
+static bool scales(const N64 *n)
+{
+    const rdp *r = queue.job[0].r;
+    return n->scaled.on && r->color_size >= 2 && r->color_width >= n->scaled.least && queue.color[1] <= N64_RDRAM && queue.z[1] <= N64_RDRAM;
+}
+
+/* Around the drawing of the queue's primitives into RDRAM, if it scales */
+static void before_scaled(N64 *n)
+{
+    const rdp *r = queue.job[0].r;
+    const unsigned size = r->color_size == 3 ? 4 : 2;
+    scaled_sync(n, queue.color[0], queue.color[1], r->color_addr & ~(size - 1), r->color_width * size, size);
+    scaled_sync(n, queue.z[0], queue.z[1], r->z_addr & ~1u, r->color_width * 2, 2);
+}
+
+static void draw_scaled(N64 *n)
+{
+    scaled_drawn(n, queue.color[0], queue.color[1]);
+    scaled_drawn(n, queue.z[0], queue.z[1]);
+    queue.lanes = queue.chained || pool_size() == 1 ? 1 : pool_size() * 4;
+    pool_run(draw_lane_scaled, n, queue.lanes);
+}
+
 static void wrote(N64 *n, const uint32_t range[2])
 {
     const uint32_t end = range[1] < N64_RDRAM ? range[1] : N64_RDRAM;
@@ -1188,6 +1261,7 @@ static void wrote(N64 *n, const uint32_t range[2])
 /* The memory and depth shifts the last pixel saw, for a primitive that needs them. */
 static void keep_last(N64 *n)
 {
+    const rdp_plane o = native(n);
     bool color = false, shift = false;
     for (unsigned i = queue.jobs; i-- && !(color && shift);) {
         const job *j = &queue.job[i];
@@ -1199,7 +1273,7 @@ static void keep_last(N64 *n)
             int32_t x = j->p.flip ? s->end : s->start;
             bool outside = j->m.cycle == CYCLE_2 && x >= (int32_t)j->r->color_width;
             if (!color && (outside || l->drew)) {
-                bytes(outside ? load_color(n, j->r, color_address(j->r, x, y), j->m.image_read) : l->color, n->rdp.last_mem);
+                bytes(outside ? load_color(&o, j->r, color_address(j->r, x, y, 0), j->m.image_read) : l->color, n->rdp.last_mem);
                 color = true;
             }
             if (!shift && l->drew && j->m.z_compare) {
@@ -1214,9 +1288,12 @@ static void flush(void)
 {
     N64 *n = queue.n;
     if (queue.jobs) {
+        const bool scaled = scales(n);
+        if (scaled) before_scaled(n);
         /* fewer pixels than that are drawn before the others are awake */
         queue.lanes = queue.pixels < 2000 || pool_size() == 1 ? 1 : pool_size() * 4;
         pool_run(draw_lane, n, queue.lanes);
+        if (scaled) draw_scaled(n);
         keep_last(n);
         wrote(n, queue.color);
         wrote(n, queue.z);
@@ -1271,7 +1348,7 @@ static uint32_t draw(N64 *n, prim *p)
     if (first > last) return above;
 
     /* what it writes, and whether its lines can be drawn apart */
-    uint32_t color[2] = {color_address(r, 0, first), color_address(r, 0, last + 1)}, z[2] = {0, 0};
+    uint32_t color[2] = {color_address(r, 0, first, 0), color_address(r, 0, last + 1, 0)}, z[2] = {0, 0};
     if (m.cycle < CYCLE_COPY && (m.z_compare || m.z_update)) {
         z[0] = (r->z_addr & ~1u) + r->color_width * (uint32_t)first * 2;
         z[1] = z[0] + r->color_width * (uint32_t)(last - first + 1) * 2;
@@ -1318,7 +1395,7 @@ static uint32_t draw(N64 *n, prim *p)
     for (int32_t y = first; y <= last + 1; ++y) {
         line *l = &j->lines[y - first];
         const span *s = &l->s;
-        span_setup(r, p, &m, y, &l->s);
+        span_setup(r, p, &m, y, 0, &l->s);
         l->drew = false;
         l->written = 0;
         if (y > last || !s->valid || s->start > s->end) continue;
@@ -1330,7 +1407,10 @@ static uint32_t draw(N64 *n, prim *p)
         for (int i = 0; i < 4; ++i) b->color |= (uint32_t)(r->last_mem[i] & 0xff) << (8 * i);
         memcpy(b->shift, r->last_shift, sizeof b->shift);
         brush b1 = *b;
+        const bool scaled = scales(n);
+        if (scaled) before_scaled(n);
         for (int32_t y = first; y <= last; ++y) draw_line(n, j, &b1, &j->lines[y - first], y);
+        if (scaled) draw_scaled(n);
         bytes(b1.color, r->last_mem);
         memcpy(r->last_shift, b1.shift, sizeof b1.shift);
         r->busy = later(r->busy + j->ahead, j->from) + job_time(j) * 3;
@@ -1412,7 +1492,7 @@ static uint32_t rectangle(N64 *n, const uint32_t *w)
     p.xh = (int32_t)(w[1] >> 12 & 0xfff) << 13;
     p.yl = (int32_t)(w[0] & 0xfff);
     p.yh = (int32_t)(w[1] & 0xfff);
-    p.flip = true;
+    p.flip = p.rectangle = true;
     if (n->rdp.mode[0] >> 21 & 1) p.yl |= 3;                     /* copy and fill: whole lines */
     p.ym = p.yl;
     if (command != 0x36) {

@@ -1,6 +1,6 @@
 /* The Nintendo 64 without a window, for tests.
  *   n64_headless [ROM] [--frames N] [--play] [--ppm FILE] [--text] [--until TEXT]
- *                    [--no-recomp] [--misses FILE] [--coverage] [--diff]
+ *                    [--no-recomp] [--misses FILE] [--coverage] [--diff] [--scale N]
  * ROM may be left out in a recompiled game: the one it embeds.
  *   --play       scripted input: Start and A now and then, the stick held up
  *   --ppm        write the last field the VI scanned out
@@ -10,6 +10,7 @@
  *   --misses     add the code the interpreter ran to FILE, for n64recomp
  *   --coverage   the share of the instructions recompiled code ran (idle loops, which are skipped, aside)
  *   --diff       an interpreter-only machine beside; stop at the first field where they differ
+ *   --scale      --ppm at 2 or 4 times the resolution (with --diff: this machine only)
  * Runs N fields (default 300). Last line: "result: frames N, pc X, text N
  * bytes"; exit code 0, or 1 when --until's text never came or --diff found
  * a difference. */
@@ -49,10 +50,10 @@ int main(int argc, char **argv)
     const bool given = argc > 1 && argv[1][0] != '-';
     if (!given && !n64_recomp_rom.data) {
         fprintf(stderr, "usage: n64_headless ROM [--frames N] [--play] [--ppm FILE] [--text] [--until TEXT]"
-                " [--no-recomp] [--misses FILE] [--coverage] [--diff]\n");
+                " [--no-recomp] [--misses FILE] [--coverage] [--diff] [--scale 2|4]\n");
         return 2;
     }
-    long frames = 300;
+    long frames = 300, scale = 0;
     const char *ppm = NULL, *until = NULL, *misses = NULL;
     bool text = false, playing = false, recompiled = true, coverage = false, diff = false;
     for (int i = given ? 2 : 1; i < argc; ++i) {
@@ -65,6 +66,7 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--no-recomp")) recompiled = false;
         else if (!strcmp(argv[i], "--coverage")) coverage = true;
         else if (!strcmp(argv[i], "--diff")) diff = true;
+        else if (!strcmp(argv[i], "--scale") && i + 1 < argc && (!strcmp(argv[i + 1], "2") || !strcmp(argv[i + 1], "4"))) scale = argv[++i][0] - '0';
         else {
             fprintf(stderr, "n64_headless: unknown option %s\n", argv[i]);
             return 2;
@@ -86,7 +88,7 @@ int main(int argc, char **argv)
         fprintf(stderr, "n64_headless: %s\n", err);
         return 2;
     }
-    if (!n64_use_code(&n, recompiled, misses != NULL) || !n64_use_code(&plain, false, false)) {
+    if (!n64_use_code(&n, recompiled, misses != NULL) || !n64_use_code(&plain, false, false) || !n64_scale(&n, (unsigned)scale)) {
         fprintf(stderr, "n64_headless: out of memory\n");
         return 2;
     }
@@ -110,7 +112,8 @@ int main(int argc, char **argv)
         found = until && n.text && strstr(n.text, until);
     }
     if (text && n.text) fputs(n.text, stdout);
-    if (ppm && n.width && capture_ppm(ppm, n.picture, (int)n.width, (int)n.height, (int)n.width)) {
+    const int width = (int)(scale ? n.scaled.width : n.width), height = (int)(scale ? n.scaled.height : n.height);
+    if (ppm && width && capture_ppm(ppm, scale ? n.scaled.picture : n.picture, width, height, width)) {
         fprintf(stderr, "n64_headless: cannot write %s\n", ppm);
         n64_free(&n);
         return 2;

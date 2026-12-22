@@ -262,6 +262,7 @@ static int rsp_random(N64 *n)
 
 /* The same lists drawn by angrylion's renderer give these hashes
  * (docs/verification-log.md): the framebuffers and depths, and the picture. */
+static unsigned times;                                            /* rdp_lists: n64_scale's */
 static int rdp_lists(N64 *n, uint32_t first, bool at_once)
 {
     static const uint32_t vi[14] = {0x13012, FRAMEBUFFERS + 640, 320, 2, 0, 0x03e52239, 0x20d, 0xc15, 0x0c150c15,
@@ -272,6 +273,8 @@ static int rdp_lists(N64 *n, uint32_t first, bool at_once)
     n->picture = malloc(640 * 288 * sizeof *n->picture);
     CHECK(n->rdram && n->hidden && n->picture);
     memset(n->hidden, 3, N64_RDRAM / 2);
+    CHECK(n64_scale(n, times));
+    n->scaled.least = 0;
     seed = first;
     for (uint32_t i = 0; i < 0x20000; ++i) n->rdram[TEXTURES + i] = (uint8_t)rnd(256);
     list = n->rdram + LIST;
@@ -303,6 +306,47 @@ static int rdp_queue(void)
     CHECK(!memcmp(waiting.rdp.last_mem, at_once.rdp.last_mem, sizeof at_once.rdp.last_mem));
     CHECK(!memcmp(waiting.rdp.last_shift, at_once.rdp.last_shift, sizeof at_once.rdp.last_shift));
     CHECK(!memcmp(waiting.rdp.tmem, at_once.rdp.tmem, sizeof at_once.rdp.tmem));
+    return 0;
+}
+
+/* The scaled pass: at the console's resolution it gives RDRAM and the picture
+ * again; at 2 and 4 times it leaves them alone, and its own keep their hashes. */
+static int rdp_scaled(const N64 *plain)
+{
+    static const uint32_t known[3][2] = {{0x84828a29, 0x2ca5a17c}, {0x4d3ba725, 0xcc2a8d49}, {0x0b7c7da1, 0x85097e1f}};
+    static N64 n;
+    for (unsigned log2 = 0; log2 < 3; ++log2) {
+        times = 1u << log2;
+        if (rdp_lists(&n, 5, false)) return 1;
+        const n64_scaled *s = &n.scaled;
+        CHECK(!memcmp(n.rdram, plain->rdram, N64_RDRAM) && !memcmp(n.hidden, plain->hidden, N64_RDRAM / 2));
+        CHECK(!memcmp(n.picture, plain->picture, n.width * n.height * sizeof *n.picture));
+        CHECK(s->width == n.width << log2 && s->height == n.height << log2);
+        if (!log2) {
+            unsigned drawn = 0;
+            for (uint32_t a = FRAMEBUFFERS; a < FRAMEBUFFERS + LISTS * 0x4000; a += 64) {
+                if (!s->layout[a / 64]) continue;
+                ++drawn;
+                if (memcmp(s->plane.ram + a, n.rdram + a, 64) || memcmp(s->plane.hidden + a / 2, n.hidden + a / 2, 32))
+                    return printf("FAIL: the scaled pass at 1x: %06x\n", (unsigned)a), 1;
+            }
+            CHECK(drawn > LISTS * 64);
+            CHECK(!memcmp(s->picture, n.picture, n.width * n.height * sizeof *n.picture));
+        }
+        const uint32_t drawn = hash(s->plane.ram + (FRAMEBUFFERS << 2 * log2), (LISTS * 0x4000) << 2 * log2);
+        uint32_t shown = 2166136261u;
+        for (unsigned i = 0; i < s->width * s->height; ++i) shown = (shown ^ s->picture[i]) * 16777619u;
+        if (drawn != known[log2][0] || shown != known[log2][1])
+            return printf("FAIL: at %u times: drew %08x, showed %08x\n", times, (unsigned)drawn, (unsigned)shown), 1;
+
+        /* what the CPU writes shows: a white picture */
+        memset(n.rdram + FRAMEBUFFERS, 0xff, 320 * 2 * 242);
+        vi_scanout(&n);
+        const unsigned middle = (s->height / 2) * s->width + s->width / 2;
+        CHECK((s->picture[middle] & 0xf8f8f8) == 0xf8f8f8 && (s->picture[middle + s->width + 1] & 0xf8f8f8) == 0xf8f8f8);
+        n64_free(&n);
+    }
+    times = 0;
     return 0;
 }
 
@@ -572,7 +616,7 @@ int main(void)
 
     if (saves(&n, rom) || cartridge_time(&n) || sound(&n)) return 1;
     memset(&n, 0, sizeof n);
-    if (rsp_small(&n) || rsp_times(&n) || rsp_random(&n) || rdp_lists(&n, 5, false) || rdp_queue() || rdp_times()) return 1;
+    if (rsp_small(&n) || rsp_times(&n) || rsp_random(&n) || rdp_lists(&n, 5, false) || rdp_scaled(&n) || rdp_queue() || rdp_times()) return 1;
     uint32_t drawn = hash(n.rdram + FRAMEBUFFERS, LISTS * 0x4000), shown = 2166136261u;
     for (unsigned i = 0; i < n.width * n.height; ++i) shown = (shown ^ n.picture[i]) * 16777619u;
     if (drawn != 0x84828a29 || shown != 0x2ca5a17c) {

@@ -21,12 +21,18 @@ static const SettingOption SETTINGS[] = {
      "What the arrow keys and a gamepad's D-pad move: the Nintendo 64 pad's\n"
      "stick, which most games play with, or its D-pad (Kirby 64, puzzle and\n"
      "wrestling games). A gamepad's left stick is always the stick.", 1},
+    {"resolution", "Resolution", "1x=The console's|2x=Twice", "1x",
+     "Twice draws edges and distant things finer, for the window alone: the\n"
+     "game runs the same. It takes a faster computer. Taken when the game is\n"
+     "opened again.", 0},
     {NULL, NULL, NULL, NULL, NULL, 0},
 };
 
 static bool arrows_stick = true;
+static unsigned times = 1;  /* the console's resolution, for the next sys_open */
 
 static int sys_setting(const char *key, const char *val) {
+    if (!strcmp(key, "resolution") && (!strcmp(val, "1x") || !strcmp(val, "2x"))) return times = (unsigned)(val[0] - '0'), 1;
     if (strcmp(key, "arrows") || (strcmp(val, "stick") && strcmp(val, "dpad"))) return 0;
     arrows_stick = val[0] == 's';
     return 1;
@@ -84,8 +90,12 @@ static int sys_open(const char *path, const Settings *settings, SysInfo *info, c
         if (*p == '/' || *p == '\\') name = p + 1;
     snprintf(info->name, sizeof info->name, "%.255s", name);
     snprintf(info->tag, sizeof info->tag, "%s", n64.pal ? "N64, PAL" : "Nintendo 64");
-    info->width = info->cols = 640;
-    info->height = info->lines = n64.pal ? 288 : 240;
+    if (times > 1 && !n64_scale(&n64, times)) {
+        fprintf(stderr, "%s: no memory for twice the resolution\n", APP_NAME);
+        times = 1;
+    }
+    info->width = info->cols = 640 * (int)times;
+    info->height = info->lines = (n64.pal ? 288 : 240) * (int)times;
     info->fps = n64.pal ? 49656530.0 / (3178 * 313) : 48681818.0 / (3094 * 263);  /* 49.92, 59.83: the VI as libultra sets it */
     info->aspect = 4.0 / 3 * info->lines / info->cols;
     info->dot = 2;  /* most games draw 320 across */
@@ -124,9 +134,11 @@ static void pad_of(int p, uint16_t in, const int8_t stick[2]) {
 static int sys_frame(const InputFrame *in, uint32_t *rgb, float *samples, int max) {
     for (int p = 0; p < 4; p++) pad_of(p, in->pad[p], in->stick[p]);
     n64_run_frame(&n64);
-    const size_t shown = 640u * (n64.pal ? 288 : 240), drawn = n64.width * n64.height;
+    const bool scaled = n64.scaled.on;
+    const size_t shown = 640u * (n64.pal ? 288 : 240) << 2 * n64.scaled.plane.log2;  /* as opened */
+    const size_t drawn = scaled ? (size_t)n64.scaled.width * n64.scaled.height : (size_t)n64.width * n64.height;
     memset(rgb, 0, shown * sizeof *rgb);  /* a game of one region may set the VI up as the other's */
-    memcpy(rgb, n64.picture, (drawn < shown ? drawn : shown) * sizeof *rgb);
+    memcpy(rgb, scaled ? n64.scaled.picture : n64.picture, (drawn < shown ? drawn : shown) * sizeof *rgb);
     size_t take = n64.sound_length / 2 < (size_t)max ? n64.sound_length : (size_t)max * 2;
     for (size_t i = 0; i < take; i++) samples[i] = n64.sound[i] / 32768.0f;
     n64.sound_length -= take;

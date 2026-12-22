@@ -40,7 +40,7 @@
 #define APP_NAME "retrocast"  /* CMake sets the program's name */
 #endif
 
-enum { MAX_W = 1368, MAX_H = 480, MAX_FRAMES = 8192, STICK_DEADZONE = 16000 };  /* MAX_FRAMES: sample frames */
+enum { MAX_W = 1368, MAX_H = 576, MAX_FRAMES = 8192, STICK_DEADZONE = 16000 };  /* MAX_FRAMES: sample frames */
 
 static SysInfo info;
 static const System *sys;

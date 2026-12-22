@@ -27,29 +27,38 @@
 #include "n64.h"
 #include "pool.h"
 
-enum { WIDTH = 640, LINE = 3200 };  /* LINE: the farthest pixel X_SCALE can reach, and its neighbours */
+enum { WIDTH = 640, LINE = 3200 };  /* LINE: the farthest pixel X_SCALE can reach, and its neighbours; scaled, twice what games ask for */
 
 typedef struct pixel { uint8_t c[3], cvg; } pixel;
 
 static int min(int a, int b) { return a < b ? a : b; }
 static int max(int a, int b) { return a > b ? a : b; }
 
+/* The image the VI reads, in RDRAM or its scaled copy (scaled.h) */
+typedef struct source {
+    const N64 *n;
+    rdp_plane from;
+    int64_t line;                                                /* the address of its first line's pixel 0, in RDRAM */
+    int32_t row, step, left;                                     /* bytes from a line to the next in the image and as the VI steps; the picture's first pixel */
+    unsigned size;
+} source;
+
 /* Framebuffer pixels -3 .. count+2 of a line; out points at pixel 0. */
-static void fetch(const N64 *n, int y, int count, bool aa, pixel *out)
+static void fetch(const source *s, int y, int count, bool aa, pixel *out)
 {
-    bool wide = (n->vi[VI_CONTROL] & 3) == 3;
-    unsigned size = wide ? 4 : 2;
-    uint32_t a = (n->vi[VI_ORIGIN] & ~(size - 1)) + (uint32_t)(y * (int)(n->vi[VI_WIDTH] & 0xfff) - 3) * size;
+    const unsigned size = s->size, log2 = s->from.log2;
+    const int64_t line = s->line + (int64_t)(y >> log2) * s->step;
+    uint32_t a = (uint32_t)((line << 2 * log2) + ((int64_t)(y & ((1 << log2) - 1)) * s->row << log2) + (((int64_t)s->left << log2) - 3) * size);
     for (int x = -3; x < count + 3; ++x, a += size) {
-        a &= 0xffffff;
+        a &= s->from.mask;
         pixel p = {{0}, 7};
-        if (a < N64_RDRAM) {
-            const uint8_t *m = n->rdram + a;
-            if (wide) {
+        if (a < s->from.size) {
+            const uint8_t *m = s->from.ram + a;
+            if (size == 4) {
                 p = (pixel){{m[0], m[1], m[2]}, m[3] >> 5};
             } else {
                 unsigned v = (unsigned)m[0] << 8 | m[1];
-                p = (pixel){{v >> 8 & 0xf8, v >> 3 & 0xf8, v << 2 & 0xf8}, (uint8_t)((v & 1) << 2 | n->hidden[a >> 1])};
+                p = (pixel){{v >> 8 & 0xf8, v >> 3 & 0xf8, v << 2 & 0xf8}, (uint8_t)((v & 1) << 2 | s->from.hidden[a >> 1])};
             }
         }
         if (!aa) p.cvg = 7;
@@ -80,16 +89,16 @@ static uint8_t smooth(const pixel *p, const pixel *const near[], int count, int 
 /* A line through the filters, pixels 0 .. count-1. broken: as the VI reads
  * it when it shows one line twice, the line itself in place of the one below.
  * repeats: whether this field has such lines. */
-static void filter(const N64 *n, int y, int count, bool broken, bool repeats, pixel *out)
+static void filter(const source *s, int y, int count, bool broken, bool repeats, pixel *out)
 {
-    uint32_t control = n->vi[VI_CONTROL];
+    uint32_t control = s->n->vi[VI_CONTROL];
     bool aa = (control >> 8 & 3) < 2, divot = control >> 4 & 1, dither = control >> 16 & 1;
     static _Thread_local pixel line[4][LINE + 6];
     pixel *up = line[0] + 3, *mid = line[1] + 3, *down = line[2] + 3, *done = line[3] + 3;
-    fetch(n, y, count, aa, mid);
+    fetch(s, y, count, aa, mid);
     if (aa || dither) {
-        fetch(n, y - 1, count, aa, up);
-        fetch(n, y + 1, count, aa, down);
+        fetch(s, y - 1, count, aa, up);
+        fetch(s, y + 1, count, aa, down);
     }
     for (int x = -1; x <= count; ++x) {
         const pixel *p = &mid[x];
@@ -128,9 +137,9 @@ static unsigned root(unsigned v)
 }
 
 typedef struct scan {
-    const N64 *n;
+    source from;
     uint32_t control;
-    int count, lines, xs, xadd, ys, yadd, hstart, first, last;
+    int width, count, lines, xs, xadd, ys, yadd, hstart, first, last;
     uint32_t *out;
 } scan;
 enum { BAND = 16 };                                              /* lines a thread takes at a time */
@@ -154,12 +163,12 @@ static void scan_band(void *context, unsigned band)
             for (int i = 0; i < 3; ++i) if (key[i] == want[k]) row[k] = kept[i];
             if (row[k]) continue;
             if (row[0] == kept[slot] || (k == 0 && key[slot] == want[1])) slot = (slot + 1) % 3;
-            filter(s->n, want[k] >> 1, count, want[k] & 1, repeats, kept[slot]);
+            filter(&s->from, want[k] >> 1, count, want[k] & 1, repeats, kept[slot]);
             key[slot] = want[k];
             row[k] = kept[slot];
             slot = (slot + 1) % 3;
         }
-        uint32_t *out = s->out + y * WIDTH, noise = ((s->n->frames + 1) * 2654435761u ^ (uint32_t)y * 2246822519u) | 1;
+        uint32_t *out = s->out + y * s->width, noise = ((s->from.n->frames + 1) * 2654435761u ^ (uint32_t)y * 2246822519u) | 1;
         for (int x = s->first; x < s->last; ++x) {
             int ax = (x - s->hstart) * s->xadd + s->xs, px = min(ax >> 10, count - 2), fx = ax >> 5 & 31;
             uint32_t rgb = 0;
@@ -182,6 +191,12 @@ static void scan_band(void *context, unsigned band)
     }
 }
 
+static void show(scan *c)
+{
+    c->count = min(((c->xs + (c->last - c->hstart) * c->xadd) >> 10) + 2, LINE);
+    pool_run(scan_band, c, (unsigned)(c->lines + BAND - 1) / BAND);
+}
+
 void vi_scanout(N64 *n)
 {
     if (!gamma[sizeof gamma - 1]) for (unsigned i = 0; i < sizeof gamma; ++i) gamma[i] = (uint8_t)(root(i) << 1);
@@ -191,6 +206,11 @@ void vi_scanout(N64 *n)
     n->width = WIDTH;
     n->height = (unsigned)height;
     memset(n->picture, 0, (size_t)(WIDTH * height) * sizeof *n->picture);
+    if (n->scaled.on) {
+        n->scaled.width = n->width << n->scaled.plane.log2;
+        n->scaled.height = n->height << n->scaled.plane.log2;
+        memset(n->scaled.picture, 0, (size_t)n->scaled.width * n->scaled.height * sizeof *n->scaled.picture);
+    }
 
     int xs = (int)(n->vi[VI_X_SCALE] >> 16 & 0xfff), xadd = (int)(n->vi[VI_X_SCALE] & 0xfff);
     int ys = (int)(n->vi[VI_Y_SCALE] >> 16 & 0xfff), yadd = (int)(n->vi[VI_Y_SCALE] & 0xfff);
@@ -211,7 +231,29 @@ void vi_scanout(N64 *n)
     if (hend > WIDTH) last = hend = WIDTH;
     if (!(control & 2) || !(n->vi[VI_ORIGIN] & 0xffffff) || first >= last || lines <= 0) return;
 
-    scan c = {n, control, min(((xs + (last - hstart) * xadd) >> 10) + 2, LINE), lines, xs, xadd, ys, yadd, hstart, first, last,
-              n->picture + vstart * WIDTH};
-    pool_run(scan_band, &c, (unsigned)(lines + BAND - 1) / BAND);
+    const unsigned size = (control & 3) == 3 ? 4 : 2;
+    const int32_t step = (int32_t)(n->vi[VI_WIDTH] & 0xfff) * (int32_t)size;
+    const uint32_t origin = n->vi[VI_ORIGIN] & 0xffffff & ~(size - 1);
+    scan c = {{n, {n->rdram, n->hidden, 0xffffff, N64_RDRAM, 0}, origin, step, step, 0, size}, control, WIDTH, 0, lines, xs, xadd, ys, yadd,
+              hstart, first, last, n->picture + vstart * WIDTH};
+    show(&c);
+    if (!n->scaled.on || !step) return;
+
+    /* the same from the scaled copy: 2^log2 times the dots and lines, at the same steps */
+    const unsigned log2 = n->scaled.plane.log2;
+    const uint32_t end = origin + (uint32_t)(((ys + lines * yadd) >> 10) + 2) * (uint32_t)step;
+    uint32_t base, row;
+    if (!scaled_rows(n, origin + (end - origin) / 2, size, &base, &row) || (uint32_t)step % row) {  /* not drawn by the RDP, or for other rows */
+        base = origin;
+        row = (uint32_t)step;
+    }
+    scaled_sync(n, origin, end, base, row, size);
+    c.from.from = n->scaled.plane;
+    c.from.row = (int32_t)row;
+    c.from.left = (int32_t)((origin + row - base % row) % row / size);
+    c.from.line = (int64_t)origin - c.from.left * (int32_t)size;
+    c.width <<= log2, c.lines <<= log2, c.hstart <<= log2, c.first <<= log2, c.last <<= log2;
+    c.xs <<= log2, c.ys <<= log2;
+    c.out = n->scaled.picture + (vstart << 2 * log2) * WIDTH;
+    show(&c);
 }

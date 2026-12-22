@@ -935,6 +935,7 @@ void n64_free(N64 *n)
     free(n->rdram);
     free(n->hidden);
     free(n->picture);
+    n64_scale(n, 0);
     free(n->text);
     free(n->sound);
     memset(n, 0, sizeof *n);

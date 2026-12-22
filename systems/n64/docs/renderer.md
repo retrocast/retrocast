@@ -1,7 +1,7 @@
 # Higher resolutions: the design
 
-Status: proposed. Nothing of it is in the program yet; the measurements are from
-a prototype (2026-12-23).
+Status: step 1, the scaled pass in C, is in the program (`runtime/scaled.c`,
+`rdp.c`, `vi.c`) as the setting `resolution`. The GPU's part is proposed.
 
 ## In short
 
@@ -47,8 +47,11 @@ the picture is shown. A pixel that differs is copied to its `S * S`. This took
 nothing new.
 
 **Shown** by `vi.c`'s filters, reading the scaled image with the steps divided by `S`:
-640 x 480 at 2x, 1280 x 960 at 4x (the window takes 480 lines at most now: `MAX_H`). A setting of the system, `resolution = 1x | 2x | 4x`,
-1x by default. The picture in a state and `n64_headless --ppm` stay at 1x.
+twice the dots and lines of the VI's picture at 2x, 1280 x 480 (576 for PAL).
+The setting is `resolution = 1x | 2x`, 1x by default; 4x waits for the GPU, and for a
+larger window picture (`MAX_H`). `n64_headless --scale 2` or `4` writes the scaled picture.
+
+**Checked** by running the pass at 1x: it must give RDRAM and the VI's picture again.
 
 ## What the prototype measured
 
@@ -65,7 +68,8 @@ nothing new.
   draws one field in three. At 4x that is over the 16.7 ms there are, so 4x in C is
   for checking, not for playing.
 - Pictures were looked at, not compared: the faults found were the rectangles'
-  gaps (the rule above). The VI's filters were not in the prototype.
+  gaps (the rule above). The VI's filters were not in the prototype;
+  with them 2x takes 1.2 to 6.8 ms a field more in six games ([log](verification-log.md)).
 
 ## The GPU version
 
