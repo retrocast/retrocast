@@ -12,9 +12,20 @@
         s->next = (s->pc + 4) & 0xffc; \
         return (interpret); \
     } while (0)
-#define RSP_PAY(at, count) do { \
-        if (__builtin_expect(s->clock + 3 * ((count) - 1) >= until, 0)) RSP_LEAVE(at, true); \
-        s->clock += 3 * (count); \
+/* t: the stretch's own time */
+#define RSP_PAY(time, start, count) do { \
+        t = &(time); \
+        if (__builtin_expect(t->in != s->at + 1, 0)) rsp_time(n, t, start, count); \
+        if (__builtin_expect(s->clock + t->before >= until, 0)) RSP_LEAVE(start, true); \
+        s->clock += t->cycles; \
+        s->at = t->out; \
+        n->rsp_code.ran += (count); \
+    } while (0)
+/* The cycle a taken branch loses, after its slot */
+#define RSP_TURN(odd) do { \
+        if (__builtin_expect(!t->turned[odd], 0)) rsp_time_turned(t, odd); \
+        s->at = t->turned[odd] - 1; \
+        s->clock += RSP_CYCLE; \
     } while (0)
 
 #endif

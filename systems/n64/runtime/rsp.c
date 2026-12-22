@@ -1,5 +1,6 @@
 /* The RSP's interpreter: the branches, COP0 and BREAK; the other
  * instructions are in rsp_ops.h. */
+#include "rsp_block.h"
 #include "rsp_ops.h"
 
 uint16_t rsp_reciprocal[512], rsp_inverse_root[512];
@@ -21,17 +22,27 @@ void rsp_set_pc(rsp *s, uint32_t pc)
 {
     s->pc = pc & 0xffc;
     s->next = (s->pc + 4) & 0xffc;
+    s->at = s->turn = 0;
 }
 
 static void step(N64 *n)
 {
     rsp *s = &n->rsp;
     uint32_t pc = s->pc, op = rsp_word(n, pc);
+    rsp_timed *t = &n->rsp_code.step[pc >> 2].time;
+    if (t->in != s->at + 1 || n->rsp_code.step[pc >> 2].word != op) {
+        rsp_time(n, t, pc, 1);
+        n->rsp_code.step[pc >> 2].word = op;
+    }
+    s->clock += t->cycles;
+    s->at = t->out;
+    const uint32_t turn = s->turn;
+    s->turn = 0;
     unsigned rs = op >> 21 & 31, rt = op >> 16 & 31, rd = op >> 11 & 31;
     uint32_t a = s->r[rs], b = s->r[rt], link = (pc + 8) & 0xfff;
     s->pc = s->next;
     s->next = (s->next + 4) & 0xffc;
-#define BRANCH(to) (s->next = (to) & 0xffc)
+#define BRANCH(to) (s->next = (to) & 0xffc, s->turn = 1 + (s->next >> 2 & 1))
     switch (op >> 26) {
     case 0x00:
         if ((op & 0x3f) == 0x0d) {
@@ -62,6 +73,7 @@ static void step(N64 *n)
     default: rsp_plain(n, op); break;
     }
 #undef BRANCH
+    if (turn) RSP_TURN(turn - 1);
 }
 
 void rsp_run(N64 *n, uint64_t until)
@@ -69,17 +81,13 @@ void rsp_run(N64 *n, uint64_t until)
     rsp *s = &n->rsp;
     rsp_code *c = &n->rsp_code;
     const bool code = c->program || (n->cpu.code && n->cpu.code->record);
-    const uint64_t from = s->clock;
     while (!(n->sp_status & 1) && s->clock < until) {
-        if (code && s->next == ((s->pc + 4) & 0xffc)) {
+        if (code && !s->turn) {
             rsp_block block = rsp_code_at(n);
             if (block && (!block(n, until) || s->clock >= until)) continue;
         }
-        /* shortcut: every instruction takes one RCP cycle; pairing, load and
-         * vector stalls come with the timing tests (docs/roadmap.md) */
-        s->clock += 3;
         ++c->interpreted;
+        ++c->ran;
         step(n);
     }
-    c->ran += (s->clock - from) / 3;
 }

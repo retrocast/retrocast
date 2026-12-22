@@ -8,7 +8,7 @@
 #include "n64.h"
 #include "state_file.h"
 
-enum { N64_STATE_VERSION = 3 };  /* raised when a part or anything before N64.rom changes */
+enum { N64_STATE_VERSION = 4 };  /* raised when a part or anything before N64.rom changes */
 enum { PICTURE = 640 * 288 * sizeof(uint32_t), HIDDEN = N64_RDRAM / 2 };
 
 /* The registers come first: fuzz_state changes a state's first MB. */
@@ -33,6 +33,8 @@ int n64_state_save(const N64 *n, const char *path)
     memset(&copy->cpu.bus, 0, sizeof copy->cpu.bus);
     copy->cpu.code = NULL;
     copy->cpu.until = 0;
+    copy->rsp.pipe = rsp_pipe_of(copy->rsp.at);
+    copy->rsp.at = 0;
     uint32_t size[2] = {n->width, n->height};
     int bad = state_file(path, copy, size, NULL, 0);
     free(copy);
@@ -59,7 +61,7 @@ static bool dma_valid(const sp_dma *d)
 
 static bool rsp_valid(const rsp *s)
 {
-    if (s->r[0] || (s->pc & ~0xffcu) || (s->next & ~0xffcu)) return false;
+    if (s->r[0] || (s->pc & ~0xffcu) || (s->next & ~0xffcu) || s->turn > 2) return false;
     for (unsigned i = 0; i < 8; ++i)
         if (s->vcol[i] > 1 || s->vcoh[i] > 1 || s->vccl[i] > 1 || s->vcch[i] > 1 || s->vce[i] > 1) return false;
     return true;
@@ -132,6 +134,8 @@ int n64_state_load(N64 *n, const char *path, char *err, size_t errlen)
             memset(copy->cpu.cache.same, 0, sizeof copy->cpu.cache.same);
             copy->cpu.bus = n->cpu.bus;
             copy->cpu.code = n->cpu.code;
+            copy->rsp.at = rsp_pipe_number(&copy->rsp.pipe);
+            memset(&copy->rsp.pipe, 0, sizeof copy->rsp.pipe);
             memcpy(n, copy, offsetof(N64, rom));
             vr4300_tlb_changed();
             rsp_code_changed(n);

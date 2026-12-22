@@ -17,6 +17,11 @@ static uint32_t word(const N64 *n, unsigned a)
 }
 
 /* The vector unit, a delay slot, an unaligned load across DMEM's end and BREAK. */
+static void microcode(N64 *n, const uint32_t *code, unsigned count)
+{
+    for (unsigned i = 0; i < 4 * count; ++i) n->sp_mem[0x1000 + i] = (uint8_t)(code[i / 4] >> (24 - 8 * (i % 4)));
+}
+
 static int rsp_small(N64 *n)
 {
     static const uint32_t code[] = {
@@ -36,8 +41,7 @@ static int rsp_small(N64 *n)
         0x8c070ffe,  /* lw r7, 0xffe(r0) */
         0x0000000d,  /* break */
     };
-    for (unsigned i = 0; i < sizeof code / 4; ++i)
-        for (unsigned b = 0; b < 4; ++b) n->sp_mem[0x1000 + 4 * i + b] = (uint8_t)(code[i] >> (24 - 8 * b));
+    microcode(n, code, sizeof code / 4);
     static const uint8_t in[32] = {0, 1, 0x7f, 0xff, 0x80, 0, 0x40, 0, [16] = 0x40, 0, 0, 1, 0xff, 0xff, 0x40, 0};
     memcpy(n->sp_mem, in, sizeof in);
     n->sp_mem[0xffe] = 0xab;
@@ -186,6 +190,41 @@ static uint32_t hash(const void *data, size_t size)
 
 /* Random vector instructions, loads and stores. The hash is of what the first
  * version did, one lane at a time, which n64-systemtest checked. */
+/* What a few instructions take, in RCP cycles */
+static int rsp_times(N64 *n)
+{
+    enum { ADDIU = 0x24010001, ADDU = 0x00211021, LW = 0x8c010000, SW = 0xac030000, VADD = 0x4a031050, VADD1 = 0x4a010910 };
+    static const struct { uint32_t code[3]; unsigned count, cycles; } known[] = {
+        {{ADDIU, ADDIU}, 2, 2},                                  /* one of each kind a cycle */
+        {{ADDIU, VADD}, 2, 1}, {{VADD, ADDIU}, 2, 1}, {{ADDIU, VADD, ADDIU}, 3, 2},
+        {{ADDIU, ADDU}, 2, 2}, {{LW, ADDU}, 2, 4}, {{LW, 0, ADDU}, 3, 4},  /* a loaded register */
+        {{VADD, VADD}, 2, 2}, {{VADD, VADD1}, 2, 5},             /* a vector result: v1 */
+        {{LW, SW}, 2, 2}, {{LW, 0, SW}, 3, 4},                   /* a store two cycles after a load */
+        {{0x10000004, VADD}, 2, 2},                              /* a branch goes alone, its slot too */
+    };
+    for (unsigned i = 0; i < sizeof known / sizeof *known; ++i) {
+        rsp_timed t;
+        microcode(n, known[i].code, 3);
+        n->rsp.at = 0;
+        rsp_time(n, &t, 0, known[i].count);
+        if (t.cycles != known[i].cycles * RSP_CYCLE) printf("sequence %u: %u\n", i, t.cycles / RSP_CYCLE);
+        CHECK(t.cycles == known[i].cycles * RSP_CYCLE);
+    }
+    /* A taken branch to an even word, then an odd one: what is there goes alone. */
+    for (unsigned odd = 0; odd < 2; ++odd) {
+        rsp_timed t;
+        microcode(n, (const uint32_t[]){0x10000004, 0, ADDIU, VADD}, 4);
+        n->rsp.at = 0;
+        rsp_time(n, &t, 0, 2);
+        rsp_time_turned(&t, odd);
+        n->rsp.at = t.turned[odd] - 1;
+        rsp_time(n, &t, 8, 2);
+        CHECK(t.cycles == (1 + odd) * RSP_CYCLE);
+    }
+    n->rsp.at = 0;
+    return 0;
+}
+
 static int rsp_random(N64 *n)
 {
     static const uint16_t edges[8] = {0, 1, 0x7fff, 0x8000, 0xffff, 0x8001, 0xfffe, 0x20};
@@ -398,6 +437,18 @@ static int sound(N64 *n)
     return 0;
 }
 
+/* 1 MB at the usual cartridge's speed; 0x4dc9b left of the RSP's count in the 6105's IPL3 comes from it. */
+static int cartridge_time(N64 *n)
+{
+    memset(n, 0, sizeof *n);
+    memcpy(n->pi_bsd, (const uint32_t[]){0x40, 0x12, 7, 3}, 16);
+    CHECK(n64_pi_time(n, 0x10001000, 1 << 20) == 12449624ull * 3 / 2);
+    CHECK(n64_pi_time(n, 0x10001000, 128) == (79 + 64 * 23 + 28) * 3 / 2);
+    CHECK(n64_pi_time(n, 0x100011fe, 4) == (2 * 79 + 2 * 23 + 4) * 3 / 2);  /* over the end of a page */
+    CHECK(n64_pi_time(n, 0x08000000, 2) == (15 + 2 + 2) * 3 / 2);  /* domain 2, not set up */
+    return 0;
+}
+
 /* A save state brings all of it back; one with a value out of range is refused and changes nothing. */
 static int states(N64 *n)
 {
@@ -406,6 +457,7 @@ static int states(N64 *n)
     n->cpu.timer_at = n->vi_next = n->cpu.cycles + 1000;         /* a machine between two fields */
     n->sound_at = n->cpu.cycles * 8 / (N64_CLOCK / 6000);
     n->rsp.clock = n->cpu.cycles * 2;
+    const uint32_t pipe = n->rsp.at = rsp_pipe_number(&(rsp_pipe){.wrote = {2}, .open = 1});
     n->cpu.bus.ram = n->rdram;
     n->cpu.r[5] = 77;
     n->rdram[0x1234] = 0x5a;
@@ -414,10 +466,12 @@ static int states(N64 *n)
     CHECK(!n64_state_save(n, path));
     uint32_t picture = n->picture[1000], generation = n->cpu.written[1];
     n->cpu.r[5] = 0;
+    n->rsp.at = 0;
     n->rdram[0x1234] = 0;
     n->save[3] = 0;
     n->picture[1000] ^= 1;
     CHECK(!n64_state_load(n, path, err, sizeof err));
+    CHECK(pipe && n->rsp.at == pipe);
     CHECK(n->cpu.r[5] == 77 && n->rdram[0x1234] == 0x5a && n->save[3] == 9 && n->picture[1000] == picture);
     CHECK(n->save_written && !n->pak_written);                   /* the chip changed: the file beside the game must follow */
     CHECK(n->cpu.written[1] == generation + 1 && n->cpu.bus.ram == n->rdram);  /* recompiled code is checked again */
@@ -470,9 +524,9 @@ int main(void)
     CHECK(n.pif_ram[8] == 0x04);  /* pad 2 */
     CHECK(n.pif_ram[63] == 0);
 
-    if (saves(&n, rom) || sound(&n)) return 1;
+    if (saves(&n, rom) || cartridge_time(&n) || sound(&n)) return 1;
     memset(&n, 0, sizeof n);
-    if (rsp_small(&n) || rsp_random(&n) || rdp_lists(&n, 5, false) || rdp_queue()) return 1;
+    if (rsp_small(&n) || rsp_times(&n) || rsp_random(&n) || rdp_lists(&n, 5, false) || rdp_queue()) return 1;
     uint32_t drawn = hash(n.rdram + FRAMEBUFFERS, LISTS * 0x4000), shown = 2166136261u;
     for (unsigned i = 0; i < n.width * n.height; ++i) shown = (shown ^ n.picture[i]) * 16777619u;
     if (drawn != 0x84828a29 || shown != 0x2ca5a17c) {

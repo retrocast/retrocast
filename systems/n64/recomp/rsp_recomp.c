@@ -96,6 +96,7 @@ static void instruction(Buf *o, const Code *k, unsigned i)
         bprintf(o, "    {\n        const bool taken = rsp_taken(s, 0x%08X);\n", (unsigned)w);
         if (w >> 26 == 1 && rt & 16) bprintf(o, "        s->r[31] = 0x%03X;\n", link);
         slot(o, k->r->word[i + 1]);
+        bprintf(o, "        if (taken) RSP_TURN(%u);\n", (i + 1 + (uint32_t)(int16_t)w) & 1);
         if (may_halt(k->r->word[i + 1]))
             bprintf(o, "        if (n->sp_status & 1) RSP_LEAVE(taken ? 0x%03X : 0x%03X, false);\n",
                     4 * ((i + 1 + (uint32_t)(int16_t)w) & 1023), (4 * i + 8) & 0xffc);
@@ -108,6 +109,7 @@ static void instruction(Buf *o, const Code *k, unsigned i)
     case RSP_JUMP: case RSP_CALL:
         if (k->flow[i] == RSP_CALL) bprintf(o, "    s->r[31] = 0x%03X;\n", link);
         slot(o, k->r->word[i + 1]);
+        bprintf(o, "    RSP_TURN(%u);\n", (unsigned)(w & 1));
         if (may_halt(k->r->word[i + 1])) bprintf(o, "    if (n->sp_status & 1) RSP_LEAVE(0x%03X, false);\n", 4 * (w & 1023));
         bprintf(o, "    ");
         go(o, k, w & 1023);
@@ -116,6 +118,7 @@ static void instruction(Buf *o, const Code *k, unsigned i)
         bprintf(o, "    pc = s->r[%u] & 0xffc;\n", rs);
         if (k->flow[i] == RSP_CALL_REGISTER && rd) bprintf(o, "    s->r[%u] = 0x%03X;\n", rd, link);
         slot(o, k->r->word[i + 1]);
+        bprintf(o, "    RSP_TURN(pc >> 2 & 1);\n");
         bprintf(o, may_halt(k->r->word[i + 1]) ? "    RSP_LEAVE(pc, false);\n" : "    goto enter;\n");
         return;
     }
@@ -142,13 +145,13 @@ static void function(Buf *o, const vr4300_region *r, const char *name, bool entr
     }
     bprintf(o, "    rsp *const s = &n->rsp;\n    static const uint8_t left[%u] = {", last - first + 1);
     for (unsigned i = first; i <= last; ++i) bprintf(o, "%s%u,", (i - first) % 24 ? "" : "\n        ", k->count[i]);
-    bprintf(o, "\n    };\n    uint32_t pc = s->pc, at;\n    goto enter;\nenter:\n    at = (pc >> 2) - %u;\n", first);
-    bprintf(o, "    if (at >= %u || !left[at]) RSP_LEAVE(pc, false);\n    RSP_PAY(pc, left[at]);\n    switch (at + %u) {\n", last - first + 1, first);
+    bprintf(o, "\n    };\n    static rsp_timed time[%u];\n    rsp_timed *t;\n    uint32_t pc = s->pc, at;\n    goto enter;\nenter:\n    at = (pc >> 2) - %u;\n", last - first + 1, first);
+    bprintf(o, "    if (at >= %u || !left[at]) RSP_LEAVE(pc, false);\n    RSP_PAY(time[at], pc, left[at]);\n    switch (at + %u) {\n", last - first + 1, first);
     for (unsigned i = first; i <= last; ++i) if (k->count[i]) bprintf(o, "    case %u: goto i_%u;\n", i, i);
     bprintf(o, "    default: __builtin_unreachable();\n    }\n");
     for (unsigned i = first; i <= last; ++i) {
         if (!k->count[i]) continue;
-        if (k->head[i]) bprintf(o, "l_%u: __attribute__((unused));\n    RSP_PAY(0x%03X, %u);\n", i, 4 * i, k->count[i]);
+        if (k->head[i]) bprintf(o, "l_%u: __attribute__((unused));\n    RSP_PAY(time[%u], 0x%03X, %u);\n", i, i - first, 4 * i, k->count[i]);
         bprintf(o, "i_%u: /* %03X */\n", i, 4 * i);
         instruction(o, k, i);
     }

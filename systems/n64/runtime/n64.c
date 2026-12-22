@@ -1,7 +1,22 @@
 /* The Nintendo 64 machine: the physical memory map, the RCP's interfaces
- * and their events on one timeline, the cartridge and the boot. How each
- * register behaves follows ares (docs/sources.md); n64-systemtest checks
- * them. The RSP is in rsp.c, the RDP in rdp.c, the VI's picture in vi.c. */
+ * and their events on one timeline, the cartridge and the boot. The RSP
+ * is in rsp.c, the RDP in rdp.c, the VI's picture in vi.c. n64-systemtest
+ * checks the registers; how each behaves, and the PI's times, follow ares
+ * (docs/sources.md):
+ *
+ * Copyright (c) 2004-2025 ares team, Near et al
+ *
+ * Permission to use, copy, modify, and/or distribute this software for any
+ * purpose with or without fee is hereby granted, provided that the above
+ * copyright notice and this permission notice appear in all copies.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+ * WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+ * MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ * ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+ * WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ * ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+ * OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE. */
 #include "n64.h"
 
 #include <stdio.h>
@@ -376,9 +391,32 @@ static void pi_to_rdram(N64 *n)
     n->pi_cart = cart;
 }
 
+/* How long that takes, in CPU cycles (ares's rule): each page's address, each
+ * half as the domain's registers say, and each 128-byte block on its way to or from RDRAM. */
+uint64_t n64_pi_time(const N64 *n, uint32_t cart, uint32_t bytes)
+{
+    const uint32_t top = cart >> 24;
+    const uint32_t *bsd = n->pi_bsd + (top == 5 || (top >= 8 && top < 16) ? 4 : 0);  /* latency, pulse, page, release */
+    const uint32_t page = 1u << ((bsd[2] & 15) + 2), last = cart + bytes - 2;
+    const uint64_t pages = last / page - cart / page + 1;
+    uint32_t blocks = 0, rest = 0;                               /* rest: bytes outside whole pages */
+    if (pages == 1) {
+        if (bytes == 128) blocks = 1;
+        else rest = bytes;
+    } else {
+        if (cart % page) rest += page - cart % page;
+        else ++blocks;
+        if ((last + 2) % page) rest += last % page + 2;
+        else ++blocks;
+        blocks += (uint32_t)((pages - 2) * page / 128);
+    }
+    return ((bsd[0] + 15) * pages + (uint64_t)(bsd[1] + bsd[3] + 2) * (bytes / 2) + blocks * 28 + rest) * 3 / 2;
+}
+
 static void pi_dma(N64 *n, bool to_rdram, uint32_t length)
 {
     uint32_t bytes = (length | 1) + 1;
+    n->pi_done = now(n) + n64_pi_time(n, n->pi_cart, bytes);
     if (to_rdram) {
         pi_to_rdram(n);
     } else {
@@ -391,7 +429,6 @@ static void pi_dma(N64 *n, bool to_rdram, uint32_t length)
         n->pi_cart += bytes;
     }
     n->pi_status |= 1;                                           /* DMA busy */
-    n->pi_done = now(n) + 20 + bytes * 19 / 2;                   /* shortcut: about 10 MB/s; to be checked against the timing tests */
 }
 
 static uint32_t pi_read(N64 *n, unsigned r)
@@ -553,7 +590,10 @@ static void sp_write(N64 *n, unsigned r, uint32_t v)
         SP_PAIR(128u, 256u, 64u);                                /* interrupt on break */
         for (unsigned i = 0; i < 8; ++i) SP_PAIR(1u << (9 + 2 * i), 1u << (10 + 2 * i), 1u << (7 + i));  /* the signals */
 #undef SP_PAIR
-        if ((n->sp_status & 1) && !(s & 1)) n->rsp.clock = now(n) * 2;
+        if ((n->sp_status & 1) && !(s & 1)) {
+            n->rsp.clock = now(n) * 2;
+            n->rsp.at = 0;                                       /* its pipeline has emptied */
+        }
         n->sp_status = s;
         break;
     }
@@ -564,11 +604,6 @@ static void sp_write(N64 *n, unsigned r, uint32_t v)
 void n64_rsp_break(N64 *n)
 {
     n->sp_status |= 3;                                           /* halted, broke */
-    /* The 6105's IPL3 has the RSP count down from 0x200000 while the CPU sums the
-     * ROM's first MB; Ocarina of Time wants 0x4c000 to 0x4ffff left (else, see boot).
-     * shortcut: a console's count, given: ours has 0x6aa95 left, some 7% too soon. Not the CPU's
-     * stalls, which take their time now; RDRAM's or the RSP's timing, not looked into */
-    if (n->cic == CIC_6105 && n->rsp.r[4] == 0x03a04820 && n->rsp.r[6] == 0x25290004 && n->rsp.r[11] == 0x3d8) n->rsp.r[5] = 0x4e000;
     if (n->sp_status & 64) mi_raise(n, MI_SP);
 }
 
@@ -721,6 +756,7 @@ static uint64_t bus_read(void *context, uint32_t a, unsigned size)
     if (a < N64_RDRAM) return get_be(n->rdram + a, size);
     if (a < 0x04900000) {
         if (a < 0x03f00000) return 0;
+        vr4300_advance(&n->cpu, 20);                             /* ares's */
         rsp_catch_up(n);
         n->cpu.until = 0;                                        /* an access may move the next event */
         uint32_t v = reg_read(n, a & ~3u);
@@ -738,7 +774,7 @@ static uint64_t bus_read(void *context, uint32_t a, unsigned size)
             n->pi_write_done = NEVER;
             word = n->pi_latch;
         } else {
-            vr4300_advance(&n->cpu, 125);                        /* ares: 250 cycles of its doubled clock */
+            vr4300_advance(&n->cpu, 250);                        /* ares's */
             word = cart_word(n, a & ~1u);                        /* 32 bits from the address */
             n->pi_latch = word;
         }
@@ -801,6 +837,10 @@ static void boot(N64 *n)
     n->cpu.r[31] = 0xffffffffa4001550ull;
     n->cpu.pc = 0xffffffffa4000040ull;
     n->cpu.next = n->cpu.pc + 4;
+    n->pi_bsd[0] = n->rom[3];                                    /* how fast the cartridge is, from its header */
+    n->pi_bsd[1] = n->rom[2];
+    n->pi_bsd[2] = n->rom[1] & 15;
+    n->pi_bsd[3] = n->rom[1] >> 4 & 3;
     n->ri[0] = 0x0e;                                             /* RI_MODE, RI_CONFIG, RI_SELECT, RI_REFRESH */
     n->ri[1] = 0x40;
     n->ri[3] = 0x14;

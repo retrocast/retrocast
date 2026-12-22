@@ -1536,7 +1536,7 @@ uint32_t dpc_read(N64 *n, unsigned r)
     case 1: return d->end;
     case 2: return d->current;
     case 3: return d->status | DPC_READY;
-    case 4: return (uint32_t)(n->cpu.cycles * 2 / 3) & 0xffffff;
+    case 4: return (uint32_t)((n->rsp_running ? n->rsp.clock : n->cpu.cycles * 2) / 3) & 0xffffff;
     default: return 0;
     }
 }

@@ -2,6 +2,44 @@
 
 Newest first.
 
+## 2026-12-23 · The RSP's and the cartridge's timing
+
+`rsp_time.c`: a scalar and a vector instruction go in one cycle where they
+can; loaded and vector registers, stores after loads and taken branches make
+the next instruction wait, by ares's rules. The interpreter and recompiled
+code share it. A PI DMA takes what the cartridge's header asks for (1 MB: 0.20 s,
+0.11 s before), the CPU waits 20 cycles for an RCP register and 250 for a
+word of the cartridge (0 and 125 before). Save states of before are refused
+(version 4).
+
+- The 6105's IPL3 has the RSP count while the first 1 MB is loaded, not while it
+  is summed, as this log had it. The count was given; now it comes out at
+  0x4dc9b, a console between 0x4c000 and 0x4ffff. The loop takes 7 cycles in
+  the new timing, 4 before.
+- n64-systemtest's timing set: 3 of 1616 fail, all loads with the VI on; the
+  RSP's SLL passes. All 9 of the cycle set fail. Base: 6 of 4689, as before.
+- n64_tests: new checks of the cycles of 12 instruction sequences and of a
+  branch to an even and an odd word, of 4 DMA times, and of the pipeline kept in
+  a save state. CTest 10 of 10; the Python tests pass.
+- n64_random_tests: 2,759,117 instructions the same as the interpreter, the
+  RSP's clock and pipeline compared too.
+- Star Fox 64, Paper Mario, Turok, GoldenEye and Banjo-Kazooie recompiled, 700
+  fields in lockstep with the interpreter: no difference. CPU instructions
+  recompiled: 92.3, 94.8, 90.1, 95.9, 93.7%.
+- 19 games, 1,500 fields with input, beside the build of before, by eye: no
+  drawing faults. The scripted buttons meet some games at another moment
+  (Ocarina of Time is at its first text, Kirby 64, Majora's Mask, F-Zero X, Mario
+  Kart 64 and Wave Race 64 some fields apart).
+- GoldenEye, Mystical Ninja, Paper Mario and Perfect Dark go on from a save
+  state for 350 fields as if they had not stopped.
+- Linux: GCC and Clang with warnings as errors; ASan with UBSan, and TSan, on
+  n64_tests, n64_random_tests and two games: no reports, the same states.
+- ms a field, before and now: interpreted, GoldenEye 8.4, 8.1; Paper Mario
+  1.8, 1.8; Banjo-Kazooie 7.6, 7.7 to 9.0; Turok 7.5, 8.4; Star Fox 64 7.2,
+  7.8; recompiled, 3.5, 3.3; 1.6, 1.6; 7.3, 7.5; 5.5, 6.0; 5.2, 5.7.
+- Not measured on a console by any test here: the RSP's rules beyond SLL and
+  IPL3's loop, the times of a register and a cartridge read.
+
 ## 2026-12-23 · The VR4300's pipeline timing
 
 `cpu/vr4300/`: an instruction that names what the last one loaded, or the

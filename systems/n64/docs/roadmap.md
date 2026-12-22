@@ -7,19 +7,19 @@ In order of importance: the first item is the next one to do.
 | # | What | Why it matters |
 |---|---|---|
 | 1 | P8 · release | the default `SYSTEMS`, CI, the release kit, the docs and the site |
-| 2 | The RSP's timing: a scalar and a vector instruction in one cycle, load and vector stalls (each instruction takes one cycle now) | how long a task takes; ares models it, n64-systemtest has one test for it. IPL3's checksum on the CPU ends some 7% too soon against the RSP's count (with a 6105), so that count is given |
-| 3 | The RDP's timing: a list is drawn at its end and only its estimated length is on the timeline | when a game sees its picture done |
-| 4 | Overlays loaded at varying addresses matched with their relocations masked | recompiled coverage of games such as Ocarina of Time |
-| 5 | A GPU renderer for the RDP (compute shaders), checked against the software one | higher resolutions |
-| 6 | The Rumble Pak, a Controller Pak for players 2 to 4, and the clock chip of one game (Doubutsu no Mori) | rumble in many games; the rest rarely |
-| 7 | The Transfer Pak, the mouse, the VRU and the 64DD | few games each |
-| 8 | Maybe: high-level graphics as an option for a single recompiled game, its microcode known | higher resolutions and speed; not for the general player |
-| 9 | Code the pipeline has fetched before it is changed, and RDRAM slowed by the VI | n64-systemtest's cycle set and 3 of its timing tests; no game is known to need them |
+| 2 | The RDP's timing: a list is drawn at its end and only its estimated length is on the timeline | when a game sees its picture done |
+| 3 | Overlays loaded at varying addresses matched with their relocations masked | recompiled coverage of games such as Ocarina of Time |
+| 4 | A GPU renderer for the RDP (compute shaders), checked against the software one | higher resolutions |
+| 5 | The Rumble Pak, a Controller Pak for players 2 to 4, and the clock chip of one game (Doubutsu no Mori) | rumble in many games; the rest rarely |
+| 6 | The Transfer Pak, the mouse, the VRU and the 64DD | few games each |
+| 7 | Maybe: high-level graphics as an option for a single recompiled game, its microcode known | higher resolutions and speed; not for the general player |
+| 8 | Code the pipeline has fetched before it is changed, and RDRAM slowed by the VI | n64-systemtest's cycle set and 3 of its timing tests; no game is known to need them |
 
 ## Done
 
 | Milestone | Content | Exit test |
 |---|---|---|
+| Accuracy · the RSP's timing | a scalar and a vector instruction in one cycle, the waits for registers and DMEM, a taken branch's lost cycle; the cartridge's DMA by its header's speed; the same in recompiled code | n64-systemtest's RSP timing test; the RSP's count in the 6105's IPL3 in a console's range; five games in lockstep with the interpreter |
 | Accuracy · the VR4300's pipeline | the wait for a value just loaded or computed by the FPU, the FPU's times by operand, the exceptions', COP0 writes and skipped slots; the same in recompiled code | n64-systemtest's timing set, the VI's and the RSP's tests aside; five games in lockstep with the interpreter |
 | Accuracy · the caches | both caches with their tags, the CACHE operations and the time a miss takes; recompiled code checks its line | n64-systemtest's cache tests; five games in lockstep with the interpreter |
 | Speed · the RSP's microcode | the vector unit eight lanes at once; the microcode traced and recompiled as the CPU's code is, matched by IMEM's words | five games in lockstep with the interpreter; random microcode with overlays in CI |

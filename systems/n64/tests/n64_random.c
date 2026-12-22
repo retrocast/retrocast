@@ -309,6 +309,7 @@ static int rsp_compare(bool trace, double *share)
         if (!(n->rdram = calloc(1, N64_RDRAM)) || !(n->hidden = calloc(1, N64_RDRAM / 2))) return 1;
         if (!n64_use_code(n, m == 0 && !trace, m == 0 && trace)) return 1;
         rsp_init();
+        rsp_set_pc(&n->rsp, 0);
         n->sp_status = 1;
         n->pi_done = n->si_done = n->sp_done = n->dp_done = n->ai_next = UINT64_MAX;
         for (unsigned i = 0; i < 0x1000; ++i) n->sp_mem[i] = (uint8_t)(i * 37 + (i >> 5));

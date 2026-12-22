@@ -150,6 +150,7 @@ void n64_run_frame(N64 *n);
 int n64_cic(const uint8_t *rom);
 /* Change a ROM to big-endian order in place; false if the first word is not a known order. */
 bool n64_byteswap(uint8_t *rom, size_t size);
+uint64_t n64_pi_time(const N64 *n, uint32_t cart, uint32_t bytes);  /* a DMA's, in CPU cycles */
 unsigned n64_ai_rate(const N64 *n);
 
 #endif

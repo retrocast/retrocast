@@ -131,6 +131,10 @@ is known; the player itself stays at low level.
 - **RSP**: an interpreter of the scalar unit and the vector unit, with the
   vector unit's accumulator, clamping and divide tables exact (n64-systemtest's
   RSP tests check them).
+- **The RSP's timing** depends on the few instructions before, so each such
+  pipeline state has a number, and a stretch of code remembers, for the state
+  it was last entered in, its cycles and the state it leaves. The
+  interpreter does the same per instruction, so both agree.
 - **Recompiled microcode**: traced, joined into regions and emitted by the
   CPU's machinery, with IMEM as the page and one counter for all of it,
   raised by DMA and CPU writes. IMEM never changes inside a slice, so a

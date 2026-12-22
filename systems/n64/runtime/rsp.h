@@ -6,6 +6,8 @@
 
 #include <stdint.h>
 
+#include "rsp_time.h"
+
 struct N64;
 
 typedef struct rsp {
@@ -18,10 +20,13 @@ typedef struct rsp {
     uint16_t div_in, div_out;       /* VRCP's and VRSQ's double-precision halves */
     uint32_t div_high;              /* VRCPH/VRSQH gave a high half */
     uint64_t clock;                 /* when the next instruction starts, in half CPU cycles */
+    uint32_t at;                    /* the pipeline: its state's number (rsp_time.h) */
+    uint32_t turn;                  /* pc is the slot of a branch taken to an even (1) or odd (2) word */
+    rsp_pipe pipe;                  /* that state itself, in a save state only */
 } rsp;
 
 void rsp_init(void);                /* fills the reciprocal tables */
-void rsp_set_pc(rsp *s, uint32_t pc);
+void rsp_set_pc(rsp *s, uint32_t pc);  /* and the pipeline empties */
 /* Run until halted or until the time given (in half CPU cycles). */
 void rsp_run(struct N64 *n, uint64_t until);
 

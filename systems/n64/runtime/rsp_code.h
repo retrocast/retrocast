@@ -4,6 +4,7 @@
 #ifndef N64_RSP_CODE_H
 #define N64_RSP_CODE_H
 
+#include "rsp_time.h"
 #include "vr4300_code.h"
 
 struct N64;
@@ -23,6 +24,7 @@ typedef struct rsp_code {
     uint32_t written;                           /* raised when IMEM changes */
     struct { uint32_t written, region; rsp_block block; } at[1024];  /* by pc; written: IMEM's when looked up */
     uint32_t seen[1024];                        /* recording: `written` when this word's code was recorded */
+    struct { rsp_timed time; uint32_t word; } step[1024];  /* the interpreter's times, by pc */
     uint64_t interpreted, ran;                  /* instructions */
 } rsp_code;
 
