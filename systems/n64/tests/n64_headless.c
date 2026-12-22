@@ -1,16 +1,18 @@
 /* The Nintendo 64 without a window, for tests.
- *   n64_headless ROM [--frames N] [--play] [--ppm FILE] [--text] [--until TEXT]
- *                    [--no-recomp] [--misses FILE] [--diff]
+ *   n64_headless [ROM] [--frames N] [--play] [--ppm FILE] [--text] [--until TEXT]
+ *                    [--no-recomp] [--misses FILE] [--coverage] [--diff]
+ * ROM may be left out in a recompiled game: the one it embeds.
  *   --play       scripted input: Start and A now and then, the stick held up
  *   --ppm        write the last field the VI scanned out
  *   --text       print what the game wrote to the ISViewer port
  *   --until      stop once the ISViewer text holds TEXT (n64-systemtest: "Done!")
  *   --no-recomp  the interpreter only
  *   --misses     add the code the interpreter ran to FILE, for n64recomp
+ *   --coverage   the share of the instructions recompiled code ran (idle loops, which are skipped, aside)
  *   --diff       an interpreter-only machine beside; stop at the first field where they differ
  * Runs N fields (default 300). Last line: "result: frames N, pc X, text N
- * bytes", and with recompiled code how much of it ran; exit code 0, or 1
- * when --until's text never came or --diff found a difference. */
+ * bytes"; exit code 0, or 1 when --until's text never came or --diff found
+ * a difference. */
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -43,15 +45,16 @@ static const char *difference(const N64 *a, const N64 *b)
 
 int main(int argc, char **argv)
 {
-    if (argc < 2 || argv[1][0] == '-') {
+    const bool given = argc > 1 && argv[1][0] != '-';
+    if (!given && !n64_recomp_rom.data) {
         fprintf(stderr, "usage: n64_headless ROM [--frames N] [--play] [--ppm FILE] [--text] [--until TEXT]"
-                " [--no-recomp] [--misses FILE] [--diff]\n");
+                " [--no-recomp] [--misses FILE] [--coverage] [--diff]\n");
         return 2;
     }
     long frames = 300;
     const char *ppm = NULL, *until = NULL, *misses = NULL;
-    bool text = false, playing = false, recompiled = true, diff = false;
-    for (int i = 2; i < argc; ++i) {
+    bool text = false, playing = false, recompiled = true, coverage = false, diff = false;
+    for (int i = given ? 2 : 1; i < argc; ++i) {
         if (!strcmp(argv[i], "--frames") && i + 1 < argc) frames = strtol(argv[++i], NULL, 10);
         else if (!strcmp(argv[i], "--ppm") && i + 1 < argc) ppm = argv[++i];
         else if (!strcmp(argv[i], "--until") && i + 1 < argc) until = argv[++i];
@@ -59,14 +62,16 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--text")) text = true;
         else if (!strcmp(argv[i], "--play")) playing = true;
         else if (!strcmp(argv[i], "--no-recomp")) recompiled = false;
+        else if (!strcmp(argv[i], "--coverage")) coverage = true;
         else if (!strcmp(argv[i], "--diff")) diff = true;
         else {
             fprintf(stderr, "n64_headless: unknown option %s\n", argv[i]);
             return 2;
         }
     }
-    size_t size;
-    uint8_t *data = file_read(argv[1], &size);
+    size_t size = n64_recomp_rom.size;
+    uint8_t *read = given ? file_read(argv[1], &size) : NULL;
+    const uint8_t *data = given ? read : n64_recomp_rom.data;
     if (!data) {
         fprintf(stderr, "n64_headless: cannot read %s\n", argv[1]);
         return 2;
@@ -75,7 +80,7 @@ int main(int argc, char **argv)
     char err[200];
     int loaded = n64_load(&n, data, size, err, sizeof err);
     if (!loaded && diff) loaded = n64_load(&plain, data, size, err, sizeof err);
-    free(data);
+    free(read);
     if (loaded) {
         fprintf(stderr, "n64_headless: %s\n", err);
         return 2;
@@ -114,8 +119,12 @@ int main(int argc, char **argv)
         n64_free(&n);
         return 2;
     }
-    if (n.cpu.code && n.cpu.code->program)
-        printf("recompiled: all but %llu of %llu instructions\n", (unsigned long long)n.cpu.code->interpreted, (unsigned long long)n.cpu.steps);
+    if (coverage) {
+        const vr4300_code *c = n.cpu.code;
+        const uint64_t ran = c && c->program ? n.cpu.steps - c->skipped : 0;
+        printf("coverage: %.2f%% of the instructions recompiled\n", ran ? 100.0 - 100.0 * (double)c->interpreted / (double)ran : 0.0);
+    }
+    if (diff && !different) printf("diff: %ld frames, no difference\n", frames);
     printf("result: frames %u, pc %08x, text %zu bytes\n", n.frames, (unsigned)n.cpu.pc, n.text_length);
     n64_free(&n);
     n64_free(&plain);

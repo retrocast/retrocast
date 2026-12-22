@@ -1,6 +1,8 @@
 /* The Nintendo 64 for the SDL3 frontend (core/frontend/system.h): loading,
  * the saves beside the ROM (ROM.sav: the cartridge's chip; ROM.pak: player
- * 1's Controller Pak), the pads, the picture and the sound. */
+ * 1's Controller Pak), the pads, the picture and the sound. A recompiled
+ * game (n64_recompile) plays the ROM it embeds, and what the interpreter
+ * still ran goes to NAME.misses for the next build. */
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -31,7 +33,7 @@ static int sys_setting(const char *key, const char *val) {
 }
 
 static N64 n64;
-static char sav_path[1024], pak_path[1024];
+static char sav_path[1040], pak_path[1040], misses_path[1024];
 
 /* What is written over an unlike file is what of it fits: a save from another program may be longer or shorter. */
 static void load_save(const char *path, uint8_t *to, size_t size) {
@@ -42,14 +44,21 @@ static void load_save(const char *path, uint8_t *to, size_t size) {
 }
 
 static int sys_open(const char *path, const Settings *settings, SysInfo *info, char *err, size_t errlen) {
-    (void)settings;
-    if (!path) return snprintf(err, errlen, "usage: %s ROM [--frames N] [--record FILE] [--replay FILE]", APP_NAME), 2;
-    size_t size;
-    uint8_t *rom = file_read(path, &size);
-    if (!rom) return snprintf(err, errlen, "%s: %s", path, strerror(errno)), 1;
-    char msg[200];
-    int bad = n64_load(&n64, rom, size, msg, sizeof msg);
-    free(rom);
+    const n64_rom_image *own = &n64_recomp_rom;
+    if (!path && !own->data) return snprintf(err, errlen, "usage: %s ROM [--frames N] [--record FILE] [--replay FILE]", APP_NAME), 2;
+    char msg[200], beside[1024];
+    int bad;
+    if (path) {
+        size_t size;
+        uint8_t *rom = file_read(path, &size);
+        if (!rom) return snprintf(err, errlen, "%s: %s", path, strerror(errno)), 1;
+        bad = n64_load(&n64, rom, size, msg, sizeof msg);
+        free(rom);
+    } else {  /* saves and states: the ROM's file name next to the program */
+        bad = n64_load(&n64, own->data, own->size, msg, sizeof msg);
+        snprintf(beside, sizeof beside, "%s%s", file_program_dir(), own->name);
+        path = beside;
+    }
     if (bad) return snprintf(err, errlen, "%s: %s", path, msg), 1;
     if (snprintf(info->state_path, sizeof info->state_path, "%s.state.png", path) >= (int)sizeof info->state_path) {
         n64_free(&n64);
@@ -59,10 +68,21 @@ static int sys_open(const char *path, const Settings *settings, SysInfo *info, c
     snprintf(pak_path, sizeof pak_path, "%s.pak", path);
     load_save(sav_path, n64.save, n64.save_size);
     load_save(pak_path, n64.pak, sizeof n64.pak);
+    snprintf(misses_path, sizeof misses_path, "%s%s.misses", file_program_dir(), APP_NAME);
+    if (own->hash == n64.rom_hash && settings->record_misses && n64_use_code(&n64, true, true)) {
+        FILE *old = fopen(misses_path, "r");  /* what earlier sessions found */
+        if (old) fclose(old);
+        if (old && !vr4300_regions_load(n64.cpu.code->record, misses_path)) {
+            fprintf(stderr, "%s: not a list of misses: left as it is\n", misses_path);
+            n64_use_code(&n64, true, false);
+        } else {
+            n64.cpu.code->record->changed = false;
+        }
+    }
     const char *name = path;
     for (const char *p = path; *p; p++)
         if (*p == '/' || *p == '\\') name = p + 1;
-    snprintf(info->name, sizeof info->name, "%s", name);
+    snprintf(info->name, sizeof info->name, "%.255s", name);
     snprintf(info->tag, sizeof info->tag, "%s", n64.pal ? "N64, PAL" : "Nintendo 64");
     info->width = info->cols = 640;
     info->height = info->lines = n64.pal ? 288 : 240;
@@ -126,6 +146,8 @@ static void write_save(const char *path, const uint8_t *data, size_t size, bool 
 static void sys_close(void) {
     write_save(sav_path, n64.save, n64.save_size, n64.save_written);
     write_save(pak_path, n64.pak, sizeof n64.pak, n64.pak_written);
+    const vr4300_regions *misses = n64.cpu.code ? n64.cpu.code->record : NULL;
+    if (misses && misses->changed && !vr4300_regions_save(misses, misses_path)) fprintf(stderr, "%s: cannot write\n", misses_path);
     n64_free(&n64);
 }
 

@@ -20,39 +20,50 @@ endif()
 add_executable(n64_headless tests/n64_headless.c)
 target_link_libraries(n64_headless PRIVATE n64core n64_recomp_none)
 
-# n64recomp: the recompiler. It reads traces, not the ROM: a game's code is
-# what was in RAM when it ran (docs/approach.md).
+# n64recomp: the recompiler. The code comes from traces, not from the ROM: a
+# game's code is what was in RAM when it ran (docs/approach.md).
 add_executable(n64recomp recomp/main.c)
-target_link_libraries(n64recomp PRIVATE vr4300_recomp)
+target_link_libraries(n64recomp PRIVATE vr4300_recomp n64core n64_recomp_none)
 
-# n64_recompile_trace(NAME TRACE...) builds the library NAME_code from trace files.
-function(n64_recompile_trace name)
+# n64_code(NAME ROM TRACE...) builds the library NAME_code from trace files;
+# ROM: the game, or "" (the tests' code of no game).
+function(n64_code name rom)
     set(out ${GEN_DIR}/${name}.c)
     set(args "")
     foreach(trace ${ARGN})
         list(APPEND args --misses ${trace})
     endforeach()
+    if(rom)
+        list(APPEND args "${rom}")
+        if(NOT EMBED_ROM)
+            list(APPEND args --no-rom)
+        endif()
+    endif()
     recomp_parts(parts ${out})
     add_custom_command(
         OUTPUT ${out} BYPRODUCTS ${parts}
         COMMAND n64recomp -o ${out} ${args}
-        DEPENDS ${ARGN} n64recomp
+        DEPENDS "${rom}" ${ARGN} n64recomp
         WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
         COMMENT "Recompiling ${name}" VERBATIM)
     add_library(${name}_code STATIC ${out} ${parts})
     target_link_libraries(${name}_code PUBLIC n64core)
 endfunction()
 
-# n64_recompile(NAME ROM) builds NAME_headless. AUTO_HINTS: it is first run in
-# the interpreter with buttons pressed now and then (--play --misses), so the
-# code that session ran is recompiled; once per ROM. NAME.misses: more of it,
-# from your own sessions (NAME_headless ROM --misses NAME.misses).
+# n64_recompile(NAME ROM) builds NAME_headless (and NAME with the frontend).
+# AUTO_HINTS: the game is first run in the interpreter with buttons pressed
+# now and then (--play --misses), so the code that session ran is recompiled;
+# once per ROM. NAME.misses next to the program: code your own sessions
+# interpreted (the frontend writes it, setting record_misses); always passed
+# to n64recomp, so playing and rebuilding recompiles what you reached.
+# EMBED_ROM=OFF: the program needs the ROM file at start.
 function(n64_recompile name rom)
     set(traces "")
     if(AUTO_HINTS)
         set(traces ${GEN_DIR}/${name}.trace)
         add_custom_command(
             OUTPUT ${traces}
+            COMMAND ${CMAKE_COMMAND} -E rm -f ${traces}  # --misses adds to a file: not to another ROM's
             COMMAND n64_headless "${rom}" --frames ${AUTO_HINTS_FRAMES} --play --misses ${traces}
             DEPENDS "${rom}"  # not n64_headless: runtime changes do not re-trace every game
             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
@@ -62,9 +73,13 @@ function(n64_recompile name rom)
     if(NOT EXISTS ${played})
         file(TOUCH ${played})
     endif()
-    n64_recompile_trace(${name} ${traces} ${played})
+    n64_code(${name} "${rom}" ${traces} ${played})
     add_executable(${name}_headless ${CMAKE_SOURCE_DIR}/systems/n64/tests/n64_headless.c)
     target_link_libraries(${name}_headless PRIVATE n64core ${name}_code)
+    if(FRONTEND)
+        frontend(${name} n64)
+        target_link_libraries(${name} PRIVATE n64core ${name}_code)
+    endif()
 endfunction()
 
 if(TESTS OR BUILD_TESTING)
@@ -84,8 +99,21 @@ if(TESTS OR BUILD_TESTING)
         DEPENDS n64_random_trace
         WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
         COMMENT "Tracing random VR4300 code")
-    n64_recompile_trace(n64_random ${GEN_DIR}/n64_random.trace)
+    n64_code(n64_random "" ${GEN_DIR}/n64_random.trace)
     add_executable(n64_random_tests tests/n64_random.c)
     target_link_libraries(n64_random_tests PRIVATE n64core n64_random_code)
     add_test(NAME n64_recomp COMMAND n64_random_tests)
+
+    # A whole ROM as -DROMS builds it, once tests/fetch_test_roms.py --n64 has
+    # fetched it: tests/n64/test_recomp.py
+    set(test_rom ${CMAKE_SOURCE_DIR}/tests/roms/n64/dillon/basic.z64)
+    if(EXISTS ${test_rom})
+        set(AUTO_HINTS ON)
+        set(AUTO_HINTS_FRAMES 60)
+        set(EMBED_ROM ON)
+        n64_recompile(n64test_basic ${test_rom})
+        unset(AUTO_HINTS)  # the cache values again, for the games
+        unset(AUTO_HINTS_FRAMES)
+        unset(EMBED_ROM)
+    endif()
 endif()

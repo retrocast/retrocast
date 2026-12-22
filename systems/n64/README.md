@@ -12,7 +12,7 @@ in the default `SYSTEMS` or the release yet. How it will work:
 | RSP | ✅ interpreter | scalar and vector units, DMA; one cycle per instruction, no stalls yet |
 | RDP | ✅ software renderer | the same pixels as angrylion's renderer, a few rare cases aside; no timing of its own yet |
 | Machine (PI, SI, VI, AI, boot) | 🟡 in progress | boots through the game's own IPL3, no PIF ROM; the VI's filters done; the save chips and player 1's Controller Pak |
-| Recompiler | ✅ CPU code | traced code, one C function per region, run only while RAM holds the same words; `ROMS` does not know the N64 yet |
+| Recompiler | ✅ CPU code | traced code, one C function per region, run only while RAM holds the same words; `-DROMS` builds a game |
 | Window | ✅ `retrocast` plays it | four pads, 48 kHz sound, saves beside the ROM; built only with `-DSYSTEMS=n64` for now |
 | Save states | ✅ works | F2 and F4 in `retrocast`, the same bytes from every compiler; 13 MB each |
 
@@ -36,3 +36,16 @@ in the default `SYSTEMS` or the release yet. How it will work:
   changed them. The chip is known by the game's ID; homebrew names it in its
   header. A save state holds both too, so loading one brings them back as
   they were.
+
+## Recompiling
+
+See the [root guide](../../docs/recompiling.md). For the Nintendo 64:
+
+- Games load their code into RAM, so it is not looked for in the ROM: the
+  code comes from traces, with its words as RAM held them. `AUTO_HINTS`
+  plays the game with scripted input and traces that; without it nothing is
+  recompiled until you play.
+- Your own play adds code (`NAME.misses` next to the program, written on
+  quitting): build again to recompile it.
+- Only the CPU's code is recompiled. The RSP and the RDP take most of the
+  time, so the gain in speed is small for now.

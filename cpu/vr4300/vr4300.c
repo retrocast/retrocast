@@ -1005,6 +1005,7 @@ static void idle(vr4300 *c, uint32_t offset)
     uint64_t skip = (c->until - c->cycles - 1) & ~1ull;
     c->cycles += skip;
     c->steps += skip;
+    if (c->code) c->code->skipped += skip;
 }
 
 void vr4300_step(vr4300 *c)

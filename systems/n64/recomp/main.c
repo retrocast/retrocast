@@ -1,17 +1,60 @@
 /* n64recomp: the Nintendo 64 recompiler (build-time tool).
- *   n64recomp -o OUT.c [--misses TRACE]...
+ *   n64recomp [ROM] -o OUT.c [--misses TRACE]... [--no-rom]
+ *       ROM: the game, embedded in the program (--no-rom: only its name and
+ *       hash are). The code does not come from it: it comes from the traces.
  *       TRACE: what n64_headless --misses wrote: the code a session ran,
  *       with its words as RAM had them (vr4300_regions.h).
+ * The assembler reads the ROM itself (.incbin): as C text 64 MB would be 300.
  * The analysis and the functions: cpu/vr4300/vr4300_recomp.c. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+#include "file.h"
+#include "n64.h"
 #include "vr4300_recomp.h"
+#include "zip.h"
+
+static void escaped(Buf *o, const char *s, int levels)  /* in a C string; 2: a string of the assembler's in it */
+{
+    for (; *s; ++s) {
+        if (*s != '"' && *s != '\\') bprintf(o, "%c", *s);
+        else bprintf(o, levels == 2 ? "\\\\\\%c" : "\\%c", *s);
+    }
+}
+
+/* n64_recomp_rom (n64.h). False, with a message: not a ROM. */
+static bool rom_image(Buf *o, const char *path, bool embed)
+{
+    size_t size;
+    uint8_t *rom = file_read(path, &size);
+    if (!rom || size > 64u << 20 || !n64_byteswap(rom, size)) {
+        fprintf(stderr, "n64recomp: %s: %s\n", path, rom ? "not a Nintendo 64 ROM" : "cannot be read");
+        free(rom);
+        return false;
+    }
+    if (embed) {
+        bprintf(o, "\n#define STRING_(x) #x\n#define STRING(x) STRING_(x)\n#define ROM STRING(__USER_LABEL_PREFIX__) \"n64_rom_data\"\n"
+                   "#if defined __APPLE__\n#define SECTION \".const_data\"\n#elif defined _WIN32\n#define SECTION \".section .rdata,\\\"dr\\\"\"\n"
+                   "#else\n#define SECTION \".section .rodata\"\n#endif\n"
+                   "__asm__(SECTION \"\\n.globl \" ROM \"\\n.balign 16\\n\" ROM \":\\n.incbin \\\"");
+        escaped(o, path, 2);
+        bprintf(o, "\\\"\\n.text\\n\");\nextern const uint8_t n64_rom_data[];\n");
+    }
+    const char *name = path;
+    for (const char *p = path; *p; ++p) if (*p == '/' || *p == '\\') name = p + 1;
+    bprintf(o, "const n64_rom_image n64_recomp_rom = {%s, %u, 0x%08X, \"", embed ? "n64_rom_data" : "NULL",
+            embed ? (unsigned)size : 0, (unsigned)zip_crc32(rom, size));
+    escaped(o, name, 1);
+    bprintf(o, "\"};\n");
+    free(rom);
+    return true;
+}
 
 int main(int argc, char **argv)
 {
-    const char *out = NULL;
+    const char *out = NULL, *rom = NULL;
+    bool embed = true;
     static vr4300_regions set;
     for (int i = 1; i < argc; ++i) {
         if (!strcmp(argv[i], "-o") && i + 1 < argc) {
@@ -20,13 +63,17 @@ int main(int argc, char **argv)
             if (vr4300_regions_load(&set, argv[++i])) continue;
             fprintf(stderr, "n64recomp: %s: not a trace\n", argv[i]);
             return 2;
+        } else if (!strcmp(argv[i], "--no-rom")) {
+            embed = false;
+        } else if (!rom && argv[i][0] != '-') {
+            rom = argv[i];
         } else {
             fprintf(stderr, "n64recomp: unknown option %s\n", argv[i]);
             return 2;
         }
     }
     if (!out) {
-        fprintf(stderr, "usage: n64recomp -o OUT.c [--misses TRACE]...\n");
+        fprintf(stderr, "usage: n64recomp [ROM] -o OUT.c [--misses TRACE]... [--no-rom]\n");
         return 2;
     }
     Buf o = {0};
@@ -37,6 +84,8 @@ int main(int argc, char **argv)
         return 1;
     }
     bprintf(&o, "const vr4300_program *const n64_recomp_program = &game;\n");
+    if (!rom) bprintf(&o, "const n64_rom_image n64_recomp_rom = {NULL, 0, 0, NULL};\n");
+    else if (!rom_image(&o, rom, embed)) return 2;
     buf_write_file(out, &o);
     printf("n64recomp: %u regions, %ld instructions -> %s\n", set.count, instructions, out);
     vr4300_regions_free(&set);

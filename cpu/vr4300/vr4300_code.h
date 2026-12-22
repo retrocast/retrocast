@@ -31,6 +31,7 @@ typedef struct vr4300_code {
     const vr4300_program *program;        /* NULL: none, only recording */
     struct { uint32_t pc, page, written; vr4300_block block; } cache[VR4300_CODE_CACHE];
     uint64_t interpreted;                 /* instructions the interpreter ran */
+    uint64_t skipped;                     /* in vr4300.steps, but nothing ran them: rounds of an idle loop */
     vr4300_regions *record;               /* where interpreted code goes, or NULL */
     uint32_t *seen;                       /* recording: a word's page generation when its code was recorded, plus 1 */
 } vr4300_code;

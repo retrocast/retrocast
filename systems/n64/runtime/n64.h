@@ -121,6 +121,13 @@ typedef struct N64 {
 
 /* The program's recompiled code, or NULL (recomp_none.c) */
 extern const vr4300_program *const n64_recomp_program;
+/* The game a recompiled program is of (n64recomp's ROM); all 0 if none */
+typedef struct n64_rom_image {
+    const uint8_t *data;            /* the ROM file, or NULL (EMBED_ROM=OFF) */
+    uint32_t size, hash;            /* hash: as N64.rom_hash */
+    const char *name;               /* the ROM's file name */
+} n64_rom_image;
+extern const n64_rom_image n64_recomp_rom;
 
 /* Load a ROM (copied; .z64, .v64 or .n64) and power on. */
 int n64_load(N64 *n, const uint8_t *rom, size_t size, char *err, size_t errlen);

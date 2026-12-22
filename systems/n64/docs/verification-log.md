@@ -2,6 +2,37 @@
 
 Newest first.
 
+## 2026-12-22 · P7: the build contract
+
+`systems/n64/CMakeLists.txt` (`n64_recompile`), `recomp/main.c` (the ROM,
+`.incbin`), `frontend.c` (the ROM inside, `NAME.misses`), `n64_headless`
+(no ROM given, `--coverage`).
+
+- `-DROMS` with Star Fox 64, Yoshi's Story, Mario Kart 64 and Ocarina of
+  Time, brackets, a comma and an apostrophe in their names: traced for
+  6000 fields each, recompiled and linked in 2 min 12 s (16 jobs).
+  `NAME_headless --play --diff`, 1000 fields: no difference; 92.6, 93.1,
+  96.1 and 95.8% of the instructions recompiled.
+- `AUTO_HINTS=OFF`, `EMBED_ROM=OFF`, Star Fox 64: 0% recompiled; 900 fields
+  in the window from a recording wrote `star_fox_64.misses`; built again,
+  92.6% and no difference over the same fields; a second session found
+  nothing new and left the file as it was.
+- The window with the ROM inside: Mario Kart 64's program alone in a folder
+  ran, and wrote its save, settings and misses there. A `NAME.misses` that
+  is no trace is left as it is, with a message.
+- `--coverage` first counted the skipped rounds of idle loops as recompiled
+  (89% with no recompiled code); they are now in neither number.
+- `n64recomp`: a file name with quotes, a backslash, `$`, `%` and an accent
+  (Linux): the ROM is in the object, byte for byte. A file that is not a ROM
+  and a missing one are refused.
+- `tests/n64/test_recomp.py` on Windows (GCC); the same lockstep and the
+  CTests on Linux with GCC and Clang, warnings as errors.
+- ms a field, 800 fields with input, interpreted and recompiled: Star Fox 64
+  5.9, 5.3; Yoshi's Story 4.6, 4.2; Mario Kart 64 6.2, 5.2; Ocarina of Time
+  13.1, 12.4. The RSP and the RDP are most of it.
+- Not checked: macOS and Arm64 (their sections for `.incbin` are written but
+  not built), a 64 MB game, the release kit (P8).
+
 ## 2026-12-22 · P6: save states
 
 `runtime/state.c`; `n64_run_frame` (n64.c) got a limit.
