@@ -10,8 +10,8 @@ in the default `SYSTEMS` or the release yet. How it will work:
 |---|---|---|
 | CPU (VR4300) | ✅ interpreter | MIPS III, COP0 with the TLB, COP1; [tests](docs/tests.md) |
 | RSP | ✅ interpreter | scalar and vector units, DMA; one cycle per instruction, no stalls yet |
-| RDP | ❌ missing | next (P3): a software renderer |
-| Machine (PI, SI, VI, AI, boot) | 🟡 in progress | boots through the game's own IPL3, no PIF ROM; the VI's filters not yet |
+| RDP | ✅ software renderer | the same pixels as angrylion's renderer, a few rare cases aside; no timing of its own yet |
+| Machine (PI, SI, VI, AI, boot) | 🟡 in progress | boots through the game's own IPL3, no PIF ROM; the VI's filters done; no save chips or Controller Pak yet |
 | Recompiler | ❌ missing | traced blocks, checked against what is in RAM |
 | Window | ❌ missing | |
 | Save states | ❌ missing | |

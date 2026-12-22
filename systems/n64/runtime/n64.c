@@ -1,7 +1,7 @@
 /* The Nintendo 64 machine: the physical memory map, the RCP's interfaces
  * and their events on one timeline, the cartridge and the boot. How each
  * register behaves follows ares (docs/sources.md); n64-systemtest checks
- * them. The RSP is in rsp.c; the RDP is not here yet (P3). */
+ * them. The RSP is in rsp.c, the RDP in rdp.c, the VI's picture in vi.c. */
 #include "n64.h"
 
 #include <stdio.h>
@@ -130,46 +130,7 @@ static uint32_t video_clock(const N64 *n) { return n->pal ? 49656530u : 48681818
 
 /* -- the VI ----------------------------------------------------------- */
 
-enum { VI_CONTROL, VI_ORIGIN, VI_WIDTH, VI_V_INTR, VI_V_CURRENT, VI_BURST, VI_V_SYNC, VI_H_SYNC,
-       VI_LEAP, VI_H_START, VI_V_START, VI_V_BURST, VI_X_SCALE, VI_Y_SCALE };
-
 static bool vi_active(const N64 *n) { return (n->vi[VI_CONTROL] & 3) != 0; }
-
-/* The field as the VI's registers frame it, without its filters yet: each
- * output pixel takes the nearest framebuffer pixel. */
-static void vi_scanout(N64 *n)
-{
-    unsigned depth = n->vi[VI_CONTROL] & 3;
-    unsigned hstart = (n->vi[VI_H_START] >> 16) & 0x3ff, hend = n->vi[VI_H_START] & 0x3ff;
-    unsigned vstart = (n->vi[VI_V_START] >> 16) & 0x3ff, vend = n->vi[VI_V_START] & 0x3ff;
-    unsigned xscale = n->vi[VI_X_SCALE] & 0xfff, yscale = n->vi[VI_Y_SCALE] & 0xfff;
-    unsigned w = hend > hstart ? hend - hstart : 0, h = vend > vstart ? (vend - vstart) / 2 : 0;
-    if (w > 640) w = 640;
-    if (h > 288) h = 288;
-    n->width = w;
-    n->height = h;
-    if (depth < 2 || !w || !h) {
-        memset(n->picture, 0, sizeof(uint32_t) * 640 * 288);
-        return;
-    }
-    uint32_t origin = n->vi[VI_ORIGIN] & 0xffffff, stride = n->vi[VI_WIDTH] & 0xfff;
-    for (unsigned y = 0; y < h; ++y) {
-        uint32_t sy = (y * yscale) >> 10;
-        for (unsigned x = 0; x < w; ++x) {
-            uint32_t sx = (x * xscale) >> 10, rgb = 0;
-            if (depth == 2) {
-                uint32_t a = origin + (sy * stride + sx) * 2;
-                uint32_t p = a + 1 < N64_RDRAM ? (uint32_t)get_be(n->rdram + a, 2) : 0;
-                uint32_t r = p >> 11 & 31, g = p >> 6 & 31, b = p >> 1 & 31;
-                rgb = (r << 3 | r >> 2) << 16 | (g << 3 | g >> 2) << 8 | (b << 3 | b >> 2);
-            } else {
-                uint32_t a = origin + (sy * stride + sx) * 4;
-                rgb = a + 3 < N64_RDRAM ? (uint32_t)get_be(n->rdram + a, 4) >> 8 : 0;
-            }
-            n->picture[y * w + x] = rgb;
-        }
-    }
-}
 
 /* One line, as ares counts them: the VI interrupt at its line, the field
  * scanned out at V_START. */
@@ -223,7 +184,7 @@ static uint32_t vi_read(N64 *n, unsigned r)
 
 static void vi_write(N64 *n, unsigned r, uint32_t v)
 {
-    static const uint32_t mask[14] = {0xffff, 0xffffff, 0xfff, 0x3ff, 0, 0x3fffffff, 0x3ff,
+    static const uint32_t mask[14] = {0x1ffff, 0xffffff, 0xfff, 0x3ff, 0, 0x3fffffff, 0x3ff,
                                       0x1f0fff, 0xfff0fff, 0x3ff03ff, 0x3ff03ff, 0x3ff03ff, 0xfff0fff, 0xfff0fff};
     if (r >= 14) return;
     if (r == VI_V_CURRENT) {
@@ -548,6 +509,12 @@ void n64_rsp_break(N64 *n)
     if (n->sp_status & 64) mi_raise(n, MI_SP);
 }
 
+void n64_rdp_sync(N64 *n)
+{
+    if (n->dp_done != NEVER) mi_raise(n, MI_DP);                 /* a second list before the first's interrupt */
+    n->dp_done = (n->rdp.busy + 1) / 2;
+}
+
 /* -- the physical memory map ------------------------------------------- */
 
 /* The RCP, the PIF and the cartridge bus are 32 bits wide. A narrow read
@@ -575,7 +542,8 @@ static uint32_t reg_read(N64 *n, uint32_t a)
     case 0x040: return a < 0x04040000 ? (uint32_t)get_be(n->sp_mem + (a & 0x1ffc), 4)
                      : a < 0x04080000 ? sp_read(n, r & 7)
                      : (a & 0xf) == 0 ? n->rsp.pc : 0;
-    case 0x041: return (r & 7) == 3 ? 0x80 : 0;                  /* the RDP's status: its buffer ready */
+    case 0x041: return dpc_read(n, r & 7);
+    case 0x042: return n->dps[r & 3];
     case 0x043:
         switch (r & 3) {
         case 0: return n->mi_mode;
@@ -606,7 +574,8 @@ static void reg_write(N64 *n, uint32_t a, uint32_t v)
         else if (a < 0x04080000) sp_write(n, r & 7, v);
         else if ((a & 0xf) == 0) rsp_set_pc(&n->rsp, v);
         break;
-    case 0x041: break;                                           /* the RDP: later */
+    case 0x041: dpc_write(n, r & 7, v); break;
+    case 0x042: n->dps[r & 3] = v; break;                        /* its self-test: only the registers */
     case 0x043:
         if ((r & 3) == 0) {
             n->mi_mode = (n->mi_mode & ~0x7fu) | (v & 0x7f);
@@ -735,6 +704,7 @@ static void boot(N64 *n)
     n->sp_status = 1;                                            /* the RSP halted */
     rsp_init();
     rsp_set_pc(&n->rsp, 0);
+    rdp_init();
     n->vi_next = 1;
 }
 
@@ -747,12 +717,14 @@ int n64_load(N64 *n, const uint8_t *rom, size_t size, char *err, size_t errlen)
     }
     n->rom = malloc(size);
     n->rdram = calloc(1, N64_RDRAM);
+    n->hidden = malloc(N64_RDRAM / 2);
     n->picture = calloc(640 * 288, sizeof *n->picture);
-    if (!n->rom || !n->rdram || !n->picture) {
+    if (!n->rom || !n->rdram || !n->hidden || !n->picture) {
         n64_free(n);
         snprintf(err, errlen, "out of memory");
         return -1;
     }
+    memset(n->hidden, 3, N64_RDRAM / 2);
     memcpy(n->rom, rom, size);
     n->rom_size = (uint32_t)size;
     if (!n64_byteswap(n->rom, size)) {
@@ -777,6 +749,7 @@ void n64_free(N64 *n)
 {
     free(n->rom);
     free(n->rdram);
+    free(n->hidden);
     free(n->picture);
     free(n->text);
     free(n->sound);
@@ -786,8 +759,8 @@ void n64_free(N64 *n)
 static uint64_t next_event(const N64 *n)
 {
     uint64_t t = UINT64_MAX;
-    const uint64_t e[] = {n->pi_done, n->si_done, n->vi_next, n->ai_next, n->sp_done};
-    for (unsigned i = 0; i < 5; ++i) if (e[i] != NEVER && e[i] < t) t = e[i];
+    const uint64_t e[] = {n->pi_done, n->si_done, n->vi_next, n->ai_next, n->sp_done, n->dp_done};
+    for (unsigned i = 0; i < 6; ++i) if (e[i] != NEVER && e[i] < t) t = e[i];
     return t;
 }
 
@@ -800,6 +773,11 @@ static void events(N64 *n)
     }
     if (n->si_done != NEVER && n->si_done <= now(n)) si_done(n);
     if (n->sp_done != NEVER && n->sp_done <= now(n)) sp_dma_row(n);
+    if (n->dp_done != NEVER && n->dp_done <= now(n)) {
+        n->dp_done = NEVER;
+        n->rdp.status &= ~(uint32_t)DPC_BUSY;
+        mi_raise(n, MI_DP);
+    }
     if (n->ai_next != NEVER && n->ai_next <= now(n)) ai_done(n);
     if (n->vi_next != NEVER && n->vi_next <= now(n)) vi_line(n);
 }

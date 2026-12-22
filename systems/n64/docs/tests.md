@@ -7,5 +7,5 @@ The latest totals and reference versions are recorded in the
 |---|---|---|---|---|
 | VR4300 | In-tree | 5 of 5 | Delay slots and likely branches, an overflow in a delay slot (EPC, BD, the vector), a TLB refill, the Count/Compare interrupt, FPU results and flags | 2026-12-22 |
 | dillonb n64-tests | `latest` release, SHA-256 `28ee0af7` | 26 of 26 ROMs | Each ROM's own result in `r30` | 2026-12-22 |
-| n64-systemtest, base set (local) | project64 `v3.0.0-1d87f63`, SHA-256 `7ad23b1f` | 4630 of 4689 | Its own report through the ISViewer, on the machine (`n64_headless`); the 59 failures: 46 the caches, 7 the RDP, 5 MI's repeat mode, 1 an RDRAM register | 2026-12-22 |
-| N64 machine | In-tree | 14 of 14 checks | The three ROM byte orders, the refusals, a pad read through the joybus, a small RSP program | 2026-12-22 |
+| n64-systemtest, base set (local) | project64 `v3.0.0-1d87f63`, SHA-256 `7ad23b1f` | 4637 of 4689 | Its own report through the ISViewer, on the machine (`n64_headless`); the 52 failures: 46 the caches, 5 MI's repeat mode, 1 an RDRAM register | 2026-12-22 |
+| N64 machine | In-tree | 15 of 15 checks | The three ROM byte orders, the refusals, a pad read through the joybus, a small RSP program, and 64 random display lists whose framebuffers and VI picture hash as angrylion's do | 2026-12-22 |

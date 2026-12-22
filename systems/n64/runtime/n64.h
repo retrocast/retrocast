@@ -1,5 +1,5 @@
 /* The Nintendo 64 machine (systems/n64/docs/roadmap.md P3): RDRAM, the
- * RCP's interfaces (MI, PI, SI, VI, AI, RI, SP), the RSP (rsp.h), the PIF's
+ * RCP's interfaces (MI, PI, SI, VI, AI, RI, SP), the RSP (rsp.h), the RDP (rdp.h), the PIF's
  * RAM and joybus, the cartridge, and the boot through the game's own IPL3.
  * The CPU is cpu/vr4300. Timing is in CPU cycles (93.75 MHz) on one
  * timeline: each interface's next event is a cycle number. */
@@ -10,6 +10,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "rdp.h"
 #include "rsp.h"
 #include "vr4300.h"
 
@@ -17,6 +18,10 @@ enum { N64_RDRAM = 8 << 20, N64_CLOCK = 93750000 };
 
 /* MI interrupt bits (MI_INTR) */
 enum { MI_SP = 1, MI_SI = 2, MI_AI = 4, MI_VI = 8, MI_PI = 16, MI_DP = 32 };
+
+/* The VI's registers */
+enum { VI_CONTROL, VI_ORIGIN, VI_WIDTH, VI_V_INTR, VI_V_CURRENT, VI_BURST, VI_V_SYNC, VI_H_SYNC,
+       VI_LEAP, VI_H_START, VI_V_START, VI_V_BURST, VI_X_SCALE, VI_Y_SCALE };
 
 /* CIC types: the boot chip, told by a hash of the boot code (IPL3) */
 enum { CIC_6101, CIC_6102, CIC_6103, CIC_6105, CIC_6106, CIC_7102, CIC_UNKNOWN };
@@ -31,7 +36,12 @@ enum { SP_IDLE, SP_LOAD, SP_SAVE };
 typedef struct N64 {
     vr4300 cpu;
     rsp rsp;
+    rdp rdp;
+    uint32_t dps[4];
     uint8_t *rdram;                 /* N64_RDRAM bytes, big endian */
+    uint8_t *hidden;                /* RDRAM's ninth bits, two per 16: only the RDP and the VI see them.
+                                     * shortcut: a CPU or DMA write leaves them as they were (it copies its
+                                     * bit 0 there), when a game's picture depends on it */
     uint8_t *rom;                   /* big endian (.v64 and .n64 converted on load) */
     uint32_t rom_size;
     uint8_t sp_mem[0x2000];         /* DMEM, then IMEM */
@@ -60,7 +70,7 @@ typedef struct N64 {
     uint32_t rdram_regs[10];
 
     /* the timeline: the cycle of each pending event, UINT64_MAX if none */
-    uint64_t pi_done, si_done, vi_next, ai_next, sp_done;  /* sp_done: this row of the SP's DMA */
+    uint64_t pi_done, si_done, vi_next, ai_next, sp_done, dp_done;  /* sp_done: this row of the SP's DMA; dp_done: SYNC_FULL */
     uint64_t pi_write_done;          /* a CPU write to the cartridge in flight */
 
     uint16_t pad[4];                /* buttons held (N64 order, as the joybus sends them) */

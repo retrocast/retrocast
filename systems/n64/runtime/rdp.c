@@ -1,0 +1,1318 @@
+/* The RDP in software. The pixel pipeline (spans, interpolation, the texture
+ * unit, LOD, combiner, blender, depth and coverage) is adapted from
+ * ParaLLEl-RDP's shaders, which match angrylion's renderer:
+ *
+ * Copyright (c) 2020 Themaister
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining
+ * a copy of this software and associated documentation files (the
+ * "Software"), to deal in the Software without restriction, including
+ * without limitation the rights to use, copy, modify, merge, publish,
+ * distribute, sublicense, and/or sell copies of the Software, and to
+ * permit persons to whom the Software is furnished to do so, subject to
+ * the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be
+ * included in all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+ * EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+ * MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+ * IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+ * CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+ * TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+ * SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ *
+ * Compiled with -fwrapv: the interpolators wrap at 32 bits. */
+#include "rdp.h"
+
+#include <string.h>
+
+#include "n64.h"
+
+enum { FMT_RGBA, FMT_YUV, FMT_CI, FMT_IA, FMT_I };
+enum { CYCLE_1, CYCLE_2, CYCLE_COPY, CYCLE_FILL };
+enum { DPC_XBUS = 1, DPC_FREEZE = 2, DPC_FLUSH = 4, DPC_GCLK = 8, DPC_TMEM = 16, DPC_PIPE = 32,
+       DPC_CMD = 64, DPC_READY = 128, DPC_END_VALID = 512, DPC_START_VALID = 1024 };
+
+static int32_t rcp_base[65];            /* 1/w: 64 segments */
+static uint8_t blend_divide[0x8000];    /* the blender's divider: divisor << 11 | dividend */
+
+static int32_t clamp(int32_t v, int32_t lo, int32_t hi) { return v < lo ? lo : v > hi ? hi : v; }
+static int32_t max(int32_t a, int32_t b) { return a > b ? a : b; }
+static int32_t min(int32_t a, int32_t b) { return a < b ? a : b; }
+static int32_t sext(uint32_t v, unsigned bits) { return (int32_t)(v << (32 - bits)) >> (32 - bits); }
+static int msb(uint32_t v) { return v ? 31 - __builtin_clz(v) : -1; }
+
+void rdp_init(void)
+{
+    for (int32_t i = 0; i <= 64; ++i) rcp_base[i] = ((2 << 20) / (64 + i) + 1) / 2;
+    rcp_base[6] = 0x3a83;                                        /* the ROM's one entry off the formula */
+    for (unsigned i = 0; i < 0x8000; ++i) {                      /* a non-restoring divider of 8 steps */
+        unsigned d = i >> 11, n = i & 0x7ff, inverse = ~d & 15, rem = (inverse + (n >> 8) + 1) & 7, bit = 0, q = 0;
+        for (int k = 7; k >= 0; --k) {
+            unsigned t = (bit ? inverse + 1 : d) + (rem << 1) + (n >> k & 1);
+            rem = t & 7;
+            bit = t >> 4 & 1;
+            q |= bit << k;
+        }
+        blend_divide[i] = (uint8_t)q;
+    }
+}
+
+/* -- memory: RDRAM with its ninth bits (two per 16 bits, in n->hidden) --- */
+
+static uint32_t ram8(const N64 *n, uint32_t a) { a &= 0xffffff; return a < N64_RDRAM ? n->rdram[a] : 0; }
+static uint32_t ram16(const N64 *n, uint32_t a) { return ram8(n, a) << 8 | ram8(n, a + 1); }
+
+static void put16(N64 *n, uint32_t a, uint32_t v, unsigned hidden)
+{
+    a &= 0xfffffe;
+    if (a >= N64_RDRAM) return;
+    n->rdram[a] = (uint8_t)(v >> 8);
+    n->rdram[a + 1] = (uint8_t)v;
+    n->hidden[a >> 1] = (uint8_t)hidden;
+}
+
+static unsigned hidden16(const N64 *n, uint32_t a) { a &= 0xffffff; return a < N64_RDRAM ? n->hidden[a >> 1] : 0; }
+
+/* -- the primitive and its spans ----------------------------------------- */
+
+enum { S, T, Z, W };
+
+typedef struct prim {
+    int32_t xh, xm, xl, dxhdy, dxmdy, dxldy;    /* 16.15 */
+    int32_t yh, ym, yl;                         /* 12.2 */
+    bool flip, offset;                          /* offset: attributes latched on the last subline */
+    uint32_t tile, max_level;
+    int32_t c[4], cdx[4], cde[4], cdy[4];       /* RGBA, 16.16 */
+    int32_t t[4], tdx[4], tde[4], tdy[4];       /* S, T, Z, W */
+    int32_t dz, dz_log;
+} prim;
+
+typedef struct span {
+    int32_t c[4], t[4];
+    int32_t left[4], right[4];                  /* per subline, in eighths of a pixel */
+    int32_t base_x, start, end, lod_length;
+    bool valid;
+} span;
+
+/* The modes decoded once per primitive. */
+typedef struct modes {
+    int cycle;
+    bool perspective, detail, sharpen, tex_lod, tlut, tlut_ia, quad, mid, bilerp[2], convert_one;
+    bool force_blend, alpha_cvg, cvg_alpha, color_on_cvg, image_read, z_update, z_compare, aa, alpha_test, alpha_dither;
+    int rgb_dither, a_dither, cvg_dest, z_mode;
+    uint8_t blend[2][4];                        /* 1a, 1b, 2a, 2b of each cycle */
+    uint8_t rgb[2][4], alpha[2][4];             /* the combiner's selectors: a, b, c, d */
+    bool texel0, texel1, later0, later1, lod, noise;    /* later: the next pixel's */
+} modes;
+
+static void attribute(int32_t out[4], const int32_t v[4], const int32_t dx[4], const int32_t de[4], const int32_t dy[4],
+                      int32_t lines, int32_t xfrac, bool offset)
+{
+    for (int i = 0; i < 4; ++i) {
+        int32_t diff = 0;
+        if (offset) {
+            int32_t e = de[i] & ~0x1ff, y = dy[i] & ~0x1ff;
+            diff = e - (e >> 2) - y + (y >> 2);
+        }
+        out[i] = (((v[i] + de[i] * lines) & ~0x1ff) + diff - ((dx[i] >> 8) & ~1) * xfrac) & ~0x3ff;
+    }
+}
+
+static void span_setup(const rdp *r, const prim *p, const modes *m, int32_t y, span *s)
+{
+    int32_t lines = y - (p->yh >> 2), xh = p->xh + lines * (p->dxhdy << 2);
+    if (p->offset) xh += 3 * p->dxhdy;
+    int32_t xfrac = m->cycle == CYCLE_COPY ? 0 : xh >> 7 & 0xff;
+    s->base_x = xh >> 15;
+    attribute(s->c, p->c, p->cdx, p->cde, p->cdy, lines, xfrac, p->offset);
+    attribute(s->t, p->t, p->tdx, p->tde, p->tdy, lines, xfrac, p->offset);
+
+    int32_t lo = r->sxlo << 1, hi = r->sxhi << 1, ylo = max(p->yh, r->sylo), yhi = min(p->yl, r->syhi);
+    bool over = true, under = true, any = false;
+    s->start = 0xffff;
+    s->end = 0;
+    for (int i = 0; i < 4; ++i) {
+        int32_t sub = y * 4 + i;
+        int32_t h = p->xh + (sub - (p->yh & ~3)) * p->dxhdy;
+        int32_t l = sub < p->ym ? p->xm + (sub - (p->yh & ~3)) * p->dxmdy : p->xl + (sub - p->ym) * p->dxldy;
+        h = sext((uint32_t)h, 27);
+        l = sext((uint32_t)l, 27);
+        h = h >> 12 | ((h & 0xfff) != 0);
+        l = l >> 12 | ((l & 0xfff) != 0);
+        int32_t left = p->flip ? h : l, right = p->flip ? l : h;
+        bool invalid = left >> 1 > right >> 1 || sub < ylo || sub >= yhi;
+        over &= min(left, right) >= hi;
+        under &= max(left, right) < lo;
+        s->left[i] = invalid ? 0xffff : min(max(left, lo), hi);
+        s->right[i] = invalid ? 0 : min(max(right, lo), hi);
+        s->start = min(s->start, s->left[i]);
+        s->end = max(s->end, s->right[i]);
+        any |= !invalid;
+    }
+    s->start >>= 3;
+    s->end >>= 3;
+    s->valid = any && !over && !under && !(r->interlace && (y & 1) != r->keep_odd);
+    s->lod_length = p->flip ? s->end - s->base_x : s->base_x - s->start;
+}
+
+/* Eight samples a pixel, two on each subline; bit 0 is the first in scan order. */
+static unsigned coverage_mask(const span *s, int32_t x)
+{
+    static const uint8_t at[8] = {0, 4, 2, 6, 0, 4, 2, 6};
+    unsigned mask = 0;
+    for (int i = 0; i < 8; ++i) {
+        int32_t sx = x * 8 + at[i];
+        mask |= (unsigned)(sx >= s->left[i >> 1] && sx < s->right[i >> 1]) << i;
+    }
+    return mask;
+}
+
+static int32_t clamp9(int32_t v) { return clamp(sext((uint32_t)(v - 0x80), 9) + 0x80, 0, 0xff); }
+
+/* -- perspective and LOD -------------------------------------------------- */
+
+/* s and t of the span at a point: 17 bits, still to be clamped to 16. */
+static void divide_st(const modes *m, int32_t s, int32_t t, int32_t w, int32_t st[2], bool *overflow)
+{
+    st[0] = s >> 16;
+    st[1] = t >> 16;
+    if (!m->perspective) return;
+    w >>= 16;
+    bool carry = w <= 0;
+    w &= 0x7fff;
+    int shift = min(14 - msb((uint32_t)w), 14);
+    int32_t norm = (w << shift) & 0x3fff, i = norm >> 8;
+    int32_t rcp = ((rcp_base[i + 1] - rcp_base[i]) * (norm & 0xff) >> 8) + rcp_base[i];
+    int32_t mask = 0x3fffffff & -((1 << 29) >> shift);
+    for (int k = 0; k < 2; ++k) {
+        int32_t prod = st[k] * rcp, out = prod & mask;
+        int32_t v = shift == 14 ? prod << 1 : prod >> (13 - shift);
+        /* the sign is tested after the shift, as the reference does */
+        int32_t sign = shift == 14 ? prod : v;
+        if (out != mask && out != 0) {
+            v = sign & 1 << 29 ? -0x8000 : 0x7fff;
+            *overflow = true;
+        }
+        if (carry) {
+            v = 0x7fff;
+            *overflow = true;
+        }
+        st[k] = clamp(v, -0x10000, 0xffff);
+    }
+}
+
+static int32_t select_lod(const rdp *r, const prim *p, const modes *m, const int32_t st[2], const int32_t dx[2], const int32_t dy[2],
+                          bool overflow, uint32_t *tile0, uint32_t *tile1)
+{
+    bool magnify = false, distant = false;
+    uint32_t offset = 0;
+    int32_t frac = 0xff;
+    if (overflow) {
+        distant = true;
+    } else {
+        int32_t d = 0;
+        for (int k = 0; k < 2; ++k) {
+            int32_t a = dx[k] - st[k], b = dy[k] - st[k];
+            d = max(d, max(a ^ a >> 31, b ^ b >> 31));
+        }
+        if (d >= 0x4000) {
+            distant = true;
+            offset = p->max_level;
+        } else if (d < 32) {
+            distant = p->max_level == 0;
+            magnify = true;
+            if (!m->sharpen && !m->detail) frac = distant ? 0xff : 0;
+            else frac = (max(r->prim_min_lod, d) << 3) + (m->sharpen ? -0x100 : 0);
+        } else {
+            int level = max(msb((uint32_t)d >> 5), 0);
+            distant = (uint32_t)level >= p->max_level;
+            if (!distant || m->sharpen || m->detail) {
+                frac = (d << 3 >> level) & 0xff;
+                offset = (uint32_t)level;
+            }
+        }
+    }
+    if (m->tex_lod) {
+        if (distant) offset = p->max_level;
+        if (!m->detail) {
+            *tile0 = (*tile0 + offset) & 7;
+            *tile1 = distant || (!m->sharpen && magnify) ? *tile0 : (*tile0 + 1) & 7;
+        } else {
+            *tile1 = (*tile0 + offset + (distant || magnify ? 1 : 2)) & 7;
+            *tile0 = (*tile0 + offset + (magnify ? 0 : 1)) & 7;
+        }
+    }
+    return frac;
+}
+
+/* In two cycles the LOD comes from the pixels beside and below this one. */
+static int32_t lod_two_cycles(const rdp *r, const prim *p, const modes *m, const int32_t a[4], const int32_t step[4],
+                              const int32_t st[2], bool overflow, uint32_t *tile0, uint32_t *tile1)
+{
+    int32_t dx[2], dy[2], below[4];
+    for (int i = 0; i < 4; ++i) below[i] = a[i] + (p->tdy[i] & ~0x7fff);
+    divide_st(m, a[S] + step[S], a[T] + step[T], a[W] + step[W], dx, &overflow);
+    divide_st(m, below[S], below[T], below[W], dy, &overflow);
+    return select_lod(r, p, m, st, dx, dy, overflow, tile0, tile1);
+}
+
+/* -- the texture unit ------------------------------------------------------ */
+
+static uint32_t tmem16(const rdp *r, uint32_t a) { return (uint32_t)r->tmem[a & 0xffe] << 8 | r->tmem[a | 1]; }
+
+static void rgba16(uint32_t v, int32_t out[4])
+{
+    for (int i = 0; i < 3; ++i) {
+        uint32_t c = v >> (11 - 5 * i) & 31;
+        out[i] = (int32_t)(c << 3 | c >> 2);
+    }
+    out[3] = v & 1 ? 0xff : 0;
+}
+
+static void ia16(uint32_t v, int32_t out[4])
+{
+    out[0] = out[1] = out[2] = (int32_t)(v >> 8);
+    out[3] = (int32_t)(v & 0xff);
+}
+
+/* One texel; odd lines have the halves of each 8 bytes swapped. */
+static void texel(const rdp *r, const rdp_tile *t, uint32_t s, uint32_t line, int32_t out[4])
+{
+    uint32_t a = t->addr + t->line * line, swap = (line & 1) << 2, v;
+    unsigned size = t->size;
+    if (t->fmt == FMT_YUV) size = 4;
+    switch (size) {
+    case 0:
+        v = r->tmem[((a + (s >> 1)) & 0xfff) ^ swap] >> (~s & 1) * 4 & 15;
+        if (t->fmt == FMT_IA) {
+            uint32_t i = v & 14;
+            out[0] = out[1] = out[2] = (int32_t)(i << 4 | i << 1 | i >> 2);
+            out[3] = v & 1 ? 0xff : 0;
+        } else {
+            v |= t->fmt == FMT_CI ? t->palette << 4 : v << 4;
+            out[0] = out[1] = out[2] = out[3] = (int32_t)v;
+        }
+        break;
+    case 1:
+        v = r->tmem[((a + s) & 0xfff) ^ swap];
+        out[0] = out[1] = out[2] = out[3] = (int32_t)v;
+        if (t->fmt == FMT_IA) {
+            out[0] = out[1] = out[2] = (int32_t)((v >> 4) * 0x11);
+            out[3] = (int32_t)((v & 15) * 0x11);
+        }
+        break;
+    case 4: {                                                    /* YUV: chroma in the low half, luma in the high */
+        uint32_t c = tmem16(r, ((a + (s & ~1u)) & 0x7ff) ^ swap);
+        out[0] = (int32_t)(c >> 8) - 0x80;
+        out[1] = (int32_t)(c & 0xff) - 0x80;
+        out[2] = out[3] = r->tmem[(((a + s) & 0x7ff) ^ swap) | 0x800];
+        break;
+    }
+    default:
+        if (t->fmt == FMT_RGBA && size == 3) {                   /* 32 bits: RG in the low half, BA in the high */
+            a = ((a + s * 2) & 0x7ff) ^ swap;
+            uint32_t rg = tmem16(r, a), ba = tmem16(r, a | 0x800);
+            out[0] = (int32_t)(rg >> 8);
+            out[1] = (int32_t)(rg & 0xff);
+            out[2] = (int32_t)(ba >> 8);
+            out[3] = (int32_t)(ba & 0xff);
+            break;
+        }
+        v = tmem16(r, ((a + s * 2) & 0xfff) ^ swap);
+        if (size == 2 && t->fmt == FMT_RGBA) {
+            rgba16(v, out);
+        } else if (size == 2 && t->fmt == FMT_IA) {
+            ia16(v, out);
+        } else {
+            out[0] = out[2] = (int32_t)(v >> 8);
+            out[1] = out[3] = (int32_t)(v & 0xff);
+        }
+        break;
+    }
+}
+
+/* The same through the TLUT, which holds each colour four times: a bank for
+ * each texel of the quad. */
+static void texel_tlut(const rdp *r, const rdp_tile *t, uint32_t s, uint32_t line, unsigned bank, bool ia, int32_t out[4])
+{
+    uint32_t a = t->addr + t->line * line, swap = (line & 1) << 2, v;
+    if (t->size == 0) v = (r->tmem[((a + (s >> 1)) & 0x7ff) ^ swap] >> (~s & 1) * 4 & 15) | t->palette << 4;
+    else if (t->size == 1) v = r->tmem[((a + s) & 0x7ff) ^ swap];
+    else v = r->tmem[((a + s * 2) & 0x7ff & ~1u) ^ swap];
+    v = tmem16(r, 0x800 + v * 8 + bank * 2);
+    if (ia) ia16(v, out);
+    else rgba16(v, out);
+}
+
+static int32_t shift_coord(int32_t v, uint32_t shift)
+{
+    v = clamp(v, -0x8000, 0x7fff);
+    return shift < 11 ? v >> shift : (int32_t)((uint32_t)v << (32 - shift)) >> 16;
+}
+
+static int32_t tile_coord(bool clamped, int32_t v, int32_t lo, int32_t hi, uint32_t shift)
+{
+    v = shift_coord(v, shift);
+    if (!clamped) return v - (lo << 3);
+    return v >> 3 >= hi ? (((hi >> 2) - (lo >> 2)) & 0x3ff) << 5 : max(v - (lo << 3), 0);
+}
+
+static int32_t wrap(int32_t v, uint32_t bits, bool mirror)
+{
+    if (!bits) return v;
+    int32_t size = 1 << bits;
+    if (mirror) v ^= max((v & size) - 1, 0);
+    return v & (size - 1);
+}
+
+/* YUV to RGB, or whatever else the K factors make of it. */
+static void convert(const rdp *r, const int32_t in[4], int32_t out[4])
+{
+    int32_t u = sext((uint32_t)in[0], 9), v = sext((uint32_t)in[1], 9), y = sext((uint32_t)in[2], 9);
+    out[0] = y + ((r->convert[0] * v + 0x80) >> 8);
+    out[1] = y + ((r->convert[1] * u + r->convert[2] * v + 0x80) >> 8);
+    out[2] = y + ((r->convert[3] * u + 0x80) >> 8);
+    out[3] = y;
+}
+
+/* A filtered texel. The filter takes three of the quad's four: the corner
+ * nearest and its two neighbours, or all four at its exact centre. */
+static void sample(const rdp *r, const modes *m, const rdp_tile *t, const int32_t st[2], bool bilerp, bool convert_one,
+                   const int32_t prev[4], int32_t out[4])
+{
+    int32_t s = tile_coord(t->clamp_s, st[0], t->slo, t->shi, t->shift_s);
+    int32_t v = tile_coord(t->clamp_t, st[1], t->tlo, t->thi, t->shift_t);
+    bool yuv = t->fmt == FMT_YUV && !m->tlut;
+    int32_t fs = m->quad || m->tlut ? s & 31 : 0, ft = m->quad || m->tlut ? v & 31 : 0;
+    s >>= 5;
+    v >>= 5;
+    int32_t s0 = wrap(s, t->mask_s, t->mirror_s), s1 = wrap(s + 1, t->mask_s, t->mirror_s);
+    int32_t t0 = wrap(v, t->mask_t, t->mirror_t), t1 = wrap(v + 1, t->mask_t, t->mirror_t);
+    t1 = (t0 & 0xff) + max(t1 - t0, -255);
+    t0 &= 0xff;
+
+    bool mid = m->mid && bilerp && fs == 16 && ft == 16;
+    bool upper = fs + ft >= 32, take_upper = upper && !mid;
+    int32_t q[4][4];                                             /* the base, s+1, t+1, both */
+    bool quad = m->quad || (m->tlut && bilerp);
+    if (m->tlut) {
+        /* without the quad all four are one texel, from the TLUT's four banks */
+        int32_t su = m->quad ? s1 : s0, tu = m->quad ? t1 : t0;
+        unsigned flip = upper ? 3 : 0;
+        if (take_upper) texel_tlut(r, t, (uint32_t)su, (uint32_t)tu, 3 ^ flip, m->tlut_ia, q[0]);
+        else texel_tlut(r, t, (uint32_t)s0, (uint32_t)t0, flip, m->tlut_ia, q[0]);
+        if (bilerp) {
+            texel_tlut(r, t, (uint32_t)su, (uint32_t)t0, 1 ^ flip, m->tlut_ia, q[1]);
+            texel_tlut(r, t, (uint32_t)s0, (uint32_t)tu, 2 ^ flip, m->tlut_ia, q[2]);
+        } else {
+            memcpy(q[1], q[0], sizeof q[0]);
+            memcpy(q[2], q[0], sizeof q[0]);
+        }
+        if (mid) texel_tlut(r, t, (uint32_t)su, (uint32_t)tu, 3 ^ flip, m->tlut_ia, q[3]);
+    } else if (yuv) {
+        /* chroma has half the resolution: its own fraction and neighbours */
+        int32_t next = s1 + (s1 - s0);
+        texel(r, t, (uint32_t)s0, (uint32_t)t0, q[0]);
+        if (quad) {
+            int32_t c[4];
+            texel(r, t, (uint32_t)s1, (uint32_t)t0, q[1]);
+            texel(r, t, (uint32_t)next, (uint32_t)t0, c);
+            q[1][0] = c[0]; q[1][1] = c[1];
+            texel(r, t, (uint32_t)s0, (uint32_t)t1, q[2]);
+            texel(r, t, (uint32_t)s1, (uint32_t)t1, q[3]);
+            texel(r, t, (uint32_t)next, (uint32_t)t1, c);
+            q[3][0] = c[0]; q[3][1] = c[1];
+        }
+    } else {
+        texel(r, t, (uint32_t)(take_upper ? s1 : s0), (uint32_t)(take_upper ? t1 : t0), q[0]);
+        if (quad) {
+            texel(r, t, (uint32_t)s1, (uint32_t)t0, q[1]);
+            texel(r, t, (uint32_t)s0, (uint32_t)t1, q[2]);
+            if (mid) texel(r, t, (uint32_t)s1, (uint32_t)t1, q[3]);
+        }
+    }
+
+    int32_t p[3] = {0};
+    if (convert_one) for (int i = 0; i < 3; ++i) p[i] = sext((uint32_t)prev[i], 9);
+    if (convert_one && !m->quad) {
+        out[0] = out[1] = out[2] = out[3] = p[2];
+        return;
+    }
+    int32_t chroma = (s0 & 1) << 4 | fs >> 1;
+    for (int i = 0; i < 4; ++i) {
+        bool chan_yuv = yuv && i < 2;
+        int32_t f = chan_yuv ? chroma : fs;
+        bool centre = chan_yuv ? m->mid && (convert_one || bilerp) && f == 16 && ft == 16 : mid;
+        bool up = f + ft >= 32 && !centre;
+        int32_t base = yuv && up && quad ? q[3][i] : q[0][i];
+        if (convert_one) {
+            int32_t fa = up ? p[1] : p[0], fb = up ? p[0] : p[1];
+            int32_t v1 = centre ? fa * (q[2][i] - q[3][i]) + fb * (q[1][i] - q[3][i]) + ((q[0][i] - q[3][i]) << 6)
+                                : fa * (q[1][i] - base) + fb * (q[2][i] - base);
+            out[i] = ((v1 + 0x80) >> 8) + p[2];
+        } else if (centre && quad) {
+            out[i] = (q[0][i] + q[1][i] + q[2][i] + q[3][i] + 2) >> 2;
+        } else if (bilerp && quad) {
+            int32_t a = up ? 32 - ft : f, c = up ? 32 - f : ft;
+            out[i] = (((q[1][i] - base) * a + (q[2][i] - base) * c + 0x10) >> 5) + base;
+        } else {
+            out[i] = base;
+        }
+    }
+    if (!bilerp && !convert_one) {
+        int32_t in[4];
+        memcpy(in, out, sizeof in);
+        convert(r, in, out);
+    }
+}
+
+/* Copy mode: four 16-bit texels a cycle, unfiltered. */
+static uint32_t sample_copy(const rdp *r, const modes *m, const rdp_tile *t, const int32_t st[2], int32_t offset)
+{
+    if (r->color_size == 0) return 0;
+    bool bytes = r->color_size == 1;
+    int32_t k = bytes ? offset >> 1 : offset;
+    int32_t s = (shift_coord(st[0], t->shift_s) - (t->slo << 3)) >> 5;
+    int32_t line = wrap((shift_coord(st[1], t->shift_t) - (t->tlo << 3)) >> 5, t->mask_t, t->mirror_t);
+    uint32_t base = (t->addr + t->line * (uint32_t)line) * 2, swap = ((uint32_t)line & 1) * 8, v;
+    uint32_t shift = t->size < 2 ? t->size : 2, wrap_at = t->size == 3 || m->tlut ? 0x7ff : 0xfff;
+    if (k < 2 && t->size != 2 && !m->tlut) {                     /* the first two hold two decoded texels each */
+        v = 0;
+        for (int32_t i = 0; i < 2; ++i) {
+            int32_t c[4];
+            texel(r, t, (uint32_t)wrap(s + 2 * k + i, t->mask_s, t->mirror_s), (uint32_t)line, c);
+            v = v << 8 | (uint32_t)(c[0] & 0xff);
+        }
+    } else {
+        uint32_t nibble = (base + ((uint32_t)wrap(s + k, t->mask_s, t->mirror_s) << shift)) & 0x1fff;
+        nibble ^= swap;
+        v = tmem16(r, nibble >> 1 & wrap_at & ~1u);
+        if (m->tlut) {
+            if (t->size == 0) v = (v >> (12 - 4 * (nibble & 3)) & 15) | t->palette << 4;
+            else v = v >> (8 - 4 * (nibble & 2)) & 0xff;
+            v = tmem16(r, 0x800 | (v * 8 + (uint32_t)(k & 3) * 2));
+        }
+    }
+    return bytes ? v >> (offset & 1 ? 0 : 8) & 0xff : v;
+}
+
+/* -- the colour combiner: (a - b) * c + d ---------------------------------- */
+
+typedef struct inputs {
+    int32_t combined[4], texel0[4], texel1[4], shade[4], lod_frac, noise;
+} inputs;
+
+static int32_t channel(uint32_t rgba, int i) { return (int32_t)(rgba >> (24 - 8 * i) & 0xff); }
+static int32_t special9(int32_t v) { return sext((uint32_t)(v - 0x80), 9) + 0x80; }
+
+static void combine(const rdp *r, const modes *m, int cycle, const inputs *in, int32_t out[4])
+{
+    const uint8_t *sel = m->rgb[cycle], *asel = m->alpha[cycle];
+    for (int i = 0; i < 4; ++i) {
+        int32_t v[4];
+        for (int k = 0; k < 4; ++k) {
+            unsigned x = i < 3 ? sel[k] : asel[k];
+            int32_t c;
+            switch (x) {
+            case 0: c = i == 3 && k == 2 ? in->lod_frac : in->combined[i]; break;
+            case 1: c = in->texel0[i]; break;
+            case 2: c = in->texel1[i]; break;
+            case 3: c = channel(r->prim, i); break;
+            case 4: c = in->shade[i]; break;
+            case 5: c = channel(r->env, i); break;
+            case 6: c = k != 2 ? 0x100 : i == 3 ? r->prim_lod_frac : r->key_scale[i]; break;
+            case 7:
+                if (i == 3 || k == 3) c = 0;
+                else c = k == 0 ? in->noise : k == 1 ? r->convert[4] : in->combined[3];
+                break;
+            /* only c has more, and b's 6 is the key's centre */
+            case 8: c = k == 2 ? in->texel0[3] : 0; break;
+            case 9: c = k == 2 ? in->texel1[3] : 0; break;
+            case 10: c = k == 2 ? channel(r->prim, 3) : 0; break;
+            case 11: c = k == 2 ? in->shade[3] : 0; break;
+            case 12: c = k == 2 ? channel(r->env, 3) : 0; break;
+            case 13: c = k == 2 ? in->lod_frac : 0; break;
+            case 14: c = k == 2 ? r->prim_lod_frac : 0; break;
+            case 15: c = k == 2 ? r->convert[5] : 0; break;
+            default: c = 0; break;
+            }
+            if (k == 1 && x == 6 && i < 3) c = r->key_center[i];
+            v[k] = c;
+        }
+        out[i] = (((special9(v[0]) - special9(v[1])) * sext((uint32_t)v[2], 9) + 0x80) >> 8) + special9(v[3]);
+    }
+}
+
+/* -- noise and dither ------------------------------------------------------- */
+
+/* The console's noise comes from a free-running generator no reference
+ * reproduces; this one depends only on the pixel and the primitive. */
+static uint32_t noise(uint32_t x, uint32_t y, uint32_t p)
+{
+    for (int i = 0; i < 3; ++i) {
+        uint32_t a = (x >> 8 ^ y) * 1103515245u, b = (y >> 8 ^ p) * 1103515245u, c = (p >> 8 ^ x) * 1103515245u;
+        x = a; y = b; p = c;
+    }
+    return x >> 16;
+}
+
+static const uint8_t dither_matrix[2][16] = {
+    {0, 6, 1, 7, 4, 2, 5, 3, 3, 5, 2, 4, 7, 1, 6, 0},            /* the "magic square" */
+    {0, 4, 1, 5, 4, 0, 5, 1, 3, 7, 2, 6, 7, 3, 6, 2},            /* Bayer */
+};
+
+/* -- depth ------------------------------------------------------------------- */
+
+/* 18 bits of depth stored in 14: a 3-bit exponent, more precise near 1. */
+static int32_t z_decompress(uint32_t v)
+{
+    int32_t e = (int32_t)(v >> 11);
+    return ((int32_t)(v & 0x7ff) << max(6 - e, 0)) + 0x40000 - (0x40000 >> e);
+}
+
+static uint32_t z_compress(int32_t z)
+{
+    int32_t e = clamp(17 - msb((uint32_t)max(0x3ffff - z, 1)), 0, 7);
+    return (uint32_t)(e << 11 | (z >> max(6 - e, 0) & 0x7ff));
+}
+
+typedef struct depth_result { bool pass, blend, wrap; } depth_result;
+
+/* How far the blender shifts its two alphas, from the slopes of the pixel and of memory. */
+static void depth_shifts(const prim *p, uint32_t mem, int32_t shift[2])
+{
+    int32_t mem_dz_log = (int32_t)(mem & 15);
+    shift[0] = clamp(p->dz_log - mem_dz_log, 0, 4);
+    shift[1] = clamp(mem_dz_log - p->dz_log, 0, 4);
+}
+
+static depth_result depth_test(const prim *p, const modes *m, int32_t z, uint32_t mem, int32_t *cvg, int32_t mem_cvg)
+{
+    depth_result d;
+    d.wrap = *cvg + mem_cvg >= 8;
+    if (!m->z_compare) {
+        d.pass = true;
+        d.blend = m->force_blend || (!d.wrap && m->aa);
+        return d;
+    }
+    int32_t mem_z = z_decompress(mem >> 4), mem_dz_log = (int32_t)(mem & 15), mem_dz = 1 << mem_dz_log;
+    int32_t precision = (int32_t)(mem >> 15);
+    bool coplanar = false;
+    if (precision < 3) {
+        if (mem_dz != 0x8000) {
+            mem_dz = max(mem_dz << 1, 16 >> precision);
+        } else {
+            coplanar = true;
+            mem_dz = 0xffff;
+        }
+    }
+    int32_t dz = 1 << max(msb((uint32_t)(p->dz | mem_dz)), 0);
+    bool farther = coplanar || z + (dz << 3) >= mem_z, nearer = coplanar || z - (dz << 3) <= mem_z;
+    bool front = z < mem_z, far_plane = mem_z == 0x3ffff;
+    d.blend = m->force_blend || (!d.wrap && m->aa && farther);
+    d.pass = far_plane || (d.wrap ? front : nearer);
+    switch (m->z_mode) {
+    case 1:                                                      /* interpenetrating: coverage from the distance */
+        if (front && farther && d.wrap) {
+            int log = max(msb((uint32_t)dz & 0xffff), 0);
+            *cvg = min((((mem_z >> log) - (z >> log)) & 15) * *cvg >> 3, 8);
+            d.pass = true;
+        }
+        break;
+    case 2: d.pass = front || far_plane; break;                  /* transparent */
+    case 3: d.pass = farther && nearer && !far_plane; break;     /* decal */
+    }
+    return d;
+}
+
+/* -- the blender ------------------------------------------------------------- */
+
+static void blender(const rdp *r, const modes *m, int cycle, bool final, const depth_result *d, const int32_t shift[2],
+                    int32_t pixel[4], const int32_t mem[4], int32_t shade_alpha)
+{
+    const uint8_t *sel = m->blend[cycle];
+    int32_t fog[4], blend[4];
+    for (int i = 0; i < 4; ++i) {
+        fog[i] = channel(r->fog, i);
+        blend[i] = channel(r->blend, i);
+    }
+    const int32_t *source[4] = {pixel, mem, blend, fog};
+    const int32_t *c0 = source[sel[0]], *c1 = source[sel[2]];
+    if (final) {
+        const int32_t *only = NULL;
+        if (m->color_on_cvg && !d->wrap) only = c1;
+        else if (!d->blend || (sel[1] == 0 && sel[3] == 0 && pixel[3] == 0xff)) only = c0;
+        if (only) {
+            for (int i = 0; i < 3; ++i) pixel[i] = only[i];
+            return;
+        }
+    }
+    int32_t a0 = sel[1] == 0 ? pixel[3] : sel[1] == 1 ? fog[3] : sel[1] == 2 ? shade_alpha : 0;
+    int32_t a1 = sel[3] == 0 ? ~a0 & 0xff : sel[3] == 1 ? mem[3] : sel[3] == 2 ? 0xff : 0;
+    a0 >>= 3;
+    a1 >>= 3;
+    if (sel[3] == 1) {
+        a0 = a0 >> shift[0] & 0x3c;
+        a1 = a1 >> shift[1] | 3;
+    }
+    int32_t divisor = (a0 >> 2) + (a1 >> 2) + 1;
+    for (int i = 0; i < 3; ++i) {
+        int32_t v = c0[i] * a0 + c1[i] * (a1 + 1);
+        pixel[i] = !final || m->force_blend ? v >> 5 & 0xff : blend_divide[divisor << 11 | (v >> 2 & 0x7ff)];
+    }
+}
+
+/* -- the framebuffer ---------------------------------------------------------- */
+
+static uint32_t color_address(const rdp *r, int32_t x, int32_t y)
+{
+    uint32_t i = r->color_width * (uint32_t)y + (uint32_t)x;
+    return r->color_size == 3 ? (r->color_addr & ~3u) + i * 4 : r->color_size == 2 ? (r->color_addr & ~1u) + i * 2 : r->color_addr + i;
+}
+
+static void load_color(const N64 *n, uint32_t a, bool image_read, int32_t c[4])
+{
+    const rdp *r = &n->rdp;
+    c[0] = c[1] = c[2] = 0;
+    c[3] = 0xe0;
+    if (r->color_size == 1) {
+        c[0] = c[1] = c[2] = (int32_t)ram8(n, a);
+    } else if (r->color_size == 2) {
+        uint32_t v = ram16(n, a);
+        if (r->color_fmt) {
+            c[0] = c[1] = c[2] = (int32_t)(v >> 8);
+            c[3] = (int32_t)(v & 0xe0);
+        } else {
+            c[0] = (int32_t)(v >> 8 & 0xf8);
+            c[1] = (int32_t)(v >> 3 & 0xf8);
+            c[2] = (int32_t)(v << 2 & 0xf8);
+            c[3] = (int32_t)((v & 1) << 7 | hidden16(n, a) << 5);
+        }
+    } else if (r->color_size == 3) {
+        for (uint32_t i = 0; i < 3; ++i) c[i] = (int32_t)ram8(n, a + i);
+        c[3] = (int32_t)(ram8(n, a + 3) & 0xe0);
+    }
+    if (!image_read) c[3] = 0xe0;
+}
+
+static void store_color(N64 *n, uint32_t a, const int32_t c[3], int32_t alpha)
+{
+    const rdp *r = &n->rdp;
+    if (r->color_size < 2) {
+        uint32_t v = r->color_size == 0 ? 0 : (uint32_t)c[0];    /* 4 bits: only zeros */
+        a &= 0xffffff;
+        if (a >= N64_RDRAM) return;
+        n->rdram[a] = (uint8_t)v;
+        if ((a & 1) && r->color_size) n->hidden[a >> 1] = (uint8_t)((v & 1) * 3);
+    } else if (r->color_size == 2) {
+        if (r->color_fmt) {
+            put16(n, a, (uint32_t)(c[0] << 8 | alpha), (alpha & 1) * 3);
+        } else {
+            put16(n, a, (uint32_t)((c[0] & 0xf8) << 8 | (c[1] & 0xf8) << 3 | (c[2] & 0xf8) >> 2 | alpha >> 7), alpha >> 5 & 3);
+        }
+    } else {
+        put16(n, a, (uint32_t)(c[0] << 8 | c[1]), (c[1] & 1) * 3);
+        put16(n, a + 2, (uint32_t)(c[2] << 8 | alpha), (alpha & 1) * 3);
+    }
+}
+
+/* -- a pixel ------------------------------------------------------------------- */
+
+static void fill_pixel(N64 *n, int32_t x, int32_t y)
+{
+    const rdp *r = &n->rdp;
+    uint32_t a = color_address(r, x, y), v = r->fill;
+    if (r->color_size == 3) {
+        put16(n, a, v >> 16, (v >> 16 & 1) * 3);
+        put16(n, a + 2, v & 0xffff, (v & 1) * 3);
+    } else if (r->color_size == 2) {
+        v = a & 2 ? v & 0xffff : v >> 16;
+        put16(n, a, v, (v & 1) * 3);
+    } else if (r->color_size == 1) {
+        int32_t c = (int32_t)(v >> (8 * (~a & 3)) & 0xff);
+        store_color(n, a, (int32_t[3]){c, c, c}, 0);
+    }
+}
+
+static void copy_pixel(N64 *n, const prim *p, const modes *m, const span *s, int32_t x, int32_t y)
+{
+    const rdp *r = &n->rdp;
+    static const uint8_t log[4] = {0, 3, 2, 1};                  /* pixels a cycle */
+    int32_t dx = p->flip ? x - s->start : s->end - x, per = 1 << log[r->color_size];
+    int32_t steps = (dx >> log[r->color_size]) * (p->flip ? 1 : -1), st[2];
+    if (r->color_size == 0) steps = p->flip ? dx : -dx;
+    bool overflow = false;
+    divide_st(m, s->t[S] + (p->tdx[S] & ~0x1f) * steps, s->t[T] + (p->tdx[T] & ~0x1f) * steps,
+              s->t[W] + (p->tdx[W] & ~0x1f) * steps, st, &overflow);
+    uint32_t v = sample_copy(r, m, &r->tile[p->tile], st, dx & (per - 1)), a = color_address(r, x, y);
+    if (r->color_size == 2) {
+        if (m->alpha_test && !(v & 1)) return;
+        if (r->color_fmt == 0) put16(n, a, v, (v & 1) * 3);
+    } else if (r->color_size < 2) {
+        /* 8 bits: each of the later four of the eight tests a pair */
+        if (m->alpha_test && (int32_t)sample_copy(r, m, &r->tile[p->tile], st, 4 + (dx >> 1 & 3)) < channel(r->blend, 3)) return;
+        store_color(n, a, (int32_t[3]){(int32_t)v, (int32_t)v, (int32_t)v}, 0);
+    }
+}
+
+/* The shade at a pixel's first covered sample. */
+static int32_t shade_at(const prim *p, const span *s, int i, int32_t dx, unsigned mask)
+{
+    int32_t first = mask ? __builtin_ctz(mask) : 0, sy = first >> 1, sx = (first & 1) * 2 + (sy & 1);
+    int32_t c = (s->c[i] + (p->cdx[i] & ~0x1f) * dx) >> 14;
+    return clamp9((c * 4 + sx * (p->cdx[i] >> 14) + sy * (p->cdy[i] >> 14)) >> 4);
+}
+
+static void draw_pixel(N64 *n, const prim *p, const modes *m, const span *s, const span *next, int32_t x, int32_t y)
+{
+    const rdp *r = &n->rdp;
+    unsigned mask = coverage_mask(s, x);
+    uint32_t at = color_address(r, x, y), zat = (r->z_addr & ~1u) + (r->color_width * (uint32_t)y + (uint32_t)x) * 2;
+    int32_t mem[4], last[4];
+    memcpy(last, r->last_mem, sizeof last);
+    load_color(n, at, m->image_read, mem);
+    memcpy(n->rdp.last_mem, mem, sizeof mem);
+    int32_t shift[2] = {0, min(15 - p->dz_log, 4)}, last_shift[2];
+    uint32_t mem_z = 0;
+    if (m->z_compare) {
+        mem_z = ram16(n, zat) << 2 | hidden16(n, zat);
+        depth_shifts(p, mem_z, shift);
+        memcpy(last_shift, r->last_shift, sizeof last_shift);
+        memcpy(n->rdp.last_shift, shift, sizeof shift);
+    } else {
+        memcpy(last_shift, shift, sizeof shift);
+    }
+    if (!mask || (!m->aa && !(mask & 1))) return;
+    int32_t cvg = __builtin_popcount(mask), dx = x - s->base_x, dir = p->flip ? 1 : -1;
+    int32_t first = __builtin_ctz(mask), sy = first >> 1, sx = (first & 1) * 2 + (sy & 1);
+
+    /* In two cycles parts of the pipeline are already at the next pixel. */
+    inputs in, later;
+    memset(&in, 0, sizeof in);
+    for (int i = 0; i < 4; ++i) in.shade[i] = shade_at(p, s, i, dx, mask);
+    later = in;
+    unsigned later_mask = coverage_mask(s, x + dir);
+    if (m->cycle == CYCLE_2) later.shade[3] = shade_at(p, s, 3, dx + dir, later_mask);
+    int32_t z = (s->t[Z] + p->tdx[Z] * dx) >> 10;
+    z = (z * 4 + sx * (p->tdx[Z] >> 10) + sy * (p->tdy[Z] >> 10)) >> 5;
+    z = clamp(sext((uint32_t)(z - (1 << 17)), 19) + (1 << 17), 0, 0x3ffff);
+
+    if (m->texel0 || m->texel1 || m->later0 || m->later1 || m->lod) {
+        int32_t a[4], st[2], st1[2];
+        bool overflow = false;
+        for (int i = 0; i < 4; ++i) a[i] = s->t[i] + (p->tdx[i] & ~0x1f) * dx;
+        divide_st(m, a[S], a[T], a[W], st, &overflow);
+        uint32_t tile0 = p->tile, tile1 = (p->tile + 1) & 7;
+        /* In one cycle the pipeline is a pixel ahead: texel 1 is the next
+         * pixel's texel 0, and the LOD comes from the two pixels after this
+         * one. There, at a long span's end the next pixel is the next line's first,
+         * and just before it (or at the end of one of 7) the last stands in. */
+        int32_t step[4], ahead[4], left = dir * ((p->flip ? s->end : s->start) - x);
+        bool next_line = m->cycle == CYCLE_1 && left == 0 && s->lod_length >= 8 && next->valid;
+        for (int i = 0; i < 4; ++i) {
+            step[i] = dir * (p->tdx[i] & ~0x1f);
+            ahead[i] = next_line ? next->t[i] : a[i] + step[i];
+        }
+        if (m->lod) {
+            if (m->cycle == CYCLE_2) {
+                in.lod_frac = lod_two_cycles(r, p, m, a, step, st, overflow, &tile0, &tile1);
+            } else {
+                int32_t at[2], sdx[2], far[4];
+                bool back = next->valid && ((left == 1 && s->lod_length >= 8) || (left == 0 && s->lod_length == 7));
+                for (int i = 0; i < 4; ++i) far[i] = back ? a[i] - step[i] : ahead[i] + step[i];
+                overflow = false;
+                divide_st(m, ahead[S], ahead[T], ahead[W], at, &overflow);
+                divide_st(m, far[S], far[T], far[W], sdx, &overflow);
+                in.lod_frac = select_lod(r, p, m, at, sdx, sdx, overflow, &tile0, &tile1);
+            }
+        }
+        if (m->texel0) sample(r, m, &r->tile[tile0], st, m->bilerp[0], false, NULL, in.texel0);
+        if (m->texel1) {
+            if (m->convert_one && !m->bilerp[1]) convert(r, in.texel0, in.texel1);
+            else sample(r, m, &r->tile[tile1], st, m->bilerp[1], m->convert_one, in.texel0, in.texel1);
+        }
+        if (m->later0 || m->later1) {
+            /* shortcut: in one cycle with mipmaps it takes this pixel's level, not its own */
+            overflow = false;
+            divide_st(m, ahead[S], ahead[T], ahead[W], st1, &overflow);
+            if (m->cycle == CYCLE_2) {
+                tile0 = p->tile;
+                tile1 = (p->tile + 1) & 7;
+                if (m->lod) later.lod_frac = lod_two_cycles(r, p, m, ahead, step, st1, overflow, &tile0, &tile1);
+            }
+            sample(r, m, &r->tile[tile0], st1, m->bilerp[0], false, NULL, later.texel0);
+            if (m->cycle == CYCLE_1) memcpy(in.texel1, later.texel0, sizeof in.texel1);
+            if (m->later1) {
+                if (m->convert_one && !m->bilerp[1]) convert(r, later.texel0, later.texel1);
+                else sample(r, m, &r->tile[tile1], st1, m->bilerp[1], m->convert_one, later.texel0, later.texel1);
+            }
+        }
+    }
+
+    uint32_t rnd = m->noise ? noise((uint32_t)x, (uint32_t)y, r->primitives) : 0;
+    in.noise = (int32_t)((rnd >> 12 & 7) << 6 | 0x20);
+    int cell = (y >> r->interlace & 3) * 4 + (x & 3);
+    int32_t dith[3] = {0}, adith = 0;
+    if (m->rgb_dither < 2) dith[0] = dith[1] = dith[2] = dither_matrix[m->rgb_dither][cell];
+    else if (m->rgb_dither == 2) for (int i = 0; i < 3; ++i) dith[i] = (int32_t)(rnd >> (3 * i) & 7);
+    if (m->a_dither == 2) adith = (int32_t)(rnd >> 9 & 7);        /* other bits than the colours' */
+    else if (m->a_dither < 2) adith = dither_matrix[m->rgb_dither & 1][cell] ^ (m->a_dither == 1 ? 7 : 0);
+
+    int32_t c[4], reference = 0;
+    if (m->cycle == CYCLE_2) {
+        combine(r, m, 0, &in, c);
+        if (m->alpha_test) {
+            int32_t tested[4], count = __builtin_popcount(later_mask);
+            /* shortcut: texel 1's alpha here is a guess at a line's last pixel, where angrylion's differs in some modes */
+            combine(r, m, 0, &later, tested);
+            int32_t a = clamp9(tested[3]);
+            a += (a + 1) >> 8;
+            if (m->alpha_cvg) a = m->cvg_alpha ? (a * count + 4) >> 3 : count << 5;
+            else a += adith;
+            reference = clamp(a, 0, 0xff);
+        }
+        memcpy(in.texel0, in.texel1, sizeof in.texel0);          /* the pipeline has moved on a texel */
+        memcpy(in.texel1, later.texel0, sizeof in.texel1);
+        memcpy(in.combined, c, sizeof c);
+    }
+    combine(r, m, 1, &in, c);
+    for (int i = 0; i < 4; ++i) c[i] = clamp9(c[i]);
+    int32_t alpha = c[3] + ((c[3] + 1) >> 8), scaled = cvg << 5;
+    if (m->cvg_alpha) {
+        scaled = (alpha * cvg + 4) >> 3;
+        cvg = scaled >> 5;
+    }
+    c[3] = clamp(m->alpha_cvg ? scaled : alpha + adith, 0, 0xff);
+    if (m->cycle == CYCLE_1) reference = c[3];
+    if (m->aa && !cvg) return;
+    if (m->alpha_test && reference < (m->alpha_dither ? (int32_t)(noise((uint32_t)y, (uint32_t)x, r->primitives) & 0xff) : channel(r->blend, 3))) return;
+
+    int32_t mem_cvg = mem[3] >> 5;
+    depth_result d = depth_test(p, m, z, mem_z, &cvg, mem_cvg);
+    if (!d.pass || (m->aa && !cvg)) return;
+
+    int32_t shade_alpha = min(in.shade[3] + adith, 0xff);
+    /* the first blend still sees the last pixel's memory */
+    if (m->cycle == CYCLE_2) blender(r, m, 0, false, &d, last_shift, c, last, shade_alpha);
+    blender(r, m, m->cycle == CYCLE_2, true, &d, shift, c, mem, min(later.shade[3] + adith, 0xff));
+    if (m->rgb_dither != 3)
+        for (int i = 0; i < 3; ++i)
+            if (dith[i] < (c[i] & 7)) c[i] = c[i] > 247 ? 255 : (c[i] & 0xf8) + 8;
+
+    int32_t out = m->cvg_dest == 0 ? (d.blend ? min(7, mem_cvg + cvg) : (cvg - 1) & 7)
+                : m->cvg_dest == 1 ? (cvg + mem_cvg) & 7 : m->cvg_dest == 2 ? 7 : mem_cvg;
+    store_color(n, at, c, out << 5);
+    if (m->z_update) {
+        uint32_t v = z_compress(z) << 4 | (uint32_t)p->dz_log;
+        put16(n, zat, v >> 2, v & 3);
+    }
+}
+
+/* -- a primitive ---------------------------------------------------------------- */
+
+static modes decode_modes(const rdp *r)
+{
+    uint32_t h = r->mode[0], l = r->mode[1], c0 = r->combine[0], c1 = r->combine[1];
+    modes m = {
+        .cycle = h >> 20 & 3, .perspective = h >> 19 & 1, .detail = h >> 18 & 1, .sharpen = h >> 17 & 1,
+        .tex_lod = h >> 16 & 1, .tlut = h >> 15 & 1, .tlut_ia = h >> 14 & 1, .quad = h >> 13 & 1, .mid = h >> 12 & 1,
+        .bilerp = {h >> 11 & 1, h >> 10 & 1}, .convert_one = h >> 9 & 1, .rgb_dither = h >> 6 & 3, .a_dither = h >> 4 & 3,
+        .force_blend = l >> 14 & 1, .alpha_cvg = l >> 13 & 1, .cvg_alpha = l >> 12 & 1, .z_mode = l >> 10 & 3,
+        .cvg_dest = l >> 8 & 3, .color_on_cvg = l >> 7 & 1, .image_read = l >> 6 & 1, .z_update = l >> 5 & 1,
+        .z_compare = l >> 4 & 1, .aa = l >> 3 & 1, .alpha_dither = l >> 1 & 1, .alpha_test = l & 1,
+        .blend = {{l >> 30 & 3, l >> 26 & 3, l >> 22 & 3, l >> 18 & 3}, {l >> 28 & 3, l >> 24 & 3, l >> 20 & 3, l >> 16 & 3}},
+        .rgb = {{c0 >> 20 & 15, c1 >> 28 & 15, c0 >> 15 & 31, c1 >> 15 & 7}, {c0 >> 5 & 15, c1 >> 24 & 15, c0 & 31, c1 >> 6 & 7}},
+        .alpha = {{c0 >> 12 & 7, c1 >> 12 & 7, c0 >> 9 & 7, c1 >> 9 & 7}, {c1 >> 21 & 7, c1 >> 3 & 7, c1 >> 18 & 7, c1 & 7}},
+    };
+    if (m.cycle >= CYCLE_COPY) return m;
+    /* which texels, and whether the LOD, the equations read */
+    bool t[2][2] = {{false}}, lod = m.tex_lod;
+    for (int c = m.cycle == CYCLE_2 ? 0 : 1; c < 2; ++c) {
+        for (int k = 0; k < 4; ++k) {
+            for (int i = 0; i < 2; ++i) t[c][i] |= m.rgb[c][k] == 1 + i || m.alpha[c][k] == 1 + i || (k == 2 && m.rgb[c][k] == 8 + i);
+        }
+        lod |= m.rgb[c][2] == 13 || m.alpha[c][2] == 0;
+        m.noise |= m.rgb[c][0] == 7;
+    }
+    m.noise |= m.rgb_dither == 2 || m.a_dither == 2 || (m.alpha_test && m.alpha_dither);
+    m.lod = lod;
+    m.later0 = t[1][1];                                          /* the last cycle's texel 1 is the next pixel's texel 0 */
+    if (m.cycle == CYCLE_2) {
+        m.texel1 = t[0][1] || t[1][0];
+        for (int k = 0; m.alpha_test && k < 4; ++k) {            /* the compare is wholly the next pixel's */
+            m.later0 |= m.alpha[0][k] == 1;
+            m.later1 |= m.alpha[0][k] == 2;
+            m.later0 |= m.lod && m.alpha[0][k] == 0 && k == 2;
+        }
+        m.texel0 = t[0][0] || (m.texel1 && m.convert_one);
+    } else {
+        m.texel0 = t[1][0];
+    }
+    return m;
+}
+
+/* Returns the RCP cycles it takes: a cycle or two a pixel, four pixels a cycle in copy and fill. */
+static uint32_t draw(N64 *n, prim *p)
+{
+    rdp *r = &n->rdp;
+    modes m = decode_modes(r);
+    ++r->primitives;
+    if (p->ym < (p->yh & ~3)) p->ym = INT16_MAX;                 /* never reached */
+    if (r->mode[1] & 4) {                                        /* the primitive's own depth */
+        p->t[Z] = r->prim_z;
+        p->tdx[Z] = p->tde[Z] = p->tdy[Z] = 0;
+        p->dz = r->prim_dz;
+    } else {
+        int32_t dx = p->tdx[Z] >> 16, dy = p->tdy[Z] >> 16;
+        int32_t dz = (dx < 0 ? ~dx & 0x7fff : dx) + (dy < 0 ? ~dy & 0x7fff : dy);
+        p->dz = dz >= 0x8000 ? 0x8000 : dz ? 1 << (msb((uint32_t)dz) + 1) : 1;
+    }
+    p->dz_log = 0;                                               /* the OR of its bits' numbers */
+    for (int i = 0; i < 16; ++i) if (p->dz >> i & 1) p->dz_log |= i;
+
+    int32_t first = max(p->yh, r->sylo) >> 2, last = (min(p->yl, r->syhi) - 1) >> 2;
+    uint32_t pixels = 0, lines = 0;
+    if (first > last) return 0;
+    span spans[2], *s = &spans[0], *next = &spans[1];
+    span_setup(r, p, &m, first, s);
+    for (int32_t y = first; y <= last; ++y) {
+        span_setup(r, p, &m, y + 1, next);
+        if (s->valid && s->start <= s->end) {
+            int32_t end = min(s->end, (int32_t)r->color_width - 1);
+            int32_t dir = p->flip ? 1 : -1;
+            for (int32_t x = p->flip ? s->start : s->end; x >= s->start && x <= s->end; x += dir) {
+                if (x > end) {
+                    if (m.cycle == CYCLE_2) load_color(n, color_address(r, x, y), m.image_read, r->last_mem);
+                } else if (m.cycle == CYCLE_FILL) fill_pixel(n, x, y);
+                else if (m.cycle == CYCLE_COPY) copy_pixel(n, p, &m, s, x, y);
+                else draw_pixel(n, p, &m, s, next, x, y);
+            }
+            if (end >= s->start) pixels += (uint32_t)(end - s->start + 1);
+            ++lines;
+        }
+        span *t = s;
+        s = next;
+        next = t;
+    }
+    return lines * 4 + (m.cycle == CYCLE_1 ? pixels : m.cycle == CYCLE_2 ? pixels * 2 : pixels / 4);
+}
+
+/* -- the commands ------------------------------------------------------------------ */
+
+static int32_t high_low(uint32_t high, uint32_t low) { return (int32_t)((high & 0xffff0000u) | low >> 16); }
+static int32_t low_low(uint32_t high, uint32_t low) { return (int32_t)(high << 16 | (low & 0xffff)); }
+
+/* Four attributes, each a 16-bit whole and its fraction 4 words on. */
+static void attributes(const uint32_t *w, int32_t out[4])
+{
+    out[0] = high_low(w[0], w[4]);
+    out[1] = low_low(w[0], w[4]);
+    out[2] = high_low(w[1], w[5]);
+    out[3] = low_low(w[1], w[5]);
+}
+
+static uint32_t triangle(N64 *n, const uint32_t *w)
+{
+    prim p;
+    memset(&p, 0, sizeof p);
+    unsigned kind = w[0] >> 24 & 7;
+    p.flip = w[0] >> 23 & 1;
+    p.offset = p.flip == (w[5] >> 31);
+    p.max_level = w[0] >> 19 & 7;
+    p.tile = w[0] >> 16 & 7;
+    p.yl = sext(w[0], 14);
+    p.ym = sext(w[1] >> 16, 14);
+    p.yh = sext(w[1], 14);
+    p.xl = sext(w[2], 28) >> 1;
+    p.xh = sext(w[4], 28) >> 1;
+    p.xm = sext(w[6], 28) >> 1;
+    p.dxldy = sext(w[3] >> 2, 28) >> 1;
+    p.dxhdy = sext(w[5] >> 2, 28) >> 1;
+    p.dxmdy = sext(w[7] >> 2, 28) >> 1;
+    w += 8;
+    if (kind & 4) {
+        attributes(w, p.c);
+        attributes(w + 2, p.cdx);
+        attributes(w + 8, p.cde);
+        attributes(w + 10, p.cdy);
+        w += 16;
+    }
+    if (kind & 2) {                                              /* S, T, W */
+        int32_t *to[4] = {p.t, p.tdx, p.tde, p.tdy};
+        static const uint8_t at[4] = {0, 2, 8, 10};
+        for (int i = 0; i < 4; ++i) {
+            attributes(w + at[i], to[i]);
+            to[i][W] = to[i][Z];
+            to[i][Z] = 0;
+        }
+        w += 16;
+    }
+    if (kind & 1) {
+        p.t[Z] = (int32_t)w[0];
+        p.tdx[Z] = (int32_t)w[1];
+        p.tde[Z] = (int32_t)w[2];
+        p.tdy[Z] = (int32_t)w[3];
+    }
+    return draw(n, &p);
+}
+
+static uint32_t rectangle(N64 *n, const uint32_t *w)
+{
+    prim p;
+    memset(&p, 0, sizeof p);
+    unsigned command = w[0] >> 24 & 63;
+    p.xl = p.xm = (int32_t)(w[0] >> 12 & 0xfff) << 13;
+    p.xh = (int32_t)(w[1] >> 12 & 0xfff) << 13;
+    p.yl = (int32_t)(w[0] & 0xfff);
+    p.yh = (int32_t)(w[1] & 0xfff);
+    p.flip = true;
+    if (n->rdp.mode[0] >> 21 & 1) p.yl |= 3;                     /* copy and fill: whole lines */
+    p.ym = p.yl;
+    if (command != 0x36) {
+        int32_t ds = (int32_t)(w[3] & 0xffff0000u) >> 5, dt = (int32_t)(w[3] << 16) >> 5;
+        p.tile = w[1] >> 24 & 7;
+        p.t[S] = (int32_t)(w[2] & 0xffff0000u);
+        p.t[T] = (int32_t)(w[2] << 16);
+        if (command == 0x24) {
+            p.tdx[S] = ds;
+            p.tde[T] = p.tdy[T] = dt;
+        } else {                                                 /* flipped: s down, t across */
+            p.tdx[T] = dt;
+            p.tde[S] = p.tdy[S] = ds;
+        }
+    }
+    return draw(n, &p);
+}
+
+/* Eight bytes from RDRAM into TMEM at pos (in 8-byte units from the tile's
+ * start). RGBA32 and YUV split them between TMEM's halves. */
+static void load_qword(N64 *n, const rdp_tile *t, uint32_t from, uint32_t base, uint32_t pos, bool swap)
+{
+    rdp *r = &n->rdp;
+    uint8_t q[8];
+    for (uint32_t i = 0; i < 8; ++i) q[i] = (uint8_t)ram8(n, from + i);
+    if (t->size == 3 || t->fmt == FMT_YUV) {
+        static const uint8_t rgba[8] = {0, 1, 4, 5, 2, 3, 6, 7}, yuv[8] = {0, 2, 4, 6, 1, 3, 5, 7};
+        const uint8_t *order = t->fmt == FMT_YUV ? yuv : rgba;
+        for (uint32_t i = 0; i < 4; ++i) {
+            uint32_t a = ((base + pos * 4 + i) & 0x7ff) ^ (swap ? 4 : 0);
+            r->tmem[a] = q[order[i]];
+            r->tmem[a | 0x800] = q[order[i + 4]];
+        }
+    } else {
+        for (uint32_t i = 0; i < 8; ++i) r->tmem[((base + pos * 8 + i) & 0xfff) ^ (swap ? 4 : 0)] = q[i];
+    }
+}
+
+static uint32_t load(N64 *n, const uint32_t *w)
+{
+    rdp *r = &n->rdp;
+    unsigned command = w[0] >> 24 & 63;
+    rdp_tile *t = &r->tile[w[1] >> 24 & 7];
+    t->slo = w[0] >> 12 & 0xfff;
+    t->tlo = w[0] & 0xfff;
+    t->shi = w[1] >> 12 & 0xfff;
+    t->thi = w[1] & 0xfff;
+    if (r->tex_size == 0) return 0;                              /* hangs the console */
+    uint32_t bytes = 1u << (r->tex_size - 1), step = 8 / bytes;
+    bool split = t->size == 3 || t->fmt == FMT_YUV;
+    if (command == 0x33) {                                       /* LOAD_BLOCK: thi counts lines, 1.11 */
+        uint32_t width = (uint32_t)(t->shi - t->slo + 1) & 0xfff;
+        if (!width || width > 2048) return 0;
+        uint32_t from = r->tex_addr + (r->tex_width * (uint32_t)t->tlo + (uint32_t)t->slo) * bytes;
+        for (uint32_t x = 0, k = 0; x < width; x += step, ++k) {
+            uint32_t line = k * (uint32_t)t->thi >> 11;
+            load_qword(n, t, from + x * bytes, t->addr + t->line * line, split ? x / step : x << t->size >> 4, line & 1);
+        }
+        return width / step + 8;
+    }
+    uint32_t width = (uint32_t)((t->shi >> 2) - (t->slo >> 2) + 1) & 0xfff, cost = 8;
+    uint32_t from = r->tex_addr + (r->tex_width * (uint32_t)(t->tlo >> 2) + (uint32_t)(t->slo >> 2)) * bytes;
+    if (command == 0x30) {                                       /* LOAD_TLUT: each entry in all four banks */
+        for (uint32_t x = 0; x < width; ++x) {
+            uint32_t a = from + x * bytes;
+            for (uint32_t b = 0; b < 4; ++b) {
+                uint32_t v = ram16(n, a + (a & 1) * 2 * b), to = (t->addr + ((x << (t->size < 3 ? t->size : 0)) * 4 + b) * 2) & 0xffe;
+                r->tmem[to] = (uint8_t)(v >> 8);
+                r->tmem[to + 1] = (uint8_t)v;
+            }
+        }
+        return cost + width;
+    }
+    for (int32_t y = 0; y <= (t->thi >> 2) - (t->tlo >> 2); ++y) {
+        for (uint32_t x = 0; x < width; x += step)
+            load_qword(n, t, from + (r->tex_width * (uint32_t)y + x) * bytes, t->addr + t->line * (uint32_t)y,
+                       split ? x / step : x << t->size >> 4, y & 1);
+        cost += width / step + 1;
+    }
+    return cost;
+}
+
+static void set_tile(rdp *r, const uint32_t *w)
+{
+    rdp_tile *t = &r->tile[w[1] >> 24 & 7];
+    t->fmt = w[0] >> 21 & 7;
+    t->size = w[0] >> 19 & 3;
+    t->line = (w[0] >> 9 & 511) << 3;
+    t->addr = (w[0] & 511) << 3;
+    t->palette = w[1] >> 20 & 15;
+    t->mask_t = min((int32_t)(w[1] >> 14 & 15), 10);
+    t->mask_s = min((int32_t)(w[1] >> 4 & 15), 10);
+    t->clamp_t = (w[1] >> 19 & 1) || !t->mask_t;
+    t->clamp_s = (w[1] >> 9 & 1) || !t->mask_s;
+    t->mirror_t = w[1] >> 18 & 1;
+    t->mirror_s = w[1] >> 8 & 1;
+    t->shift_t = w[1] >> 10 & 15;
+    t->shift_s = w[1] & 15;
+}
+
+static uint32_t command(N64 *n, const uint32_t *w)
+{
+    rdp *r = &n->rdp;
+    unsigned c = w[0] >> 24 & 63;
+    switch (c) {
+    case 0x08: case 0x09: case 0x0a: case 0x0b: case 0x0c: case 0x0d: case 0x0e: case 0x0f: return triangle(n, w);
+    case 0x24: case 0x25: case 0x36: return rectangle(n, w);
+    case 0x30: case 0x33: case 0x34: return load(n, w);
+    case 0x29: n64_rdp_sync(n); break;                           /* SYNC_FULL */
+    case 0x2a:                                                   /* SET_KEY_GB */
+        r->key_center[1] = w[1] >> 24 & 0xff;
+        r->key_scale[1] = w[1] >> 16 & 0xff;
+        r->key_center[2] = w[1] >> 8 & 0xff;
+        r->key_scale[2] = w[1] & 0xff;
+        break;
+    case 0x2b:                                                   /* SET_KEY_R */
+        r->key_center[0] = w[1] >> 8 & 0xff;
+        r->key_scale[0] = w[1] & 0xff;
+        break;
+    case 0x2c: {                                                 /* SET_CONVERT: K0-K5, 9 bits each */
+        uint64_t v = (uint64_t)w[0] << 32 | w[1];
+        for (int i = 0; i < 6; ++i) {
+            uint32_t k = (uint32_t)(v >> (45 - 9 * i)) & 0x1ff;
+            r->convert[i] = i < 4 ? 2 * sext(k, 9) + 1 : (int32_t)k;
+        }
+        break;
+    }
+    case 0x2d:                                                   /* SET_SCISSOR */
+        r->sxlo = w[0] >> 12 & 0xfff;
+        r->sylo = w[0] & 0xfff;
+        r->sxhi = w[1] >> 12 & 0xfff;
+        r->syhi = w[1] & 0xfff;
+        r->interlace = w[1] >> 25 & 1;
+        r->keep_odd = w[1] >> 24 & 1;
+        break;
+    case 0x2e:                                                   /* SET_PRIM_DEPTH */
+        r->prim_z = (int32_t)(w[1] & 0x7fff0000u);
+        r->prim_dz = w[1] & 0xffff;
+        break;
+    case 0x2f: r->mode[0] = w[0]; r->mode[1] = w[1]; break;
+    case 0x32: {                                                 /* SET_TILE_SIZE */
+        rdp_tile *t = &r->tile[w[1] >> 24 & 7];
+        t->slo = w[0] >> 12 & 0xfff;
+        t->tlo = w[0] & 0xfff;
+        t->shi = w[1] >> 12 & 0xfff;
+        t->thi = w[1] & 0xfff;
+        break;
+    }
+    case 0x35: set_tile(r, w); break;
+    case 0x37: r->fill = w[1]; break;
+    case 0x38: r->fog = w[1]; break;
+    case 0x39: r->blend = w[1]; break;
+    case 0x3a:
+        r->prim_min_lod = w[0] >> 8 & 31;
+        r->prim_lod_frac = w[0] & 0xff;
+        r->prim = w[1];
+        break;
+    case 0x3b: r->env = w[1]; break;
+    case 0x3c: r->combine[0] = w[0]; r->combine[1] = w[1]; break;
+    case 0x3d:                                                   /* SET_TEXTURE_IMAGE */
+        r->tex_size = w[0] >> 19 & 3;
+        r->tex_width = (w[0] & 0x3ff) + 1;
+        r->tex_addr = w[1] & 0xffffff;
+        break;
+    case 0x3e: r->z_addr = w[1] & 0xffffff; break;
+    case 0x3f:                                                   /* SET_COLOR_IMAGE */
+        r->color_fmt = w[0] >> 21 & 7;
+        r->color_size = w[0] >> 19 & 3;
+        r->color_width = (w[0] & 0x3ff) + 1;
+        r->color_addr = w[1] & 0xffffff;
+        break;
+    default: break;                                              /* the other syncs; no such command */
+    }
+    return 0;
+}
+
+static unsigned command_words(uint32_t w)
+{
+    unsigned c = w >> 24 & 63;
+    if (c >= 8 && c < 16) return 8 + (c & 4 ? 16 : 0) + (c & 2 ? 16 : 0) + (c & 1 ? 4 : 0);
+    return c == 0x24 || c == 0x25 ? 4 : 2;
+}
+
+/* Run the list up to its end. shortcut: it is drawn at once and only its
+ * duration, an estimate, is on the timeline; to be checked with the timing. */
+static void run(N64 *n)
+{
+    rdp *r = &n->rdp;
+    if (r->status & DPC_FREEZE) return;
+    if (r->busy < n->cpu.cycles * 2) r->busy = n->cpu.cycles * 2;
+    r->status |= DPC_PIPE | DPC_GCLK;                            /* until SYNC_FULL, even with nothing to run */
+    while (r->current < r->end) {
+        for (int i = 0; i < 2; ++i) {
+            uint32_t v = 0;
+            for (uint32_t b = 0; b < 4; ++b)
+                v = v << 8 | (r->status & DPC_XBUS ? n->sp_mem[(r->current + b) & 0xfff] : ram8(n, r->current + b));
+            r->words[r->count++] = v;
+            r->current += 4;
+        }
+        if (r->count < command_words(r->words[0])) continue;
+        r->busy += (r->count / 2 + command(n, r->words)) * 3;
+        r->count = 0;
+    }
+}
+
+uint32_t dpc_read(N64 *n, unsigned r)
+{
+    rdp *d = &n->rdp;
+    switch (r) {
+    case 0: return d->start;
+    case 1: return d->end;
+    case 2: return d->current;
+    case 3: return d->status | DPC_READY;
+    case 4: return (uint32_t)(n->cpu.cycles * 2 / 3) & 0xffffff;
+    default: return 0;
+    }
+}
+
+void dpc_write(N64 *n, unsigned r, uint32_t v)
+{
+    rdp *d = &n->rdp;
+    switch (r) {
+    case 0:
+        if (!(d->status & DPC_START_VALID)) d->start = v & 0xfffff8;
+        d->status |= DPC_START_VALID;
+        break;
+    case 1:
+        d->end = v & 0xfffff8;
+        if (d->status & DPC_START_VALID) {
+            d->current = d->start;
+            d->status &= ~(uint32_t)DPC_START_VALID;
+        }
+        run(n);
+        break;
+    case 3:
+        if (v & 1) d->status &= ~(uint32_t)DPC_XBUS;
+        if (v & 2) d->status |= DPC_XBUS;
+        if (v & 8) d->status |= DPC_FREEZE;
+        if (v & 16) d->status &= ~(uint32_t)DPC_FLUSH;
+        if (v & 32) d->status |= DPC_FLUSH;
+        if (v & 4) {
+            d->status &= ~(uint32_t)DPC_FREEZE;
+            run(n);
+        }
+        break;
+    }
+}

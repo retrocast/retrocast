@@ -2,6 +2,59 @@
 
 Newest first.
 
+## 2026-12-22 · P3, part 3: the RDP and the VI's filters
+
+`systems/n64/runtime/rdp.c`: every RDP command drawn on the CPU (spans and
+coverage, perspective, LOD, the texture unit, the combiner, noise and
+dither, depth, the blender, copy and fill, the loads), and
+`vi.c`: the VI's anti-aliasing, divot and dither filters, scaling, gamma
+and its dither. Adapted from ParaLLEl-RDP's shaders. The reference is
+Mupen64Plus-Next with angrylion's renderer: each side runs the same ROM,
+which feeds the RDP and stops, and the memory they leave is compared.
+
+- Real frames: the display lists of 27 frames (Banjo-Kazooie, Ocarina of
+  Time, Star Fox 64, Super Mario 64 and Yoshi's Story, fields 90 to 1700)
+  drawn again on both, 7 MB of RDRAM compared: 24 are the same in every
+  byte. The other three (Ocarina of Time 800 and 1700, Star Fox 64 800) use
+  random noise as dither; with twelve other seeds, all but 5 of their
+  64452 differing pixels change with the noise, and its spread matches on
+  every channel of Star Fox 64's.
+- Random lists, one primitive each in random modes (noise left out):
+
+  | Mode | Lists | Differ | By more than a pixel |
+  |---|---|---|---|
+  | 1 cycle | 8704 | 5 | 4 |
+  | 2 cycles | 9984 | 64 | 22 |
+  | 2 cycles, alpha compare | 3840 | 70 | 50 |
+  | Copy | 2217 | 9 | 9 |
+  | Copy from a YUV texture | 343 | 321 | 320 |
+
+  Known misses: texel 1's alpha in the alpha compare at a line's last
+  pixel, texel 1 with mipmaps in one cycle, a primitive's first pixel with
+  anti-aliasing and depth compare, and copying YUV.
+- Beyond the shaders, from comparing outputs: in two cycles the alpha
+  compare and the last blend's shade alpha belong to the next pixel, and
+  the first blend sees the last pixel's memory and depth slopes.
+- The VI: three frames in 18 modes each (the filters, gamma, scaling,
+  windows): the same in every pixel where no noise is asked for; gamma
+  dither's spread matches. This found the VI's control register dropping
+  its dither filter bit.
+- n64-systemtest's base set: 4637 of 4689 pass (4630 before), no RDP test
+  fails. Left: 46 the caches, 5 MI's repeat mode, 1 RDRAM register.
+- 600 fields of the five games: all but Yoshi's Story reach their
+  pictures. It halts by itself near field 280: its `osEepromProbe` finds
+  no 16 Kbit EEPROM (P5). With one faked in a scratch copy it draws its
+  title and its story.
+- `n64_tests`: 64 random lists of three primitives, 1 and 2 cycles and
+  copy; the hashes are those of angrylion's own framebuffers and picture.
+  All 9 CTests pass with MinGW GCC 16.2 and `-DWERROR=ON`; GCC in WSL
+  with ASan and UBSan: `n64_tests`, the five games (100 fields each) and
+  180 lists of random words, without reports.
+- Speed, interpreters and renderer on one core, 600 fields (10 s): Yoshi's
+  Story 7.0 s, Star Fox 64 9.4 s, Ocarina of Time 12.8 s, Super Mario 64
+  15.6 s, Banjo-Kazooie 19.5 s.
+- Not checked: PAL, a sweep of the library, the RDP's timing.
+
 ## 2026-12-22 · P3, part 2: the RSP
 
 `systems/n64/runtime/rsp.c`: the scalar unit with its delay slots, the
