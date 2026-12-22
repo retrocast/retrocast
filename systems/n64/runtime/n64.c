@@ -1,7 +1,7 @@
 /* The Nintendo 64 machine: the physical memory map, the RCP's interfaces
  * and their events on one timeline, the cartridge and the boot. How each
  * register behaves follows ares (docs/sources.md); n64-systemtest checks
- * them. The RSP and the RDP are not here yet (P3): the RSP stays halted. */
+ * them. The RSP is in rsp.c; the RDP is not here yet (P3). */
 #include "n64.h"
 
 #include <stdio.h>
@@ -457,52 +457,70 @@ static void si_write(N64 *n, unsigned r, uint32_t v)
     }
 }
 
-/* -- the SP's memory and DMA (the RSP itself comes later) ------------- */
+/* -- the SP's registers and DMA --------------------------------------- */
 
-static void sp_dma(N64 *n, bool to_sp, uint32_t v)
+static void sp_dma_start(N64 *n)
 {
-    uint32_t length = (v & 0xfff) | 7, count = ((v >> 12) & 0xff) + 1, skip = (v >> 20) & 0xff8;
-    uint32_t mem = n->sp_mem_addr & 0x1ff8, bank = n->sp_mem_addr & 0x1000, dram = n->sp_dram_addr & 0xfffff8;
-    for (uint32_t c = 0; c < count; ++c) {
-        for (uint32_t i = 0; i <= length; ++i) {
-            uint32_t s = bank | ((mem + i) & 0xfff);
-            uint32_t d = (dram + i) & (N64_RDRAM - 1);
-            if (to_sp) n->sp_mem[s] = n->rdram[d];
-            else n->rdram[d] = n->sp_mem[s];
-        }
-        mem = (mem + length + 1) & 0xfff;
-        dram += length + 1 + skip;
+    if (n->sp_now.direction != SP_IDLE || n->sp_queued.direction == SP_IDLE) return;
+    n->sp_now = n->sp_queued;
+    n->sp_queued.direction = SP_IDLE;
+    n->sp_done = now(n) + ((n->sp_now.length + 8) / 8 * 3 + 1) / 2;  /* 8 bytes an RCP cycle */
+}
+
+/* A row has arrived: copy it, then the next row or the queued DMA. */
+static void sp_dma_row(N64 *n)
+{
+    sp_dma *d = &n->sp_now;
+    for (uint32_t i = 0; i < d->length + 8; ++i) {
+        uint8_t *sp = &n->sp_mem[(d->mem & 0x1000) | ((d->mem + i) & 0xfff)];
+        uint32_t a = (d->dram + i) & 0xffffff;                   /* past RDRAM: reads 0, writes nothing */
+        if (d->direction == SP_LOAD) *sp = a < N64_RDRAM ? n->rdram[a] : 0;
+        else if (a < N64_RDRAM) n->rdram[a] = *sp;
     }
-    n->sp_mem_addr = bank | mem;
-    n->sp_dram_addr = dram & 0xfffff8;
-    if (to_sp) n->sp_rd_len = 0xff8 | (v & 0xff800000u); else n->sp_wr_len = 0xff8 | (v & 0xff800000u);
+    d->mem = (d->mem & 0x1000) | ((d->mem + d->length + 8) & 0xfff);
+    d->dram = (d->dram + d->length + 8) & 0xffffff;
+    n->sp_done = NEVER;
+    if (d->count) {
+        --d->count;
+        d->dram = (d->dram + d->skip) & 0xffffff;
+        n->sp_done = now(n) + ((d->length + 8) / 8 * 3 + 1) / 2;
+    } else {
+        d->direction = SP_IDLE;
+        d->length = 0xff8;
+        sp_dma_start(n);
+    }
 }
 
 static uint32_t sp_read(N64 *n, unsigned r)
 {
+    uint32_t busy = n->sp_now.direction != SP_IDLE, full = n->sp_queued.direction != SP_IDLE;
     switch (r) {
-    case 0: return n->sp_mem_addr;
-    case 1: return n->sp_dram_addr;
-    case 2: return n->sp_rd_len;
-    case 3: return n->sp_wr_len;
-    case 4: return n->sp_status;
-    case 5: case 6: return 0;                                    /* DMA full, busy: never, the copy is at once */
-    case 7: {
+    case 0: return n->sp_now.mem;
+    case 1: return n->sp_now.dram;
+    case 2: case 3: return n->sp_now.length | n->sp_now.count << 12 | n->sp_now.skip << 20;
+    case 4: return n->sp_status | busy << 2 | full << 3;
+    case 5: return full;
+    case 6: return busy;
+    default: {
         uint32_t v = n->sp_semaphore;
         n->sp_semaphore = 1;
         return v;
     }
-    default: return 0;
     }
 }
 
 static void sp_write(N64 *n, unsigned r, uint32_t v)
 {
     switch (r) {
-    case 0: n->sp_mem_addr = v & 0x1ff8; break;
-    case 1: n->sp_dram_addr = v & 0xfffff8; break;
-    case 2: sp_dma(n, true, v); break;
-    case 3: sp_dma(n, false, v); break;
+    case 0: n->sp_queued.mem = v & 0x1ff8; break;
+    case 1: n->sp_queued.dram = v & 0xfffff8; break;
+    case 2: case 3:
+        n->sp_queued.length = v & 0xff8;
+        n->sp_queued.count = v >> 12 & 0xff;
+        n->sp_queued.skip = v >> 20 & 0xff8;
+        n->sp_queued.direction = r == 2 ? SP_LOAD : SP_SAVE;
+        sp_dma_start(n);
+        break;
     case 4: {
         /* each pair of bits clears or sets one; both at once change nothing */
         uint32_t s = n->sp_status;
@@ -516,15 +534,18 @@ static void sp_write(N64 *n, unsigned r, uint32_t v)
         SP_PAIR(128u, 256u, 64u);                                /* interrupt on break */
         for (unsigned i = 0; i < 8; ++i) SP_PAIR(1u << (9 + 2 * i), 1u << (10 + 2 * i), 1u << (7 + i));  /* the signals */
 #undef SP_PAIR
-        if ((n->sp_status & 1) && !(s & 1) && !n->rsp_warned) {
-            fprintf(stderr, "n64: the game started the RSP, which is not emulated yet\n");
-            n->rsp_warned = true;
-        }
-        n->sp_status = s | 1;                                    /* shortcut: no RSP yet, so it stays halted */
+        if ((n->sp_status & 1) && !(s & 1)) n->rsp.clock = now(n) * 2;
+        n->sp_status = s;
         break;
     }
     case 7: n->sp_semaphore = 0; break;
     }
+}
+
+void n64_rsp_break(N64 *n)
+{
+    n->sp_status |= 3;                                           /* halted, broke */
+    if (n->sp_status & 64) mi_raise(n, MI_SP);
 }
 
 /* -- the physical memory map ------------------------------------------- */
@@ -553,7 +574,7 @@ static uint32_t reg_read(N64 *n, uint32_t a)
     }
     case 0x040: return a < 0x04040000 ? (uint32_t)get_be(n->sp_mem + (a & 0x1ffc), 4)
                      : a < 0x04080000 ? sp_read(n, r & 7)
-                     : (a & 0xf) == 0 ? n->sp_pc : 0;
+                     : (a & 0xf) == 0 ? n->rsp.pc : 0;
     case 0x041: return (r & 7) == 3 ? 0x80 : 0;                  /* the RDP's status: its buffer ready */
     case 0x043:
         switch (r & 3) {
@@ -583,7 +604,7 @@ static void reg_write(N64 *n, uint32_t a, uint32_t v)
     case 0x040:
         if (a < 0x04040000) put_be(n->sp_mem + (a & 0x1ffc), v, 4);
         else if (a < 0x04080000) sp_write(n, r & 7, v);
-        else if ((a & 0xf) == 0) n->sp_pc = v & 0xffc;
+        else if ((a & 0xf) == 0) rsp_set_pc(&n->rsp, v);
         break;
     case 0x041: break;                                           /* the RDP: later */
     case 0x043:
@@ -611,6 +632,10 @@ static void reg_write(N64 *n, uint32_t a, uint32_t v)
     case 0x048: si_write(n, r & 7, v); break;
     }
 }
+
+/* The RSP's COP0: the SP's registers, then the RDP's. */
+uint32_t n64_rsp_cop0_read(N64 *n, unsigned r) { return reg_read(n, (r < 8 ? 0x04040000 : 0x04100000) + (r & 7) * 4); }
+void n64_rsp_cop0_write(N64 *n, unsigned r, uint32_t v) { reg_write(n, (r < 8 ? 0x04040000 : 0x04100000) + (r & 7) * 4, v); }
 
 static void isviewer_write(N64 *n, uint32_t a, uint64_t v, unsigned size)
 {
@@ -708,6 +733,8 @@ static void boot(N64 *n)
     n->rdram_regs[0] = 0xb4190010;                               /* the device type and the delays IPL3 would set */
     n->rdram_regs[2] = 0x2b3b1a0b;
     n->sp_status = 1;                                            /* the RSP halted */
+    rsp_init();
+    rsp_set_pc(&n->rsp, 0);
     n->vi_next = 1;
 }
 
@@ -759,8 +786,8 @@ void n64_free(N64 *n)
 static uint64_t next_event(const N64 *n)
 {
     uint64_t t = UINT64_MAX;
-    const uint64_t e[] = {n->pi_done, n->si_done, n->vi_next, n->ai_next};
-    for (unsigned i = 0; i < 4; ++i) if (e[i] != NEVER && e[i] < t) t = e[i];
+    const uint64_t e[] = {n->pi_done, n->si_done, n->vi_next, n->ai_next, n->sp_done};
+    for (unsigned i = 0; i < 5; ++i) if (e[i] != NEVER && e[i] < t) t = e[i];
     return t;
 }
 
@@ -772,6 +799,7 @@ static void events(N64 *n)
         mi_raise(n, MI_PI);
     }
     if (n->si_done != NEVER && n->si_done <= now(n)) si_done(n);
+    if (n->sp_done != NEVER && n->sp_done <= now(n)) sp_dma_row(n);
     if (n->ai_next != NEVER && n->ai_next <= now(n)) ai_done(n);
     if (n->vi_next != NEVER && n->vi_next <= now(n)) vi_line(n);
 }
@@ -780,7 +808,10 @@ void n64_run_frame(N64 *n)
 {
     n->frame_done = false;
     while (!n->frame_done) {
-        while (now(n) < next_event(n)) vr4300_step(&n->cpu);
+        while (now(n) < next_event(n)) {
+            vr4300_step(&n->cpu);
+            if (!(n->sp_status & 1)) rsp_run(n, now(n) * 2);
+        }
         events(n);
     }
 }

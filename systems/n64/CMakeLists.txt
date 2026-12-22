@@ -2,7 +2,7 @@
 # Not in the default SYSTEMS until #75 is done.
 
 # The machine (P3): memory map, the RCP's interfaces, the PIF, the boot.
-add_library(n64core STATIC runtime/n64.c runtime/pif.c)
+add_library(n64core STATIC runtime/n64.c runtime/pif.c runtime/rsp.c)
 target_include_directories(n64core PUBLIC runtime)
 target_link_libraries(n64core PUBLIC vr4300 core)
 

@@ -2,6 +2,33 @@
 
 Newest first.
 
+## 2026-12-22 · P3, part 2: the RSP
+
+`systems/n64/runtime/rsp.c`: the scalar unit with its delay slots, the
+vector unit (multiplies and the 48-bit accumulator, compares and clips,
+the reciprocals and roots from computed tables, every load and store), and
+BREAK. It runs beside the CPU, instruction by instruction, at 62.5 MHz.
+The SP's DMA now takes time (8 bytes a cycle, row by row) and queues a
+second transfer, as the busy and full flags show.
+
+- n64-systemtest's base set: 4630 of 4689 pass (4334 before). No RSP or SP
+  test fails. The 59 failures: 46 the caches, 7 the RDP (tests the suite
+  could not reach before now run), 5 MI's repeat mode, 1 RDRAM register.
+- Super Mario 64, Star Fox 64, Banjo-Kazooie, Ocarina of Time and Yoshi's
+  Story, USA, 600 fields each: every one runs its tasks to BREAK.
+  Banjo-Kazooie's sound comes out of its own microcode (395461 of 406272
+  samples nonzero; not listened to or compared). None gets past waiting
+  for the RDP.
+- `n64_tests`: a small RSP program (vector add and multiply, a
+  reciprocal, a delay slot, a load across DMEM's end, BREAK). All 9 CTests
+  pass with MinGW GCC 16.2 and `-DWERROR=ON`; GCC 15 with ASan and UBSan in
+  WSL: n64-systemtest and the five games (200 fields each) without reports.
+- Timing not checked: every RSP instruction takes one cycle (roadmap).
+  The suite's timing set has no RSP tests; it fails 946 of 1616 on the
+  CPU's own timing (memory, the FPU, register stalls).
+- Speed, interpreters only: 600 fields in 8 to 9.5 s with the five games
+  run at once, about real time.
+
 ## 2026-12-22 · P3, part 1: the machine without the RSP and RDP
 
 `systems/n64/runtime/`: the physical memory map, MI's interrupts, the PI

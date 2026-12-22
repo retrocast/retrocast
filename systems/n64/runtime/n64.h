@@ -1,5 +1,5 @@
 /* The Nintendo 64 machine (systems/n64/docs/roadmap.md P3): RDRAM, the
- * RCP's interfaces (MI, PI, SI, VI, AI, RI, SP memory and DMA), the PIF's
+ * RCP's interfaces (MI, PI, SI, VI, AI, RI, SP), the RSP (rsp.h), the PIF's
  * RAM and joybus, the cartridge, and the boot through the game's own IPL3.
  * The CPU is cpu/vr4300. Timing is in CPU cycles (93.75 MHz) on one
  * timeline: each interface's next event is a cycle number. */
@@ -10,6 +10,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "rsp.h"
 #include "vr4300.h"
 
 enum { N64_RDRAM = 8 << 20, N64_CLOCK = 93750000 };
@@ -20,8 +21,16 @@ enum { MI_SP = 1, MI_SI = 2, MI_AI = 4, MI_VI = 8, MI_PI = 16, MI_DP = 32 };
 /* CIC types: the boot chip, told by a hash of the boot code (IPL3) */
 enum { CIC_6101, CIC_6102, CIC_6103, CIC_6105, CIC_6106, CIC_7102, CIC_UNKNOWN };
 
+/* One SP DMA: rows of length + 8 bytes, count + 1 of them, skip apart in RDRAM */
+typedef struct sp_dma {
+    uint32_t mem, dram, length, count, skip;  /* mem's bit 12: IMEM */
+    int direction;                            /* SP_IDLE, SP_LOAD (from RDRAM) or SP_SAVE */
+} sp_dma;
+enum { SP_IDLE, SP_LOAD, SP_SAVE };
+
 typedef struct N64 {
     vr4300 cpu;
+    rsp rsp;
     uint8_t *rdram;                 /* N64_RDRAM bytes, big endian */
     uint8_t *rom;                   /* big endian (.v64 and .n64 converted on load) */
     uint32_t rom_size;
@@ -32,9 +41,8 @@ typedef struct N64 {
     bool pal;
 
     uint32_t mi_mode, mi_intr, mi_mask;
-    uint32_t sp_status, sp_mem_addr, sp_dram_addr, sp_semaphore, sp_pc;
-    uint32_t sp_rd_len, sp_wr_len;
-    bool rsp_warned;
+    uint32_t sp_status, sp_semaphore;
+    sp_dma sp_now, sp_queued;       /* the DMA running, and the one the registers set up next */
     /* PI: addresses, lengths, the domains' timing, status, the bus latch */
     uint32_t pi_dram, pi_cart, pi_rd_len, pi_wr_len, pi_status, pi_latch;
     uint32_t pi_bsd[8];
@@ -52,7 +60,7 @@ typedef struct N64 {
     uint32_t rdram_regs[10];
 
     /* the timeline: the cycle of each pending event, UINT64_MAX if none */
-    uint64_t pi_done, si_done, vi_next, ai_next;
+    uint64_t pi_done, si_done, vi_next, ai_next, sp_done;  /* sp_done: this row of the SP's DMA */
     uint64_t pi_write_done;          /* a CPU write to the cartridge in flight */
 
     uint16_t pad[4];                /* buttons held (N64 order, as the joybus sends them) */

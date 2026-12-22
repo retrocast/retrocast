@@ -103,6 +103,8 @@ the interpreter and the blocks handle the same way.
 Games bring their own RSP microcode, and some change the common
 microcodes. A high-level emulation of display lists (as RT64 does) would
 need a model of every microcode and would not match the console's pixels.
+It may come back as an option for a single recompiled game, whose microcode
+is known; the player itself stays at low level.
 
 - **RSP**: an interpreter of the scalar unit and the vector unit, with the
   vector unit's accumulator, clamping and divide tables exact (n64-systemtest's
