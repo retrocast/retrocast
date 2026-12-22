@@ -116,21 +116,22 @@ static bool address_error(vr4300 *c, uint64_t address, bool write)
 static struct {
     const vr4300 *cpu;
     unsigned asid;
-    struct { uint32_t page, frame; bool writable; } at[64];      /* page: its number + 1; 0: none */
+    struct { uint32_t page, frame; bool writable, cached; } at[64];      /* page: its number + 1; 0: none */
 } found;
 
 void vr4300_tlb_changed(void) { found.cpu = NULL; }
 
-static bool found_page(const vr4300 *c, uint64_t address, bool write, uint32_t *physical)
+static bool found_page(const vr4300 *c, uint64_t address, bool write, uint32_t *physical, bool *cached)
 {
     uint32_t page = (uint32_t)address >> 12;
     if (found.cpu != c || found.asid != (c->cop0[R_ENTRYHI] & 0xff) || found.at[page % 64].page != page + 1 ||
         (uint64_t)(int64_t)(int32_t)address != address || (write && !found.at[page % 64].writable)) return false;
     *physical = found.at[page % 64].frame | ((uint32_t)address & 0xfff);
+    *cached = found.at[page % 64].cached;
     return true;
 }
 
-static void keep_page(const vr4300 *c, uint64_t address, uint32_t physical, bool writable)
+static void keep_page(const vr4300 *c, uint64_t address, uint32_t physical, bool writable, bool cached)
 {
     if ((uint64_t)(int64_t)(int32_t)address != address) return;
     unsigned asid = c->cop0[R_ENTRYHI] & 0xff;
@@ -143,13 +144,14 @@ static void keep_page(const vr4300 *c, uint64_t address, uint32_t physical, bool
     found.at[page % 64].page = page + 1;
     found.at[page % 64].frame = physical & ~0xfffu;
     found.at[page % 64].writable = writable;
+    found.at[page % 64].cached = cached;
 }
 
 /* 32-bit user mode matches the sign-extended low half of the address;
  * the other modes match all of it, bits 61:40 aside. */
-static bool tlb_lookup(vr4300 *c, uint64_t address, bool write, uint32_t *physical)
+static bool tlb_lookup(vr4300 *c, uint64_t address, bool write, uint32_t *physical, bool *cached)
 {
-    if (found_page(c, address, write, physical)) return true;
+    if (found_page(c, address, write, physical, cached)) return true;
     unsigned asid = c->cop0[R_ENTRYHI] & 0xff;
     uint64_t key = user32(c) ? (uint64_t)(int64_t)(int32_t)address : address;
     for (unsigned i = 0; i < 32; ++i) {
@@ -170,7 +172,8 @@ static bool tlb_lookup(vr4300 *c, uint64_t address, bool write, uint32_t *physic
             return false;
         }
         *physical = (uint32_t)((((uint64_t)lo & 0x3fffffc0) << 6) + (address & low));
-        keep_page(c, address, *physical, lo & 4);
+        *cached = (lo >> 3 & 7) != 2;
+        keep_page(c, address, *physical, lo & 4, *cached);
         return true;
     }
     bad_address(c, address);
@@ -179,14 +182,15 @@ static bool tlb_lookup(vr4300 *c, uint64_t address, bool write, uint32_t *physic
 }
 
 /* The entry a kseg2 or kuseg address maps to, for a read. */
-bool vr4300_probe(vr4300 *c, uint64_t a, uint32_t *physical)
+bool vr4300_probe(vr4300 *c, uint64_t a, uint32_t *physical, bool *cached)
 {
     if (!vr4300_direct(c) || (uint64_t)(int64_t)(int32_t)a != a) return false;
     if ((uint32_t)a >= 0x80000000u && (uint32_t)a < 0xc0000000u) {
         *physical = (uint32_t)a & 0x1fffffff;
+        *cached = !(a & 0x20000000) && vr4300_k0_cached(c);
         return true;
     }
-    if (found_page(c, a, false, physical)) return true;
+    if (found_page(c, a, false, physical, cached)) return true;
     unsigned asid = c->cop0[R_ENTRYHI] & 0xff;
     for (unsigned i = 0; i < 32; ++i) {
         const vr4300_tlb *e = &c->tlb[i];
@@ -196,38 +200,41 @@ bool vr4300_probe(vr4300 *c, uint64_t a, uint32_t *physical)
         uint64_t low = ((uint64_t)e->mask | 0x1fff) >> 1;
         uint32_t lo = e->lo[(a & (low + 1)) != 0];
         *physical = (uint32_t)((((uint64_t)lo & 0x3fffffc0) << 6) + (a & low));
+        *cached = (lo >> 3 & 7) != 2;
         return lo & 2;
     }
     return false;
 }
 
-static bool translate64(vr4300 *c, uint64_t a, bool write, uint32_t *physical)
+static bool translate64(vr4300 *c, uint64_t a, bool write, uint32_t *physical, bool *cached)
 {
     unsigned m = mode(c);
-    if (a <= 0x000000ffffffffffull) return tlb_lookup(c, a, write, physical);                /* xuseg */
+    if (a <= 0x000000ffffffffffull) return tlb_lookup(c, a, write, physical, cached);                /* xuseg */
     if (m < 2 && a >= 0x4000000000000000ull && a <= 0x400000ffffffffffull)
-        return tlb_lookup(c, a, write, physical);                                            /* xsseg */
+        return tlb_lookup(c, a, write, physical, cached);                                            /* xsseg */
     if (m == 0) {
         if (a >= 0x8000000000000000ull && a <= 0xbfffffffffffffffull) {                     /* xkphys */
             if (a & 0x07ffffff00000000ull) return address_error(c, a, write);  /* only the cache bits above 32 */
             *physical = (uint32_t)a;
+            *cached = (a >> 59 & 7) != 2;
             return true;
         }
-        if (a >= 0xc000000000000000ull && a <= 0xc00000ff7fffffffull) return tlb_lookup(c, a, write, physical);
+        if (a >= 0xc000000000000000ull && a <= 0xc00000ff7fffffffull) return tlb_lookup(c, a, write, physical, cached);
         if (a >= 0xffffffff80000000ull && a <= 0xffffffffbfffffffull) {                     /* ckseg0, ckseg1 */
             *physical = (uint32_t)a & 0x1fffffff;
+            *cached = !(a & 0x20000000) && vr4300_k0_cached(c);
             return true;
         }
-        if (a >= 0xffffffffc0000000ull) return tlb_lookup(c, a, write, physical);           /* ckseg2, ckseg3 */
+        if (a >= 0xffffffffc0000000ull) return tlb_lookup(c, a, write, physical, cached);           /* ckseg2, ckseg3 */
     } else if (m == 1 && a >= 0xffffffffc0000000ull && a <= 0xffffffffdfffffffull) {
-        return tlb_lookup(c, a, write, physical);                                            /* csseg */
+        return tlb_lookup(c, a, write, physical, cached);                                            /* csseg */
     }
     return address_error(c, a, write);
 }
 
-bool vr4300_translate(vr4300 *c, uint64_t a, bool write, uint32_t *physical)
+static bool translate(vr4300 *c, uint64_t a, bool write, uint32_t *physical, bool *cached)
 {
-    if (addressing64(c)) return translate64(c, a, write, physical);
+    if (addressing64(c)) return translate64(c, a, write, physical, cached);
     /* The segment comes from the low half. Its upper half is checked only
      * above 0x80000000; below, the TLB matches it (n64-systemtest). */
     uint32_t v = (uint32_t)a;
@@ -236,41 +243,157 @@ bool vr4300_translate(vr4300 *c, uint64_t a, bool write, uint32_t *physical)
     case 0:
         if (v >= 0x80000000u && v < 0xc0000000u) {
             *physical = v & 0x1fffffff;
+            *cached = !(v & 0x20000000) && vr4300_k0_cached(c);
             return true;
         }
-        return tlb_lookup(c, a, write, physical);
+        return tlb_lookup(c, a, write, physical, cached);
     case 1:
-        if (v < 0x80000000u || (v >= 0xc0000000u && v < 0xe0000000u)) return tlb_lookup(c, a, write, physical);
+        if (v < 0x80000000u || (v >= 0xc0000000u && v < 0xe0000000u)) return tlb_lookup(c, a, write, physical, cached);
         return address_error(c, a, write);
     default:
-        if (v < 0x80000000u) return tlb_lookup(c, a, write, physical);
+        if (v < 0x80000000u) return tlb_lookup(c, a, write, physical, cached);
         return address_error(c, a, write);
+    }
+}
+
+/* -- the caches ------------------------------------------------------- */
+
+/* Cycles beyond the instruction's own. A load that misses and one from
+ * uncached RDRAM: a console's, as n64-systemtest measured them; the rest ares's. */
+enum { DATA_MISS = 41, WRITE_BACK = 40, CODE_MISS = 48, UNCACHED = 32 };
+
+void vr4300_ram_written(vr4300 *c, uint32_t from, uint32_t bytes)
+{
+    if (!bytes) return;
+    const uint32_t last = from + bytes - 1;
+    for (uint32_t page = from >> 12; page <= last >> 12; ++page) ++c->written[page];
+    vr4300_caches *k = &c->cache;
+    if (bytes >= 0x1000) {
+        for (unsigned i = 0; i < VR4300_LINES; ++i) {
+            uint32_t a = (k->same[i] & ~0xfffu) | (i << 5 & 0xfff);
+            if (k->same[i] && a <= last && a + 31 >= from) k->same[i] = 0;
+        }
+        return;
+    }
+    for (uint32_t a = from & ~31u; a <= last; a += 32)
+        for (unsigned i = a >> 5 & 127; i < VR4300_LINES; i += 128)  /* where its page may be mapped */
+            if (k->same[i] == vr4300_tag(a)) k->same[i] = 0;
+}
+
+static uint32_t code_address(const vr4300_caches *k, unsigned i) { return (k->itag[i] & ~0xfffu) | (i << 5 & 0xfff); }
+static uint32_t data_address(const vr4300_caches *k, unsigned i) { return (k->dtag[i] & ~0xfffu) | (i << 4 & 0xfff); }
+
+static void write_back(vr4300 *c, unsigned i)
+{
+    uint32_t a = data_address(&c->cache, i);
+    vr4300_advance(c, WRITE_BACK);
+    if (a >= VR4300_RAM) return;
+    memcpy(c->bus.ram + a, c->cache.data[i], 16);
+    vr4300_ram_written(c, a, 16);
+}
+
+/* A valid and dirty line about to be replaced */
+static void evict(vr4300 *c, unsigned i)
+{
+    if ((c->cache.dtag[i] & VR4300_VALID) && c->cache.dirty[i]) write_back(c, i);
+}
+
+/* The line with this address, filled if it was not there; NULL outside RAM.
+ * shortcut: a cached access elsewhere goes to the bus; a console hangs */
+static uint8_t *data_line(vr4300 *c, uint64_t address, uint32_t physical)
+{
+    vr4300_caches *k = &c->cache;
+    unsigned i = address >> 4 & (VR4300_LINES - 1);
+    if (k->dtag[i] == vr4300_tag(physical)) return k->data[i];
+    if (physical >= VR4300_RAM) return NULL;
+    evict(c, i);
+    k->dtag[i] = vr4300_tag(physical);
+    k->dirty[i] = false;
+    memcpy(k->data[i], c->bus.ram + data_address(k, i), 16);
+    vr4300_advance(c, DATA_MISS);
+    return k->data[i];
+}
+
+static void code_fill(vr4300 *c, unsigned i, uint32_t physical)
+{
+    vr4300_caches *k = &c->cache;
+    vr4300_advance(c, CODE_MISS);
+    k->itag[i] = vr4300_tag(physical);
+    k->same[i] = 0;
+    if (physical >= VR4300_RAM) return;
+    memcpy(k->code[i], c->bus.ram + code_address(k, i), 32);
+    k->same[i] = k->itag[i];
+}
+
+static uint32_t code_fetch(vr4300 *c, uint64_t address, uint32_t physical)
+{
+    vr4300_caches *k = &c->cache;
+    unsigned i = address >> 5 & (VR4300_LINES - 1);
+    if (k->itag[i] != vr4300_tag(physical)) {
+        if (physical >= VR4300_RAM) return (uint32_t)c->bus.read(c->bus.context, physical, 4);  /* as data_line */
+        code_fill(c, i, physical);
+    } else if (!k->same[i] && code_address(k, i) < VR4300_RAM && !memcmp(k->code[i], c->bus.ram + code_address(k, i), 32)) {
+        k->same[i] = k->itag[i];
+    }
+    return (uint32_t)vr4300_be_read(k->code[i] + (physical & 31), 4);
+}
+
+/* The common case at once: kseg0, and the line is there (tag: of lines of 1 << bits bytes) */
+static inline bool hit(const vr4300 *c, uint64_t address, unsigned size, const uint32_t *tag, unsigned bits, uint32_t *physical)
+{
+    return vr4300_kseg0(address, size, physical) && tag[address >> bits & (VR4300_LINES - 1)] == vr4300_tag(*physical) &&
+        vr4300_direct(c) && vr4300_k0_cached(c);
+}
+
+/* An aligned access, translated */
+static uint64_t memory_read(vr4300 *c, uint64_t address, uint32_t physical, bool cached, unsigned size)
+{
+    physical = endian(c, physical, size);
+    const uint8_t *line = cached ? data_line(c, address, physical) : NULL;
+    if (line) return vr4300_be_read(line + (physical & 15), size);
+    if (physical < VR4300_RAM) vr4300_advance(c, UNCACHED);
+    return c->bus.read(c->bus.context, physical, size);
+}
+
+/* shortcut: an uncached write takes no time, as while the CPU's write buffer has room */
+static void memory_write(vr4300 *c, uint64_t address, uint32_t physical, bool cached, unsigned size, uint64_t value)
+{
+    uint8_t *line = cached ? data_line(c, address, physical) : NULL;
+    if (line) {
+        vr4300_be_write(line + (physical & 15), size, value);
+        c->cache.dirty[address >> 4 & (VR4300_LINES - 1)] = true;
+    } else {
+        c->bus.write(c->bus.context, physical, value, size);  /* the whole register: narrow writes to the RCP keep it all */
     }
 }
 
 bool vr4300_load(vr4300 *c, uint64_t address, unsigned size, uint64_t *value)
 {
     uint32_t physical;
-    if (vr4300_direct(c) && vr4300_ram(address, size, &physical)) {
-        *value = vr4300_ram_read(c, physical, size);
+    bool cached;
+    if (hit(c, address, size, c->cache.dtag, 4, &physical)) {
+        *value = vr4300_be_read(c->cache.data[address >> 4 & (VR4300_LINES - 1)] + (physical & 15), size);
         return true;
     }
     if (address & (size - 1)) return address_error(c, address, false);
-    if (!vr4300_translate(c, address, false, &physical)) return false;
-    *value = c->bus.read(c->bus.context, endian(c, physical, size), size);
+    if (!translate(c, address, false, &physical, &cached)) return false;
+    *value = memory_read(c, address, physical, cached, size);
     return true;
 }
 
 bool vr4300_store(vr4300 *c, uint64_t address, unsigned size, uint64_t value)
 {
     uint32_t physical;
-    if (vr4300_direct(c) && vr4300_ram(address, size, &physical)) {
-        vr4300_ram_write(c, physical, size, value);
+    bool cached;
+    if (hit(c, address, size, c->cache.dtag, 4, &physical)) {
+        const unsigned i = address >> 4 & (VR4300_LINES - 1);
+        vr4300_be_write(c->cache.data[i] + (physical & 15), size, value);
+        c->cache.dirty[i] = true;
         return true;
     }
     if (address & (size - 1)) return address_error(c, address, true);
-    if (!vr4300_translate(c, address, true, &physical)) return false;
-    c->bus.write(c->bus.context, endian(c, physical, size), value, size);  /* the whole register: narrow writes to the RCP keep it all */
+    if (!translate(c, address, true, &physical, &cached)) return false;
+    memory_write(c, address, endian(c, physical, size), cached, size, value);
     return true;
 }
 
@@ -286,8 +409,9 @@ void vr4300_load_left_right(vr4300 *c, uint32_t w)
     unsigned size = doubleword ? 8 : 4;
     uint64_t address = VR_RS + VR_IMM, memory, rt = VR_RT;
     uint32_t physical;
-    if (!vr4300_translate(c, address, false, &physical)) return;  /* a fault names the address itself */
-    memory = c->bus.read(c->bus.context, endian(c, physical & ~(size - 1), size), size);
+    bool cached;
+    if (!translate(c, address, false, &physical, &cached)) return;  /* a fault names the address itself */
+    memory = memory_read(c, address, physical & ~(size - 1), cached, size);
     unsigned k = (address ^ (reversed(c) ? size - 1 : 0)) & (size - 1), shift;  /* reverse endian: mirrored */
     switch (op) {
     case 0x22: {                                                                             /* LWL */
@@ -326,7 +450,8 @@ void vr4300_store_left_right(vr4300 *c, uint32_t w)
     unsigned size = doubleword ? 8 : 4;
     uint64_t address = VR_RS + VR_IMM, rt = VR_RT;
     uint32_t physical;
-    if (!vr4300_translate(c, address, true, &physical)) return;
+    bool cached;
+    if (!translate(c, address, true, &physical, &cached)) return;
     physical &= ~(size - 1);
     unsigned k = address & (size - 1);
     if (reversed(c)) {  /* the mirrored bytes, written big-endian */
@@ -336,13 +461,13 @@ void vr4300_store_left_right(vr4300 *c, uint32_t w)
     bool left = op == 0x2a || op == 0x2c;
     unsigned first = left ? k : 0, last = left ? size - 1 : k;
     if (first == 0 && last == size - 1) {
-        c->bus.write(c->bus.context, physical, size == 8 ? rt : (uint32_t)rt, size);
+        memory_write(c, address, physical, cached, size, size == 8 ? rt : (uint32_t)rt);
         return;
     }
     for (unsigned i = first; i <= last; ++i) {
         /* left: the register's top bytes from the address down; right: its low bytes up to it */
         unsigned from = left ? i - k : size - 1 - (k - i);
-        c->bus.write(c->bus.context, physical + i, (rt >> (8 * (size - 1 - from))) & 0xff, 1);
+        memory_write(c, address, physical + i, cached, 1, (rt >> (8 * (size - 1 - from))) & 0xff);
     }
 }
 
@@ -360,8 +485,9 @@ void vr4300_load_linked(vr4300 *c, uint32_t w)
         address_error(c, address, false);
         return;
     }
-    if (!vr4300_translate(c, address, false, &physical)) return;
-    uint64_t v = c->bus.read(c->bus.context, endian(c, physical, size), size);
+    bool cached;
+    if (!translate(c, address, false, &physical, &cached)) return;
+    uint64_t v = memory_read(c, address, physical, cached, size);
     VR_RT = doubleword ? v : vr4300_sx32(v);
     c->cop0[R_LLADDR] = physical >> 4;
     c->llbit = true;
@@ -383,6 +509,20 @@ void vr4300_store_conditional(vr4300 *c, uint32_t w)
     c->r[0] = 0;
 }
 
+/* TagLo: the physical page's number from bit 8, the state in bits 7:6 (2: valid; data: 3) */
+static void load_tag(vr4300 *c, uint32_t tag, unsigned valid)
+{
+    c->cop0[R_TAGLO] = (tag & 0xfffff000u) >> 4 | (tag & VR4300_VALID ? valid << 6 : 0);
+}
+
+static uint32_t stored_tag(const vr4300 *c)
+{
+    uint32_t lo = (uint32_t)c->cop0[R_TAGLO];
+    return (lo & 0x0fffff00) << 4 | (lo & 0x80 ? VR4300_VALID : 0);
+}
+
+/* What each operation does to a line follows ares and n64-systemtest: an
+ * invalid line keeps its page, its data and whether it was dirty. */
 void vr4300_cache(vr4300 *c, uint32_t w)
 {
     if (mode(c) != 0 && !(c->cop0[R_STATUS] & ST_CU0)) {
@@ -391,8 +531,53 @@ void vr4300_cache(vr4300 *c, uint32_t w)
     }
     uint32_t physical;
     uint64_t a = VR_RS + VR_IMM;
-    if (a & 3) address_error(c, a, false);  /* a word's alignment, as a load */
-    else vr4300_translate(c, a, false, &physical);  /* no caches: only its exceptions */
+    bool cached;
+    if (a & 3) {
+        address_error(c, a, false);                              /* a word's alignment, as a load */
+        return;
+    }
+    if (!translate(c, a, false, &physical, &cached)) return;
+    vr4300_caches *k = &c->cache;
+    const unsigned op = w >> 16 & 31, i = (op & 1 ? a >> 4 : a >> 5) & (VR4300_LINES - 1);
+    const uint32_t page = physical & 0xfffff000u, tag = page | VR4300_VALID;
+    static const uint8_t cycles[32] = {[0x00] = 5, [0x04] = 6, [0x08] = 6, [0x10] = 5, [0x18] = 5,
+                                       [0x01] = 4, [0x05] = 5, [0x09] = 5, [0x0d] = 6, [0x11] = 4, [0x15] = 4, [0x19] = 4};
+    vr4300_advance(c, cycles[op]);                               /* a console's (n64-systemtest) */
+    switch (op) {
+    case 0x00: k->itag[i] = page; break;                         /* code: index invalidate */
+    case 0x04: load_tag(c, k->itag[i], 2); break;
+    case 0x08: k->itag[i] = stored_tag(c); break;
+    case 0x10: if (k->itag[i] == tag) k->itag[i] = page; break;  /* hit invalidate */
+    case 0x14: code_fill(c, i, physical); break;
+    case 0x18:                                                   /* hit write back */
+        if (k->itag[i] != tag) break;
+        vr4300_advance(c, CODE_MISS);
+        if (code_address(k, i) >= VR4300_RAM) break;
+        memcpy(c->bus.ram + code_address(k, i), k->code[i], 32);
+        vr4300_ram_written(c, code_address(k, i), 32);
+        break;
+    case 0x01:                                                   /* data: index write back invalidate */
+        evict(c, i);
+        if (k->dtag[i] & VR4300_VALID) k->dtag[i] = page;
+        break;
+    case 0x05: load_tag(c, k->dtag[i], 3); break;
+    case 0x09: k->dtag[i] = stored_tag(c); break;
+    case 0x0d:                                                   /* create dirty exclusive */
+        if (k->dtag[i] != tag) {
+            evict(c, i);
+            k->dirty[i] = false;
+        }
+        k->dtag[i] = tag;
+        break;
+    case 0x11: if (k->dtag[i] == tag) k->dtag[i] = page; break;  /* hit invalidate */
+    case 0x15: case 0x19:                                        /* hit write back, 0x15: and invalidate */
+        if (k->dtag[i] != tag) break;
+        if (k->dirty[i]) write_back(c, i);
+        if (op == 0x15) k->dtag[i] = page;
+        else k->dirty[i] = false;
+        break;
+    }
+    if (!(op & 1) && k->same[i] != k->itag[i]) k->same[i] = 0;   /* code_fetch looks again */
 }
 
 /* -- COP0 ------------------------------------------------------------ */
@@ -1035,11 +1220,15 @@ static void timer_due(vr4300 *c)
 }
 
 /* "b self; nop" or "j self; nop", a game's idle loop: nothing changes
- * before `until`, so whole rounds of it pass at once. offset: in RDRAM. */
-static void idle(vr4300 *c, uint32_t w, uint32_t offset)
+ * before `until`, so whole rounds of it pass at once. Both words are in the
+ * cache already, or the first round waits for the second. */
+static void idle(vr4300 *c, uint32_t w)
 {
     if (!vr4300_to_itself(w, (uint32_t)c->pc)) return;
-    if (c->in_delay || reversed(c) || (offset & 0xfff) == 0xffc || vr4300_ram_read(c, offset + 4, 4)) return;
+    const uint64_t slot = c->pc + 4;
+    const unsigned i = c->pc >> 5 & (VR4300_LINES - 1), j = slot >> 5 & (VR4300_LINES - 1);
+    if (c->in_delay || reversed(c) || !(slot & 0xfff) || c->cache.itag[i] != c->cache.itag[j] ||
+        vr4300_be_read(c->cache.code[j] + (slot & 31), 4)) return;
     if (c->until <= c->cycles + 2) return;
     uint64_t skip = (c->until - c->cycles - 1) & ~1ull;
     c->cycles += skip;
@@ -1054,17 +1243,25 @@ void vr4300_step(vr4300 *c)
     c->after = c->next + 4;
     uint64_t status = c->cop0[R_STATUS];
     uint32_t physical;
+    bool cached;
     if ((status & (ST_IE | ST_EXL | ST_ERL)) == ST_IE && (c->cop0[R_CAUSE] & status & 0xff00)) {
         vr4300_exception(c, VR4300_EXC_INT, 0);
-    } else if (vr4300_direct(c) && vr4300_ram(c->pc, 4, &physical)) {
-        uint32_t w = (uint32_t)vr4300_ram_read(c, physical, 4);
-        idle(c, w, physical);
+    } else if (hit(c, c->pc, 4, c->cache.same, 5, &physical)) {
+        uint32_t w = (uint32_t)vr4300_be_read(c->cache.code[c->pc >> 5 & (VR4300_LINES - 1)] + (physical & 31), 4);
+        idle(c, w);
         vr4300_execute(c, w);
     } else if (c->pc & 3) {
         address_error(c, c->pc, false);
-    } else if (vr4300_translate(c, c->pc, false, &physical)) {
-        uint32_t w = (uint32_t)c->bus.read(c->bus.context, endian(c, physical, 4), 4);
-        if (physical < VR4300_RAM) idle(c, w, physical);
+    } else if (translate(c, c->pc, false, &physical, &cached)) {
+        uint32_t w;
+        physical = endian(c, physical, 4);
+        if (cached) {
+            w = code_fetch(c, c->pc, physical);
+            if (physical < VR4300_RAM) idle(c, w);
+        } else {
+            if (physical < VR4300_RAM) vr4300_advance(c, UNCACHED);
+            w = (uint32_t)c->bus.read(c->bus.context, physical, 4);
+        }
         vr4300_execute(c, w);
     }
     ++c->steps;

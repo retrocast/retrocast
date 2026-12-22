@@ -69,7 +69,10 @@ static uint32_t plain(void)
     static const uint8_t format[] = {16, 16, 17, 17, 20, 21};
     if (kind == 14) return 0x44000000 | (uint32_t)format[pick % 6] << 21 | sa << 16 | fs << 11 | fd << 6 | fpu[pick / 6 % sizeof fpu];
     switch (rnd(4)) {
-    case 0: return itype(0x2f, 16, 0, imm & 0xfffc);                                                /* CACHE */
+    case 0: {                                                                                       /* CACHE, all but the tag stores */
+        static const uint8_t ops[] = {0x00, 0x04, 0x10, 0x14, 0x18, 0x01, 0x05, 0x0d, 0x11, 0x15, 0x19};
+        return itype(0x2f, 16, ops[rt % sizeof ops], imm & 0xfffc);
+    }
     case 1: return 0x40000000 | rt << 16 | 9 << 11;                                                 /* MFC0 Count */
     case 2: return 0x44400000 | rt << 16 | 31 << 11;                                                /* CFC1 FCR31 */
     default: return 0x00000034 | rs << 21 | rt << 16;                                               /* TEQ */
@@ -179,6 +182,15 @@ static void make(void)
     put(itype(0x05, 25, 21, (uint32_t)((int32_t)(copy - at - 4) / 4)));
     put(itype(0x09, 24, 24, 8));
     put(itype(0x0e, 23, 23, 0x1000));                                                               /* xori: the other next time */
+    /* most often its lines are written back and the code cache's dropped; else old code may run */
+    put(itype(0x0c, 22, 12, 0x18));                                                                 /* andi r12, r22, 0x18 */
+    put(itype(0x04, 12, 0, 6));                                                                     /* beq r12, r0 */
+    put(itype(0x09, 24, 25, 0xf000));                                                               /* addiu r25, r24, -0x1000 */
+    put(itype(0x2f, 25, 0x19, 0));
+    put(itype(0x2f, 25, 0x10, 0));
+    put(itype(0x09, 25, 25, 16));
+    put(itype(0x05, 25, 24, 0xfffc));                                                               /* bne r25, r24 */
+    put(0);
     /* a new instruction in the patched page's first function */
     address(24, 0x80000000 | PATCHES);
     put(itype(0x0c, 22, 25, 0xfc));
@@ -332,8 +344,8 @@ static void bus_write(void *context, uint32_t a, uint64_t v, unsigned size)
 {
     unsigned m = (unsigned)(context == &ram[1]);
     if (a + size > VR4300_RAM) return;
-    ++cpu[m].written[a >> 12];
     for (unsigned i = size; i-- > 0; v >>= 8) ram[m][a + i] = (uint8_t)v;
+    vr4300_ram_written(&cpu[m], a & (VR4300_RAM - 1), size);
 }
 
 static void power_on(unsigned m)

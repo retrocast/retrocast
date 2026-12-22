@@ -62,14 +62,18 @@ alone does not name the code.
   compares the region's words with RDRAM again. A mismatch runs the
   interpreter, and the miss feeds the next build. A wrong guess costs
   speed, never correctness: the same rule as banks on the other systems.
-- **Only the common case is compiled**: a load or store in RDRAM, an
+- **Only the common case is compiled**: a load or store the data cache has, an
   addition that does not overflow, an FPU operation with the FPU on.
-  Anything else (a register of the RCP, a store into the code's own page,
-  COP0, a trap) leaves before the instruction and the interpreter runs it,
+  Anything else (a miss, a register of the RCP, CACHE, COP0, a trap) leaves before the instruction and the interpreter runs it,
   so its rules exist once.
 - **Time**: a stretch of code runs only if its cycles fit before the next
   event, and pays them at its start; the rest is interpreted up to the
   event. So both reach every event at the same instruction.
+- **The code cache**: a stretch lies within one of its lines, and runs only
+  while the line is there with the same words as RDRAM. A block never writes
+  to RDRAM (a store stays in the data cache; writing a line back is part of a
+  miss), so one check at a stretch's start is enough. A line that is missing
+  or stale is the interpreter's.
 - **TLB**: mapped code (GoldenEye, Perfect Dark, Conker) is translated by
   the dispatcher first; its regions carry their virtual address. Loads and
   stores through the TLB are the interpreter's.
@@ -102,9 +106,14 @@ the interpreter and the blocks handle the same way.
   traps them. The host's IEEE operations give the values and flags, in
   the console's rounding mode; the VR4300's own rules (subnormal inputs
   and results, NaN inputs, out-of-range conversions) are applied on top.
+- The caches: 16 KB of code and 8 KB of data, direct mapped, chosen by the
+  virtual address and known by the physical page. The data cache is written
+  back, so what the RCP reads is old until the game writes it back, as on the
+  console.
 - Timing: one cycle per instruction at 93.75 MHz with Count at half that
-  rate, plus fixed stalls for RDRAM, cartridge and register access. It is
-  deterministic: no host time anywhere.
+  rate, plus fixed times for a cache miss, uncached RDRAM, the cartridge and
+  the long arithmetic. The pipeline's own stalls (a loaded value used at
+  once) are not there yet. It is deterministic: no host time anywhere.
 
 ### The RSP and the RDP: low level first
 

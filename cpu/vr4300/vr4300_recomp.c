@@ -10,7 +10,7 @@
 #include <string.h>
 
 /* Longer stretches rarely fit before the next event (the RSP's slice is 128 cycles). */
-enum { MOST_INSTRUCTIONS = 32, MOST_CYCLES = 64 };
+enum { MOST_CYCLES = 64 };
 
 typedef struct {
     const vr4300_region *r;
@@ -20,14 +20,14 @@ typedef struct {
     unsigned most[1024];   /* and their cycles, at most */
 } Code;
 
-/* The interpreter's: COP0, the traps, LL and SC, rare arithmetic with overflow */
+/* The interpreter's: COP0, CACHE, the traps, LL and SC, rare arithmetic with overflow */
 static bool interpreted(uint32_t w)
 {
     unsigned f = w & 63;
     switch (w >> 26) {
     case 0x00: return (f >= 0x30 && f <= 0x36) || f == 0x22 || f == 0x2c || f == 0x2e;
     case 0x01: return ((w >> 16) & 31) >= 8 && ((w >> 16) & 31) < 16;
-    case 0x10: case 0x18: case 0x30: case 0x34: case 0x38: case 0x3c: return true;
+    case 0x10: case 0x18: case 0x2f: case 0x30: case 0x34: case 0x38: case 0x3c: return true;
     default: return false;
     }
 }
@@ -79,12 +79,12 @@ static void analyse(Code *k, const vr4300_region *r)
             (i > 1 && r->known[i - 2] && k->runs[i - 2] && branches(r->word[i - 2]) && !left_out(r, i - 2))) k->head[i] = true;
         if (branches(r->word[i]) && (i == 1023 || !r->known[i + 1])) k->runs[i] = false;  /* a slot that is a branch itself */
     }
+    for (unsigned i = 0; i < 1024; i += 8) if (k->runs[i]) k->head[i] = true;  /* a line of the code cache each */
     for (unsigned i = 0; i < 1024; ++i) {                        /* cut the long stretches */
-        unsigned n = 0, most = 0;
+        unsigned most = 0;
         for (unsigned j = i; j < 1024 && k->runs[j] && !left_out(r, j) && (j == i || !k->head[j]); ++j) {
-            n += 1 + branches(r->word[j]);
             most += cycles(r->word[j]) + (branches(r->word[j]) ? cycles(r->word[j + 1]) : 0);
-            if (j > i && k->head[i] && (n > MOST_INSTRUCTIONS || most > MOST_CYCLES)) {
+            if (j > i && k->head[i] && most > MOST_CYCLES) {
                 k->head[j] = true;
                 break;
             }
@@ -133,7 +133,6 @@ static void plain(Buf *o, uint32_t w, uint32_t pc, bool slot, unsigned left, con
     case 0x2a: case 0x2c: case 0x2d: case 0x2e:
         bprintf(o, "LEFT_RIGHT(0x%08X, %d, 1, %s);\n", (unsigned)w, op == 0x2c || op == 0x2d ? 8 : 4, leave);
         break;
-    case 0x2f: bprintf(o, "CACHE(0x%08X, %s);\n", (unsigned)w, leave); break;
     case 0x11:
         if (rs == 0 || rs == 1 || rs == 4 || rs == 5) bprintf(o, "MOVE_FPU(0x%08X, %s);\n", (unsigned)w, leave);
         else bprintf(o, "FPU(0x%08X, 0x%08X, %d, %u, %s);\n", (unsigned)w, (unsigned)pc, slot, left - 1, leave);
@@ -215,16 +214,16 @@ static void function(Buf *o, const Code *k, const char *name)
         last = i;
         any = true;
     }
-    bprintf(o, "bool %s(vr4300 *c, uint32_t page)\n{\n    (void)page;\n", name);
+    bprintf(o, "bool %s(vr4300 *c, uint32_t page)\n{\n", name);
     if (!any) {
-        bprintf(o, "    (void)c;\n    return true;\n}\n\n");
+        bprintf(o, "    (void)c;\n    (void)page;\n    return true;\n}\n\n");
         return;
     }
     /* entering in the middle of a stretch: what is left of it */
     bprintf(o, "    static const uint8_t left[%u][2] = {", last - first + 1);
     for (unsigned i = first; i <= last; ++i) bprintf(o, "%s{%u,%u},", (i - first) % 12 ? "" : "\n        ", k->count[i], k->most[i]);
     bprintf(o, "\n    };\n    const unsigned at = ((uint32_t)c->pc >> 2 & 1023) - %u;\n", first);
-    bprintf(o, "    if (at >= %u || c->cycles + left[at][1] > c->until) return true;\n", last - first + 1);
+    bprintf(o, "    if (at >= %u || c->cycles + left[at][1] > c->until || !CACHED(c->pc) || !CACHED(c->pc + 4 * left[at][0] - 4)) return true;\n", last - first + 1);
     bprintf(o, "    c->cycles += left[at][0];\n    c->steps += left[at][0];\n    switch (at + %u) {\n", first);
     for (unsigned i = first; i <= last; ++i) if (k->count[i]) bprintf(o, "    case %u: goto i_%u;\n", i, i);
     bprintf(o, "    default: return true;\n    }\n");

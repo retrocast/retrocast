@@ -296,11 +296,13 @@ static void ai_write(N64 *n, unsigned r, uint32_t v)
     }
 }
 
-/* RDRAM written by a DMA: recompiled code from those pages is checked again. */
+/* RDRAM written by a DMA; what lies past its end was not (or wrapped to its start). */
 static void rdram_written(N64 *n, uint32_t from, uint32_t bytes)
 {
-    if (!bytes) return;
-    for (uint32_t page = from >> 12; page <= (from + bytes - 1) >> 12; ++page) ++n->cpu.written[page % VR4300_PAGES];
+    if (from >= N64_RDRAM) return;
+    uint32_t fits = N64_RDRAM - from;
+    vr4300_ram_written(&n->cpu, from, bytes < fits ? bytes : fits);
+    if (bytes > fits) vr4300_ram_written(&n->cpu, 0, bytes - fits);
 }
 
 /* -- the PI and the cartridge ----------------------------------------- */
@@ -356,6 +358,7 @@ static void pi_to_rdram(N64 *n)
             length -= 2;
         }
         int32_t count = size - misalign;
+        if (count > 0) rdram_written(n, dram & (N64_RDRAM - 1), (uint32_t)count + 1);  /* halves: one byte more */
         if (first && size < 127 - misalign) {
             for (int32_t i = 0; i < count; ++i) n->rdram[dram++ & (N64_RDRAM - 1)] = block[i];
         } else {
@@ -367,7 +370,6 @@ static void pi_to_rdram(N64 *n)
         dram = (dram + 7) & ~7u;
         n->pi_wr_len = size <= 8 ? (uint32_t)(127 - misalign) : 127;
         first = false;
-        rdram_written(n, (dram - 1) & (N64_RDRAM - 1), 1);       /* a block stays in one page */
         max = to_row < 8 ? 128 - misalign : 128;
     }
     n->pi_dram = dram & 0xfffffe;
@@ -564,7 +566,7 @@ void n64_rsp_break(N64 *n)
     n->sp_status |= 3;                                           /* halted, broke */
     /* The 6105's IPL3 has the RSP count down from 0x200000 while the CPU sums the
      * ROM's first MB; Ocarina of Time wants 0x4c000 to 0x4ffff left (else, see boot).
-     * shortcut: a console's count, given: ours ends too soon until the CPU's cache misses take time */
+     * shortcut: a console's count, given: ours has 0x6aa94 left, some 7% too soon: the pipelines' stalls take no time yet */
     if (n->cic == CIC_6105 && n->rsp.r[4] == 0x03a04820 && n->rsp.r[6] == 0x25290004 && n->rsp.r[11] == 0x3d8) n->rsp.r[5] = 0x4e000;
     if (n->sp_status & 64) mi_raise(n, MI_SP);
 }
@@ -749,8 +751,8 @@ static void bus_write(void *context, uint32_t a, uint64_t v, unsigned size)
 {
     N64 *n = context;
     if (a < N64_RDRAM) {
-        ++n->cpu.written[a >> 12];
         put_be(n->rdram + a, v, size);
+        vr4300_ram_written(&n->cpu, a, size);
     } else if (a >= 0x03f00000 && a < 0x04900000) {
         rsp_catch_up(n);
         n->cpu.until = 0;

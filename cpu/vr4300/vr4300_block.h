@@ -1,11 +1,12 @@
 /* For recompiled VR4300 code (vr4300_recomp.c writes it). A block holds the
- * common case of each instruction; anything else (an access outside RAM, a
- * store into the code's own page, an exception, COP0) leaves before the
- * instruction, for the interpreter to run it. So a block can only do what
- * the interpreter does, or stop early.
+ * common case of each instruction; anything else (an access the data cache
+ * misses, an exception, COP0) leaves before the instruction, for the
+ * interpreter to run it. So a block can only do what the interpreter does, or
+ * stop early. Nothing in a block writes to RAM.
  *
- * A stretch without a branch pays its cycles at its start, if they fit
- * before c->until; one left early gives the rest back. */
+ * A stretch without a branch lies in one line of the code cache (a branch's
+ * slot may be in the next). It pays its cycles at its start, if the line is
+ * there and they fit before c->until; one left early gives the rest back. */
 #ifndef VR4300_BLOCK_H
 #define VR4300_BLOCK_H
 
@@ -39,60 +40,58 @@
         c->next = (target); \
         return true; \
     } while (0)
+/* Is the code at this address in the cache, with RAM's words (`page` is of RAM)? */
+#define CACHED(at) (c->cache.same[(uint32_t)(at) >> 5 & (VR4300_LINES - 1)] == (page << 12 | VR4300_VALID))
 /* A stretch of `count` instructions, at most `most` cycles */
 #define PAY(at, count, most) do { \
-        if (RARELY(c->cycles + (most) > c->until)) LEAVE(PC(at), 0, true); \
+        if (RARELY(c->cycles + (most) > c->until || !CACHED(at))) LEAVE(PC(at), 0, true); \
+        if (((at) & 31) + 4 * (count) > 32 && RARELY(!CACHED((at) + 4 * (count) - 4))) LEAVE(PC(at), 0, true); \
         c->cycles += (count); \
         c->steps += (count); \
     } while (0)
 
-#define RAM(w, size, leave) \
+/* p: the data in the cache; l: its line */
+#define LINE(address, size, leave) \
     uint32_t o; \
-    if (RARELY(!vr4300_ram(VR_RS + VR_IMM, size, &o))) leave
-#define OWN(leave) if (RARELY(o >> 12 == page)) leave
+    const bool direct = vr4300_kseg0(address, size, &o); \
+    const unsigned l = o >> 4 & (VR4300_LINES - 1); \
+    if (RARELY(!direct || c->cache.dtag[l] != vr4300_tag(o))) leave; \
+    uint8_t *const p = c->cache.data[l] + (o & 15)
 #define USABLE(leave) if (RARELY(!(c->cop0[VR4300_STATUS] & (1 << 29)))) leave
 
 #define LOAD(W, size, sign, leave) do { \
         const uint32_t w = W; \
-        RAM(w, size, leave); \
-        VR_RT = vr4300_extend(vr4300_ram_read(c, o, size), size, sign); \
+        LINE(VR_RS + VR_IMM, size, leave); \
+        VR_RT = vr4300_extend(vr4300_be_read(p, size), size, sign); \
         c->r[0] = 0; \
     } while (0)
 #define STORE(W, size, leave) do { \
         const uint32_t w = W; \
-        RAM(w, size, leave); \
-        OWN(leave); \
-        vr4300_ram_write(c, o, size, VR_RT); \
+        LINE(VR_RS + VR_IMM, size, leave); \
+        c->cache.dirty[l] = true; \
+        vr4300_be_write(p, size, VR_RT); \
     } while (0)
 #define LOAD_FPU(W, size, leave) do { \
         const uint32_t w = W; \
         USABLE(leave); \
-        RAM(w, size, leave); \
-        if (size == 4) vr4300_set_fpr32(c, (w >> 16) & 31, (uint32_t)vr4300_ram_read(c, o, 4)); \
-        else vr4300_set_fpr64(c, (w >> 16) & 31, vr4300_ram_read(c, o, 8)); \
+        LINE(VR_RS + VR_IMM, size, leave); \
+        if (size == 4) vr4300_set_fpr32(c, (w >> 16) & 31, (uint32_t)vr4300_be_read(p, 4)); \
+        else vr4300_set_fpr64(c, (w >> 16) & 31, vr4300_be_read(p, 8)); \
     } while (0)
 #define STORE_FPU(W, size, leave) do { \
         const uint32_t w = W; \
         USABLE(leave); \
-        RAM(w, size, leave); \
-        OWN(leave); \
-        vr4300_ram_write(c, o, size, size == 4 ? vr4300_fpr32(c, (w >> 16) & 31) : vr4300_fpr64(c, (w >> 16) & 31)); \
+        LINE(VR_RS + VR_IMM, size, leave); \
+        c->cache.dirty[l] = true; \
+        vr4300_be_write(p, size, size == 4 ? vr4300_fpr32(c, (w >> 16) & 31) : vr4300_fpr64(c, (w >> 16) & 31)); \
     } while (0)
 /* LWL and the like: any alignment */
 #define LEFT_RIGHT(W, size, store, leave) do { \
         const uint32_t w = W; \
-        uint32_t o; \
-        if (RARELY(!vr4300_ram((VR_RS + VR_IMM) & ~(uint64_t)((size) - 1), size, &o))) leave; \
-        if (store) { \
-            OWN(leave); \
-            vr4300_store_left_right(c, w); \
-        } else { \
-            vr4300_load_left_right(c, w); \
-        } \
-    } while (0)
-#define CACHE(W, leave) do { \
-        const uint32_t w = W; \
-        RAM(w, 4, leave); \
+        LINE((VR_RS + VR_IMM) & ~(uint64_t)((size) - 1), size, leave); \
+        (void)p; \
+        if (store) vr4300_store_left_right(c, w); \
+        else vr4300_load_left_right(c, w); \
     } while (0)
 #define ADD_CHECKED(W, b, leave) do { \
         const uint32_t w = W; \

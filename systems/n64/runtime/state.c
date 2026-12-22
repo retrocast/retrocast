@@ -8,7 +8,7 @@
 #include "n64.h"
 #include "state_file.h"
 
-enum { N64_STATE_VERSION = 1 };  /* raised when a part or anything before N64.rom changes */
+enum { N64_STATE_VERSION = 2 };  /* raised when a part or anything before N64.rom changes */
 enum { PICTURE = 640 * 288 * sizeof(uint32_t), HIDDEN = N64_RDRAM / 2 };
 
 /* The registers come first: fuzz_state changes a state's first MB. */
@@ -28,7 +28,8 @@ int n64_state_save(const N64 *n, const char *path)
     N64 *copy = malloc(sizeof *copy);
     if (!copy) return -1;
     memcpy(copy, n, sizeof *copy);
-    memset(copy->cpu.written, 0, sizeof copy->cpu.written);      /* this run's own: only the recompiled code reads it */
+    memset(copy->cpu.written, 0, sizeof copy->cpu.written);      /* this run's own: only the recompiled code reads them */
+    memset(copy->cpu.cache.same, 0, sizeof copy->cpu.cache.same);
     memset(&copy->cpu.bus, 0, sizeof copy->cpu.bus);
     copy->cpu.code = NULL;
     copy->cpu.until = 0;
@@ -128,6 +129,7 @@ int n64_state_load(N64 *n, const char *path, char *err, size_t errlen)
         if (!bad) {
             /* its code is checked again: every page has just been written */
             for (unsigned i = 0; i < VR4300_PAGES; ++i) copy->cpu.written[i] = n->cpu.written[i] + 1;
+            memset(copy->cpu.cache.same, 0, sizeof copy->cpu.cache.same);
             copy->cpu.bus = n->cpu.bus;
             copy->cpu.code = n->cpu.code;
             memcpy(n, copy, offsetof(N64, rom));

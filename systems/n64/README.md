@@ -8,7 +8,7 @@ in the default `SYSTEMS` or the release yet. How it will work:
 
 | Part | State | Notes |
 |---|---|---|
-| CPU (VR4300) | ✅ interpreter | MIPS III, COP0 with the TLB, COP1; [tests](docs/tests.md) |
+| CPU (VR4300) | ✅ interpreter | MIPS III, COP0 with the TLB, COP1, both caches and the time their misses take; [tests](docs/tests.md) |
 | RSP | ✅ interpreter, recompiler | scalar and vector units, DMA; one cycle per instruction, no stalls yet |
 | RDP | ✅ software renderer | the same pixels as angrylion's renderer, a few rare cases aside; drawn on up to 8 threads; no timing of its own yet |
 | Machine (PI, SI, VI, AI, boot) | 🟡 in progress | boots through the game's own IPL3, no PIF ROM; the VI's filters done; the save chips and player 1's Controller Pak |

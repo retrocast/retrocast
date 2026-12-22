@@ -7,7 +7,7 @@ In order of importance: the first item is the next one to do.
 | # | What | Why it matters |
 |---|---|---|
 | 1 | P8 · release | the default `SYSTEMS`, CI, the release kit, the docs and the site |
-| 2 | The VR4300's caches: the 16 KB instruction and 8 KB data caches, their tags and the CACHE operations | n64-systemtest's 46 cache tests; few games depend on them; with their misses timed, IPL3's checksum takes as long as a console's and its count need not be given |
+| 2 | The VR4300's pipeline timing: a loaded value used at once, the FPU's and the multiplier's times, the exceptions' (each takes one cycle, or a fixed time) | n64-systemtest's timing set; IPL3's checksum still ends some 7% too soon, so the RSP's count at its end is given |
 | 3 | The RSP's timing: a scalar and a vector instruction in one cycle, load and vector stalls (each instruction takes one cycle now) | how long a task takes; ares models it, n64-systemtest has no test for it |
 | 4 | The RDP's timing: a list is drawn at its end and only its estimated length is on the timeline | when a game sees its picture done |
 | 5 | Overlays loaded at varying addresses matched with their relocations masked | recompiled coverage of games such as Ocarina of Time |
@@ -20,6 +20,7 @@ In order of importance: the first item is the next one to do.
 
 | Milestone | Content | Exit test |
 |---|---|---|
+| Accuracy · the caches | both caches with their tags, the CACHE operations and the time a miss takes; recompiled code checks its line | n64-systemtest's cache tests; five games in lockstep with the interpreter |
 | Speed · the RSP's microcode | the vector unit eight lanes at once; the microcode traced and recompiled as the CPU's code is, matched by IMEM's words | five games in lockstep with the interpreter; random microcode with overlays in CI |
 | Speed · the software RDP | a faster pixel path; primitives queued and drawn by line on up to 8 threads; the idle loops of more games skipped | the same states and sound as before, byte for byte, in 19 games |
 | P7 · the build contract | `ROMS` makes `NAME` and `NAME_headless`; `AUTO_HINTS` traces the game first, `EMBED_ROM` puts the ROM in through the assembler, the window writes `NAME.misses` | games built from their files alone, in lockstep with the interpreter; a session's misses recompiled by the next build |

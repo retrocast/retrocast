@@ -31,6 +31,8 @@ static void put_be(uint8_t *p, uint64_t v, unsigned size)
     for (unsigned i = size; i-- > 0; v >>= 8) p[i] = (uint8_t)v;
 }
 
+static vr4300 cpu;
+
 static uint64_t bus_read(void *context, uint32_t a, unsigned size)
 {
     (void)context;
@@ -45,6 +47,7 @@ static void bus_write(void *context, uint32_t a, uint64_t v, unsigned size)
     (void)context;
     if (a < sizeof rdram) {
         put_be(rdram + a, v, size);
+        vr4300_ram_written(&cpu, a, size);
     } else if (a >= 0x04000000 && a < 0x04002000) {
         put_be(sp + (a & 0x1fff), v, size);
     } else if (a == 0x04600000) {
@@ -56,11 +59,11 @@ static void bus_write(void *context, uint32_t a, uint64_t v, unsigned size)
             uint32_t from = pi_cart + i - 0x10000000;
             if (pi_dram + i < sizeof rdram) rdram[pi_dram + i] = from < rom_size ? rom[from] : 0;
         }
+        if (pi_dram < sizeof rdram) vr4300_ram_written(&cpu, pi_dram, ((uint32_t)v & 0xffffff) + 1 < sizeof rdram - pi_dram ? ((uint32_t)v & 0xffffff) + 1 : sizeof rdram - pi_dram);
     }
 }
 
 static const vr4300_bus bus = {bus_read, bus_write, NULL, rdram};
-static vr4300 cpu;
 
 /* -- built-in checks: a few words in RDRAM, run from kseg0 ------------ */
 
@@ -157,16 +160,49 @@ static bool test_tlb_pages(void)
     return true;
 }
 
+/* A write stays in the data cache until it is written back; code stays as it was until invalidated. */
+static bool test_caches(void)
+{
+    const uint32_t words[] = {
+        0x3c018000,  /* lui r1, 0x8000 */
+        0x3c02a000,  /* lui r2, 0xa000: the same, not cached */
+        0x24030077,  /* addiu r3, r0, 0x77 */
+        0xac231800,  /* sw r3, 0x1800(r1) */
+        0x8c441800,  /* lw r4, 0x1800(r2): RAM, still 0 */
+        0xbc391800,  /* cache hit write back (data) */
+        0x8c451800,  /* lw r5, 0x1800(r2) */
+        0xac431800,  /* sw r3, 0x1800(r2) */
+        0xac431028,  /* sw r3, 0x1028(r2): over the word at 0x1028, whose line is there */
+        0xbc301020,  /* cache hit invalidate (code) */
+        0x24060001,  /* addiu r6, r0, 1: at 0x1028; its line filled again, it is 0x77: no such function */
+    };
+    program(words, 11);
+    for (int i = 0; i < 4; ++i) vr4300_step(&cpu);
+    CHECK(cpu.cache.dirty[0x1800 >> 4] && !rdram[0x1803]);
+    for (int i = 0; i < 5; ++i) vr4300_step(&cpu);
+    CHECK(cpu.r[4] == 0 && cpu.r[5] == 0x77 && rdram[0x102b] == 0x77);
+    CHECK(cpu.cache.itag[0x1020 >> 5] && !cpu.cache.same[0x1020 >> 5]);  /* recompiled code may not run there */
+    vr4300 kept = cpu;
+    cpu.pc += 4, cpu.next += 4;                                  /* without the invalidate: the old word */
+    vr4300_step(&cpu);
+    CHECK(cpu.r[6] == 1);
+    cpu = kept;
+    vr4300_step(&cpu);
+    vr4300_step(&cpu);
+    CHECK(cpu.r[6] == 0 && ((cpu.cop0[13] >> 2) & 31) == VR4300_EXC_RI);
+    return true;
+}
+
 static bool test_timer(void)
 {
     const uint32_t words[] = {
-        0x24010002,  /* addiu r1, r0, 2 */
+        0x2401001a,  /* addiu r1, r0, 26 */
         0x40815800,  /* mtc0 r1, Compare */
     };
     program(words, 2);
-    for (int i = 0; i < 3; ++i) vr4300_step(&cpu);
-    CHECK(!(cpu.cop0[13] & 0x8000));
-    vr4300_step(&cpu);                                           /* Count reaches 2 after 4 cycles */
+    while (cpu.cycles < 51) vr4300_step(&cpu);
+    CHECK(cpu.cycles == 51 && !(cpu.cop0[13] & 0x8000));
+    vr4300_step(&cpu);                                           /* Count reaches 26 after 52 cycles */
     CHECK(cpu.cop0[13] & 0x8000);
     return true;
 }
@@ -178,10 +214,13 @@ static bool test_idle(void)
         {0x1000ffff, 0x80001000},  /* b self */
         {0x08000400, 0x80001000},  /* j self */
         {0x1000ffff, 0x00001000},  /* b self, mapped */
+        {0x1000ffff, 0x8000101c},  /* b self, its slot in the next line */
         {0x08000401, 0x80001000},  /* j to the slot: not idle */
     };
-    for (unsigned i = 0; i < 4; ++i) for (uint64_t end = 90; end < 100; ++end) {
+    for (unsigned i = 0; i < 5; ++i) for (uint64_t end = 140; end < 150; ++end) {
         program(&loops[i].loop, 1);
+        put_be(rdram + (loops[i].pc & 0x1fff), loops[i].loop, 4);
+        if (loops[i].pc & 31) put_be(rdram + 0x1000, 0, 4);
         cpu.pc = (uint64_t)(int64_t)(int32_t)loops[i].pc;
         cpu.next = cpu.pc + 4;
         cpu.tlb[0].lo[0] = cpu.tlb[0].lo[1] = 7;                 /* page 0, valid */
@@ -194,7 +233,7 @@ static bool test_idle(void)
         for (; cpu.cycles < end; ++steps) vr4300_step(&cpu);
         stepped.until = end;
         CHECK(!memcmp(&stepped, &cpu, sizeof cpu));
-        CHECK((steps < 5) == (i < 3));
+        CHECK((steps < 7) == (i < 4));
     }
     return true;
 }
@@ -222,8 +261,8 @@ static bool test_fpu(void)
 
 static int builtin(void)
 {
-    if (!test_delay_slot() || !test_exceptions() || !test_tlb_refill() || !test_tlb_pages() || !test_timer() || !test_idle() || !test_fpu()) return 1;
-    puts("VR4300: 7 checks passed");
+    if (!test_delay_slot() || !test_exceptions() || !test_tlb_refill() || !test_tlb_pages() || !test_caches() || !test_timer() || !test_idle() || !test_fpu()) return 1;
+    puts("VR4300: 8 checks passed");
     return 0;
 }
 

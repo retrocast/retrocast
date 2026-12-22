@@ -1,7 +1,7 @@
 /* The NEC VR4300 (MIPS III), the Nintendo 64's CPU: 64-bit registers,
- * COP0 with a 32-entry TLB and exceptions, COP1 (the FPU). The system gives
- * it a bus of physical addresses; the CPU translates virtual addresses
- * itself. No caches are modelled: every access goes to the bus. */
+ * COP0 with a 32-entry TLB and exceptions, COP1 (the FPU), and its two
+ * caches. The system gives it a bus of physical addresses; the CPU translates
+ * virtual addresses itself. */
 #ifndef VR4300_H
 #define VR4300_H
 
@@ -16,10 +16,22 @@ typedef struct vr4300_bus {
     uint64_t (*read)(void *context, uint32_t address, unsigned size);
     void (*write)(void *context, uint32_t address, uint64_t value, unsigned size);
     void *context;
-    uint8_t *ram;                /* VR4300_RAM bytes at physical address 0, big endian: read and written directly */
+    uint8_t *ram;                /* VR4300_RAM bytes at physical address 0, big endian: what the caches hold lines of */
 } vr4300_bus;
 
 enum { VR4300_RAM = 8 << 20, VR4300_PAGES = VR4300_RAM >> 12 };
+
+/* The caches: direct mapped, a line chosen by the virtual address (its bits
+ * 13:5, or 12:4 for data) and known by its physical page. */
+enum { VR4300_LINES = 512, VR4300_VALID = 1 };
+typedef struct vr4300_caches {
+    uint32_t itag[VR4300_LINES], dtag[VR4300_LINES];  /* the physical page (bits 31:12) and VR4300_VALID */
+    uint8_t dirty[VR4300_LINES];
+    uint8_t code[VR4300_LINES][32], data[VR4300_LINES][16];
+    /* itag of a line whose words RAM holds too, else 0: recompiled code, checked
+     * against RAM, may run in its place. Follows from the rest. */
+    uint32_t same[VR4300_LINES];
+} vr4300_caches;
 
 typedef struct vr4300_tlb {
     uint64_t hi;          /* EntryHi: R, VPN2, ASID */
@@ -53,7 +65,8 @@ typedef struct vr4300 {
     uint64_t count_offset;       /* Count times two is cycles + this: it runs at half the pipeline clock */
     uint64_t timer_at;           /* the cycle Count next reaches Compare */
     uint64_t steps, random_from; /* instructions run; when Random was last 31 */
-    uint32_t written[VR4300_PAGES];  /* a page's generation: raised by every write to its RAM, by whoever writes */
+    vr4300_caches cache;
+    uint32_t written[VR4300_PAGES];  /* a page's generation: vr4300_ram_written raises it */
     uint8_t lines;               /* external interrupt lines, Cause.IP2 to IP6 (bits 2 to 6) */
     vr4300_bus bus;
     struct vr4300_code *code;    /* recompiled code (vr4300_code.h); NULL: none */
@@ -67,6 +80,8 @@ void vr4300_step(vr4300 *c);
 void vr4300_run(vr4300 *c);
 /* Set or clear an external interrupt line (2 to 6; 2 is the RCP's). */
 void vr4300_set_line(vr4300 *c, unsigned line, bool level);
+/* After any write to RAM but the CPU's own through its cache: DMA, and the bus's write. Within RAM. */
+void vr4300_ram_written(vr4300 *c, uint32_t from, uint32_t bytes);
 /* After anything but the CPU itself wrote to its tlb[] (a save state). */
 void vr4300_tlb_changed(void);
 
@@ -74,14 +89,13 @@ void vr4300_tlb_changed(void);
 void vr4300_exception(vr4300 *c, unsigned code, unsigned coprocessor);
 bool vr4300_load(vr4300 *c, uint64_t address, unsigned size, uint64_t *value);
 bool vr4300_store(vr4300 *c, uint64_t address, unsigned size, uint64_t value);
-bool vr4300_probe(vr4300 *c, uint64_t address, uint32_t *physical);  /* a read's translation, no exceptions */
-bool vr4300_translate(vr4300 *c, uint64_t address, bool write, uint32_t *physical);
+bool vr4300_probe(vr4300 *c, uint64_t address, uint32_t *physical, bool *cached);  /* a read's translation, no exceptions */
 void vr4300_cop0(vr4300 *c, uint32_t word);
 void vr4300_cop1(vr4300 *c, uint32_t word);
 void vr4300_cop2(vr4300 *c, uint32_t word);
 bool vr4300_kernel64_ok(vr4300 *c);   /* a 64-bit instruction is allowed here */
 static inline void vr4300_advance(vr4300 *c, unsigned cycles) { c->cycles += cycles; }
 
-enum { VR4300_STATUS = 12, VR4300_CAUSE = 13 };
+enum { VR4300_STATUS = 12, VR4300_CAUSE = 13, VR4300_CONFIG = 16 };
 
 #endif

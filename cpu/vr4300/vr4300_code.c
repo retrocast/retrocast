@@ -58,7 +58,7 @@ static void record(vr4300 *c, uint32_t pc, uint32_t physical)
     uint32_t *seen = &code->seen[page << 10];
     if (seen[(pc >> 2) & 1023] == stamp) return;
     vr4300_region r = {.page = pc & ~0xfffu};
-    for (unsigned i = 0; i < 1024; ++i) r.word[i] = (uint32_t)vr4300_ram_read(c, (page << 12) + 4 * i, 4);
+    for (unsigned i = 0; i < 1024; ++i) r.word[i] = (uint32_t)vr4300_be_read(c->bus.ram + (page << 12) + 4 * i, 4);
     vr4300_explore(&r, (pc >> 2) & 1023);
     seen[(pc >> 2) & 1023] = stamp;
     for (unsigned i = 0; i < 1024; ++i) if (r.known[i]) seen[i] = stamp;
@@ -69,9 +69,10 @@ vr4300_block vr4300_code_at(vr4300 *c, uint32_t *page)
 {
     vr4300_code *code = c->code;
     uint32_t physical, pc = (uint32_t)c->pc;
-    if (!vr4300_direct(c)) return NULL;
-    if (!vr4300_ram(c->pc, 4, &physical) &&
-        ((pc & 3) || !vr4300_probe(c, c->pc, &physical) || physical >= VR4300_RAM)) return NULL;
+    bool cached = true;
+    if (!vr4300_direct(c) || !vr4300_k0_cached(c)) return NULL;  /* blocks take kseg0 for cached */
+    if (!vr4300_kseg0(c->pc, 4, &physical) && ((pc & 3) || !vr4300_probe(c, c->pc, &physical, &cached))) return NULL;
+    if (!cached || physical >= VR4300_RAM) return NULL;
     *page = physical >> 12;
     uint32_t written = c->written[*page];
     unsigned slot = (pc >> 2) % VR4300_CODE_CACHE;

@@ -2,6 +2,39 @@
 
 Newest first.
 
+## 2026-12-23 · The VR4300's caches
+
+`cpu/vr4300/`: every cached access goes through a code cache of 16 KB and a
+written-back data cache of 8 KB; a miss takes 48 or 41 cycles, a line written
+back 40, a read of uncached RDRAM 32. Save states of before are refused
+(version 2).
+
+- n64-systemtest (base): 6 of 4689 tests fail, 52 before; all 46 of the
+  caches pass. Its timing set: 912 of 1616 fail, 944 before; a miss and an
+  uncached load are within a console's range with the VI off, and all 12 times
+  of the CACHE operations are right.
+- dillonb's n64-tests: 26 of 26. vr4300_tests: 8 of 8, with a new check of
+  stale data and stale code.
+- n64_random_tests, now with the CACHE operations and overlays that are not
+  always written back: 2,446,242 instructions, the same as the interpreter.
+- 19 games, 900 fields with input: each draws its scenes as before, by eye,
+  now at other fields. The states of before no longer compare.
+- Star Fox 64, Paper Mario, Turok, GoldenEye and Banjo-Kazooie recompiled,
+  700 fields in lockstep with the interpreter, both caches compared too: no
+  difference. CPU instructions recompiled: 92.6, 94.9, 90.7, 96.0, 93.8%.
+- GoldenEye, Mystical Ninja, Paper Mario and Perfect Dark go on from a save
+  state for 350 fields as if they had not stopped.
+- Linux: GCC and Clang with warnings as errors; ASan with UBSan, and TSan, on
+  n64_tests, n64_random_tests and two games: no reports, the same states.
+- ms a field, before and now: interpreted, Majora's Mask 6.8, 7.5; Ocarina of
+  Time 6.7, 6.6; Banjo-Kazooie 9.0, 9.7; Turok 7.6, 9.3; GoldenEye 13.2, 11.4;
+  recompiled, Banjo-Kazooie 4.7, 5.4; GoldenEye 5.3, 5.3; Paper Mario 1.5,
+  1.7; Star Fox 64 1.5, 3.1; Turok 4.3, 5.9 (the last two at other scenes).
+- IPL3 of the 6105 leaves the RSP's count at 0x6aa94, a console between
+  0x4c000 and 0x4ffff: the count stays given.
+- Not checked: an uncached write's time (none is taken), and a cached access
+  outside RDRAM, which hangs a console and here goes to the bus.
+
 ## 2026-12-23 · The RSP's microcode recompiled
 
 `runtime/rsp_code.c`, `recomp/rsp_recomp.c` (new): microcode is traced and

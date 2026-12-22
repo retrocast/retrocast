@@ -25,36 +25,37 @@
 
 static inline uint64_t vr4300_sx32(uint64_t v) { return (uint64_t)(int64_t)(int32_t)(uint32_t)v; }
 
-/* -- RAM without translation ------------------------------------------- */
+/* -- memory without translation ---------------------------------------- */
 
-/* In kernel mode with 32-bit addresses, kseg0 and kseg1 reach the bus's RAM
- * directly. vr4300_ram gives the offset, or false for any other address
- * (the bus, the TLB, an error, not aligned). */
+/* In kernel mode with 32-bit addresses kseg0 needs no translation, and with
+ * K0 as every game leaves it, it is cached. vr4300_kseg0 gives the physical
+ * address, or false for any other (the TLB, kseg1, an error, not aligned). */
 static inline bool vr4300_direct(const vr4300 *c)
 {
     uint32_t s = (uint32_t)c->cop0[VR4300_STATUS];
     return !(s & 0x80) && ((s & 6) || !(s & 0x18));              /* KX; EXL and ERL; KSU */
 }
 
-static inline bool vr4300_ram(uint64_t address, unsigned size, uint32_t *offset)
+static inline bool vr4300_k0_cached(const vr4300 *c) { return (c->cop0[VR4300_CONFIG] & 7) != 2; }
+
+static inline bool vr4300_kseg0(uint64_t address, unsigned size, uint32_t *physical)
 {
     uint64_t a = address - 0xffffffff80000000ull;
-    *offset = (uint32_t)a & (VR4300_RAM - 1);
-    return !(a & (~(0x20000000ull | (VR4300_RAM - 1)) | (size - 1)));
+    *physical = (uint32_t)a;
+    return !(a & (~0x1fffffffull | (size - 1)));
 }
 
-static inline uint64_t vr4300_ram_read(const vr4300 *c, uint32_t offset, unsigned size)
+static inline uint32_t vr4300_tag(uint32_t physical) { return (physical & 0xfffff000u) | VR4300_VALID; }
+
+static inline uint64_t vr4300_be_read(const uint8_t *p, unsigned size)
 {
-    const uint8_t *p = c->bus.ram + offset;
     uint64_t v = 0;
     for (unsigned i = 0; i < size; ++i) v = v << 8 | p[i];
     return v;
 }
 
-static inline void vr4300_ram_write(vr4300 *c, uint32_t offset, unsigned size, uint64_t v)
+static inline void vr4300_be_write(uint8_t *p, unsigned size, uint64_t v)
 {
-    uint8_t *p = c->bus.ram + offset;
-    ++c->written[offset >> 12];
     for (unsigned i = size; i-- > 0; v >>= 8) p[i] = (uint8_t)v;
 }
 

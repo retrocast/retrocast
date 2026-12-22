@@ -1092,7 +1092,8 @@ static void draw_lane(void *context, unsigned lane)
 
 static void wrote(N64 *n, const uint32_t range[2])
 {
-    for (uint32_t page = range[0] >> 12; page < N64_RDRAM >> 12 && page << 12 < range[1]; ++page) ++n->cpu.written[page];
+    const uint32_t end = range[1] < N64_RDRAM ? range[1] : N64_RDRAM;
+    if (range[0] < end) vr4300_ram_written(&n->cpu, range[0], end - range[0]);
 }
 
 /* The memory and depth shifts the last pixel saw, for a primitive that needs them. */
