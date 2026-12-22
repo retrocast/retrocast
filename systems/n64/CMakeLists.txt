@@ -2,7 +2,7 @@
 # Not in the default SYSTEMS until #75 is done.
 
 # The machine (P3): memory map, the RCP's interfaces, the PIF, the boot.
-add_library(n64core STATIC runtime/detect.c runtime/n64.c runtime/pif.c runtime/pool.c runtime/rdp.c runtime/rsp.c runtime/save.c runtime/state.c runtime/vi.c)
+add_library(n64core STATIC runtime/detect.c runtime/n64.c runtime/pif.c runtime/pool.c runtime/rdp.c runtime/rsp.c runtime/rsp_code.c runtime/save.c runtime/state.c runtime/vi.c)
 set_source_files_properties(runtime/rdp.c PROPERTIES COMPILE_OPTIONS -fwrapv)  # its interpolators wrap
 target_include_directories(n64core PUBLIC runtime)
 find_package(Threads REQUIRED)  # the RDP draws on several
@@ -23,7 +23,7 @@ target_link_libraries(n64_headless PRIVATE n64core n64_recomp_none)
 
 # n64recomp: the recompiler. The code comes from traces, not from the ROM: a
 # game's code is what was in RAM when it ran (docs/approach.md).
-add_executable(n64recomp recomp/main.c)
+add_executable(n64recomp recomp/main.c recomp/rsp_recomp.c)
 target_link_libraries(n64recomp PRIVATE vr4300_recomp n64core n64_recomp_none)
 
 # n64_code(NAME ROM TRACE...) builds the library NAME_code from trace files;

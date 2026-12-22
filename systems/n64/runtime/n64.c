@@ -487,6 +487,7 @@ static void sp_dma_row(N64 *n)
 {
     sp_dma *d = &n->sp_now;
     if (d->direction == SP_SAVE) rdram_written(n, d->dram, d->length + 8);
+    if (d->direction == SP_LOAD && (d->mem & 0x1000)) rsp_code_changed(n);
     for (uint32_t i = 0; i < d->length + 8; ++i) {
         uint8_t *sp = &n->sp_mem[(d->mem & 0x1000) | ((d->mem + i) & 0xfff)];
         uint32_t a = (d->dram + i) & 0xffffff;                   /* past RDRAM: reads 0, writes nothing */
@@ -629,8 +630,10 @@ static void reg_write(N64 *n, uint32_t a, uint32_t v)
         break;
     }
     case 0x040:
-        if (a < 0x04040000) put_be(n->sp_mem + (a & 0x1ffc), v, 4);
-        else if (a < 0x04080000) sp_write(n, r & 7, v);
+        if (a < 0x04040000) {
+            put_be(n->sp_mem + (a & 0x1ffc), v, 4);
+            rsp_code_changed(n);
+        } else if (a < 0x04080000) sp_write(n, r & 7, v);
         else if ((a & 0xf) == 0) rsp_set_pc(&n->rsp, v);
         break;
     case 0x041: dpc_write(n, r & 7, v); break;
@@ -802,6 +805,7 @@ static void boot(N64 *n)
     n->rdram_regs[0] = 0xb4190010;                               /* the device type and the delays IPL3 would set */
     n->rdram_regs[2] = 0x2b3b1a0b;
     n->sp_status = 1;                                            /* the RSP halted */
+    rsp_code_changed(n);
     rsp_init();
     rsp_set_pc(&n->rsp, 0);
     rdp_init();
@@ -873,6 +877,9 @@ bool n64_use_code(N64 *n, bool on, bool record)
     n->cpu.code = NULL;
     const vr4300_program *program = on ? n64_recomp_program : NULL;
     if (program || record) n->cpu.code = vr4300_code_new(program, record);
+    memset(&n->rsp_code, 0, sizeof n->rsp_code);
+    n->rsp_code.program = on ? n64_recomp_rsp : NULL;
+    rsp_code_changed(n);
     return n->cpu.code || !(program || record);
 }
 

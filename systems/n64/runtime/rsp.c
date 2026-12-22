@@ -66,10 +66,20 @@ static void step(N64 *n)
 
 void rsp_run(N64 *n, uint64_t until)
 {
-    while (!(n->sp_status & 1) && n->rsp.clock < until) {
+    rsp *s = &n->rsp;
+    rsp_code *c = &n->rsp_code;
+    const bool code = c->program || (n->cpu.code && n->cpu.code->record);
+    const uint64_t from = s->clock;
+    while (!(n->sp_status & 1) && s->clock < until) {
+        if (code && s->next == ((s->pc + 4) & 0xffc)) {
+            rsp_block block = rsp_code_at(n);
+            if (block && (!block(n, until) || s->clock >= until)) continue;
+        }
         /* shortcut: every instruction takes one RCP cycle; pairing, load and
          * vector stalls come with the timing tests (docs/roadmap.md) */
-        n->rsp.clock += 3;
+        s->clock += 3;
+        ++c->interpreted;
         step(n);
     }
+    c->ran += (s->clock - from) / 3;
 }

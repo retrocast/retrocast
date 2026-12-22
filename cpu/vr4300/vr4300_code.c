@@ -30,22 +30,24 @@ void vr4300_code_free(vr4300_code *code)
     free(code);
 }
 
-/* The region with this address whose words RAM holds now. */
-static vr4300_block find(const vr4300 *c, uint32_t pc, uint32_t page)
+bool vr4300_region_matches(const vr4300_program *p, uint32_t region, const uint8_t *page)
 {
-    const vr4300_program *p = c->code->program;
+    for (uint32_t i = p->region_run[region]; i < p->region_run[region + 1]; ++i)
+        if (memcmp(page + p->run[i].at * 4, p->word + p->run[i].from, p->run[i].count * 4)) return false;
+    return true;
+}
+
+uint32_t vr4300_region_at(const vr4300_program *p, uint32_t pc, const uint8_t *page)
+{
     uint32_t low = 0, high = p->entry_count;
     while (low < high) {
         uint32_t middle = low + (high - low) / 2;
         if (p->entry_pc[middle] < pc) low = middle + 1;
         else high = middle;
     }
-    for (; low < p->entry_count && p->entry_pc[low] == pc; ++low) {
-        uint32_t region = p->entry_region[low], i = p->region_run[region], end = p->region_run[region + 1];
-        while (i < end && !memcmp(c->bus.ram + (page << 12) + p->run[i].at * 4, p->word + p->run[i].from, p->run[i].count * 4)) ++i;
-        if (i == end) return p->block[region];
-    }
-    return NULL;
+    for (; low < p->entry_count && p->entry_pc[low] == pc; ++low)
+        if (vr4300_region_matches(p, p->entry_region[low], page)) return p->entry_region[low];
+    return UINT32_MAX;
 }
 
 /* Interpreted code: the code around it, as RAM has it now. */
@@ -77,7 +79,8 @@ vr4300_block vr4300_code_at(vr4300 *c, uint32_t *page)
         code->cache[slot].pc = pc;
         code->cache[slot].page = *page;
         code->cache[slot].written = written;
-        code->cache[slot].block = code->program ? find(c, pc, *page) : NULL;
+        uint32_t region = code->program ? vr4300_region_at(code->program, pc, c->bus.ram + (*page << 12)) : UINT32_MAX;
+        code->cache[slot].block = region != UINT32_MAX ? code->program->block[region] : NULL;
     }
     if (!code->cache[slot].block && code->record) record(c, pc, physical);
     return code->cache[slot].block;

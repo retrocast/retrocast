@@ -132,6 +132,7 @@ int n64_state_load(N64 *n, const char *path, char *err, size_t errlen)
             copy->cpu.code = n->cpu.code;
             memcpy(n, copy, offsetof(N64, rom));
             vr4300_tlb_changed();
+            rsp_code_changed(n);
             n->width = size[0];
             n->height = size[1];
             n->save_written |= memcmp(n->save, copy->save, sizeof n->save) != 0;

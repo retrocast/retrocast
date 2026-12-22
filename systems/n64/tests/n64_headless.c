@@ -123,6 +123,8 @@ int main(int argc, char **argv)
         const vr4300_code *c = n.cpu.code;
         const uint64_t ran = c && c->program ? n.cpu.steps - c->skipped : 0;
         printf("coverage: %.2f%% of the instructions recompiled\n", ran ? 100.0 - 100.0 * (double)c->interpreted / (double)ran : 0.0);
+        const rsp_code *r = &n.rsp_code;
+        printf("rsp coverage: %.2f%%\n", r->ran ? 100.0 - 100.0 * (double)r->interpreted / (double)r->ran : 0.0);
     }
     if (diff && !different) printf("diff: %ld frames, no difference\n", frames);
     printf("result: frames %u, pc %08x, text %zu bytes\n", n.frames, (unsigned)n.cpu.pc, n.text_length);

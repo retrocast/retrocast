@@ -12,6 +12,7 @@
 
 #include "rdp.h"
 #include "rsp.h"
+#include "rsp_code.h"
 #include "vr4300_code.h"
 
 enum { N64_RDRAM = 8 << 20, N64_CLOCK = 93750000 };
@@ -106,6 +107,8 @@ typedef struct N64 {
     bool flash_words, save_written, pak_written;
     uint8_t save[N64_SAVE], pak[N64_PAK];
 
+    rsp_code rsp_code;              /* recompiled microcode; what it records goes to cpu.code->record */
+
     /* ISViewer (a development cartridge's text port): what the game printed */
     uint8_t isv[0x10000];
     char *text;
@@ -121,6 +124,7 @@ typedef struct N64 {
 
 /* The program's recompiled code, or NULL (recomp_none.c) */
 extern const vr4300_program *const n64_recomp_program;
+extern const rsp_program *const n64_recomp_rsp;
 /* The game a recompiled program is of (n64recomp's ROM); all 0 if none */
 typedef struct n64_rom_image {
     const uint8_t *data;            /* the ROM file, or NULL (EMBED_ROM=OFF) */

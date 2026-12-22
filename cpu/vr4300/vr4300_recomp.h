@@ -6,8 +6,17 @@
 #include "template.h"
 #include "vr4300_regions.h"
 
-/* The functions in RECOMP_PARTS files beside part_path; into o, the tables
- * and `const vr4300_program NAME`. -1: out of memory. */
-int vr4300_recomp_emit(Buf *o, const char *part_path, const char *name, const vr4300_regions *set, long *instructions);
+/* How a CPU's regions become C: the VR4300's, and the N64's RSP's. */
+typedef struct vr4300_emitter {
+    const char *block, *arguments;  /* the function type's name; its parameters */
+    /* One region's function; entry: where it can start. */
+    void (*function)(Buf *o, const vr4300_region *region, const char *name, bool entry[1024]);
+} vr4300_emitter;
+extern const vr4300_emitter vr4300_recomp;
+
+/* The functions go into `parts`; into o, `static const BLOCK
+ * NAME_block[]` and TABLES, a vr4300_program's other fields (to be undefined
+ * after use). The includes are the caller's. -1: out of memory. */
+int vr4300_recomp_emit(Buf *o, Buf parts[RECOMP_PARTS], const vr4300_emitter *e, const char *name, const vr4300_regions *set, long *instructions);
 
 #endif

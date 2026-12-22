@@ -249,6 +249,15 @@ static void function(Buf *o, const Code *k, const char *name)
     bprintf(o, "}\n\n");
 }
 
+static void region_function(Buf *o, const vr4300_region *r, const char *name, bool entry[1024])
+{
+    static Code k;
+    analyse(&k, r);
+    function(o, &k, name);
+    for (unsigned i = 0; i < 1024; ++i) entry[i] = k.count[i] != 0;
+}
+const vr4300_emitter vr4300_recomp = {"vr4300_block", "vr4300 *c, uint32_t page", region_function};
+
 typedef struct { uint32_t pc, region; } Entry;
 
 static int by_pc(const void *a, const void *b)
@@ -265,27 +274,25 @@ static int by_page(const void *a, const void *b)
     return k ? k : memcmp(x->word, y->word, sizeof x->word);
 }
 
-int vr4300_recomp_emit(Buf *o, const char *part_path, const char *name, const vr4300_regions *set, long *instructions)
+int vr4300_recomp_emit(Buf *o, Buf parts[RECOMP_PARTS], const vr4300_emitter *e, const char *name, const vr4300_regions *set, long *instructions)
 {
     const vr4300_region **all = malloc((set->count + 1) * sizeof *all);
     Entry *entries = NULL;
     size_t entry_count = 0, entry_cap = 0;
-    Code *k = malloc(sizeof *k);
-    if (!all || !k) return -1;
+    if (!all) return -1;
     unsigned n = 0;
     for (unsigned l = 0; l < 1024; ++l) for (const vr4300_region *r = set->list[l]; r; r = r->next) all[n++] = r;
     qsort(all, n, sizeof *all, by_page);
-    Buf parts[RECOMP_PARTS] = {{0}}, runs = {0}, words = {0}, names = {0}, firsts = {0};
-    recomp_parts_begin(parts, "#include \"vr4300_block.h\"\n\n");
+    Buf runs = {0}, words = {0}, names = {0}, firsts = {0};
     unsigned run_count = 0, word_count = 0, same = 0;
     for (unsigned a = 0; a < n; ++a) {
         const vr4300_region *r = all[a];
         char fn[64];
+        bool entry[1024];
         same = a && all[a - 1]->page == r->page ? same + 1 : 0;
         snprintf(fn, sizeof fn, "%s_%08X_%u", name, (unsigned)r->page, same);
-        analyse(k, r);
-        function(&parts[(r->page >> 12) % RECOMP_PARTS], k, fn);
-        bprintf(o, "%sbool %s(vr4300 *c, uint32_t page);\n", a ? "" : "#include \"vr4300_block.h\"\n\n", fn);
+        e->function(&parts[((r->page >> 12) + same) % RECOMP_PARTS], r, fn, entry);
+        bprintf(o, "bool %s(%s);\n", fn, e->arguments);
         bprintf(&names, "    %s,\n", fn);
         bprintf(&firsts, "%u,%s", run_count, a % 16 == 15 ? "\n" : "");
         for (unsigned i = 0; i < 1024; ++i) {
@@ -296,27 +303,25 @@ int vr4300_recomp_emit(Buf *o, const char *part_path, const char *name, const vr
                 bprintf(&runs, "{%u,%u,%u},%s", i, end - i, word_count, ++run_count % 8 ? "" : "\n");
             }
             bprintf(&words, "BE(0x%08X),%s", (unsigned)r->word[i], ++word_count % 8 ? "" : "\n");
-            if (!k->count[i]) continue;
+            if (!entry[i]) continue;
             if (entry_count == entry_cap) {
-                Entry *e = realloc(entries, (entry_cap = entry_cap * 2 + 1024) * sizeof *e);
-                if (!e) return -1;
-                entries = e;
+                Entry *more = realloc(entries, (entry_cap = entry_cap * 2 + 1024) * sizeof *more);
+                if (!more) return -1;
+                entries = more;
             }
             entries[entry_count++] = (Entry){r->page + 4 * i, a};
         }
     }
-    recomp_parts_write(parts, part_path);
     if (entry_count) qsort(entries, entry_count, sizeof *entries, by_pc);
-    if (!n) bprintf(o, "#include \"vr4300_block.h\"\n");
-    bprintf(o, "\nstatic const vr4300_block block[] = {\n%s    NULL\n};\n", n ? names.s : "");
-    bprintf(o, "static const uint32_t region_run[] = {\n%s%u\n};\n", n ? firsts.s : "", run_count);
-    bprintf(o, "static const vr4300_run_of_words run[] = {\n%s{0,0,0}\n};\n", n ? runs.s : "");
-    bprintf(o, "static const uint32_t word[] = {\n%s0\n};\nstatic const uint32_t entry_pc[] = {\n", n ? words.s : "");
-    for (size_t e = 0; e < entry_count; ++e) bprintf(o, "0x%08X,%s", (unsigned)entries[e].pc, e % 8 == 7 ? "\n" : "");
-    bprintf(o, "0\n};\nstatic const uint32_t entry_region[] = {\n");
-    for (size_t e = 0; e < entry_count; ++e) bprintf(o, "%u,%s", (unsigned)entries[e].region, e % 16 == 15 ? "\n" : "");
-    bprintf(o, "0\n};\nstatic const vr4300_program %s = {%u, entry_pc, entry_region, region_run, run, word, block};\n", name, (unsigned)entry_count);
+    bprintf(o, "\nstatic const %s %s_block[] = {\n%s    NULL\n};\n", e->block, name, n ? names.s : "");
+    bprintf(o, "static const uint32_t %s_region_run[] = {\n%s%u\n};\n", name, n ? firsts.s : "", run_count);
+    bprintf(o, "static const vr4300_run_of_words %s_run[] = {\n%s{0,0,0}\n};\n", name, n ? runs.s : "");
+    bprintf(o, "static const uint32_t %s_word[] = {\n%s0\n};\nstatic const uint32_t %s_entry_pc[] = {\n", name, n ? words.s : "", name);
+    for (size_t i = 0; i < entry_count; ++i) bprintf(o, "0x%08X,%s", (unsigned)entries[i].pc, i % 8 == 7 ? "\n" : "");
+    bprintf(o, "0\n};\nstatic const uint32_t %s_entry_region[] = {\n", name);
+    for (size_t i = 0; i < entry_count; ++i) bprintf(o, "%u,%s", (unsigned)entries[i].region, i % 16 == 15 ? "\n" : "");
+    bprintf(o, "0\n};\n#define TABLES %u, %s_entry_pc, %s_entry_region, %s_region_run, %s_run, %s_word\n", (unsigned)entry_count, name, name, name, name, name);
     *instructions = (long)entry_count;
-    free(all), free(k), free(entries), free(runs.s), free(words.s), free(names.s), free(firsts.s);
+    free(all), free(entries), free(runs.s), free(words.s), free(names.s), free(firsts.s);
     return 0;
 }

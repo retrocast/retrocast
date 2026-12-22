@@ -1,4 +1,4 @@
-/* Random VR4300 code, recompiled and run beside the interpreter: after every
+/* Random VR4300 and RSP code, recompiled and run beside the interpreter: after every
  * slice of random length both must agree. Whatever the code does is right
  * if both do it, so there are no expected results (and CI needs no game).
  *   n64_random --trace OUT   run in the interpreter, write the trace for n64recomp
@@ -201,6 +201,121 @@ static void make(void)
     put(0);
 }
 
+/* -- the RSP's microcode ----------------------------------------------- */
+
+/* A main loop in IMEM's lower half calls functions in the upper half, of
+ * which there are three versions (overlays, a DMA between two slices). */
+enum { RSP_FUNCTIONS = 0x800, RSP_FUNCTION = 0x100, OVERLAYS = 3, TASKS = 1500 };
+static uint8_t microcode[OVERLAYS][0x1000];
+static N64 machine[2];
+
+static uint32_t rsp_instruction(void)
+{
+    static const uint8_t scalar[] = {0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f, 0x20, 0x21, 0x23, 0x24, 0x25, 0x27, 0x28, 0x29, 0x2b};
+    static const uint8_t special[] = {0x00, 0x02, 0x03, 0x04, 0x06, 0x07, 0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x2a, 0x2b, 0x18};
+    unsigned kind = rnd(12), rs = rnd(26), rt = rnd(26), rd = rnd(26), imm = rnd(0x10000);
+    if (kind < 3) return itype(scalar[rnd(sizeof scalar)], rs, rt, imm);
+    if (kind == 3) return rs << 21 | rt << 16 | rd << 11 | (imm & 31) << 6 | special[rnd(sizeof special)];
+    if (kind < 9) return 0x4a000000 | rnd(0x2000000);            /* the vector unit */
+    if (kind == 9) return 0x48000000 | rnd(16) << 21 | rt << 16 | (imm & 0xff80);
+    return (kind == 10 ? 0xc8000000 : 0xe8000000) | rs << 21 | rnd(32) << 16 | rnd(12) << 11 | (imm & 0x7ff);
+}
+
+static uint32_t rsp_cop0(void)                                   /* the semaphore, the clock, the status (now and then a halt) */
+{
+    static const uint32_t cop0[] = {0x40003800, 0x40803800, 0x40006000, 0x40002000, 0x40003000, 0x40802000};
+    unsigned k = rnd(6);
+    return cop0[k] | (k == 5 ? 25 : rnd(25)) << 16;
+}
+
+static void rsp_body(unsigned count)
+{
+    while (count) {
+        unsigned over = 1 + rnd(5), kind = rnd(8);
+        if (over > --count) over = count;
+        if (kind == 0 && over) {                                 /* a branch over some, its slot the first */
+            static const uint32_t branch[] = {0x04000000, 0x04010000, 0x04100000, 0x04110000, 0x10000000, 0x14000000, 0x18000000, 0x1c000000};
+            unsigned b = rnd(8);
+            put(branch[b] | rnd(26) << 21 | (b > 3 ? rnd(26) << 16 : 0) | over);
+            for (unsigned i = 0; i < over; ++i) put(i || rnd(4) ? rsp_instruction() : rsp_cop0());
+            count -= over;
+        } else if (kind == 1 && rnd(3) == 0) {
+            put(rsp_cop0());
+        } else {
+            put(rsp_instruction());
+        }
+    }
+}
+
+static void rsp_make(void)
+{
+    for (unsigned o = 0; o < OVERLAYS; ++o) {
+        const uint32_t kept = seed;
+        memset(image, 0, 0x1000);
+        seed = 11;                                               /* the lower half: the same in each */
+        at = 0;
+        put(itype(0x09, 0, 26, 20));                             /* r26 counts; r27 and r31 link */
+        for (unsigned i = 0; i < 40; ++i) {
+            uint32_t to = RSP_FUNCTIONS + rnd(8) * RSP_FUNCTION;
+            if (rnd(4)) {
+                put(0x0c000000 | to >> 2);                       /* jal */
+            } else {
+                put(itype(0x09, 0, 27, to));
+                put(27u << 21 | 31 << 11 | 9);                   /* jalr */
+            }
+            put(rsp_instruction());
+            rsp_body(rnd(6));
+        }
+        put(itype(0x09, 26, 26, 0xffff));
+        put(itype(0x07, 26, 0, (uint32_t)((int32_t)(4 - (int32_t)at - 4) / 4)));
+        put(rsp_instruction());
+        put(0x0000000d);                                         /* break */
+        put(0x08000000);                                         /* started again: from the top */
+        put(0);
+        seed = kept + o + 1;
+        for (unsigned f = 0; f < 8; ++f) {
+            at = RSP_FUNCTIONS + f * RSP_FUNCTION;
+            put(31u << 21 | 28 << 11 | 0x25);                    /* or r28, r31, r0: BLTZAL links to r31 */
+            rsp_body(20 + rnd(36));
+            put(28u << 21 | 8);                                  /* jr r28 */
+            put(rsp_instruction());
+        }
+        memcpy(microcode[o], image, 0x1000);
+    }
+}
+
+/* 0: the same all along; 1: not; and into *share, how much the interpreter ran. */
+static int rsp_compare(bool trace, double *share)
+{
+    for (unsigned m = 0; m < 2; ++m) {
+        N64 *n = &machine[m];
+        if (!(n->rdram = calloc(1, N64_RDRAM)) || !(n->hidden = calloc(1, N64_RDRAM / 2))) return 1;
+        if (!n64_use_code(n, m == 0 && !trace, m == 0 && trace)) return 1;
+        rsp_init();
+        n->sp_status = 1;
+        n->pi_done = n->si_done = n->sp_done = n->dp_done = n->ai_next = UINT64_MAX;
+        for (unsigned i = 0; i < 0x1000; ++i) n->sp_mem[i] = (uint8_t)(i * 37 + (i >> 5));
+    }
+    for (unsigned t = 0; t < TASKS; ++t) {
+        unsigned overlay = rnd(OVERLAYS), slices = 1 + rnd(200);
+        for (unsigned m = 0; m < 2; ++m) {
+            memcpy(machine[m].sp_mem + 0x1000, microcode[overlay], 0x1000);
+            rsp_code_changed(&machine[m]);
+            machine[m].sp_status &= ~1u;
+        }
+        while (slices--) {
+            uint64_t until = machine[0].rsp.clock + 1 + rnd(rnd(4) ? 256 : 2000);
+            for (unsigned m = 0; m < 2; ++m) rsp_run(&machine[m], until);
+            if (!memcmp(&machine[0].rsp, &machine[1].rsp, sizeof(rsp)) && !memcmp(machine[0].sp_mem, machine[1].sp_mem, 0x2000) &&
+                machine[0].sp_status == machine[1].sp_status) continue;
+            printf("FAIL the RSP, task %u: pc %03x, the interpreter's %03x\n", t, (unsigned)machine[0].rsp.pc, (unsigned)machine[1].rsp.pc);
+            return 1;
+        }
+    }
+    *share = (double)machine[0].rsp_code.interpreted / (double)machine[0].rsp_code.ran;
+    return 0;
+}
+
 /* Outside RAM there is one register, whose reads count. */
 static uint64_t reads[2];
 static uint64_t bus_read(void *context, uint32_t a, unsigned size)
@@ -248,6 +363,11 @@ static bool same(void)
 int main(int argc, char **argv)
 {
     const char *trace = argc == 3 && !strcmp(argv[1], "--trace") ? argv[2] : NULL;
+    rsp_make();
+    double share;
+    if (rsp_compare(trace != NULL, &share)) return 1;
+    if (!trace && share > 0.5) return printf("FAIL too little of the RSP's code was recompiled: %.1f%% interpreted\n", 100 * share), 1;
+    memset(image, 0, 0x1000);
     make();
     power_on(0);
     power_on(1);
@@ -276,14 +396,16 @@ int main(int argc, char **argv)
     }
     if (memcmp(ram[0], ram[1], VR4300_RAM)) return printf("FAIL RAM differs\n"), 1;
     if (trace) {
+        for (unsigned l = 0; l < 1024; ++l)
+            for (const vr4300_region *r = machine[0].cpu.code->record->list[l]; r; r = r->next) vr4300_regions_add(cpu[0].code->record, r);
         bool ok = vr4300_regions_save(cpu[0].code->record, trace);
         vr4300_code_free(cpu[0].code);
         return !ok;
     }
     uint64_t steps = cpu[0].steps, interpreted = cpu[0].code->interpreted;
     vr4300_code_free(cpu[0].code);
-    printf("recompiled and interpreted the same: %u slices, %llu instructions, %llu of them interpreted\n", slices,
-           (unsigned long long)steps, (unsigned long long)interpreted);
+    printf("recompiled and interpreted the same: %u slices, %llu instructions, %llu of them interpreted; %.1f%% of the RSP's\n", slices,
+           (unsigned long long)steps, (unsigned long long)interpreted, 100 * share);
     if (interpreted * 2 > steps) return printf("FAIL too little of it was recompiled\n"), 1;
     return 0;
 }

@@ -119,9 +119,15 @@ is known; the player itself stays at low level.
   SP's DMA and the RDP's end happen at their time on that clock.
 - **RSP**: an interpreter of the scalar unit and the vector unit, with the
   vector unit's accumulator, clamping and divide tables exact (n64-systemtest's
-  RSP tests check them). The microcode is just code: later it can be
-  recompiled with the same machinery, keyed by the IMEM contents after
-  each DMA.
+  RSP tests check them).
+- **Recompiled microcode**: traced, joined into regions and emitted by the
+  CPU's machinery, with IMEM as the page and one counter for all of it,
+  raised by DMA and CPU writes. IMEM never changes inside a slice, so a
+  region is checked only where the RSP enters it. A stretch of code without
+  a branch pays its cycles at its start; one that does not fit into the
+  slice is interpreted. Known limit: overlays that share a function's tail
+  become one region that needs the words of all of them, so the shared tail
+  is interpreted.
 - **RDP**: a software renderer of the RDP commands, aiming for the same
   pixels as angrylion's renderer and ParaLLEl-RDP (which matches
   angrylion), so reference pictures compare exactly. A GPU path can come
@@ -173,6 +179,6 @@ As on every system ([verification ladder](../../../docs/architecture.md)):
 ### Speed
 
 An accurate RSP and software RDP are slow. The recompiler makes the
-VR4300's part cheap; the RSP's microcode is the next candidate. The RDP is
+VR4300's part cheap and about halves the RSP's. The RDP is often
 the largest cost and the reason a GPU renderer may come later. Speed comes
 after the pictures match.

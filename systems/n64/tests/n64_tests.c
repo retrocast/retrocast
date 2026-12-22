@@ -17,7 +17,7 @@ static uint32_t word(const N64 *n, unsigned a)
 }
 
 /* The vector unit, a delay slot, an unaligned load across DMEM's end and BREAK. */
-static int rsp_program(N64 *n)
+static int rsp_small(N64 *n)
 {
     static const uint32_t code[] = {
         0xc8012000,  /* lqv v1[0], 0(r0) */
@@ -472,7 +472,7 @@ int main(void)
 
     if (saves(&n, rom) || sound(&n)) return 1;
     memset(&n, 0, sizeof n);
-    if (rsp_program(&n) || rsp_random(&n) || rdp_lists(&n, 5, false) || rdp_queue()) return 1;
+    if (rsp_small(&n) || rsp_random(&n) || rdp_lists(&n, 5, false) || rdp_queue()) return 1;
     uint32_t drawn = hash(n.rdram + FRAMEBUFFERS, LISTS * 0x4000), shown = 2166136261u;
     for (unsigned i = 0; i < n.width * n.height; ++i) shown = (shown ^ n.picture[i]) * 16777619u;
     if (drawn != 0x84828a29 || shown != 0x2ca5a17c) {

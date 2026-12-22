@@ -11,16 +11,16 @@ In order of importance: the first item is the next one to do.
 | 3 | The RSP's timing: a scalar and a vector instruction in one cycle, load and vector stalls (each instruction takes one cycle now) | how long a task takes; ares models it, n64-systemtest has no test for it |
 | 4 | The RDP's timing: a list is drawn at its end and only its estimated length is on the timeline | when a game sees its picture done |
 | 5 | Overlays loaded at varying addresses matched with their relocations masked | recompiled coverage of games such as Ocarina of Time |
-| 6 | The RSP's microcode recompiled | speed: with the CPU, most of what is left of the time |
-| 7 | A GPU renderer for the RDP (compute shaders), checked against the software one | higher resolutions |
-| 8 | The Rumble Pak, a Controller Pak for players 2 to 4, and the clock chip of one game (Doubutsu no Mori) | rumble in many games; the rest rarely |
-| 9 | The Transfer Pak, the mouse, the VRU and the 64DD | few games each |
-| 10 | Maybe: high-level graphics as an option for a single recompiled game, its microcode known | higher resolutions and speed; not for the general player |
+| 6 | A GPU renderer for the RDP (compute shaders), checked against the software one | higher resolutions |
+| 7 | The Rumble Pak, a Controller Pak for players 2 to 4, and the clock chip of one game (Doubutsu no Mori) | rumble in many games; the rest rarely |
+| 8 | The Transfer Pak, the mouse, the VRU and the 64DD | few games each |
+| 9 | Maybe: high-level graphics as an option for a single recompiled game, its microcode known | higher resolutions and speed; not for the general player |
 
 ## Done
 
 | Milestone | Content | Exit test |
 |---|---|---|
+| Speed · the RSP's microcode | the vector unit eight lanes at once; the microcode traced and recompiled as the CPU's code is, matched by IMEM's words | five games in lockstep with the interpreter; random microcode with overlays in CI |
 | Speed · the software RDP | a faster pixel path; primitives queued and drawn by line on up to 8 threads; the idle loops of more games skipped | the same states and sound as before, byte for byte, in 19 games |
 | P7 · the build contract | `ROMS` makes `NAME` and `NAME_headless`; `AUTO_HINTS` traces the game first, `EMBED_ROM` puts the ROM in through the assembler, the window writes `NAME.misses` | games built from their files alone, in lockstep with the interpreter; a session's misses recompiled by the next build |
 | P6 · save states | the machine, the saves, the picture and RDRAM in a PNG as on the other systems; a changed state refused by its values | a game goes on from a state exactly as if it had not stopped; the same bytes from every compiler |

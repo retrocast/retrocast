@@ -2,6 +2,31 @@
 
 Newest first.
 
+## 2026-12-23 · The RSP's microcode recompiled
+
+`runtime/rsp_code.c`, `recomp/rsp_recomp.c` (new): microcode is traced and
+recompiled with the CPU's code, with the interpreter's instruction bodies.
+
+- n64_random_tests: random microcode (a main loop, three overlays, COP0 in
+  delay slots, halts) with the random CPU code: 42,675 slices, 6,307,869
+  instructions, the same as the interpreter; 2.9% of the RSP's were
+  interpreted. With a wrong link address generated on purpose, the first task
+  differs.
+- Star Fox 64, Paper Mario, Turok, GoldenEye and Banjo-Kazooie, traced and
+  recompiled, 700 fields with input in lockstep with the interpreter: no
+  difference. RSP instructions recompiled: 92.6, 94.3, 94.5, 93.6, 94.9%.
+- The interpreter is unchanged: 19 games, 900 fields, the same states and
+  sound; n64-systemtest (base): 52 of 4689 tests fail, as before.
+- Linux: GCC with warnings as errors, and Clang with ASan and UBSan: n64_tests
+  and n64_random_tests pass. GoldenEye and Mystical Ninja in the interpreter,
+  under GCC (900 fields), ASan and UBSan (300) and TSan (200): the same
+  states, no reports.
+- ms a field, interpreted and recompiled, whole and (RSP): Banjo-Kazooie 6.8,
+  4.7 (2.5, 1.2); GoldenEye 9.1, 5.1 (1.6, 0.8); Paper Mario 2.2, 1.5 (0.3,
+  0.2); Star Fox 64 2.6, 1.5 (0.8, 0.4); Turok 6.1, 4.3 (2.6, 1.6).
+- Not checked: recompiled games on Linux or under the sanitizers, Arm64, and
+  the window with a recompiled game.
+
 ## 2026-12-22 · The RSP's vector unit, eight lanes at once
 
 `runtime/rsp_ops.h` (new, from `rsp.c`): each vector instruction works on

@@ -26,6 +26,11 @@ typedef struct vr4300_program {
     const vr4300_block *block;            /* a region's function */
 } vr4300_program;
 
+/* The first region with this address whose words the page (4 KB, as RAM has
+ * it) holds, or UINT32_MAX; and whether it holds one region's. */
+uint32_t vr4300_region_at(const vr4300_program *program, uint32_t pc, const uint8_t *page);
+bool vr4300_region_matches(const vr4300_program *program, uint32_t region, const uint8_t *page);
+
 enum { VR4300_CODE_CACHE = 1 << 14 };
 typedef struct vr4300_code {
     const vr4300_program *program;        /* NULL: none, only recording */
