@@ -11,7 +11,27 @@ in the default `SYSTEMS` or the release yet. How it will work:
 | CPU (VR4300) | ✅ interpreter | MIPS III, COP0 with the TLB, COP1; [tests](docs/tests.md) |
 | RSP | ✅ interpreter | scalar and vector units, DMA; one cycle per instruction, no stalls yet |
 | RDP | ✅ software renderer | the same pixels as angrylion's renderer, a few rare cases aside; no timing of its own yet |
-| Machine (PI, SI, VI, AI, boot) | 🟡 in progress | boots through the game's own IPL3, no PIF ROM; the VI's filters done; no save chips or Controller Pak yet |
+| Machine (PI, SI, VI, AI, boot) | 🟡 in progress | boots through the game's own IPL3, no PIF ROM; the VI's filters done; the save chips and player 1's Controller Pak |
 | Recompiler | ✅ CPU code | traced code, one C function per region, run only while RAM holds the same words; `ROMS` does not know the N64 yet |
-| Window | ❌ missing | |
+| Window | ✅ `retrocast` plays it | four pads, 48 kHz sound, saves beside the ROM; built only with `-DSYSTEMS=n64` for now |
 | Save states | ❌ missing | |
+
+## Playing
+
+`retrocast game.z64` (also `.v64` and `.n64`, any byte order).
+
+| Pad | Keyboard | Is |
+|---|---|---|
+| Left stick, D-pad | Arrows | the stick (the D-pad with `arrows = dpad`) |
+| South, West | Z, A | A, B |
+| Left shoulder, right shoulder | Q, W | Z, R |
+| Back, Start | Right Shift, Enter | L, Start |
+| Right stick | I, K, J, L | C up, down, left, right |
+
+- **Setting:** `arrows` (in the menu, at once): `stick`, or `dpad` for games
+  that play with the D-pad, such as Kirby 64. A gamepad's left stick is
+  always the stick.
+- **Saves:** `ROM.sav` holds the cartridge's EEPROM, SRAM or FlashRAM, and
+  `ROM.pak` player 1's Controller Pak, both written on quitting if the game
+  changed them. The chip is known by the game's ID; homebrew names it in its
+  header.

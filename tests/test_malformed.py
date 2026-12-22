@@ -22,7 +22,7 @@ SANITIZER = ("runtime error:", "AddressSanitizer", "UndefinedBehaviorSanitizer")
 SYSTEMS = [("nes", "game.nes"), ("gb", "game.gb"), ("genesis", "game.md"), ("atari2600", "game.a26"),
            ("mastersystem", "game.sms"), ("gg", "game.gg"), ("pce", "game.pce"), ("atari7800", "game.a78"),
            ("atari5200", "game.a52"), ("cps1", "ffight.zip"), ("cps2", "ssf2t.zip"), ("neogeo", "mslug.zip"),
-           ("sg", "game.sg"), ("col", "game.col"), ("msx", "game.rom"), ("snes", "game.sfc")]
+           ("sg", "game.sg"), ("col", "game.col"), ("msx", "game.rom"), ("snes", "game.sfc"), ("n64", "game.z64")]
 
 
 def noise(n, seed):
@@ -58,6 +58,9 @@ def broken_files(system):
     if system == "msx":
         out["header, a mapper's ROM"] = b"AB" + noise(0x20000, 13)
         out["header, over 4 MB"] = b"AB" + bytes(0x400000)
+    if system == "n64":
+        for name, word in (("big", "80371240"), ("little", "40123780"), ("swapped", "37804012")):
+            out[f"{name}-endian first word, no boot code"] = bytes.fromhex(word) + noise(70001, 14)
     if system in ("cps1", "cps2", "neogeo"):
         good = zipped({"a.bin": noise(4096, 8), "b.bin": noise(8192, 9)})
         out["zip cut in half"] = good[:len(good) // 2]

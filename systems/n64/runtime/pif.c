@@ -2,6 +2,7 @@
  * controllers, and the CIC-6105's challenge. The boot itself (IPL1 and
  * IPL2) is not run: n64_load leaves the console as IPL2 does (n64.c). */
 #include "pif.h"
+#include "save.h"
 
 #include <string.h>
 
@@ -25,14 +26,15 @@ static void cic6105(const uint8_t *challenge, uint8_t *response, int length)
     }
 }
 
-/* One controller command: tx bytes in, rx bytes out. False: no device. */
+/* One controller command: tx bytes in, rx bytes out. False: no device.
+ * Four pads, the first with a Controller Pak in it. */
 static bool controller(N64 *n, unsigned port, const uint8_t *tx, unsigned txn, uint8_t *rx, unsigned rxn)
 {
-    if (port != 0 || !txn) return false;  /* shortcut: one pad and no Controller Pak until P5 */
+    if (!txn) return false;
     uint8_t out[36] = {0};
     switch (tx[0]) {
-    case 0x00: case 0xff:                 /* info: a standard pad, no pak */
-        out[0] = 0x05; out[1] = 0x00; out[2] = 0x02;
+    case 0x00: case 0xff:                 /* info: a standard pad; a pak in it, or none */
+        out[0] = 0x05; out[1] = 0x00; out[2] = port == 0 ? 0x01 : 0x02;
         break;
     case 0x01:                            /* buttons and stick */
         out[0] = (uint8_t)(n->pad[port] >> 8);
@@ -40,7 +42,10 @@ static bool controller(N64 *n, unsigned port, const uint8_t *tx, unsigned txn, u
         out[2] = (uint8_t)n->stick[port][0];
         out[3] = (uint8_t)n->stick[port][1];
         break;
-    default:                              /* the pak's commands: nothing answers */
+    case 0x02: case 0x03:                 /* the pak's */
+        if (port == 0) pak_command(n, tx, txn, out, rxn);
+        break;
+    default:
         break;
     }
     memcpy(rx, out, rxn < sizeof out ? rxn : sizeof out);
@@ -63,7 +68,9 @@ static void joybus(N64 *n)
         unsigned data = rxat + 1;
         if (data + txn + rxn > 63) break;
         if (!(tx & 0x80)) {                             /* bit 7: skip this one */
-            bool present = channel < 4 && controller(n, channel, ram + data, txn, ram + data + txn, rxn);
+            uint8_t *rx = ram + data + txn;
+            bool present = channel < 4 ? controller(n, channel, ram + data, txn, rx, rxn)
+                                       : eeprom_command(n, ram + data, txn, rx, rxn);
             if (!present) ram[rxat] |= 0x80;            /* no device */
         }
         at = data + txn + rxn;

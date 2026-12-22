@@ -3,11 +3,12 @@
 const $ = id => document.getElementById(id);
 const DIR = '/games/', INI = 'retrocast.ini';
 /* by PAD_* bit, as sdl3_main.c's defaults: player 1's keys, player 2's and every pad's buttons (the standard layout's
- * indices). A B Select Start Up Down Left Right X Y L R */
+ * indices). A B Select Start Up Down Left Right X Y L R, C up down left right (-1: the right stick only) */
 const CONTROLS = () => [
-  ['KeyX', 'KeyZ', 'ShiftRight', 'Enter', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyS', 'KeyA', 'KeyQ', 'KeyW'],
-  Array(12).fill(''),
-  [1, 0, 8, 9, 12, 13, 14, 15, 3, 2, 4, 5],
+  ['KeyX', 'KeyZ', 'ShiftRight', 'Enter', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyS', 'KeyA', 'KeyQ', 'KeyW',
+    'KeyI', 'KeyK', 'KeyJ', 'KeyL'],
+  Array(16).fill(''),
+  [1, 0, 8, 9, 12, 13, 14, 15, 3, 2, 4, 5, -1, -1, -1, -1],
 ];
 const PAD_NAMES = ['South', 'East', 'West', 'North', 'L1', 'R1', 'L2', 'R2', 'Back', 'Start', 'Left stick', 'Right stick', 'Up', 'Down', 'Left', 'Right'];
 const KEY_F6 = 0x4000003F;
@@ -194,11 +195,15 @@ function input() {
   for (const p of [0, 1]) controls[p].forEach((k, bit) => { if (held.has(k)) pad[p] |= 1 << bit; });
   [...navigator.getGamepads()].filter(g => g && g.connected).slice(0, 4).forEach((g, p) => {
     controls[2].forEach((b, bit) => { if (g.buttons[b]?.pressed) pad[p] |= 1 << bit; });
-    const [x = 0, y = 0] = g.axes;
+    const [x = 0, y = 0, cx = 0, cy = 0] = g.axes;
     if (y < -.5) pad[p] |= 1 << 4;
     if (y > .5) pad[p] |= 1 << 5;
     if (x < -.5) pad[p] |= 1 << 6;
     if (x > .5) pad[p] |= 1 << 7;
+    if (cy < -.5) pad[p] |= 1 << 12;
+    if (cy > .5) pad[p] |= 1 << 13;
+    if (cx < -.5) pad[p] |= 1 << 14;
+    if (cx > .5) pad[p] |= 1 << 15;
     const byte = v => Math.abs(v) < .1 ? 0 : Math.round(v * 127) & 255;
     stick[p] = byte(x) | byte(y) << 8;
   });
@@ -311,7 +316,7 @@ function showControls() {
     const bit = 31 - Math.clz32(+mask), tr = document.createElement('tr');
     tr.append(element('th', label, {scope: 'row'}));
     ['player 1 key', 'player 2 key', 'gamepad'].forEach((what, which) => {
-      const now = controls[which][bit], b = element('button', which === 2 ? PAD_NAMES[now] || 'Button ' + now : name(now));
+      const now = controls[which][bit], b = element('button', which === 2 ? now < 0 ? '–' : PAD_NAMES[now] || 'Button ' + now : name(now));
       b.setAttribute('aria-label', `${label}, ${what}: ${b.textContent}`);
       b.onclick = () => {
         if (listening) return;

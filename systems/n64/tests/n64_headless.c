@@ -34,9 +34,9 @@ static const char *difference(const N64 *a, const N64 *b)
     SAME(cpu.r); SAME(cpu.hi); SAME(cpu.lo); SAME(cpu.pc); SAME(cpu.next); SAME(cpu.delay); SAME(cpu.llbit);
     SAME(cpu.cop0); SAME(cpu.latch); SAME(cpu.fpr); SAME(cpu.fcr31); SAME(cpu.tlb);
     SAME(cpu.cycles); SAME(cpu.count_offset); SAME(cpu.timer_at); SAME(cpu.steps); SAME(cpu.random_from);
-    SAME(rsp); SAME(sp_mem); SAME(pif_ram);
+    SAME(rsp); SAME(sp_mem); SAME(pif_ram); SAME(save); SAME(pak);
 #undef SAME
-    size_t from = offsetof(N64, mi_mode), to = offsetof(N64, isv);
+    size_t from = offsetof(N64, mi_mode), to = offsetof(N64, rom);
     if (memcmp((const char *)a + from, (const char *)b + from, to - from)) return "the RCP's registers or events";
     return memcmp(a->rdram, b->rdram, N64_RDRAM) ? "RDRAM" : NULL;
 }

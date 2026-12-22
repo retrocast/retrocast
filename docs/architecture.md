@@ -225,10 +225,10 @@ that are its own. The frontend does the rest.
 - **Sound**: the system names its rate and channels (`SysInfo`: the NES
   mono, the Game Boy stereo) and returns sample frames, interleaved.
 - **Input**: one set of 16-bit buttons per player for every system (A, B,
-  X, Y, L, R, Select, Start, the directions; 4 bits free), from the
+  X, Y, L, R, Select, Start, the directions, the four C buttons), from the
   keyboard and up to four gamepads; each system reads the ones its pad has,
   and says how many players its game has (`SysInfo.players`). A system
-  that reads analog sticks (the 5200) says so (`SysInfo.analog`).
+  that reads analog sticks (the 5200, the Nintendo 64) says so (`SysInfo.analog`).
 - **Recordings** (`core/input_log.c`): version 2 names the system and keeps
   16 bits per pad; version 3 the same for four pads (a game with more than
   two players); version 4 the sticks too; version 1 (NES, a byte per pad)

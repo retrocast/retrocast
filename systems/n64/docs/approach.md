@@ -151,7 +151,8 @@ ROM and loads the game.
   from an emulator's database (credited in `docs/sources.md`), and from
   the homebrew header's save byte.
 - **Controllers**: through the PIF's joybus: standard pads, the
-  Controller Pak's memory and the Rumble Pak. The Transfer Pak, the mouse,
+  Controller Pak's memory (player 1). The Rumble Pak is on the roadmap;
+  the Transfer Pak, the mouse,
   the VRU and the 64DD are out of scope (roadmap, last).
 
 ### Checks

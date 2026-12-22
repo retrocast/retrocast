@@ -1,0 +1,151 @@
+/* The Nintendo 64 for the SDL3 frontend (core/frontend/system.h): loading,
+ * the saves beside the ROM (ROM.sav: the cartridge's chip; ROM.pak: player
+ * 1's Controller Pak), the pads, the picture and the sound. */
+#include <errno.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "file.h"
+#include "n64.h"
+#include "system.h"
+
+#ifndef APP_NAME
+#define APP_NAME "n64"
+#endif
+
+static const SettingOption SETTINGS[] = {
+    {"arrows", "Arrows and D-pad", "stick=The stick|dpad=The D-pad", "stick",
+     "What the arrow keys and a gamepad's D-pad move: the Nintendo 64 pad's\n"
+     "stick, which most games play with, or its D-pad (Kirby 64, puzzle and\n"
+     "wrestling games). A gamepad's left stick is always the stick.", 1},
+    {NULL, NULL, NULL, NULL, NULL, 0},
+};
+
+static bool arrows_stick = true;
+
+static int sys_setting(const char *key, const char *val) {
+    if (strcmp(key, "arrows") || (strcmp(val, "stick") && strcmp(val, "dpad"))) return 0;
+    arrows_stick = val[0] == 's';
+    return 1;
+}
+
+static N64 n64;
+static char sav_path[1024], pak_path[1024];
+
+/* What is written over an unlike file is what of it fits: a save from another program may be longer or shorter. */
+static void load_save(const char *path, uint8_t *to, size_t size) {
+    size_t n;
+    uint8_t *data = size ? file_read(path, &n) : NULL;
+    if (data) memcpy(to, data, n < size ? n : size);
+    free(data);
+}
+
+static int sys_open(const char *path, const Settings *settings, SysInfo *info, char *err, size_t errlen) {
+    (void)settings;
+    if (!path) return snprintf(err, errlen, "usage: %s ROM [--frames N] [--record FILE] [--replay FILE]", APP_NAME), 2;
+    size_t size;
+    uint8_t *rom = file_read(path, &size);
+    if (!rom) return snprintf(err, errlen, "%s: %s", path, strerror(errno)), 1;
+    char msg[200];
+    int bad = n64_load(&n64, rom, size, msg, sizeof msg);
+    free(rom);
+    if (bad) return snprintf(err, errlen, "%s: %s", path, msg), 1;
+    if (snprintf(info->state_path, sizeof info->state_path, "%s.state.png", path) >= (int)sizeof info->state_path) {
+        n64_free(&n64);
+        return snprintf(err, errlen, "%s: the path is too long", path), 1;
+    }
+    snprintf(sav_path, sizeof sav_path, "%s.sav", path);  /* shorter than the state's */
+    snprintf(pak_path, sizeof pak_path, "%s.pak", path);
+    load_save(sav_path, n64.save, n64.save_size);
+    load_save(pak_path, n64.pak, sizeof n64.pak);
+    const char *name = path;
+    for (const char *p = path; *p; p++)
+        if (*p == '/' || *p == '\\') name = p + 1;
+    snprintf(info->name, sizeof info->name, "%s", name);
+    snprintf(info->tag, sizeof info->tag, "%s", n64.pal ? "N64, PAL" : "Nintendo 64");
+    info->width = info->cols = 640;
+    info->height = info->lines = n64.pal ? 288 : 240;
+    info->fps = n64.pal ? 49656530.0 / (3178 * 313) : 48681818.0 / (3094 * 263);  /* 49.92, 59.83: the VI as libultra sets it */
+    info->aspect = 4.0 / 3 * info->lines / info->cols;
+    info->dot = 2;  /* most games draw 320 across */
+    info->sample_rate = N64_SOUND_RATE;
+    info->channels = 2;
+    info->players = 4;
+    info->analog = 1;
+    return 0;
+}
+
+static void sys_reset(void) { n64_reset(&n64); }
+
+/* A pad as the joybus sends it. A real stick reaches about 80 of its 127,
+ * and in a corner about 69 each way. */
+static void pad_of(int p, uint16_t in, const int8_t stick[2]) {
+    static const uint16_t MAP[][2] = {{PAD_B, 0x8000}, {PAD_Y, 0x4000}, {PAD_L, 0x2000}, {PAD_START, 0x1000}, {PAD_SELECT, 0x0020},
+        {PAD_R, 0x0010}, {PAD_C_UP, 0x0008}, {PAD_C_DOWN, 0x0004}, {PAD_C_LEFT, 0x0002}, {PAD_C_RIGHT, 0x0001}};
+    uint16_t held = 0;
+    for (size_t i = 0; i < sizeof MAP / sizeof MAP[0]; i++)
+        if (in & MAP[i][0]) held |= MAP[i][1];
+    int x = stick[0] * 80 / 127, y = -stick[1] * 80 / 127;
+    if (!stick[0] && !stick[1]) {  /* off centre, the stick has set the directions' bits too: it wins */
+        const int right = !!(in & PAD_RIGHT) - !!(in & PAD_LEFT), up = !!(in & PAD_UP) - !!(in & PAD_DOWN);
+        if (arrows_stick) {
+            const int far = right && up ? 69 : 80;
+            x = right * far, y = up * far;
+        } else {
+            held |= (uint16_t)((up > 0) << 11 | (up < 0) << 10 | (right < 0) << 9 | (right > 0) << 8);
+        }
+    }
+    n64.pad[p] = held;
+    n64.stick[p][0] = (int8_t)x;
+    n64.stick[p][1] = (int8_t)y;
+}
+
+static int sys_frame(const InputFrame *in, uint32_t *rgb, float *samples, int max) {
+    for (int p = 0; p < 4; p++) pad_of(p, in->pad[p], in->stick[p]);
+    n64_run_frame(&n64);
+    const size_t shown = 640u * (n64.pal ? 288 : 240), drawn = n64.width * n64.height;
+    memset(rgb, 0, shown * sizeof *rgb);  /* a game of one region may set the VI up as the other's */
+    memcpy(rgb, n64.picture, (drawn < shown ? drawn : shown) * sizeof *rgb);
+    size_t take = n64.sound_length / 2 < (size_t)max ? n64.sound_length : (size_t)max * 2;
+    for (size_t i = 0; i < take; i++) samples[i] = n64.sound[i] / 32768.0f;
+    n64.sound_length -= take;
+    memmove(n64.sound, n64.sound + take, n64.sound_length * sizeof *n64.sound);
+    return (int)(take / 2);
+}
+
+static const char *sys_halted(char *buf, size_t len) { (void)buf, (void)len; return NULL; }
+static int sys_state_save(const char *path) { (void)path; return -1; }
+static int sys_state_load(const char *path, char *err, size_t errlen) {
+    (void)path;
+    snprintf(err, errlen, "the Nintendo 64 has no save states yet");
+    return -1;
+}
+static const char *sys_key(int key, char *buf, size_t len) { (void)key, (void)buf, (void)len; return NULL; }
+
+static void write_save(const char *path, const uint8_t *data, size_t size, bool written) {
+    if (written && !file_save(path, data, size)) fprintf(stderr, "%s: %s\n", path, strerror(errno));
+}
+
+static void sys_close(void) {
+    write_save(sav_path, n64.save, n64.save_size, n64.save_written);
+    write_save(pak_path, n64.pak, sizeof n64.pak, n64.pak_written);
+    n64_free(&n64);
+}
+
+/* As n64_headless --play: Start and A now and then, the stick held up */
+static void sys_play(InputFrame *in, long f, unsigned seed) {
+    (void)seed;
+    if (f >= 200 && f % 60 < 6) in->pad[0] |= f / 60 % 2 ? PAD_START : PAD_B;
+    if (f % 400 > 250) in->stick[0][1] = -112;
+}
+
+extern const SystemDetector n64_detector;
+static const PadButton BUTTONS[] = {PAD_DIRECTIONS, {PAD_B, "A"}, {PAD_Y, "B"}, {PAD_L, "Z"}, {PAD_SELECT, "L"}, {PAD_R, "R"},
+    {PAD_START, "Start"}, {PAD_C_UP, "C Up"}, {PAD_C_DOWN, "C Down"}, {PAD_C_LEFT, "C Left"}, {PAD_C_RIGHT, "C Right"}, {0, NULL}};
+static const PadShape PAD[] = {{0, 0, 4, 100, 56, 22}, PAD_PILL(PAD_SELECT, 14, 4, 18, 5), PAD_PILL(PAD_R, 90, 4, 18, 5),
+    PAD_PILL(PAD_L, 45, 4, 14, 5), PAD_CROSS(17, 26, 7), PAD_STICK(45, 45, 17, 9), PAD_ROUND(PAD_START, 45, 24, 7),
+    PAD_ROUND(PAD_Y, 61, 39, 9), PAD_ROUND(PAD_B, 68, 49, 9), PAD_ROUND(PAD_C_UP, 78, 12, 7), PAD_ROUND(PAD_C_DOWN, 78, 34, 7),
+    PAD_ROUND(PAD_C_LEFT, 69, 23, 7), PAD_ROUND(PAD_C_RIGHT, 87, 23, 7), {0}};
+const System n64_system = {&n64_detector, APP_NAME, SETTINGS, sys_setting, sys_open, sys_reset, sys_frame,
+    sys_halted, sys_state_save, sys_state_load, sys_key, sys_close, NULL, BUTTONS, PAD, sys_play};

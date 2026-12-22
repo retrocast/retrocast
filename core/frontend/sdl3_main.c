@@ -48,20 +48,22 @@ static const System *sys;
 static SDL_Gamepad *gamepads[4];
 
 /* Player 1's key for each PAD_* bit, by its index; key_<button> in the settings file, the menu's Controls tab */
-static SDL_Scancode keymap[12] = {
+static SDL_Scancode keymap[PAD_COUNT] = {
     SDL_SCANCODE_X,  SDL_SCANCODE_Z,    SDL_SCANCODE_RSHIFT, SDL_SCANCODE_RETURN,  /* A B Select Start */
     SDL_SCANCODE_UP, SDL_SCANCODE_DOWN, SDL_SCANCODE_LEFT,   SDL_SCANCODE_RIGHT,
     SDL_SCANCODE_S,  SDL_SCANCODE_A,    SDL_SCANCODE_Q,      SDL_SCANCODE_W,       /* X Y L R */
+    SDL_SCANCODE_I,  SDL_SCANCODE_K,    SDL_SCANCODE_J,      SDL_SCANCODE_L,       /* C up, down, left, right */
 };
 /* player 2's keys (key2_<button>): none until set */
-static SDL_Scancode keymap2[12];
+static SDL_Scancode keymap2[PAD_COUNT];
 /* by player: the GUID of the pad that was theirs (playerN), so it comes back there */
 static char remembered[4][40];
 /* and its gamepad button by position (pad_<button>), every pad's */
-static SDL_GamepadButton padmap[12] = {
+static SDL_GamepadButton padmap[PAD_COUNT] = {
     SDL_GAMEPAD_BUTTON_EAST,    SDL_GAMEPAD_BUTTON_SOUTH,     SDL_GAMEPAD_BUTTON_BACK,          SDL_GAMEPAD_BUTTON_START,
     SDL_GAMEPAD_BUTTON_DPAD_UP, SDL_GAMEPAD_BUTTON_DPAD_DOWN, SDL_GAMEPAD_BUTTON_DPAD_LEFT,     SDL_GAMEPAD_BUTTON_DPAD_RIGHT,
     SDL_GAMEPAD_BUTTON_NORTH,   SDL_GAMEPAD_BUTTON_WEST,      SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER,
+    SDL_GAMEPAD_BUTTON_INVALID, SDL_GAMEPAD_BUTTON_INVALID,   SDL_GAMEPAD_BUTTON_INVALID,       SDL_GAMEPAD_BUTTON_INVALID,  /* C: the right stick */
 };
 /* a system that does not name its pad's buttons (System.buttons): all of them */
 static const PadButton ALL_BUTTONS[] = {PAD_DIRECTIONS, {PAD_A, "A"}, {PAD_B, "B"}, {PAD_X, "X"}, {PAD_Y, "Y"},
@@ -71,7 +73,7 @@ static uint16_t keyboard_buttons(const SDL_Scancode *map) {
     const bool *k = SDL_GetKeyboardState(NULL);
     const int alt = (SDL_GetModState() & SDL_KMOD_ALT) != 0;
     uint16_t b = 0;
-    for (int i = 0; i < 12; i++)
+    for (int i = 0; i < PAD_COUNT; i++)
         if (map[i] && k[map[i]] && !(alt && map[i] == SDL_SCANCODE_RETURN)) b |= (uint16_t)(1 << i);  /* Alt+Enter: fullscreen */
     return b;
 }
@@ -87,7 +89,7 @@ static int setting(const char *key, const char *value) {
         menu_pad_setting(b, name, sizeof name);
         if (!strcmp(key, name)) {
             SDL_GamepadButton p = menu_pad_from_name(value);
-            if (p == SDL_GAMEPAD_BUTTON_INVALID) return 0;
+            if (p == SDL_GAMEPAD_BUTTON_INVALID && SDL_strcasecmp(value, "none")) return 0;
             padmap[SDL_MostSignificantBitIndex32(b->bit)] = p;
             return 1;
         }
@@ -111,7 +113,7 @@ static int setting(const char *key, const char *value) {
 static uint16_t gamepad_buttons(SDL_Gamepad *g) {
     if (!g) return 0;
     uint16_t b = 0;
-    for (int i = 0; i < 12; i++)
+    for (int i = 0; i < PAD_COUNT; i++)
         if (menu_pad_held(g, padmap[i])) b |= (uint16_t)(1 << i);
     int x = SDL_GetGamepadAxis(g, SDL_GAMEPAD_AXIS_LEFTX);
     int y = SDL_GetGamepadAxis(g, SDL_GAMEPAD_AXIS_LEFTY);
@@ -119,6 +121,12 @@ static uint16_t gamepad_buttons(SDL_Gamepad *g) {
     if (x > STICK_DEADZONE) b |= PAD_RIGHT;
     if (y < -STICK_DEADZONE) b |= PAD_UP;
     if (y > STICK_DEADZONE) b |= PAD_DOWN;
+    x = SDL_GetGamepadAxis(g, SDL_GAMEPAD_AXIS_RIGHTX);
+    y = SDL_GetGamepadAxis(g, SDL_GAMEPAD_AXIS_RIGHTY);
+    if (x < -STICK_DEADZONE) b |= PAD_C_LEFT;
+    if (x > STICK_DEADZONE) b |= PAD_C_RIGHT;
+    if (y < -STICK_DEADZONE) b |= PAD_C_UP;
+    if (y > STICK_DEADZONE) b |= PAD_C_DOWN;
     return b;
 }
 
@@ -693,8 +701,8 @@ int main(int argc, char **argv) {
     int start = !rom_path && !wanted && several;  /* no game: the start screen; a game that fails goes back to it */
     static char next[1024];  /* the game to open next: dropped on the window, or Open game... in the menu */
     static char current[1024];  /* the open game's path, which the system may keep: no other buffer reuses it */
-    SDL_Scancode keys0[12], keys20[12];  /* the keys and pad buttons before any settings file: each game starts from them */
-    SDL_GamepadButton pads0[12];
+    SDL_Scancode keys0[PAD_COUNT], keys20[PAD_COUNT];  /* the keys and pad buttons before any settings file: each game starts from them */
+    SDL_GamepadButton pads0[PAD_COUNT];
     SDL_memcpy(keys0, keymap, sizeof keys0), SDL_memcpy(keys20, keymap2, sizeof keys20), SDL_memcpy(pads0, padmap, sizeof pads0);
 next_game:
     for (;;) {

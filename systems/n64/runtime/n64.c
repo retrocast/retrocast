@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "pif.h"
+#include "save.h"
 
 enum { NEVER = 0 };  /* an event time of 0: none pending */
 enum { RSP_SLICE = 128 };  /* the RSP runs at most this many CPU cycles behind; an access to its side catches it up */
@@ -211,20 +212,36 @@ static void ai_start(N64 *n)
     n->ai_next = now(n) + (samples * N64_CLOCK) / n64_ai_rate(n) + 1;
 }
 
-static void sound_append(N64 *n, uint32_t address, uint32_t length)
+/* The sound up to now, at N64_SOUND_RATE: a line between the two samples of
+ * the playing buffer each moment falls between, silence with none playing.
+ * Called before anything about the buffers changes.
+ * shortcut: no filter above the line, when a game's low sample rate rings */
+static void sound_run(N64 *n)
 {
-    size_t samples = length / 4;
-    if (n->sound_length + samples * 2 > n->sound_cap) {
-        size_t cap = (n->sound_cap + samples * 2) * 2;
-        int16_t *p = realloc(n->sound, cap * sizeof *p);
-        if (!p) return;
-        n->sound = p;
-        n->sound_cap = cap;
-    }
-    for (size_t i = 0; i < samples; ++i) {
-        uint32_t a = (address + (uint32_t)i * 4) & (N64_RDRAM - 1);
-        n->sound[n->sound_length++] = (int16_t)get_be(n->rdram + a, 2);
-        n->sound[n->sound_length++] = (int16_t)get_be(n->rdram + a + 2, 2);
+    enum { TICKS = N64_CLOCK / 6000 };                           /* a sample lasts TICKS / 8 cycles */
+    const uint64_t unit = (uint64_t)N64_CLOCK * 8, rate = n64_ai_rate(n), end = now(n) * 8, started = n->ai_started * 8;
+    const bool on = n->ai_count && (n->ai_control & 1);
+    for (uint64_t t; (t = n->sound_at * TICKS) < end; ++n->sound_at) {
+        if (n->sound_length + 2 > n->sound_cap) {
+            size_t cap = n->sound_cap ? n->sound_cap * 2 : 8192;
+            int16_t *p = realloc(n->sound, cap * sizeof *p);
+            if (!p) return;
+            n->sound = p;
+            n->sound_cap = cap;
+        }
+        int16_t *out = n->sound + n->sound_length;
+        out[0] = out[1] = 0;
+        n->sound_length += 2;
+        if (!on || t < started) continue;
+        uint64_t played = (t - started) * rate, i = played / unit, last = n->ai_len[0] / 4;
+        if (i >= last) continue;
+        int32_t part = (int32_t)((played % unit) * 32768 / unit);
+        uint32_t a = n->ai_addr[0] + (uint32_t)i * 4, b = i + 1 < last ? a + 4 : n->ai_count > 1 ? n->ai_addr[1] : a;
+        for (unsigned side = 0; side < 2; ++side) {
+            int32_t from = (int16_t)get_be(n->rdram + ((a + side * 2) & (N64_RDRAM - 1)), 2);
+            int32_t to = (int16_t)get_be(n->rdram + ((b + side * 2) & (N64_RDRAM - 1)), 2);
+            out[side] = (int16_t)(from + (to - from) * part / 32768);
+        }
     }
 }
 
@@ -232,7 +249,7 @@ static void ai_done(N64 *n)
 {
     n->ai_next = NEVER;
     if (!n->ai_count) return;
-    if (n->ai_control & 1) sound_append(n, n->ai_addr[0], n->ai_len[0]);
+    sound_run(n);
     if (--n->ai_count) {
         n->ai_addr[0] = n->ai_addr[1];
         n->ai_len[0] = n->ai_len[1];
@@ -258,6 +275,7 @@ static uint32_t ai_read(N64 *n, unsigned r)
 
 static void ai_write(N64 *n, unsigned r, uint32_t v)
 {
+    sound_run(n);
     switch (r) {
     case 0: if (n->ai_count < 2) n->ai_addr[n->ai_count] = v & 0xfffff8; break;
     case 1:
@@ -296,6 +314,25 @@ static uint16_t cart_half(N64 *n, uint32_t a)
     return (uint16_t)a;
 }
 
+/* The next half of a transfer, from address a. The bus is given an address
+ * at its start and where a page of the bus's domain begins (PI_BSD_PGS);
+ * in between a chip counts by itself, FlashRAM in its own way. */
+static uint16_t cart_next(N64 *n, uint32_t a, bool start)
+{
+    uint16_t half = (uint16_t)a;
+    if (!save_on_bus(n, a)) return cart_half(n, a);
+    if (start) save_address(n, a);
+    return save_read(n, &half) ? half : (uint16_t)a;
+}
+
+static uint32_t cart_word(N64 *n, uint32_t a)
+{
+    uint32_t high = cart_next(n, a, true);
+    return high << 16 | cart_next(n, a + 2, false);
+}
+
+static uint32_t cart_page(const N64 *n) { return (1u << ((n->pi_bsd[6] & 15) + 2)) - 1; }  /* domain 2, where the save chips are */
+
 /* Cartridge to RDRAM, in blocks as the PI moves them (ares's model: the
  * first block of a short transfer is copied byte for byte, the rest in
  * halves; each block ends on an 8-byte boundary of RDRAM). */
@@ -310,7 +347,7 @@ static void pi_to_rdram(N64 *n)
         int32_t size = max - misalign < to_row ? max - misalign : to_row;
         if (length < size) size = length;
         for (int32_t i = 0; i < size; i += 2) {
-            uint16_t h = cart_half(n, cart);
+            uint16_t h = cart_next(n, cart, cart == n->pi_cart || !(cart & cart_page(n)));
             block[i] = (uint8_t)(h >> 8);
             block[i + 1] = (uint8_t)h;
             cart += 2;
@@ -341,7 +378,12 @@ static void pi_dma(N64 *n, bool to_rdram, uint32_t length)
     if (to_rdram) {
         pi_to_rdram(n);
     } else {
-        n->pi_dram = (n->pi_dram + bytes) & 0xfffffe;           /* RDRAM to the cartridge: nothing writable yet */
+        for (uint32_t i = 0; i < bytes && save_on_bus(n, n->pi_cart + i); i += 2) {
+            uint32_t a = (n->pi_dram + i) & 0xfffffe;
+            if (!i || !((n->pi_cart + i) & cart_page(n))) save_address(n, n->pi_cart + i);
+            save_write(n, a < N64_RDRAM ? (uint16_t)get_be(n->rdram + a, 2) : 0);
+        }
+        n->pi_dram = (n->pi_dram + bytes) & 0xfffffe;
         n->pi_cart += bytes;
     }
     n->pi_status |= 1;                                           /* DMA busy */
@@ -517,6 +559,10 @@ static void sp_write(N64 *n, unsigned r, uint32_t v)
 void n64_rsp_break(N64 *n)
 {
     n->sp_status |= 3;                                           /* halted, broke */
+    /* The 6105's IPL3 has the RSP count down from 0x200000 while the CPU sums the
+     * ROM's first MB; Ocarina of Time wants 0x4c000 to 0x4ffff left (else, see boot).
+     * shortcut: a console's count, given: ours ends too soon until the CPU's cache misses take time */
+    if (n->cic == CIC_6105 && n->rsp.r[4] == 0x03a04820 && n->rsp.r[6] == 0x25290004 && n->rsp.r[11] == 0x3d8) n->rsp.r[5] = 0x4e000;
     if (n->sp_status & 64) mi_raise(n, MI_SP);
 }
 
@@ -685,10 +731,10 @@ static uint64_t bus_read(void *context, uint32_t a, unsigned size)
             word = n->pi_latch;
         } else {
             vr4300_advance(&n->cpu, 125);                        /* ares: 250 cycles of its doubled clock */
-            word = (uint32_t)cart_half(n, a & ~1u) << 16 | cart_half(n, (a & ~1u) + 2);  /* 32 bits from the address */
+            word = cart_word(n, a & ~1u);                        /* 32 bits from the address */
             n->pi_latch = word;
         }
-        if (size == 8) return (uint64_t)word << 32 | ((uint32_t)cart_half(n, (a & ~1u) + 4) << 16 | cart_half(n, (a & ~1u) + 6));
+        if (size == 8) return (uint64_t)word << 32 | cart_word(n, (a & ~1u) + 4);
         return lane_read(a, word, size);
     }
     return 0;
@@ -709,9 +755,14 @@ static void bus_write(void *context, uint32_t a, uint64_t v, unsigned size)
     } else if (a >= 0x1fc007c0 && a < 0x1fc00800) {
         put_be(n->pif_ram + (a & 0x3c), lane_write(a, v, size), 4);
         pif_written(n);
-    } else if (a >= 0x05000000 && a < 0x1fc00000) {              /* the cartridge: only the latch keeps it */
+    } else if (a >= 0x05000000 && a < 0x1fc00000) {              /* the cartridge: the latch keeps it */
         if (n->pi_write_done > now(n)) return;
         n->pi_latch = lane_write(a, v, size);
+        if (save_on_bus(n, a)) {
+            save_address(n, a);
+            save_write(n, (uint16_t)(n->pi_latch >> 16));
+            save_write(n, (uint16_t)n->pi_latch);
+        }
         n->pi_write_done = now(n) + 200;                         /* ares: 400 of its doubled clock */
     }
 }
@@ -727,6 +778,11 @@ static void boot(N64 *n)
     static const uint8_t seed[] = {0x3f, 0x3f, 0x78, 0x91, 0x85, 0x3f, 0x3f};
     vr4300_reset(&n->cpu, (vr4300_bus){bus_read, bus_write, n, n->rdram});
     memcpy(n->sp_mem, n->rom, 0x1000);
+    /* IPL2 ran from IMEM, and its first words are still there. The 6105's IPL3
+     * reads them; with others there Ocarina of Time's RSP boot code writes over
+     * RAM now and then, a copy protection. */
+    static const uint32_t ipl2[8] = {0x3c0dbfc0, 0x8da807fc, 0x25ad07c0, 0x31080080, 0x5500fffc, 0x3c0dbfc0, 0x8da80024, 0x3c0bb000};
+    for (unsigned i = 0; i < 8; ++i) put_be(n->sp_mem + 0x1000 + i * 4, ipl2[i], 4);
     n->cpu.r[19] = 0;                                            /* s3: a cartridge */
     n->cpu.r[20] = n->pal ? 0 : 1;                               /* s4: the TV type */
     n->cpu.r[21] = 0;                                            /* s5: a cold boot */
@@ -747,7 +803,22 @@ static void boot(N64 *n)
     rsp_init();
     rsp_set_pc(&n->rsp, 0);
     rdp_init();
+    save_power(n);
     n->vi_next = 1;
+}
+
+void n64_reset(N64 *n)
+{
+    static _Thread_local uint32_t written[VR4300_PAGES];
+    vr4300_code *code = n->cpu.code;
+    memcpy(written, n->cpu.written, sizeof written);
+    memset(n, 0, offsetof(N64, rom));
+    memset(n->rdram, 0, N64_RDRAM);
+    memset(n->hidden, 3, N64_RDRAM / 2);
+    n->sound_length = 0;
+    boot(n);
+    n->cpu.code = code;                                          /* its code is checked again: every page was just written */
+    for (unsigned i = 0; i < VR4300_PAGES; ++i) n->cpu.written[i] = written[i] + 1;
 }
 
 int n64_load(N64 *n, const uint8_t *rom, size_t size, char *err, size_t errlen)
@@ -783,6 +854,7 @@ int n64_load(N64 *n, const uint8_t *rom, size_t size, char *err, size_t errlen)
     /* PAL by the region letter in the header (ares and the others do the same) */
     char region = (char)n->rom[0x3e];
     n->pal = strchr("DFIPSUXYL", region) != NULL || n->cic == CIC_7102;
+    save_detect(n);
     boot(n);
     if (!n64_use_code(n, true, false)) {
         n64_free(n);
@@ -845,4 +917,5 @@ void n64_run_frame(N64 *n)
         rsp_catch_up(n);
         events(n);
     }
+    sound_run(n);
 }

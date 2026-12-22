@@ -2,6 +2,47 @@
 
 Newest first.
 
+## 2026-12-22 · P5: the window
+
+`systems/n64/frontend.c`, `runtime/save.c`, `runtime/detect.c`; the pads
+and the EEPROM in `pif.c`, the save chips' bus, the 48 kHz sound and the
+reset in `n64.c`; the C buttons in the shared frontend (`PAD_C_*`).
+
+- `n64_tests`: which chip a game has (12 headers), EEPROM (its block
+  numbers wrap, busy for 6 ms), SRAM and its banks, both kinds of FlashRAM
+  (ID, program, erase, status), the Controller Pak's two CRCs, a ramp
+  through the AI at 24 kHz read back at 48 kHz.
+- `retrocast --headless --play`, 1500 fields each: Star Fox 64, Super Mario
+  64, Banjo-Kazooie, Yoshi's Story (past the halt of P4) and Ocarina of
+  Time (4000). In the same way without the frontend: Super Mario 64 (PAL),
+  Mario Kart 64, Wave Race 64, GoldenEye 007, Kirby 64, Perfect Dark
+  (EEPROM), F-Zero X, Super Smash Bros. (SRAM), Majora's Mask, Pokemon Snap
+  (the first FlashRAM), Paper Mario (the later one), Castlevania, Turok,
+  Mystical Ninja (the pak). All reach their menus or play, with sound.
+- Two faults found on the way. An EEPROM's answer left its first byte as it
+  was: Super Mario 64 stayed black. Ocarina of Time wrote over its own code
+  after some hundreds of fields: its RSP boot code does so on purpose, about
+  once in 128 tasks, when registers the 6105's IPL3 leaves are not a
+  console's. They need IPL2's words in IMEM, now there, and how long the
+  CPU's checksum took, now given (`n64_rsp_break`): it ends too soon with no
+  cache misses timed. The game now takes its good path (the word at 0x60b0).
+- The window, with a recording: Majora's Mask made a file, and showed it
+  when opened again; Mystical Ninja wrote its note in the pak without
+  repairing the format; Ocarina of Time and Castlevania wrote theirs.
+- A reset (Star Fox 64, Ocarina of Time, recompiled): 400 fields after it
+  as 400 from power-on, in RDRAM, registers, cycles, picture and sound.
+- Recompiled against interpreted (`--diff`), 800 fields: Star Fox 64, Super
+  Mario 64, Ocarina of Time and Yoshi's Story the same. n64-systemtest: 52
+  failures, as before. ASan and UBSan clean on `n64_tests` and 300 fields
+  of four games.
+- The interpreter in `n64_headless`, 600 fields, ms a field (16.7 is full
+  speed): Star Fox 64 3.7, Super Mario 64 8.2, Ocarina of Time 9.0,
+  Banjo-Kazooie 15.8.
+- 13 systems built with it: their CTests, the shared Python tests and the
+  Atari 2600's and 5200's pass (the other two that read sticks).
+- Not checked: a real gamepad, the sound by ear, the web page in a browser,
+  Dezaemon 3D's banks in the game, Arm64, the rest of the library.
+
 ## 2026-12-22 · P4: the recompiler
 
 `cpu/vr4300/`: traces (`vr4300_regions.c`), the emitter (`vr4300_recomp.c`,

@@ -1,12 +1,13 @@
 /* The N64 machine's self-checks: the three ROM byte orders, the refusals
- * a broken file gets, a pad read through the PIF's joybus, a small RSP
- * program, and random display lists drawn by the RDP and shown by the VI. */
+ * a broken file gets, a pad read through the PIF's joybus, the save chips
+ * and the Controller Pak, the sound, a small RSP program, and random display lists drawn by the RDP and shown by the VI. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "n64.h"
 #include "pif.h"
+#include "save.h"
 
 #define CHECK(x) do { if (!(x)) { printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #x); return 1; } } while (0)
 
@@ -208,6 +209,137 @@ static int rdp_lists(N64 *n, uint32_t first)
     return 0;
 }
 
+/* -- saves and sound ------------------------------------------------------- */
+
+static void cartridge(N64 *n, uint8_t *rom, const char *id, uint8_t revision)
+{
+    memset(n, 0, sizeof *n);
+    memcpy(rom + 0x3b, id, 4);
+    rom[0x3f] = revision;
+    n->rom = rom;
+    save_detect(n);
+    save_power(n);
+}
+
+static void bus(N64 *n, uint32_t address, uint32_t v)
+{
+    save_address(n, 0x08000000 + address);
+    save_write(n, (uint16_t)(v >> 16));
+    save_write(n, (uint16_t)v);
+}
+
+static uint32_t bus_word(N64 *n, uint32_t address)
+{
+    uint16_t a = 0xdead, b = 0xdead;
+    save_address(n, 0x08000000 + address);
+    save_read(n, &a);
+    save_read(n, &b);
+    return (uint32_t)a << 16 | b;
+}
+
+static int saves(N64 *n, uint8_t *rom)
+{
+    static const struct { const char *id; uint8_t revision; int type; uint32_t size; } games[] = {
+        {"NYSE", 0, SAVE_EEPROM, 2048}, {"NSME", 0, SAVE_EEPROM, 512}, {"CZLE", 0, SAVE_SRAM, 0x8000}, {"NZSE", 0, SAVE_FLASH, N64_SAVE},
+        {"NK4J", 0, SAVE_SRAM, 0x8000}, {"NK4J", 2, SAVE_EEPROM, 2048}, {"ND3J", 0, SAVE_EEPROM, 2048}, {"ND3E", 0, SAVE_NONE, 0},
+        {"NED ", 0x40, SAVE_SRAM, 0x18000}, {"NED ", 0xf0, SAVE_NONE, 0}, {" NAE", 0, SAVE_NONE, 0}, {"", 0, SAVE_NONE, 0},
+    };
+    for (unsigned i = 0; i < sizeof games / sizeof *games; ++i) {
+        char id[4] = {0};
+        for (unsigned k = 0; k < 4 && games[i].id[k]; ++k) id[k] = games[i].id[k];
+        cartridge(n, rom, id, games[i].revision);
+        CHECK(n->save_type == games[i].type && n->save_size == games[i].size);
+    }
+
+    /* 4 Kbit of EEPROM: what it is; block 63 written; 64 is block 0; busy for 6 ms */
+    cartridge(n, rom, "NSME", 0);
+    uint8_t rx[33] = {0}, write[10] = {5, 63, 1, 2, 3, 4, 5, 6, 7, 8}, read[2] = {4, 63}, info = 0;
+    memset(rx, 0xff, 3);                                         /* as games leave it */
+    CHECK(eeprom_command(n, &info, 1, rx, 3) && rx[0] == 0 && rx[1] == 0x80 && rx[2] == 0);
+    CHECK(eeprom_command(n, write, 10, rx, 1) && n->save_written && n->save[511] == 8);
+    CHECK(eeprom_command(n, &info, 1, rx, 3) && rx[2] == 0x80);
+    n->cpu.cycles += N64_CLOCK / 100;
+    CHECK(eeprom_command(n, read, 2, rx, 8) && !memcmp(rx, write + 2, 8));
+    write[1] = 64;
+    CHECK(eeprom_command(n, write, 10, rx, 1) && n->save[0] == 1);
+
+    /* SRAM: 32 KB repeats, three banks do not */
+    cartridge(n, rom, "CZLE", 0);
+    bus(n, 0x7ffc, 0x01020304);
+    CHECK(bus_word(n, 0xfffc) == 0x01020304);
+    cartridge(n, rom, "CDZJ", 0);
+    bus(n, 0x80004, 0x01020304);
+    CHECK(n->save[0x10004] == 1 && bus_word(n, 0x80004) == 0x01020304 && bus_word(n, 0xc0004) == 0xdeaddead);
+
+    /* FlashRAM: its ID, a page programmed, bits that only go to 0, a sector erased; the first chip counts in words */
+    for (unsigned words = 0; words < 2; ++words) {
+        cartridge(n, rom, words ? "NZSE" : "NMQE", 0);
+        const uint32_t page = 0x81 << (words ? 6 : 7);
+        bus(n, 0x10000, 0xe1000000);
+        CHECK(bus_word(n, 0) == 0x11118001 && save_read(n, (uint16_t[1]){0}));
+        for (unsigned i = 0; i < 2; ++i) {
+            bus(n, 0x10000, 0xb4000000);
+            bus(n, 0x7c, i ? 0x0000ffff : 0x12345678);
+            bus(n, 0x10000, 0xa5000081);
+            CHECK((bus_word(n, 0) & 0xff) == 0x0d);              /* the first half: still the read before */
+            n->cpu.cycles += N64_CLOCK / 100;
+            CHECK((bus_word(n, 0) & 0xff) == 0x8c);
+        }
+        CHECK(n->save[0x81 * 128 + 0x7e] == 0x56 && n->save[0x81 * 128 + 0x7c] == 0);
+        bus(n, 0x10000, 0xf0000000);
+        CHECK(bus_word(n, page + (words ? 0x3e : 0x7c)) == 0x00005678);
+        bus(n, 0x10000, 0x4b000080);
+        bus(n, 0x10000, 0x78000000);
+        CHECK(n->save[0x81 * 128 + 0x7e] == 0xff && (bus_word(n, 0) & 0xff) == 0x0e);
+    }
+
+    /* the pak: the address's CRC as games send it (0x8001), 32 bytes there and back, a wrong address */
+    uint8_t out[35] = {3, 0x01, 0x00}, in[3] = {2, 0x80, 0x01};
+    memset(rx, 0xee, sizeof rx);
+    CHECK(pak_command(n, in, 3, rx, 33) && rx[0] == 0 && rx[32] == 0);
+    in[2] = 0x02;
+    CHECK(pak_command(n, in, 3, rx, 33) && rx[32] == 0xff);
+    in[1] = 0x05, in[2] = 0x40;
+    unsigned crc = 0;
+    while (crc < 32 && !(in[2] = (uint8_t)(0x40 | crc), pak_command(n, in, 3, rx, 33), rx[32] == 0)) ++crc;
+    CHECK(crc < 32);
+    out[1] = in[1], out[2] = in[2];
+    for (unsigned i = 0; i < 32; ++i) out[3 + i] = (uint8_t)(i * 7);
+    uint8_t answer = 0;
+    CHECK(pak_command(n, out, 35, &answer, 1) && n->pak_written && n->pak[0x540 + 5] == 35);
+    CHECK(pak_command(n, in, 3, rx, 33) && !memcmp(rx, out + 3, 32) && rx[32] == answer);
+    n->rom = NULL;
+    return 0;
+}
+
+/* A second of a 24 kHz ramp at 48 kHz: each sample, and the middle between it and the next. */
+static int sound(N64 *n)
+{
+    memset(n, 0, sizeof *n);
+    n->rdram = calloc(1, N64_RDRAM);
+    n->picture = calloc(640 * 288, sizeof *n->picture);
+    CHECK(n->rdram && n->picture);
+    for (int i = 0; i < 1000; ++i) n->rdram[0x1000 + i * 4] = (uint8_t)(i * 8 >> 8), n->rdram[0x1001 + i * 4] = (uint8_t)(i * 8);
+    n->ai_control = 1;
+    n->ai_dacrate = 2027;                                        /* 24005 Hz */
+    n->ai_addr[0] = 0x1000;
+    n->ai_len[0] = 4000;
+    n->ai_count = 1;
+    n->ai_next = N64_CLOCK / 24;
+    n->sp_status = 1;
+    n->vi_next = 1;
+    vr4300_reset(&n->cpu, (vr4300_bus){NULL, NULL, n, n->rdram});
+    n->cpu.pc = 0xffffffff80000000ull, n->cpu.next = n->cpu.pc + 4;  /* a loop: beq r0, r0, -1 */
+    n->rdram[0] = 0x10, n->rdram[2] = n->rdram[3] = 0xff;
+    for (int i = 0; i < 60; ++i) n64_run_frame(n);
+    size_t second = (size_t)(n->cpu.cycles * 8 / 15625);
+    CHECK(n->sound_length / 2 >= second && n->sound_length / 2 <= second + 1 && second > 47000 && second < 49000);
+    CHECK(abs(n->sound[2 * 200] - 800) <= 1 && abs(n->sound[2 * 201] - 804) <= 1 && n->sound[2 * 200 + 1] == 0);
+    CHECK(n->sound[2 * 3000] == 0);                              /* the buffer has ended */
+    n64_free(n);
+    return 0;
+}
+
 int main(void)
 {
     uint8_t z64[8] = {0x80, 0x37, 0x12, 0x40, 1, 2, 3, 4};
@@ -237,9 +369,10 @@ int main(void)
     pif_written(&n);
     pif_read(&n);
     CHECK(n.pif_ram[3] == 0x90 && n.pif_ram[4] == 0x20 && n.pif_ram[5] == 0xfb && n.pif_ram[6] == 7);
-    CHECK(n.pif_ram[8] == 0x84);  /* no pad 2: the error bit */
+    CHECK(n.pif_ram[8] == 0x04);  /* pad 2 */
     CHECK(n.pif_ram[63] == 0);
 
+    if (saves(&n, rom) || sound(&n)) return 1;
     memset(&n, 0, sizeof n);
     if (rsp_program(&n) || rdp_lists(&n, 5)) return 1;
     uint32_t drawn = hash(n.rdram + FRAMEBUFFERS, LISTS * 0x4000), shown = 2166136261u;

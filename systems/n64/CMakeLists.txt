@@ -2,14 +2,19 @@
 # Not in the default SYSTEMS until #75 is done.
 
 # The machine (P3): memory map, the RCP's interfaces, the PIF, the boot.
-add_library(n64core STATIC runtime/n64.c runtime/pif.c runtime/rdp.c runtime/rsp.c runtime/vi.c)
+add_library(n64core STATIC runtime/detect.c runtime/n64.c runtime/pif.c runtime/rdp.c runtime/rsp.c runtime/save.c runtime/vi.c)
 set_source_files_properties(runtime/rdp.c PROPERTIES COMPILE_OPTIONS -fwrapv)  # its interpolators wrap
 target_include_directories(n64core PUBLIC runtime)
 target_link_libraries(n64core PUBLIC vr4300 core)
 
 # Programs without recompiled code link this (n64_recomp_program = NULL).
 add_library(n64_recomp_none STATIC runtime/recomp_none.c)
-target_link_libraries(n64_recomp_none PUBLIC n64core)
+target_include_directories(n64_recomp_none PRIVATE runtime)
+target_link_libraries(n64_recomp_none PUBLIC vr4300)  # not n64core: that needs this one, so it links after it
+
+if(COMMAND frontend_system)
+    frontend_system(n64 n64core n64_recomp_none)  # in retrocast
+endif()
 
 # Boots a ROM without a window
 add_executable(n64_headless tests/n64_headless.c)

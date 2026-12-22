@@ -21,12 +21,14 @@
 /* Buttons as the frontend reports them, the same for every system; each
  * system reads the ones its pad has. The low byte is the NES controller's
  * shift-register order (and was all of a version 1 recording); X, Y, L and
- * R are the SNES-style rest (gamepad north, west, shoulders). Bits 12-15
- * are free for pads with more buttons. */
+ * R are the SNES-style rest (gamepad north, west, shoulders); the C
+ * directions are the Nintendo 64's (a gamepad's right stick). */
 enum {
     PAD_A = 0x01, PAD_B = 0x02, PAD_SELECT = 0x04, PAD_START = 0x08,
     PAD_UP = 0x10, PAD_DOWN = 0x20, PAD_LEFT = 0x40, PAD_RIGHT = 0x80,
-    PAD_X = 0x100, PAD_Y = 0x200, PAD_L = 0x400, PAD_R = 0x800
+    PAD_X = 0x100, PAD_Y = 0x200, PAD_L = 0x400, PAD_R = 0x800,
+    PAD_C_UP = 0x1000, PAD_C_DOWN = 0x2000, PAD_C_LEFT = 0x4000, PAD_C_RIGHT = 0x8000,
+    PAD_COUNT = 16
 };
 enum { INPUT_RESET = 0x01, INPUT_SETTINGS = 0x80 };
 

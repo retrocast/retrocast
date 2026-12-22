@@ -33,22 +33,28 @@ typedef struct sp_dma {
 } sp_dma;
 enum { SP_IDLE, SP_LOAD, SP_SAVE };
 
+/* The save chip in the cartridge */
+enum { SAVE_NONE, SAVE_EEPROM, SAVE_SRAM, SAVE_FLASH };
+enum { N64_SAVE = 128 << 10, N64_PAK = 32 << 10, N64_SOUND_RATE = 48000 };
+
+/* FlashRAM's state (save.c); at: where the bus is, SRAM's too */
+typedef struct n64_flash {
+    uint8_t page[128];              /* the page buffer */
+    uint32_t at;
+    uint16_t count, high, last;     /* halves read since the address; a command's first half; the last half read */
+    uint8_t mode, busy, erase, sector;
+    bool has_high, stale, status_asked;
+    uint64_t busy_until;
+} n64_flash;
+
 typedef struct N64 {
     vr4300 cpu;
     rsp rsp;
     rdp rdp;
     uint32_t dps[4];
-    uint8_t *rdram;                 /* N64_RDRAM bytes, big endian */
-    uint8_t *hidden;                /* RDRAM's ninth bits, two per 16: only the RDP and the VI see them.
-                                     * shortcut: a CPU or DMA write leaves them as they were (it copies its
-                                     * bit 0 there), when a game's picture depends on it */
-    uint8_t *rom;                   /* big endian (.v64 and .n64 converted on load) */
-    uint32_t rom_size;
     uint8_t sp_mem[0x2000];         /* DMEM, then IMEM */
     uint8_t pif_ram[64];
     bool pif_joybus;                /* the joybus runs before the next read */
-    int cic;
-    bool pal;
 
     uint32_t mi_mode, mi_intr, mi_mask;
     uint32_t sp_status, sp_semaphore;
@@ -79,6 +85,26 @@ typedef struct N64 {
     int8_t stick[4][2];
     uint32_t frames;                /* fields scanned out */
     bool frame_done;
+    n64_flash flash;
+    uint64_t eeprom_busy;           /* until when it writes */
+    uint64_t sound_at;              /* samples made since power-on */
+
+    /* -- from here on: kept over a reset (n64_reset) -- */
+
+    uint8_t *rom;                   /* big endian (.v64 and .n64 converted on load) */
+    uint32_t rom_size;
+    int cic;
+    bool pal;
+    uint8_t *rdram;                 /* N64_RDRAM bytes, big endian */
+    uint8_t *hidden;                /* RDRAM's ninth bits, two per 16: only the RDP and the VI see them.
+                                     * shortcut: a CPU or DMA write leaves them as they were (it copies its
+                                     * bit 0 there), when a game's picture depends on it */
+
+    /* the save chip and player 1's Controller Pak (save.c); written: since the owner last cleared it */
+    int save_type;
+    uint32_t save_size;
+    bool flash_words, save_written, pak_written;
+    uint8_t save[N64_SAVE], pak[N64_PAK];
 
     /* ISViewer (a development cartridge's text port): what the game printed */
     uint8_t isv[0x10000];
@@ -88,7 +114,7 @@ typedef struct N64 {
     /* the picture of the last field: width x height, 0x00RRGGBB */
     uint32_t *picture;
     unsigned width, height;
-    /* sound: 16-bit stereo samples at ai_rate Hz, appended as the AI plays */
+    /* sound: 16-bit stereo samples at N64_SOUND_RATE, appended field by field; the owner takes them */
     int16_t *sound;
     size_t sound_length, sound_cap;
 } N64;
@@ -99,6 +125,8 @@ extern const vr4300_program *const n64_recomp_program;
 /* Load a ROM (copied; .z64, .v64 or .n64) and power on. */
 int n64_load(N64 *n, const uint8_t *rom, size_t size, char *err, size_t errlen);
 void n64_free(N64 *n);
+/* Power off and on: the saves, the recompiled code and what the owner keeps in it stay. */
+void n64_reset(N64 *n);
 /* Recompiled code on or off (at power-on: on, if the program has any); record:
  * what the interpreter runs goes to n->cpu.code->record. False: out of memory. */
 bool n64_use_code(N64 *n, bool on, bool record);
