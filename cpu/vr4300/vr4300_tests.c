@@ -139,6 +139,34 @@ static bool test_timer(void)
     return true;
 }
 
+/* An idle loop skipped to `until` ends as one stepped through. */
+static bool test_idle(void)
+{
+    static const struct { uint32_t loop, pc; } loops[] = {
+        {0x1000ffff, 0x80001000},  /* b self */
+        {0x08000400, 0x80001000},  /* j self */
+        {0x1000ffff, 0x00001000},  /* b self, mapped */
+        {0x08000401, 0x80001000},  /* j to the slot: not idle */
+    };
+    for (unsigned i = 0; i < 4; ++i) for (uint64_t end = 90; end < 100; ++end) {
+        program(&loops[i].loop, 1);
+        cpu.pc = (uint64_t)(int64_t)(int32_t)loops[i].pc;
+        cpu.next = cpu.pc + 4;
+        cpu.tlb[0].lo[0] = cpu.tlb[0].lo[1] = 7;                 /* page 0, valid */
+        cpu.tlb[0].lo[1] |= 1 << 6;
+        vr4300 stepped = cpu;
+        stepped.until = 0;                                       /* no skipping */
+        unsigned steps = 0;
+        while (stepped.cycles < end) vr4300_step(&stepped);
+        cpu.until = end;
+        for (; cpu.cycles < end; ++steps) vr4300_step(&cpu);
+        stepped.until = end;
+        CHECK(!memcmp(&stepped, &cpu, sizeof cpu));
+        CHECK((steps < 5) == (i < 3));
+    }
+    return true;
+}
+
 static bool test_fpu(void)
 {
     const uint32_t words[] = {
@@ -162,8 +190,8 @@ static bool test_fpu(void)
 
 static int builtin(void)
 {
-    if (!test_delay_slot() || !test_exceptions() || !test_tlb_refill() || !test_timer() || !test_fpu()) return 1;
-    puts("VR4300: 5 checks passed");
+    if (!test_delay_slot() || !test_exceptions() || !test_tlb_refill() || !test_timer() || !test_idle() || !test_fpu()) return 1;
+    puts("VR4300: 6 checks passed");
     return 0;
 }
 

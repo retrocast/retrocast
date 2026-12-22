@@ -2,6 +2,23 @@
 
 Newest first.
 
+## 2026-12-22 · Idle loops
+
+`idle()` in `cpu/vr4300/vr4300.c` knew only "b self; nop" in kseg0. Paper
+Mario waits in "j self" (71% of its instructions), GoldenEye and Perfect
+Dark in "b self" in memory mapped by the TLB (80 to 83%).
+
+- 19 games, 900 fields with input, interpreted: the state after every 100
+  fields and all of the sound are the same as before, byte for byte.
+- Seconds for those 900 fields (20 at once), before and after: Paper Mario
+  18.0, 8.2; Perfect Dark 29.8, 14.4; GoldenEye 35.4, 21.4; the others gain
+  little or nothing.
+- Recompiled Paper Mario and Star Fox 64, `--play --diff`, 1000 fields: no
+  difference; 97.0 and 92.6% of the instructions recompiled.
+- n64-systemtest (base): 52 of 4689 tests fail, as before. CTest 10 of 10,
+  with a new check that a skipped loop ends as a stepped one.
+- Not checked: Linux, macOS; a recompiled GoldenEye or Perfect Dark.
+
 ## 2026-12-22 · P7: the build contract
 
 `systems/n64/CMakeLists.txt` (`n64_recompile`), `recomp/main.c` (the ROM,

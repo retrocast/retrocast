@@ -996,11 +996,12 @@ static void timer_due(vr4300 *c)
     timer_set(c);
 }
 
-/* "b self; nop", a game's idle loop: nothing changes before `until`, so
- * whole rounds of it pass at once. */
-static void idle(vr4300 *c, uint32_t offset)
+/* "b self; nop" or "j self; nop", a game's idle loop: nothing changes
+ * before `until`, so whole rounds of it pass at once. offset: in RDRAM. */
+static void idle(vr4300 *c, uint32_t w, uint32_t offset)
 {
-    if (c->in_delay || (offset & 0xfff) == 0xffc || vr4300_ram_read(c, offset + 4, 4)) return;
+    if (!vr4300_to_itself(w, (uint32_t)c->pc)) return;
+    if (c->in_delay || reversed(c) || (offset & 0xfff) == 0xffc || vr4300_ram_read(c, offset + 4, 4)) return;
     if (c->until <= c->cycles + 2) return;
     uint64_t skip = (c->until - c->cycles - 1) & ~1ull;
     c->cycles += skip;
@@ -1019,12 +1020,14 @@ void vr4300_step(vr4300 *c)
         vr4300_exception(c, VR4300_EXC_INT, 0);
     } else if (vr4300_direct(c) && vr4300_ram(c->pc, 4, &physical)) {
         uint32_t w = (uint32_t)vr4300_ram_read(c, physical, 4);
-        if (w == 0x1000ffff) idle(c, physical);
+        idle(c, w, physical);
         vr4300_execute(c, w);
     } else if (c->pc & 3) {
         address_error(c, c->pc, false);
     } else if (vr4300_translate(c, c->pc, false, &physical)) {
-        vr4300_execute(c, (uint32_t)c->bus.read(c->bus.context, endian(c, physical, 4), 4));
+        uint32_t w = (uint32_t)c->bus.read(c->bus.context, endian(c, physical, 4), 4);
+        if (physical < VR4300_RAM) idle(c, w, physical);
+        vr4300_execute(c, w);
     }
     ++c->steps;
     ++c->cycles;

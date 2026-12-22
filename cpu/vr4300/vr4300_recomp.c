@@ -20,17 +20,22 @@ typedef struct {
     unsigned most[1024];   /* and their cycles, at most */
 } Code;
 
-/* The interpreter's: COP0, the traps, LL and SC, rare arithmetic with overflow, "b self" (its idle loop) */
+/* The interpreter's: COP0, the traps, LL and SC, rare arithmetic with overflow */
 static bool interpreted(uint32_t w)
 {
     unsigned f = w & 63;
-    if (w == 0x1000ffff) return true;
     switch (w >> 26) {
     case 0x00: return (f >= 0x30 && f <= 0x36) || f == 0x22 || f == 0x2c || f == 0x2e;
     case 0x01: return ((w >> 16) & 31) >= 8 && ((w >> 16) & 31) < 16;
     case 0x10: case 0x18: case 0x30: case 0x34: case 0x38: case 0x3c: return true;
     default: return false;
     }
+}
+
+/* Word i is the interpreter's: those, and its idle loops */
+static bool left_out(const vr4300_region *r, unsigned i)
+{
+    return interpreted(r->word[i]) || vr4300_to_itself(r->word[i], r->page + 4 * i);
 }
 
 static unsigned cycles(uint32_t w)
@@ -70,13 +75,13 @@ static void analyse(Code *k, const vr4300_region *r)
         if (!r->known[i]) continue;
         bool slot = i && r->known[i - 1] && k->runs[i - 1] && branches(r->word[i - 1]);
         if (!slot) k->runs[i] = true;
-        if (!i || !r->known[i - 1] || !k->runs[i - 1] || interpreted(r->word[i - 1]) ||
-            (i > 1 && r->known[i - 2] && k->runs[i - 2] && branches(r->word[i - 2]) && !interpreted(r->word[i - 2]))) k->head[i] = true;
+        if (!i || !r->known[i - 1] || !k->runs[i - 1] || left_out(r, i - 1) ||
+            (i > 1 && r->known[i - 2] && k->runs[i - 2] && branches(r->word[i - 2]) && !left_out(r, i - 2))) k->head[i] = true;
         if (branches(r->word[i]) && (i == 1023 || !r->known[i + 1])) k->runs[i] = false;  /* a slot that is a branch itself */
     }
     for (unsigned i = 0; i < 1024; ++i) {                        /* cut the long stretches */
         unsigned n = 0, most = 0;
-        for (unsigned j = i; j < 1024 && k->runs[j] && !interpreted(r->word[j]) && (j == i || !k->head[j]); ++j) {
+        for (unsigned j = i; j < 1024 && k->runs[j] && !left_out(r, j) && (j == i || !k->head[j]); ++j) {
             n += 1 + branches(r->word[j]);
             most += cycles(r->word[j]) + (branches(r->word[j]) ? cycles(r->word[j + 1]) : 0);
             if (j > i && k->head[i] && (n > MOST_INSTRUCTIONS || most > MOST_CYCLES)) {
@@ -87,7 +92,7 @@ static void analyse(Code *k, const vr4300_region *r)
         }
     }
     for (int i = 1023; i >= 0; --i) {
-        if (!k->runs[i] || interpreted(r->word[i])) continue;
+        if (!k->runs[i] || left_out(r, i)) continue;
         bool branch = branches(r->word[i]);
         k->count[i] = 1 + branch;
         k->most[i] = cycles(r->word[i]) + (branch ? cycles(r->word[i + 1]) : 0);

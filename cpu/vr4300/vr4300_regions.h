@@ -24,6 +24,11 @@ typedef struct vr4300_regions {
 /* What an instruction does to the flow of the code */
 enum { VR4300_PLAIN, VR4300_BRANCH, VR4300_JUMP, VR4300_CALL, VR4300_RETURN, VR4300_CALL_REGISTER, VR4300_STOP };
 int vr4300_flow(uint32_t word);
+/* "b self" or "j self", at pc: a game's idle loop, if a nop follows */
+static inline bool vr4300_to_itself(uint32_t w, uint32_t pc)
+{
+    return w == 0x1000ffff || (w >> 26 == 2 && !((w ^ pc >> 2) & 0x3ffffff));
+}
 
 /* Follows the code from word `at` of a page within the page, into region->known. */
 void vr4300_explore(vr4300_region *region, unsigned at);
