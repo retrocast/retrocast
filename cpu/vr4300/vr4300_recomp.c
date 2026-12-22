@@ -4,6 +4,7 @@
  * instruction left to the interpreter. The instruction bodies are the
  * interpreter's (vr4300_ops.h), with the word a constant. */
 #include "vr4300_recomp.h"
+#include "vr4300.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -17,7 +18,8 @@ typedef struct {
     bool runs[1024];       /* reached other than as a delay slot */
     bool head[1024];       /* a stretch starts here */
     unsigned count[1024];  /* instructions from here to the stretch's end */
-    unsigned most[1024];   /* and their cycles, at most */
+    unsigned time[1024];   /* their cycles, but the FPU's and MULT's and DIV's */
+    unsigned most[1024];   /* all their cycles, at most */
 } Code;
 
 /* The interpreter's: COP0, CACHE, the traps, LL and SC, rare arithmetic with overflow */
@@ -95,15 +97,18 @@ static void analyse(Code *k, const vr4300_region *r)
         if (!k->runs[i] || left_out(r, i)) continue;
         bool branch = branches(r->word[i]);
         k->count[i] = 1 + branch;
+        k->time[i] = 1 + branch;
         k->most[i] = cycles(r->word[i]) + (branch ? cycles(r->word[i + 1]) : 0);
-        if (branch || i == 1023 || !k->runs[i + 1] || k->head[i + 1]) continue;
+        if (branch || i == 1023 || !k->count[i + 1] || k->head[i + 1]) continue;
         k->count[i] += k->count[i + 1];
-        k->most[i] += k->most[i + 1];
+        const unsigned wait = vr4300_waits(r->word[i + 1], vr4300_leaves(r->word[i]));
+        k->time[i] += wait + k->time[i + 1];
+        k->most[i] += wait + k->most[i + 1];
     }
 }
 
 /* One instruction that does not branch. `leave`: how to stop before it. */
-static void plain(Buf *o, uint32_t w, uint32_t pc, bool slot, unsigned left, const char *leave)
+static void plain(Buf *o, uint32_t w, uint32_t pc, bool slot, unsigned left, unsigned time, const char *leave)
 {
     static const struct { uint8_t size, sign; } loads[8] = {{1, 1}, {2, 1}, {0, 0}, {4, 1}, {1, 0}, {2, 0}, {0, 0}, {4, 0}};
     unsigned op = w >> 26, rs = (w >> 21) & 31;
@@ -135,30 +140,30 @@ static void plain(Buf *o, uint32_t w, uint32_t pc, bool slot, unsigned left, con
         break;
     case 0x11:
         if (rs == 0 || rs == 1 || rs == 4 || rs == 5) bprintf(o, "MOVE_FPU(0x%08X, %s);\n", (unsigned)w, leave);
-        else bprintf(o, "FPU(0x%08X, 0x%08X, %d, %u, %s);\n", (unsigned)w, (unsigned)pc, slot, left - 1, leave);
+        else bprintf(o, "FPU(0x%08X, 0x%08X, %d, %u, %u, %s);\n", (unsigned)w, (unsigned)pc, slot, left - 1, time - 1, leave);
         break;
     default: bprintf(o, "vr4300_execute(c, 0x%08X);\n", (unsigned)w); break;
     }
 }
 
-/* Go on at a known address: inside this function, or back to the dispatcher. */
-static void go(Buf *o, const Code *k, uint32_t pc)
+/* Go on at a known address, after the instruction `last`: inside this function, or back to the dispatcher. */
+static void go(Buf *o, const Code *k, uint32_t pc, uint32_t last)
 {
     unsigned i = (pc >> 2) & 1023;
-    if (pc >> 12 == k->r->page >> 12 && k->head[i] && k->count[i]) bprintf(o, "goto l_%u;\n", i);
-    else bprintf(o, "LEAVE(PC(0x%08X), 0, false);\n", (unsigned)pc);
+    if (pc >> 12 == k->r->page >> 12 && k->head[i] && k->count[i]) bprintf(o, "{ pending = %u; goto l_%u; }\n", vr4300_leaves(last), i);
+    else bprintf(o, "LEAVE(PC(0x%08X), 0, 0, %u, false);\n", (unsigned)pc, vr4300_leaves(last));
 }
 
 static void branch(Buf *o, const Code *k, unsigned i)
 {
-    uint32_t w = k->r->word[i], pc = k->r->page + 4 * i;
+    uint32_t w = k->r->word[i], slot = k->r->word[i + 1], pc = k->r->page + 4 * i;
     int flow = vr4300_flow(w);
     char leave[128];
     bprintf(o, "    {\n");
     if (flow == VR4300_BRANCH) {
         uint32_t to = pc + 4 + ((uint32_t)(int32_t)(int16_t)w << 2);
         if (w >> 26 == 0x11) {
-            bprintf(o, "        USABLE(LEAVE(PC(0x%08X), %u, true));\n        c->fcr31 &= ~0x3f000u;\n", (unsigned)pc, k->count[i]);
+            bprintf(o, "        USABLE(LEAVE(PC(0x%08X), %u, %u, 0, true));\n        c->fcr31 &= ~0x3f000u;\n", (unsigned)pc, k->count[i], k->time[i]);
             bprintf(o, "        const bool taken = %s(c->fcr31 >> 23 & 1);\n", (w >> 16) & 1 ? "" : "!");
         } else {
             bprintf(o, "        const bool taken = vr4300_taken(c->r[%u], c->r[%u], 0x%08X);\n", (unsigned)(w >> 21) & 31,
@@ -166,19 +171,19 @@ static void branch(Buf *o, const Code *k, unsigned i)
         }
         if (w >> 26 == 1 && (w >> 20) & 1) bprintf(o, "        c->r[31] = PC(0x%08X);\n", (unsigned)pc + 8);
         if (likely(w)) {
-            bprintf(o, "        if (!taken) {\n            --c->cycles;\n            --c->steps;\n            ");
-            go(o, k, pc + 8);
+            bprintf(o, "        if (!taken) {\n            --c->steps;\n            ");
+            go(o, k, pc + 8, 0);
             bprintf(o, "        }\n");
         }
         snprintf(leave, sizeof leave, "LEAVE_SLOT(0x%08X, taken ? PC(0x%08X) : PC(0x%08X))", (unsigned)pc + 4, (unsigned)to, (unsigned)pc + 8);
         bprintf(o, "        ");
-        plain(o, k->r->word[i + 1], pc + 4, true, 1, leave);
-        if (!interpreted(k->r->word[i + 1])) {
+        plain(o, slot, pc + 4, true, 1, 1, leave);
+        if (!interpreted(slot)) {
             bprintf(o, likely(w) ? "        " : "        if (taken) ");
-            go(o, k, to);
+            go(o, k, to, slot);
             if (!likely(w)) {
                 bprintf(o, "        ");
-                go(o, k, pc + 8);
+                go(o, k, pc + 8, slot);
             }
         }
     } else {
@@ -193,11 +198,11 @@ static void branch(Buf *o, const Code *k, unsigned i)
         if (flow == VR4300_CALL) bprintf(o, "        c->r[31] = PC(0x%08X);\n", (unsigned)pc + 8);
         if (flow == VR4300_CALL_REGISTER && (w >> 11) & 31) bprintf(o, "        c->r[%u] = PC(0x%08X);\n", (unsigned)(w >> 11) & 31, (unsigned)pc + 8);
         bprintf(o, "        ");
-        plain(o, k->r->word[i + 1], pc + 4, true, 1, leave);
-        if (!interpreted(k->r->word[i + 1])) {
+        plain(o, slot, pc + 4, true, 1, 1, leave);
+        if (!interpreted(slot)) {
             bprintf(o, "        ");
-            if (known) go(o, k, to);
-            else bprintf(o, "LEAVE(to, 0, false);\n");
+            if (known) go(o, k, to, slot);
+            else bprintf(o, "LEAVE(to, 0, 0, %u, false);\n", vr4300_leaves(slot));
         }
     }
     bprintf(o, "    }\n");
@@ -220,29 +225,31 @@ static void function(Buf *o, const Code *k, const char *name)
         return;
     }
     /* entering in the middle of a stretch: what is left of it */
-    bprintf(o, "    static const uint8_t left[%u][2] = {", last - first + 1);
-    for (unsigned i = first; i <= last; ++i) bprintf(o, "%s{%u,%u},", (i - first) % 12 ? "" : "\n        ", k->count[i], k->most[i]);
+    bprintf(o, "    static const uint8_t left[%u][3] = {", last - first + 1);
+    for (unsigned i = first; i <= last; ++i) bprintf(o, "%s{%u,%u,%u},", (i - first) % 12 ? "" : "\n        ", k->count[i], k->time[i], k->most[i]);
     bprintf(o, "\n    };\n    const unsigned at = ((uint32_t)c->pc >> 2 & 1023) - %u;\n", first);
-    bprintf(o, "    if (at >= %u || c->cycles + left[at][1] > c->until || !CACHED(c->pc) || !CACHED(c->pc + 4 * left[at][0] - 4)) return true;\n", last - first + 1);
-    bprintf(o, "    c->cycles += left[at][0];\n    c->steps += left[at][0];\n    switch (at + %u) {\n", first);
+    bprintf(o, "    if (at >= %u || !CACHED(c->pc) || !CACHED(c->pc + 4 * left[at][0] - 4)) return true;\n", last - first + 1);
+    bprintf(o, "    unsigned pending = c->pending;\n    const unsigned wait = ENTRY_WAIT;\n");
+    bprintf(o, "    if (c->cycles + wait + left[at][2] > c->until) return true;\n");
+    bprintf(o, "    c->cycles += left[at][1] + wait;\n    c->steps += left[at][0];\n    switch (at + %u) {\n", first);
     for (unsigned i = first; i <= last; ++i) if (k->count[i]) bprintf(o, "    case %u: goto i_%u;\n", i, i);
     bprintf(o, "    default: return true;\n    }\n");
     for (unsigned i = first; i <= last; ++i) {
         uint32_t w = r->word[i], pc = r->page + 4 * i;
         if (!k->count[i]) continue;
-        if (k->head[i]) bprintf(o, "l_%u: __attribute__((unused));\n    PAY(0x%08X, %u, %u);\n", i, (unsigned)pc, k->count[i], k->most[i]);
+        if (k->head[i]) bprintf(o, "l_%u: __attribute__((unused));\n    PAY(0x%08X, 0x%08X, %u, %u, %u);\n", i, (unsigned)pc, (unsigned)w, k->count[i], k->time[i], k->most[i]);
         bprintf(o, "i_%u: /* %08X */\n", i, (unsigned)w);
         if (branches(w)) {
             branch(o, k, i);
             continue;
         }
         char leave[64];
-        snprintf(leave, sizeof leave, "LEAVE(PC(0x%08X), %u, true)", (unsigned)pc, k->count[i]);
+        snprintf(leave, sizeof leave, "LEAVE(PC(0x%08X), %u, %u, 0, true)", (unsigned)pc, k->count[i], k->time[i]);
         bprintf(o, "    ");
-        plain(o, w, pc, false, k->count[i], leave);
+        plain(o, w, pc, false, k->count[i], k->time[i], leave);
         if (k->count[i] == 1) {
             bprintf(o, "    ");
-            go(o, k, pc + 4);
+            go(o, k, pc + 4, w);
         }
     }
     bprintf(o, "}\n\n");

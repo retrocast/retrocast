@@ -111,9 +111,11 @@ the interpreter and the blocks handle the same way.
   back, so what the RCP reads is old until the game writes it back, as on the
   console.
 - Timing: one cycle per instruction at 93.75 MHz with Count at half that
-  rate, plus fixed times for a cache miss, uncached RDRAM, the cartridge and
-  the long arithmetic. The pipeline's own stalls (a loaded value used at
-  once) are not there yet. It is deterministic: no host time anywhere.
+  rate, plus fixed times for a cache miss, uncached RDRAM, the cartridge,
+  the long arithmetic and an exception. An instruction that names the register
+  the last one loaded, or the FPU's last result, waits a cycle; both words
+  decide that, so recompiled code knows it when it is written, except at a
+  stretch's start. It is deterministic: no host time anywhere.
 
 ### The RSP and the RDP: low level first
 

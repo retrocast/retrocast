@@ -99,6 +99,11 @@ static void function(uint32_t start, bool patches_itself)
     while (at < end) {
         if (rnd(6)) {
             put(plain());
+            if (!rnd(12)) {                                                                         /* a value used as soon as it is loaded */
+                unsigned r = 1 + rnd(15);
+                put(itype(0x23, 16, r, rnd(64) * 4));
+                put(rnd(2) ? 0x00000034 | r << 21 : itype(0x09, r, any(), 1));                      /* TEQ is the interpreter's */
+            }
             continue;
         }
         unsigned over = 1 + rnd(6), kind = rnd(5), which = rnd(4), rs = any(), rt = any();
@@ -366,7 +371,7 @@ static bool same(void)
 {
     const vr4300 *a = &cpu[0], *b = &cpu[1];
 #define SAME(f) if (memcmp(&a->f, &b->f, sizeof a->f)) { printf("%s differs\n", #f); return false; }
-    SAME(r) SAME(hi) SAME(lo) SAME(pc) SAME(next) SAME(delay) SAME(llbit) SAME(cop0) SAME(latch) SAME(fpr) SAME(fcr31)
+    SAME(r) SAME(hi) SAME(lo) SAME(pc) SAME(next) SAME(delay) SAME(llbit) SAME(pending) SAME(cop0) SAME(latch) SAME(fpr) SAME(fcr31)
     SAME(cycles) SAME(steps) SAME(timer_at) SAME(count_offset) SAME(random_from)
 #undef SAME
     return reads[0] == reads[1];
@@ -400,9 +405,11 @@ int main(int argc, char **argv)
         }
         bool line = rnd(64) == 0;
         bool remap = rnd(256) == 0;
+        bool fresh = rnd(256) == 0;                              /* no old code: lines of both overlays can make an endless loop */
         for (unsigned m = 0; m < 2; ++m) {
             vr4300_set_line(&cpu[m], 2, line);
             if (remap) cpu[m].tlb[3].lo[0] ^= ELSEWHERE >> 12 << 6;
+            for (unsigned i = 0; fresh && i < VR4300_LINES; ++i) cpu[m].cache.itag[i] = cpu[m].cache.same[i] = 0;
         }
         vr4300_tlb_changed();
     }

@@ -115,6 +115,7 @@ static inline void vr4300_branch(vr4300 *c, bool taken, bool likely, uint64_t ta
     } else if (likely) {
         c->next = c->after;
         c->after += 4;
+        vr4300_advance(c, 1);                                    /* the slot passes through the pipeline all the same */
     } else {
         c->delay = true;
         c->branch_pc = c->pc;

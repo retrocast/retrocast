@@ -54,6 +54,7 @@ bool vr4300_kernel64_ok(vr4300 *c)
 
 /* -- exceptions ------------------------------------------------------ */
 
+/* Taking one empties the pipeline (n64-systemtest; an interrupt's time was not measured). */
 static void exception_at(vr4300 *c, unsigned code, unsigned coprocessor, unsigned offset)
 {
     uint64_t *status = &c->cop0[R_STATUS], *cause = &c->cop0[R_CAUSE];
@@ -69,6 +70,8 @@ static void exception_at(vr4300 *c, unsigned code, unsigned coprocessor, unsigne
     c->next = base + offset;
     c->after = c->next + 4;
     c->delay = false;
+    c->pending = 0;
+    vr4300_advance(c, code == VR4300_EXC_SYS || code == VR4300_EXC_BP || code == VR4300_EXC_CPU || code == VR4300_EXC_RI ? 3 : 4);
 }
 
 void vr4300_exception(vr4300 *c, unsigned code, unsigned coprocessor)
@@ -583,20 +586,21 @@ void vr4300_cache(vr4300 *c, uint32_t w)
 /* -- COP0 ------------------------------------------------------------ */
 
 /* Random counts down to Wired, then wraps to 31; with Wired above 31 it
- * runs through all 64 values (n64-systemtest; ares uses a random number) */
+ * runs on through 0 and 63 down to Wired (n64-systemtest; ares uses a random number) */
 static unsigned random_now(const vr4300 *c)
 {
     unsigned wired = c->cop0[R_WIRED] & 63;
-    uint64_t n = c->steps - c->random_from;
-    return wired > 31 ? (31 - n) & 63 : 31 - n % (32 - wired);
+    uint64_t n = c->steps > c->random_from ? c->steps - c->random_from : 0;
+    return wired > 31 ? (31 - n % (96 - wired)) & 63 : 31 - n % (32 - wired);
 }
 
-/* After a change of Count or Compare, or once it has come: when Count next reaches Compare. */
+/* After a change of Count or Compare, or once it has come: when Count next
+ * reaches Compare, and Cause shows it, a cycle later (n64-systemtest). */
 static void timer_set(vr4300 *c)
 {
     uint64_t count = (c->cycles + c->count_offset) >> 1;
     uint32_t left = (uint32_t)c->cop0[R_COMPARE] - (uint32_t)count;
-    c->timer_at = ((count + (left ? left : 1ull << 32)) << 1) - c->count_offset;
+    c->timer_at = ((count + (left ? left : 1ull << 32)) << 1) - c->count_offset + 1;
     c->until = 0;
 }
 
@@ -619,6 +623,7 @@ static uint64_t cop0_read(vr4300 *c, unsigned n)
 
 static void cop0_write(vr4300 *c, unsigned n, uint64_t v)
 {
+    vr4300_advance(c, 1);                                        /* a write takes two cycles; Count starts after them */
     c->latch = v;
     uint64_t *r = c->cop0;
     switch (n) {
@@ -626,7 +631,7 @@ static void cop0_write(vr4300 *c, unsigned n, uint64_t v)
     case R_LO0: case R_LO1: r[n] = v & 0x3fffffff; break;
     case R_CONTEXT: r[n] = (r[n] & 0x7ffff0) | (v & ~0x7fffffull); break;
     case R_PAGEMASK: r[n] = v & 0x01ffe000; break;
-    case R_WIRED: r[n] = v & 0x3f; c->random_from = c->steps; break;
+    case R_WIRED: r[n] = v & 0x3f; c->random_from = c->steps + 2; break;  /* it has fallen by one two instructions on */
     case R_COUNT: c->count_offset = ((uint64_t)(uint32_t)v << 1) - c->cycles; timer_set(c); break;
     case R_ENTRYHI: r[n] = v & 0xc00000ffffffe0ffull; break;
     case R_COMPARE: r[n] = (uint32_t)v; r[R_CAUSE] &= ~(uint64_t)CAUSE_TIMER; timer_set(c); break;
@@ -711,6 +716,7 @@ void vr4300_cop0(vr4300 *c, uint32_t w)
             }
             c->after = c->next + 4;
             c->llbit = false;
+            vr4300_advance(c, 1);
             break;
         case 0x10: vr4300_exception(c, VR4300_EXC_RI, 0); break;                             /* RFE */
         default: break;  /* the other functions do nothing, as in ares */
@@ -962,10 +968,25 @@ static int host_int_to64(const vr4300 *c, int64_t a, double *out)
     return host_end();
 }
 
+/* Cycles beyond an FPU instruction's own (n64-systemtest): operands whose
+ * result needs no arithmetic are quick. */
+enum { QUICK = 1 };
+static const unsigned op_cycles32[5] = {2, 2, 4, 28, 28};
+static const unsigned op_cycles64[5] = {2, 2, 7, 57, 57};
+
+/* ADD to SQRT with these operands; one_bit: a fraction of 0, so MUL has nothing to add */
+static bool quick(unsigned op, int a, int b, bool negative, bool one_bit)
+{
+    if (op == OP_SQRT) return a != FP_NORMAL || negative;
+    return a != FP_NORMAL || b != FP_NORMAL || (op == OP_MUL && one_bit);
+}
+
 /* ROUND, TRUNC, CEIL, FLOOR and CVT to a 32- or 64-bit integer. */
 static void to_integer(vr4300 *c, unsigned fd, double value, int class, unsigned how, bool wide)
 {
-    if (class == FP_SUBNORMAL || class == FP_INFINITE || class == FP_NAN) {
+    const bool number = class == FP_NORMAL || class == FP_ZERO;
+    vr4300_advance(c, number && fabs(value) < (wide ? 0x1p53 : 0x1p32) ? 4 : QUICK);
+    if (!number) {
         unimplemented(c);
         return;
     }
@@ -1010,9 +1031,6 @@ static void fpu_compare(vr4300 *c, unsigned cond, bool unordered, bool less, boo
     c->fcr31 = r ? c->fcr31 | FCR_C : c->fcr31 & ~(uint32_t)FCR_C;
 }
 
-static const unsigned op_cycles32[5] = {2, 2, 4, 28, 28};
-static const unsigned op_cycles64[5] = {2, 2, 7, 57, 57};
-
 static void fpu_single(vr4300 *c, uint32_t w)
 {
     unsigned ft = (w >> 16) & 31, fs = (w >> 11) & 31, fd = (w >> 6) & 31, f = w & 63;
@@ -1025,12 +1043,12 @@ static void fpu_single(vr4300 *c, uint32_t w)
     float fa = f32_of(a), fb = f32_of(b), out;
     int ca = fpclassify(fa), cb = fpclassify(fb);
     if (f <= 0x04) {                                                                         /* ADD SUB MUL DIV SQRT */
+        vr4300_advance(c, quick(f, ca, cb, a >> 31, !(a << 9) || !(b << 9)) ? QUICK : op_cycles32[f]);
         bool ok = f == 0x04 ? check_input(c, ca, snan32(a)) : check_inputs(c, ca, snan32(a), cb, snan32(b));
         if (!ok || !check_flags(c, host_op32(c, f, fa, fb, &out))) return;
         uint32_t v = bits32(out);
         if (!check_output32(c, &v)) return;
         c->fpr[fd] = v;
-        vr4300_advance(c, op_cycles32[f]);
         return;
     }
     if (f == 0x05 || f == 0x07) {                                                            /* ABS NEG */
@@ -1042,12 +1060,10 @@ static void fpu_single(vr4300 *c, uint32_t w)
     }
     if (f >= 0x08 && f <= 0x0f) {                                                            /* ROUND TRUNC CEIL FLOOR, .L and .W */
         to_integer(c, fd, fa, ca, f & 3, f < 0x0c);
-        vr4300_advance(c, 4);
         return;
     }
     if (f == 0x24 || f == 0x25) {                                                            /* CVT.W CVT.L */
         to_integer(c, fd, fa, ca, 4, f == 0x25);
-        vr4300_advance(c, 4);
         return;
     }
     if (f == 0x21) {                                                                         /* CVT.D */
@@ -1078,12 +1094,12 @@ static void fpu_double(vr4300 *c, uint32_t w)
     double fa = f64_of(a), fb = f64_of(b), out;
     int ca = fpclassify(fa), cb = fpclassify(fb);
     if (f <= 0x04) {
+        vr4300_advance(c, quick(f, ca, cb, a >> 63, !(a << 12) || !(b << 12)) ? QUICK : op_cycles64[f]);
         bool ok = f == 0x04 ? check_input(c, ca, snan64(a)) : check_inputs(c, ca, snan64(a), cb, snan64(b));
         if (!ok || !check_flags(c, host_op64(c, f, fa, fb, &out))) return;
         uint64_t v = bits64(out);
         if (!check_output64(c, &v)) return;
         c->fpr[fd] = v;
-        vr4300_advance(c, op_cycles64[f]);
         return;
     }
     if (f == 0x05 || f == 0x07) {
@@ -1095,22 +1111,20 @@ static void fpu_double(vr4300 *c, uint32_t w)
     }
     if (f >= 0x08 && f <= 0x0f) {
         to_integer(c, fd, fa, ca, f & 3, f < 0x0c);
-        vr4300_advance(c, 4);
         return;
     }
     if (f == 0x24 || f == 0x25) {
         to_integer(c, fd, fa, ca, 4, f == 0x25);
-        vr4300_advance(c, 4);
         return;
     }
     if (f == 0x20) {                                                                         /* CVT.S */
+        vr4300_advance(c, QUICK);
         if (!check_input(c, ca, snan64(a))) return;
         float r;
         if (!check_flags(c, host_to32(c, fa, &r))) return;
         uint32_t v = bits32(r);
         if (!check_output32(c, &v)) return;
         c->fpr[fd] = v;
-        vr4300_advance(c, 1);
         return;
     }
     if (f >= 0x30) {
@@ -1127,11 +1141,14 @@ static void fpu_integer(vr4300 *c, uint32_t w, bool wide)
     unsigned fs = (w >> 11) & 31, fd = (w >> 6) & 31, f = w & 63;
     if (!fpu_start(c)) return;
     if (f != 0x20 && f != 0x21) {
+        if (f <= 0x04 || (f >= 0x08 && f <= 0x0f) || f == 0x24 || f == 0x25) vr4300_advance(c, QUICK);  /* found out later: they exist for .S */
         unimplemented(c);
         return;
     }
     int64_t v = wide ? (int64_t)fs64(c, fs) : (int32_t)fs32(c, fs);
-    if (wide && (v >= 0x0080000000000000ll || v < -0x0080000000000000ll)) {
+    const bool large = wide && (v >= 0x0080000000000000ll || v < -0x0080000000000000ll);
+    vr4300_advance(c, v && !large ? 4 : QUICK);
+    if (large) {
         unimplemented(c);
         return;
     }
@@ -1148,7 +1165,6 @@ static void fpu_integer(vr4300 *c, uint32_t w, bool wide)
         if (!check_output64(c, &bits)) return;
         c->fpr[fd] = bits;
     }
-    vr4300_advance(c, 4);
 }
 
 static void ctc1(vr4300 *c, unsigned rd, uint32_t v)
@@ -1236,6 +1252,13 @@ static void idle(vr4300 *c, uint32_t w)
     if (c->code) c->code->skipped += skip;
 }
 
+static inline void issue(vr4300 *c, uint32_t w)
+{
+    if (vr4300_waits(w, c->pending)) vr4300_advance(c, 1);
+    c->pending = (uint8_t)vr4300_leaves(w);
+    vr4300_execute(c, w);
+}
+
 void vr4300_step(vr4300 *c)
 {
     c->in_delay = c->delay;
@@ -1249,7 +1272,7 @@ void vr4300_step(vr4300 *c)
     } else if (hit(c, c->pc, 4, c->cache.same, 5, &physical)) {
         uint32_t w = (uint32_t)vr4300_be_read(c->cache.code[c->pc >> 5 & (VR4300_LINES - 1)] + (physical & 31), 4);
         idle(c, w);
-        vr4300_execute(c, w);
+        issue(c, w);
     } else if (c->pc & 3) {
         address_error(c, c->pc, false);
     } else if (translate(c, c->pc, false, &physical, &cached)) {
@@ -1262,7 +1285,7 @@ void vr4300_step(vr4300 *c)
             if (physical < VR4300_RAM) vr4300_advance(c, UNCACHED);
             w = (uint32_t)c->bus.read(c->bus.context, physical, 4);
         }
-        vr4300_execute(c, w);
+        issue(c, w);
     }
     ++c->steps;
     ++c->cycles;

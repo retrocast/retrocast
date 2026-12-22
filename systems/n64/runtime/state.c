@@ -8,7 +8,7 @@
 #include "n64.h"
 #include "state_file.h"
 
-enum { N64_STATE_VERSION = 2 };  /* raised when a part or anything before N64.rom changes */
+enum { N64_STATE_VERSION = 3 };  /* raised when a part or anything before N64.rom changes */
 enum { PICTURE = 640 * 288 * sizeof(uint32_t), HIDDEN = N64_RDRAM / 2 };
 
 /* The registers come first: fuzz_state changes a state's first MB. */

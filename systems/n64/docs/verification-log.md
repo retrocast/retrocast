@@ -2,6 +2,46 @@
 
 Newest first.
 
+## 2026-12-23 · The VR4300's pipeline timing
+
+`cpu/vr4300/`: an instruction that names what the last one loaded, or the
+FPU's last result, waits a cycle; the FPU's times by operand; an exception
+takes 3 or 4 cycles more, a COP0 write 2, ERET 2, a likely branch's skipped
+slot 1. Count's interrupt shows a cycle later, and Random counts as the test
+has it. Save states of before are refused (version 3).
+
+- n64-systemtest's timing set: 4 of 1616 fail, 912 before: 3 loads with the VI
+  on (42 cycles, a console 43.25; 33 and 36) and the RSP's SLL. All 9 of the
+  cycle set still fail: 7 change code the pipeline has fetched, 2 leave the
+  next instruction's coprocessor number in Cause. Base: 6 of 4689, as before.
+- vr4300_tests: 9 of 9, with a new check of 13 pairs of instructions.
+  dillonb's n64-tests: 26 of 26. The Python tests pass.
+- Star Fox 64, Paper Mario, Turok, GoldenEye and Banjo-Kazooie recompiled, 700
+  fields in lockstep with the interpreter. At first all five differed: a load
+  before an instruction left to the interpreter waited twice. n64_random_tests
+  had missed it; it now uses loaded values at once, fails without the fix, and
+  with it runs 2,759,117 instructions the same. The five: no difference; CPU
+  instructions recompiled 92.6, 94.9, 90.6, 96.1, 93.8%.
+- n64_random_tests got into an endless loop of two overlays' lines, so it now
+  drops the code cache now and then.
+- 19 games, 1,500 fields with input, beside the build of before: the same
+  scenes, by eye; F-Zero X lines up other opponents, Perfect Dark's name entry
+  is a letter behind.
+- GoldenEye, Mystical Ninja, Paper Mario and Perfect Dark go on from a save
+  state for 350 fields as if they had not stopped.
+- Linux: GCC and Clang with warnings as errors; ASan with UBSan, and TSan, on
+  n64_tests, n64_random_tests and two games: no reports, the same states.
+- ms a field, before and now: interpreted, Majora's Mask 7.5, 7.6; Ocarina of
+  Time 6.8, 6.9; Banjo-Kazooie 9.7, 9.4; Turok 9.2, 9.4; GoldenEye 13.0, 13.5;
+  recompiled, Banjo-Kazooie 7.2, 7.5; GoldenEye 7.4, 7.4; Paper Mario 2.4,
+  2.4; Star Fox 64 4.1, 4.3; Turok 7.9, 7.9.
+- IPL3 of the 6105 leaves the RSP's count at 0x6aa95, one more than before: the
+  CPU's stalls are not what is missing, and the count stays given.
+- Not measured on a console by any test, so assumed: an interrupt's time (as
+  other exceptions), LWC1 and LDC1 before the FPU (as the CPU's loads), and
+  MUL being quick when either operand is a power of two. An uncached write
+  still takes no time once the write buffer is full.
+
 ## 2026-12-23 · The Expansion Pak is found
 
 `n64.c`: the boot leaves the RAM's size where IPL3 does (0x318, or 0x3f0 with

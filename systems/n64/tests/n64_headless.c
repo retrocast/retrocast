@@ -33,7 +33,7 @@ static void play(N64 *n, long f)
 static const char *difference(const N64 *a, const N64 *b)
 {
 #define SAME(field) if (memcmp(&a->field, &b->field, sizeof a->field)) return #field
-    SAME(cpu.r); SAME(cpu.hi); SAME(cpu.lo); SAME(cpu.pc); SAME(cpu.next); SAME(cpu.delay); SAME(cpu.llbit);
+    SAME(cpu.r); SAME(cpu.hi); SAME(cpu.lo); SAME(cpu.pc); SAME(cpu.next); SAME(cpu.delay); SAME(cpu.llbit); SAME(cpu.pending);
     SAME(cpu.cop0); SAME(cpu.latch); SAME(cpu.fpr); SAME(cpu.fcr31); SAME(cpu.tlb);
     SAME(cpu.cache.itag); SAME(cpu.cache.dtag); SAME(cpu.cache.dirty); SAME(cpu.cache.code); SAME(cpu.cache.data);
     SAME(cpu.cycles); SAME(cpu.count_offset); SAME(cpu.timer_at); SAME(cpu.steps); SAME(cpu.random_from);

@@ -200,9 +200,9 @@ static bool test_timer(void)
         0x40815800,  /* mtc0 r1, Compare */
     };
     program(words, 2);
-    while (cpu.cycles < 51) vr4300_step(&cpu);
-    CHECK(cpu.cycles == 51 && !(cpu.cop0[13] & 0x8000));
-    vr4300_step(&cpu);                                           /* Count reaches 26 after 52 cycles */
+    while (cpu.cycles < 52) vr4300_step(&cpu);
+    CHECK(cpu.cycles == 52 && !(cpu.cop0[13] & 0x8000));
+    vr4300_step(&cpu);                                           /* Count reaches 26 after 52 cycles, Cause shows it one later */
     CHECK(cpu.cop0[13] & 0x8000);
     return true;
 }
@@ -259,10 +259,45 @@ static bool test_fpu(void)
     return true;
 }
 
+/* What an instruction costs after another: the interlocks, quick FPU operands, exceptions. */
+static bool test_pipeline(void)
+{
+    static const struct { uint32_t first, second; unsigned cycles; } pairs[] = {
+        {0x8c220000, 0x24430000, 3},  /* lw r2; addiu r3, r2 */
+        {0x8c220000, 0x24020000, 3},  /* addiu r2, r0: written, and still waits */
+        {0x8c220000, 0x24630000, 2},  /* addiu r3, r3 */
+        {0x8c220000, 0x00001012, 2},  /* mflo r2 */
+        {0x8c200000, 0x24030000, 2},  /* lw r0; addiu r3, r0 */
+        {0x40026000, 0x24430000, 3},  /* mfc0 r2, Status; addiu r3, r2 */
+        {0x8c240000, 0x40800000, 4},  /* lw r4; mtc0 r0, Index: its rs is 4 */
+        {0x8c220000, 0xc4220000, 2},  /* lwc1 f2, (r1): rt is the FPU's */
+        {0x46020080, 0x46022100, 7},  /* add.s f2, f0, f2; add.s f4, f4, f2 */
+        {0x46020080, 0x46002100, 6},  /* add.s f4, f4, f0 */
+        {0x46020082, 0x46002102, 7},  /* mul.s f2, f0, f2; mul.s f4, f4, f0 (3 * 1): quick */
+        {0x54210001, 0x00000000, 2},  /* bnel r1, r1: not taken, its slot takes a cycle */
+        {0x0000000d, 0x00000000, 4},  /* break, before the handler */
+    };
+    for (unsigned i = 0; i < sizeof pairs / sizeof *pairs; ++i) {
+        const uint32_t words[] = {0x3c018000, 0x8c200000, pairs[i].first, pairs[i].second};
+        program(words, 4);
+        cpu.cop0[12] |= 1u << 26;                                /* FR */
+        cpu.fpr[0] = i == 10 ? 0x40400000 : 0x3fc00000;          /* 3 or 1.5 */
+        cpu.fpr[2] = cpu.fpr[4] = 0x40400000;
+        if (i == 10) cpu.fpr[4] = 0x3f800000;
+        for (int k = 0; k < 2; ++k) vr4300_step(&cpu);           /* both lines are there now */
+        const uint64_t before = cpu.cycles;
+        vr4300_step(&cpu);
+        if (i < 11) vr4300_step(&cpu);
+        if (cpu.cycles - before != pairs[i].cycles) printf("pair %u: %u cycles\n", i, (unsigned)(cpu.cycles - before));
+        CHECK(cpu.cycles - before == pairs[i].cycles);
+    }
+    return true;
+}
+
 static int builtin(void)
 {
-    if (!test_delay_slot() || !test_exceptions() || !test_tlb_refill() || !test_tlb_pages() || !test_caches() || !test_timer() || !test_idle() || !test_fpu()) return 1;
-    puts("VR4300: 8 checks passed");
+    if (!test_delay_slot() || !test_exceptions() || !test_tlb_refill() || !test_tlb_pages() || !test_caches() || !test_timer() || !test_idle() || !test_fpu() || !test_pipeline()) return 1;
+    puts("VR4300: 9 checks passed");
     return 0;
 }
 

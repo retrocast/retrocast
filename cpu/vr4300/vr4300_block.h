@@ -22,10 +22,12 @@
 #define RARELY(x) __builtin_expect(!!(x), 0)
 #define PC(a) ((uint64_t)(int64_t)(int32_t)(a))
 
-/* Go on at `target`; `left` instructions were paid and not run. */
-#define LEAVE(target, left, interpret) do { \
-        c->cycles -= (left); \
+/* Go on at `target`; `left` instructions and their `time` were paid and not
+ * run. One that waited for the last (`pending`) has done so: then after = 0. */
+#define LEAVE(target, left, time, after, interpret) do { \
+        c->cycles -= (time); \
         c->steps -= (left); \
+        c->pending = (uint8_t)(after); \
         c->pc = (target); \
         c->next = c->pc + 4; \
         return (interpret); \
@@ -34,6 +36,7 @@
 #define LEAVE_SLOT(at, target) do { \
         --c->cycles; \
         --c->steps; \
+        c->pending = 0; \
         c->branch_pc = PC(at) - 4; \
         c->delay = true; \
         c->pc = PC(at); \
@@ -42,13 +45,17 @@
     } while (0)
 /* Is the code at this address in the cache, with RAM's words (`page` is of RAM)? */
 #define CACHED(at) (c->cache.same[(uint32_t)(at) >> 5 & (VR4300_LINES - 1)] == (page << 12 | VR4300_VALID))
-/* A stretch of `count` instructions, at most `most` cycles */
-#define PAY(at, count, most) do { \
-        if (RARELY(c->cycles + (most) > c->until || !CACHED(at))) LEAVE(PC(at), 0, true); \
-        if (((at) & 31) + 4 * (count) > 32 && RARELY(!CACHED((at) + 4 * (count) - 4))) LEAVE(PC(at), 0, true); \
-        c->cycles += (count); \
+/* A stretch of `count` instructions, `first` its first: `time` cycles without
+ * the wait for the instruction before it and the FPU's, at most `most` with those */
+#define PAY(at, first, count, time, most) do { \
+        const unsigned wait = vr4300_waits(first, pending); \
+        if (RARELY(c->cycles + wait + (most) > c->until || !CACHED(at))) LEAVE(PC(at), 0, 0, pending, true); \
+        if (((at) & 31) + 4 * (count) > 32 && RARELY(!CACHED((at) + 4 * (count) - 4))) LEAVE(PC(at), 0, 0, pending, true); \
+        c->cycles += (time) + wait; \
         c->steps += (count); \
     } while (0)
+/* The same wait where a block is entered; the instruction from the cache, as RAM has it */
+#define ENTRY_WAIT (pending && vr4300_waits((uint32_t)vr4300_be_read(c->cache.code[(uint32_t)c->pc >> 5 & (VR4300_LINES - 1)] + (c->pc & 31), 4), pending))
 
 /* p: the data in the cache; l: its line */
 #define LINE(address, size, leave) \
@@ -103,14 +110,14 @@
         vr4300_cop1_move(c, W); \
     } while (0)
 /* An FPU instruction that can trap. An exception leaves with it done. */
-#define FPU(W, at, slot, left, leave) do { \
+#define FPU(W, at, slot, left, time, leave) do { \
         USABLE(leave); \
         c->pc = PC(at); \
         c->in_delay = (slot); \
         if (slot) c->branch_pc = PC(at) - 4; \
         c->next = 1; \
         vr4300_cop1(c, W); \
-        if (RARELY(c->next != 1)) LEAVE(c->next, left, false); \
+        if (RARELY(c->next != 1)) LEAVE(c->next, left, time, 0, false); \
     } while (0)
 
 #endif

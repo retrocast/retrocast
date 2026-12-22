@@ -566,7 +566,8 @@ void n64_rsp_break(N64 *n)
     n->sp_status |= 3;                                           /* halted, broke */
     /* The 6105's IPL3 has the RSP count down from 0x200000 while the CPU sums the
      * ROM's first MB; Ocarina of Time wants 0x4c000 to 0x4ffff left (else, see boot).
-     * shortcut: a console's count, given: ours has 0x6aa94 left, some 7% too soon: the pipelines' stalls take no time yet */
+     * shortcut: a console's count, given: ours has 0x6aa95 left, some 7% too soon. Not the CPU's
+     * stalls, which take their time now; RDRAM's or the RSP's timing, not looked into */
     if (n->cic == CIC_6105 && n->rsp.r[4] == 0x03a04820 && n->rsp.r[6] == 0x25290004 && n->rsp.r[11] == 0x3d8) n->rsp.r[5] = 0x4e000;
     if (n->sp_status & 64) mi_raise(n, MI_SP);
 }
