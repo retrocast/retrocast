@@ -59,6 +59,7 @@ static int rsp_program(N64 *n)
 enum { LISTS = 64, FRAMEBUFFERS = 0x200000, TEXTURES = 0x100000, LIST = 0x700000 };
 static uint32_t seed;
 static uint8_t *list;
+static uint32_t textures = TEXTURES;
 
 static uint32_t rnd(uint32_t below)
 {
@@ -136,11 +137,11 @@ static void display_list(uint32_t frame)
     put2(0x3f10003f, frame + 0x2000); put2(0x37000000, 0xfffcfffc); put2(0x360fc0fc, 0);
     put2(0x3f10003f, frame); put2(0x37000000, rnd(0x10000000) * 16); put2(0x360fc0fc, 0);
     put2(0x3f00003f | target << 19, frame); put2(0x3e000000, frame + 0x2000);
-    put2(0x3d100000, TEXTURES + rnd(0x1000) * 8); put2(0x35100100, 0x07000000); put2(0x30000000, 0x073fc000);
+    put2(0x3d100000, textures + rnd(0x1000) * 8); put2(0x35100100, 0x07000000); put2(0x30000000, 0x073fc000);
     for (uint32_t t = 0; t < 3; ++t) {
         uint32_t k = tlut ? 6 + rnd(2) : cycle == 2 ? 0 : rnd(9), format = formats[k][0], size = formats[k][1];
         uint32_t loaded = size ? size : 1, width = size ? 32 : 16, line = size == 3 ? 8 : 2 << size, tmem = t * 128;
-        put2(0x3d000000 | format << 21 | loaded << 19 | (width - 1), TEXTURES + rnd(0xe00) * 16);
+        put2(0x3d000000 | format << 21 | loaded << 19 | (width - 1), textures + rnd(0xe00) * 16);
         put2(0x35000000 | format << 21 | loaded << 19 | line << 9 | tmem, 0x06000000);
         if (rnd(2)) put2(0x34000000, 0x06000000 | (width - 1) << 14 | 15 << 2);
         else put2(0x33000000, 0x06000000 | (width * 16 - 1) << 12 | 2048 / (width << loaded >> 4));
@@ -185,7 +186,7 @@ static uint32_t hash(const void *data, size_t size)
 
 /* The same lists drawn by angrylion's renderer give these hashes
  * (docs/verification-log.md): the framebuffers and depths, and the picture. */
-static int rdp_lists(N64 *n, uint32_t first)
+static int rdp_lists(N64 *n, uint32_t first, bool at_once)
 {
     static const uint32_t vi[14] = {0x13012, FRAMEBUFFERS + 640, 320, 2, 0, 0x03e52239, 0x20d, 0xc15, 0x0c150c15,
                                     0x006c02ec, 0x002501ff, 0x000e0204, 0x155, 0x2aa};
@@ -202,10 +203,30 @@ static int rdp_lists(N64 *n, uint32_t first)
     put2(0x29000000, 0);
     rdp_init();
     dpc_write(n, 0, LIST);
+    for (uint32_t end = LIST + 8; at_once && end < (uint32_t)(list - n->rdram); end += 8) {
+        dpc_write(n, 1, end);
+        rdp_flush(n);
+    }
     dpc_write(n, 1, (uint32_t)(list - n->rdram));
     CHECK(n->rdp.primitives == LISTS * 5);
     memcpy(n->vi, vi, sizeof vi);
     vi_scanout(n);
+    return 0;
+}
+
+/* Primitives wait in a queue: with textures loaded from where they draw, the
+ * same comes out as with each drawn at once. */
+static int rdp_queue(void)
+{
+    static N64 waiting, at_once;
+    textures = FRAMEBUFFERS;
+    if (rdp_lists(&waiting, 7, false) || rdp_lists(&at_once, 7, true)) return 1;
+    textures = TEXTURES;
+    CHECK(!memcmp(waiting.rdram, at_once.rdram, N64_RDRAM));
+    CHECK(!memcmp(waiting.hidden, at_once.hidden, N64_RDRAM / 2));
+    CHECK(!memcmp(waiting.rdp.last_mem, at_once.rdp.last_mem, sizeof at_once.rdp.last_mem));
+    CHECK(!memcmp(waiting.rdp.last_shift, at_once.rdp.last_shift, sizeof at_once.rdp.last_shift));
+    CHECK(!memcmp(waiting.rdp.tmem, at_once.rdp.tmem, sizeof at_once.rdp.tmem));
     return 0;
 }
 
@@ -414,7 +435,7 @@ int main(void)
 
     if (saves(&n, rom) || sound(&n)) return 1;
     memset(&n, 0, sizeof n);
-    if (rsp_program(&n) || rdp_lists(&n, 5)) return 1;
+    if (rsp_program(&n) || rdp_lists(&n, 5, false) || rdp_queue()) return 1;
     uint32_t drawn = hash(n.rdram + FRAMEBUFFERS, LISTS * 0x4000), shown = 2166136261u;
     for (unsigned i = 0; i < n.width * n.height; ++i) shown = (shown ^ n.picture[i]) * 16777619u;
     if (drawn != 0x84828a29 || shown != 0x2ca5a17c) {

@@ -2,6 +2,35 @@
 
 Newest first.
 
+## 2026-12-22 · The RDP on several threads
+
+`runtime/rdp.c` (a faster pixel path; primitives wait in a queue until their
+pixels can be seen, then threads draw them by line), `runtime/pool.c`.
+
+- 19 games, 900 fields with input: the state after every 100 fields and all
+  of the sound are the same bytes as before both changes, on Windows
+  (MinGW GCC); three of them the same bytes on Linux (GCC).
+- The random display lists still give angrylion's hashes. New check: lists
+  that load textures from where they have just drawn give the same RDRAM,
+  hidden bits, TMEM and last pixel whether queued or drawn one by one; it
+  fails when a load does not draw the queue first.
+- ThreadSanitizer (200 fields), AddressSanitizer and UBSan (300) over
+  GoldenEye, Mystical Ninja and Banjo-Kazooie on Linux: nothing.
+- Recompiled Star Fox 64 and Paper Mario, `--play --diff`, 1000 fields: no
+  difference.
+- ms a field for the RDP, 400 fields with input from field 600 (32 logical
+  processors, four games at once): before, with the faster pixels, with 8
+  threads: GoldenEye 21.3, 15.0, 3.0; Majora's Mask 15.1, 10.2, 2.2;
+  Ocarina of Time 12.8, 10.1, 2.1; Banjo-Kazooie 9.4, 7.3, 1.1; Turok 9.0,
+  5.4, 1.5; Perfect Dark 6.5, 4.8, 1.0; Super Mario 64 5.0, 3.5, 0.5; Paper
+  Mario 4.1, 2.9, 0.7. One thread is as fast with the queue as without it.
+- The whole field then, interpreted: 4.3 to 14.9 ms; 16.7 is full speed.
+- A primitive whose first blend reads the last pixel's memory cannot be split
+  and is drawn alone: 0.14% of Perfect Dark's, 0.01% of Majora's Mask's,
+  none in the other 17 games.
+- Not checked: macOS, Arm64, a slower computer, the web build (one thread
+  there).
+
 ## 2026-12-22 · Idle loops
 
 `idle()` in `cpu/vr4300/vr4300.c` knew only "b self; nop" in kseg0. Paper

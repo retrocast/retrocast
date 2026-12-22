@@ -148,6 +148,7 @@ static void vi_line(N64 *n)
             n->vi_field ^= !(halflines & 1);
         }
         if (n->vi_line == ((n->vi[VI_V_START] >> 16) & 0x3ff) >> 1) {
+            rdp_flush(n);
             vi_scanout(n);
             ++n->frames;
             n->frame_done = true;
@@ -921,5 +922,6 @@ void n64_run_frame(N64 *n)
         rsp_catch_up(n);
         events(n);
     }
+    rdp_flush(n);
     sound_run(n);
 }

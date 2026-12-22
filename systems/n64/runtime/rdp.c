@@ -30,6 +30,7 @@
 #include <string.h>
 
 #include "n64.h"
+#include "pool.h"
 
 enum { FMT_RGBA, FMT_YUV, FMT_CI, FMT_IA, FMT_I };
 enum { CYCLE_1, CYCLE_2, CYCLE_COPY, CYCLE_FILL };
@@ -70,7 +71,6 @@ static void put16(N64 *n, uint32_t a, uint32_t v, unsigned hidden)
 {
     a &= 0xfffffe;
     if (a >= N64_RDRAM) return;
-    ++n->cpu.written[a >> 12];
     n->rdram[a] = (uint8_t)(v >> 8);
     n->rdram[a + 1] = (uint8_t)v;
     n->hidden[a >> 1] = (uint8_t)hidden;
@@ -651,6 +651,7 @@ typedef struct brush {
     int32_t fog[4], blend[4];
     uint32_t color;                             /* the framebuffer's colour and depth shifts at the last pixel */
     int32_t shift[2];
+    uint32_t seed;                              /* the noise's: the primitive's number */
     int32_t x, st[2], lod_frac;                 /* the texture unit's work already done for pixel x */
     uint32_t tile0, tile1;
     bool overflow, sampled0, sampled1;          /* and whether later's texels are that pixel's */
@@ -696,9 +697,8 @@ static uint32_t color_address(const rdp *r, int32_t x, int32_t y)
 
 /* A pixel of the colour image: red the lowest byte, then green, blue and
  * alpha, whose top three bits are the coverage. */
-static uint32_t load_color(const N64 *n, uint32_t a, bool image_read)
+static uint32_t load_color(const N64 *n, const rdp *r, uint32_t a, bool image_read)
 {
-    const rdp *r = &n->rdp;
     uint32_t c = 0, alpha = 0xe0;
     if (r->color_size == 1) {
         c = ram8(n, a) * 0x10101;
@@ -720,14 +720,12 @@ static uint32_t load_color(const N64 *n, uint32_t a, bool image_read)
 
 static void bytes(uint32_t v, int32_t out[4]) { for (int i = 0; i < 4; ++i) out[i] = (int32_t)(v >> (8 * i) & 0xff); }
 
-static void store_color(N64 *n, uint32_t a, const int32_t c[3], int32_t alpha)
+static void store_color(N64 *n, const rdp *r, uint32_t a, const int32_t c[3], int32_t alpha)
 {
-    const rdp *r = &n->rdp;
     if (r->color_size < 2) {
         uint32_t v = r->color_size == 0 ? 0 : (uint32_t)c[0];    /* 4 bits: only zeros */
         a &= 0xffffff;
         if (a >= N64_RDRAM) return;
-        ++n->cpu.written[a >> 12];
         n->rdram[a] = (uint8_t)v;
         if ((a & 1) && r->color_size) n->hidden[a >> 1] = (uint8_t)((v & 1) * 3);
     } else if (r->color_size == 2) {
@@ -744,9 +742,8 @@ static void store_color(N64 *n, uint32_t a, const int32_t c[3], int32_t alpha)
 
 /* -- a pixel ------------------------------------------------------------------- */
 
-static void fill_pixel(N64 *n, int32_t x, int32_t y)
+static void fill_pixel(N64 *n, const rdp *r, int32_t x, int32_t y)
 {
-    const rdp *r = &n->rdp;
     uint32_t a = color_address(r, x, y), v = r->fill;
     if (r->color_size == 3) {
         put16(n, a, v >> 16, (v >> 16 & 1) * 3);
@@ -756,13 +753,12 @@ static void fill_pixel(N64 *n, int32_t x, int32_t y)
         put16(n, a, v, (v & 1) * 3);
     } else if (r->color_size == 1) {
         int32_t c = (int32_t)(v >> (8 * (~a & 3)) & 0xff);
-        store_color(n, a, (int32_t[3]){c, c, c}, 0);
+        store_color(n, r, a, (int32_t[3]){c, c, c}, 0);
     }
 }
 
-static void copy_pixel(N64 *n, const prim *p, const modes *m, const span *s, int32_t x, int32_t y)
+static void copy_pixel(N64 *n, const rdp *r, const prim *p, const modes *m, const span *s, int32_t x, int32_t y)
 {
-    const rdp *r = &n->rdp;
     static const uint8_t log[4] = {0, 3, 2, 1};                  /* pixels a cycle */
     int32_t dx = p->flip ? x - s->start : s->end - x, per = 1 << log[r->color_size];
     int32_t steps = (dx >> log[r->color_size]) * (p->flip ? 1 : -1), st[2];
@@ -777,7 +773,7 @@ static void copy_pixel(N64 *n, const prim *p, const modes *m, const span *s, int
     } else if (r->color_size < 2) {
         /* 8 bits: each of the later four of the eight tests a pair */
         if (m->alpha_test && (int32_t)sample_copy(r, m, &r->tile[p->tile], st, 4 + (dx >> 1 & 3)) < channel(r->blend, 3)) return;
-        store_color(n, a, (int32_t[3]){(int32_t)v, (int32_t)v, (int32_t)v}, 0);
+        store_color(n, r, a, (int32_t[3]){(int32_t)v, (int32_t)v, (int32_t)v}, 0);
     }
 }
 
@@ -789,12 +785,12 @@ static int32_t shade_at(const prim *p, const span *s, int i, int32_t dx, unsigne
     return clamp9((c * 4 + sx * (p->cdx[i] >> 14) + sy * (p->cdy[i] >> 14)) >> 4);
 }
 
-static void draw_pixel(N64 *n, brush *b, const prim *p, const modes *m, const span *s, const span *next, int32_t x, int32_t y)
+static void draw_pixel(N64 *n, const rdp *r, brush *b, const prim *p, const modes *m, const span *s, const span *next,
+                       int32_t x, int32_t y)
 {
-    const rdp *r = &n->rdp;
     unsigned mask = coverage_mask(s, x);
     uint32_t at = color_address(r, x, y), zat = (r->z_addr & ~1u) + (r->color_width * (uint32_t)y + (uint32_t)x) * 2;
-    uint32_t color = load_color(n, at, m->image_read), last_color = b->color;
+    uint32_t color = load_color(n, r, at, m->image_read), last_color = b->color;
     b->color = color;
     int32_t shift[2] = {0, min(15 - p->dz_log, 4)}, last_shift[2] = {shift[0], shift[1]};
     uint32_t mem_z = 0;
@@ -905,7 +901,7 @@ static void draw_pixel(N64 *n, brush *b, const prim *p, const modes *m, const sp
         }
     }
 
-    uint32_t rnd = m->noise ? noise((uint32_t)x, (uint32_t)y, r->primitives) : 0;
+    uint32_t rnd = m->noise ? noise((uint32_t)x, (uint32_t)y, b->seed) : 0;
     in->noise = (int32_t)((rnd >> 12 & 7) << 6 | 0x20);
     int cell = (y >> r->interlace & 3) * 4 + (x & 3);
     int32_t dith[3] = {0}, adith = 0;
@@ -940,7 +936,7 @@ static void draw_pixel(N64 *n, brush *b, const prim *p, const modes *m, const sp
     c[3] = clamp(m->alpha_cvg ? scaled : alpha + adith, 0, 0xff);
     if (m->cycle == CYCLE_1) reference = c[3];
     if (m->aa && !cvg) return;
-    if (m->alpha_test && reference < (m->alpha_dither ? (int32_t)(noise((uint32_t)y, (uint32_t)x, r->primitives) & 0xff) : channel(r->blend, 3))) return;
+    if (m->alpha_test && reference < (m->alpha_dither ? (int32_t)(noise((uint32_t)y, (uint32_t)x, b->seed) & 0xff) : channel(r->blend, 3))) return;
 
     if (m->cvg_alpha) {
         d = depth_test(p, m, z, mem_z, &cvg, mem_cvg);
@@ -967,7 +963,7 @@ static void draw_pixel(N64 *n, brush *b, const prim *p, const modes *m, const sp
 
     int32_t out = m->cvg_dest == 0 ? (d.blend ? min(7, mem_cvg + cvg) : (cvg - 1) & 7)
                 : m->cvg_dest == 1 ? (cvg + mem_cvg) & 7 : m->cvg_dest == 2 ? 7 : mem_cvg;
-    store_color(n, at, c, out << 5);
+    store_color(n, r, at, c, out << 5);
     if (m->z_update) {
         uint32_t v = z_compress(z) << 4 | (uint32_t)p->dz_log;
         put16(n, zat, v >> 2, v & 3);
@@ -1026,6 +1022,135 @@ static modes decode_modes(const rdp *r)
     return m;
 }
 
+/* Primitives wait in a queue until something could see their pixels: the
+ * list's SYNC_FULL, the VI, the end of the field, a texture loaded from what
+ * they draw, or another image to draw into. Then several threads draw them,
+ * each its own lines. Between two lines nothing depends on their order, one
+ * case aside (`chained`), so the pixels are the same with any number. */
+typedef struct line {
+    span s;
+    uint32_t color;                             /* the brush after the line, if it drew */
+    int32_t shift[2];
+    bool drew;
+} line;
+
+typedef struct job {
+    prim p;
+    modes m;
+    brush b;
+    const rdp *r;
+    line *lines;                                /* from first to last, and one more */
+    int32_t first, last;
+} job;
+
+enum { JOBS = 1024, STATES = 256, LINES = 16384 };
+
+static struct {
+    N64 *n;
+    unsigned jobs, states, lines, pixels, lanes;
+    bool stale;                                 /* the last of `state` is not the registers any more */
+    bool chained;                               /* the primitive being drawn needs the last pixel's memory: in order, one thread */
+    uint32_t color[2], z[2];                    /* what it writes in RDRAM, from and to */
+    job job[JOBS];
+    rdp state[STATES];
+    line line[LINES];
+} queue;
+
+static void draw_line(N64 *n, const job *j, brush *b, line *l, int32_t y)
+{
+    const rdp *r = j->r;
+    const prim *p = &j->p;
+    const modes *m = &j->m;
+    const span *s = &l->s;
+    if (!s->valid || s->start > s->end) return;
+    int32_t end = min(s->end, (int32_t)r->color_width - 1), dir = p->flip ? 1 : -1;
+    b->x = INT32_MIN;
+    for (int32_t x = p->flip ? s->start : s->end; x >= s->start && x <= s->end; x += dir) {
+        if (x > end) {
+            if (m->cycle == CYCLE_2 && queue.chained) b->color = load_color(n, r, color_address(r, x, y), m->image_read);
+        } else if (m->cycle == CYCLE_FILL) fill_pixel(n, r, x, y);
+        else if (m->cycle == CYCLE_COPY) copy_pixel(n, r, p, m, s, x, y);
+        else draw_pixel(n, r, b, p, m, s, &l[1].s, x, y);
+    }
+    l->drew = end >= s->start && m->cycle < CYCLE_COPY;
+    l->color = b->color;
+    memcpy(l->shift, b->shift, sizeof l->shift);
+}
+
+static void draw_lane(void *context, unsigned lane)
+{
+    N64 *n = context;
+    int32_t lanes = (int32_t)queue.lanes;
+    for (unsigned i = 0; i < queue.jobs; ++i) {
+        const job *j = &queue.job[i];
+        int32_t y = j->first + ((int32_t)lane - j->first % lanes + lanes) % lanes;
+        if (y > j->last) continue;
+        brush b = j->b;
+        for (; y <= j->last; y += lanes) draw_line(n, j, &b, &j->lines[y - j->first], y);
+    }
+}
+
+static void wrote(N64 *n, const uint32_t range[2])
+{
+    for (uint32_t page = range[0] >> 12; page < N64_RDRAM >> 12 && page << 12 < range[1]; ++page) ++n->cpu.written[page];
+}
+
+/* The memory and depth shifts the last pixel saw, for a primitive that needs them. */
+static void keep_last(N64 *n)
+{
+    bool color = false, shift = false;
+    for (unsigned i = queue.jobs; i-- && !(color && shift);) {
+        const job *j = &queue.job[i];
+        if (j->m.cycle >= CYCLE_COPY) continue;
+        for (int32_t y = j->last; y >= j->first && !(color && shift); --y) {
+            const line *l = &j->lines[y - j->first];
+            const span *s = &l->s;
+            if (!s->valid || s->start > s->end) continue;
+            int32_t x = j->p.flip ? s->end : s->start;
+            bool outside = j->m.cycle == CYCLE_2 && x >= (int32_t)j->r->color_width;
+            if (!color && (outside || l->drew)) {
+                bytes(outside ? load_color(n, j->r, color_address(j->r, x, y), j->m.image_read) : l->color, n->rdp.last_mem);
+                color = true;
+            }
+            if (!shift && l->drew && j->m.z_compare) {
+                memcpy(n->rdp.last_shift, l->shift, sizeof l->shift);
+                shift = true;
+            }
+        }
+    }
+}
+
+static void flush(void)
+{
+    N64 *n = queue.n;
+    if (queue.jobs) {
+        /* fewer pixels than that are drawn before the others are awake */
+        queue.lanes = queue.pixels < 2000 || pool_size() == 1 ? 1 : pool_size() * 4;
+        pool_run(draw_lane, n, queue.lanes);
+        keep_last(n);
+        wrote(n, queue.color);
+        wrote(n, queue.z);
+    }
+    queue.jobs = queue.states = queue.lines = queue.pixels = 0;
+    queue.color[0] = queue.z[0] = UINT32_MAX;
+    queue.color[1] = queue.z[1] = 0;
+    queue.stale = true;
+    queue.chained = false;
+}
+
+void rdp_flush(N64 *n)
+{
+    if (queue.n != n || queue.jobs) flush();
+    queue.n = n;
+}
+
+static bool overlap(const uint32_t a[2], const uint32_t b[2]) { return a[0] < b[1] && b[0] < a[1]; }
+static void join(uint32_t range[2], const uint32_t more[2])
+{
+    range[0] = range[0] < more[0] ? range[0] : more[0];
+    range[1] = range[1] > more[1] ? range[1] : more[1];
+}
+
 /* Returns the RCP cycles it takes: a cycle or two a pixel, four pixels a cycle in copy and fill. */
 static uint32_t draw(N64 *n, prim *p)
 {
@@ -1046,42 +1171,72 @@ static uint32_t draw(N64 *n, prim *p)
     for (int i = 0; i < 16; ++i) if (p->dz >> i & 1) p->dz_log |= i;
 
     int32_t first = max(p->yh, r->sylo) >> 2, last = (min(p->yl, r->syhi) - 1) >> 2;
-    uint32_t pixels = 0, lines = 0;
     if (first > last) return 0;
-    brush b;
-    constants(r, &b.in);
-    b.later = b.in;
+
+    /* what it writes, and whether its lines can be drawn apart */
+    uint32_t color[2] = {color_address(r, 0, first), color_address(r, 0, last + 1)}, z[2] = {0, 0};
+    if (m.cycle < CYCLE_COPY && (m.z_compare || m.z_update)) {
+        z[0] = (r->z_addr & ~1u) + r->color_width * (uint32_t)first * 2;
+        z[1] = z[0] + r->color_width * (uint32_t)(last - first + 1) * 2;
+    }
+    bool chained = m.cycle == CYCLE_2 && (m.blend[0][0] == 1 || m.blend[0][2] == 1 || m.blend[0][3] == 1);
+    chained |= overlap(color, z) || color[1] > 0x1000000 || z[1] > 0x1000000;
+    /* another image: its lines are other addresses */
+    const rdp *old = queue.states ? &queue.state[queue.states - 1] : r;
+    if (queue.n != n || chained || queue.jobs == JOBS || queue.states == STATES || queue.lines + (unsigned)(last - first + 2) > LINES
+        || old->color_addr != r->color_addr || old->color_width != r->color_width || old->color_size != r->color_size
+        || old->z_addr != r->z_addr) rdp_flush(n);
+
+    if (queue.stale) {
+        queue.state[queue.states++] = *r;
+        queue.stale = false;
+    }
+    job *j = &queue.job[queue.jobs++];
+    j->p = *p;
+    j->m = m;
+    j->r = &queue.state[queue.states - 1];
+    j->first = first;
+    j->last = last;
+    j->lines = &queue.line[queue.lines];
+    queue.lines += (unsigned)(last - first + 2);
+    queue.chained = chained;
+    join(queue.color, color);
+    join(queue.z, z);
+    brush *b = &j->b;
+    constants(r, &b->in);
+    b->later = b->in;
     for (int i = 0; i < 4; ++i) {
-        b.fog[i] = channel(r->fog, i);
-        b.blend[i] = channel(r->blend, i);
+        b->fog[i] = channel(r->fog, i);
+        b->blend[i] = channel(r->blend, i);
     }
-    b.color = 0;
-    for (int i = 0; i < 4; ++i) b.color |= (uint32_t)(r->last_mem[i] & 0xff) << (8 * i);
-    memcpy(b.shift, r->last_shift, sizeof b.shift);
-    span spans[2], *s = &spans[0], *next = &spans[1];
-    span_setup(r, p, &m, first, s);
-    for (int32_t y = first; y <= last; ++y) {
-        span_setup(r, p, &m, y + 1, next);
-        if (s->valid && s->start <= s->end) {
-            int32_t end = min(s->end, (int32_t)r->color_width - 1);
-            int32_t dir = p->flip ? 1 : -1;
-            b.x = INT32_MIN;
-            for (int32_t x = p->flip ? s->start : s->end; x >= s->start && x <= s->end; x += dir) {
-                if (x > end) {
-                    if (m.cycle == CYCLE_2) b.color = load_color(n, color_address(r, x, y), m.image_read);
-                } else if (m.cycle == CYCLE_FILL) fill_pixel(n, x, y);
-                else if (m.cycle == CYCLE_COPY) copy_pixel(n, p, &m, s, x, y);
-                else draw_pixel(n, &b, p, &m, s, next, x, y);
-            }
-            if (end >= s->start) pixels += (uint32_t)(end - s->start + 1);
-            ++lines;
-        }
-        span *t = s;
-        s = next;
-        next = t;
+    b->seed = r->primitives;
+    b->color = 0;
+    memset(b->shift, 0, sizeof b->shift);
+
+    uint32_t pixels = 0, lines = 0;
+    for (int32_t y = first; y <= last + 1; ++y) {
+        line *l = &j->lines[y - first];
+        const span *s = &l->s;
+        span_setup(r, p, &m, y, &l->s);
+        l->drew = false;
+        if (y > last || !s->valid || s->start > s->end) continue;
+        int32_t end = min(s->end, (int32_t)r->color_width - 1);
+        if (end >= s->start) pixels += (uint32_t)(end - s->start + 1);
+        ++lines;
     }
-    bytes(b.color, r->last_mem);
-    memcpy(r->last_shift, b.shift, sizeof b.shift);
+    queue.pixels += pixels;
+    if (chained) {                                               /* drawn now, going on from the last pixel */
+        for (int i = 0; i < 4; ++i) b->color |= (uint32_t)(r->last_mem[i] & 0xff) << (8 * i);
+        memcpy(b->shift, r->last_shift, sizeof b->shift);
+        brush b1 = *b;
+        for (int32_t y = first; y <= last; ++y) draw_line(n, j, &b1, &j->lines[y - first], y);
+        bytes(b1.color, r->last_mem);
+        memcpy(r->last_shift, b1.shift, sizeof b1.shift);
+        --queue.jobs;
+        wrote(n, color);
+        wrote(n, z);
+        flush();
+    }
     return lines * 4 + (m.cycle == CYCLE_1 ? pixels : m.cycle == CYCLE_2 ? pixels * 2 : pixels / 4);
 }
 
@@ -1192,6 +1347,13 @@ static void load_qword(N64 *n, const rdp_tile *t, uint32_t from, uint32_t base, 
     }
 }
 
+/* A texture from what is still to be drawn: draw it. */
+static void before_load(uint32_t from, uint32_t size)
+{
+    const uint32_t range[2] = {from, from + size};
+    if (queue.jobs && (range[1] > 0x1000000 || overlap(range, queue.color) || overlap(range, queue.z))) flush();
+}
+
 static uint32_t load(N64 *n, const uint32_t *w)
 {
     rdp *r = &n->rdp;
@@ -1208,6 +1370,7 @@ static uint32_t load(N64 *n, const uint32_t *w)
         uint32_t width = (uint32_t)(t->shi - t->slo + 1) & 0xfff;
         if (!width || width > 2048) return 0;
         uint32_t from = r->tex_addr + (r->tex_width * (uint32_t)t->tlo + (uint32_t)t->slo) * bytes;
+        before_load(from, width * bytes + 8);
         for (uint32_t x = 0, k = 0; x < width; x += step, ++k) {
             uint32_t line = k * (uint32_t)t->thi >> 11;
             load_qword(n, t, from + x * bytes, t->addr + t->line * line, split ? x / step : x << t->size >> 4, line & 1);
@@ -1216,6 +1379,7 @@ static uint32_t load(N64 *n, const uint32_t *w)
     }
     uint32_t width = (uint32_t)((t->shi >> 2) - (t->slo >> 2) + 1) & 0xfff, cost = 8;
     uint32_t from = r->tex_addr + (r->tex_width * (uint32_t)(t->tlo >> 2) + (uint32_t)(t->slo >> 2)) * bytes;
+    before_load(from, (r->tex_width * (uint32_t)max((t->thi >> 2) - (t->tlo >> 2), 0) + width + 4) * bytes + 8);
     if (command == 0x30) {                                       /* LOAD_TLUT: each entry in all four banks */
         for (uint32_t x = 0; x < width; ++x) {
             uint32_t a = from + x * bytes;
@@ -1258,11 +1422,15 @@ static uint32_t command(N64 *n, const uint32_t *w)
 {
     rdp *r = &n->rdp;
     unsigned c = w[0] >> 24 & 63;
+    if (c >= 0x2a || c == 0x30) queue.stale = true;
     switch (c) {
     case 0x08: case 0x09: case 0x0a: case 0x0b: case 0x0c: case 0x0d: case 0x0e: case 0x0f: return triangle(n, w);
     case 0x24: case 0x25: case 0x36: return rectangle(n, w);
     case 0x30: case 0x33: case 0x34: return load(n, w);
-    case 0x29: n64_rdp_sync(n); break;                           /* SYNC_FULL */
+    case 0x29:                                                   /* SYNC_FULL */
+        rdp_flush(n);
+        n64_rdp_sync(n);
+        break;
     case 0x2a:                                                   /* SET_KEY_GB */
         r->key_center[1] = w[1] >> 24 & 0xff;
         r->key_scale[1] = w[1] >> 16 & 0xff;
@@ -1337,7 +1505,7 @@ static unsigned command_words(uint32_t w)
     return c == 0x24 || c == 0x25 ? 4 : 2;
 }
 
-/* Run the list up to its end. shortcut: it is drawn at once and only its
+/* Run the list up to its end. shortcut: it is drawn at its SYNC_FULL and only its
  * duration, an estimate, is on the timeline; to be checked with the timing. */
 static void run(N64 *n)
 {

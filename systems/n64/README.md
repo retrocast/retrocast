@@ -10,7 +10,7 @@ in the default `SYSTEMS` or the release yet. How it will work:
 |---|---|---|
 | CPU (VR4300) | ✅ interpreter | MIPS III, COP0 with the TLB, COP1; [tests](docs/tests.md) |
 | RSP | ✅ interpreter | scalar and vector units, DMA; one cycle per instruction, no stalls yet |
-| RDP | ✅ software renderer | the same pixels as angrylion's renderer, a few rare cases aside; no timing of its own yet |
+| RDP | ✅ software renderer | the same pixels as angrylion's renderer, a few rare cases aside; drawn on up to 8 threads; no timing of its own yet |
 | Machine (PI, SI, VI, AI, boot) | 🟡 in progress | boots through the game's own IPL3, no PIF ROM; the VI's filters done; the save chips and player 1's Controller Pak |
 | Recompiler | ✅ CPU code | traced code, one C function per region, run only while RAM holds the same words; `-DROMS` builds a game |
 | Window | ✅ `retrocast` plays it | four pads, 48 kHz sound, saves beside the ROM; built only with `-DSYSTEMS=n64` for now |
@@ -47,5 +47,5 @@ See the [root guide](../../docs/recompiling.md). For the Nintendo 64:
   recompiled until you play.
 - Your own play adds code (`NAME.misses` next to the program, written on
   quitting): build again to recompile it.
-- Only the CPU's code is recompiled. The RSP and the RDP take most of the
-  time, so the gain in speed is small for now.
+- Only the CPU's code is recompiled. The RSP and the picture take much of
+  the time, so the gain in speed is small for now.

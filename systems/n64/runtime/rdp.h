@@ -39,6 +39,7 @@ enum { DPC_BUSY = 0x68 };                        /* status: clock, pipe and comm
 void rdp_init(void);                            /* fills the tables */
 uint32_t dpc_read(struct N64 *n, unsigned r);
 void dpc_write(struct N64 *n, unsigned r, uint32_t v);
+void rdp_flush(struct N64 *n);                  /* draws what is still waiting; before anything looks at the picture */
 
 /* The machine's side (n64.c): SYNC_FULL's interrupt, due at rdp.busy. */
 void n64_rdp_sync(struct N64 *n);
