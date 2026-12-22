@@ -806,6 +806,8 @@ static void boot(N64 *n)
     n->ri[4] = 0x00063634;
     n->rdram_regs[0] = 0xb4190010;                               /* the device type and the delays IPL3 would set */
     n->rdram_regs[2] = 0x2b3b1a0b;
+    /* the RAM's size, which IPL3 leaves for the game when it sets RDRAM up itself */
+    put_be(n->rdram + (n->cic == CIC_6105 ? 0x3f0 : 0x318), N64_RDRAM, 4);
     n->sp_status = 1;                                            /* the RSP halted */
     rsp_code_changed(n);
     rsp_init();

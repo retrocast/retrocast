@@ -2,6 +2,15 @@
 
 Newest first.
 
+## 2026-12-23 · The Expansion Pak is found
+
+`n64.c`: the boot leaves the RAM's size where IPL3 does (0x318, or 0x3f0 with
+the 6105). IPL3 skips that part, as RDRAM is set up already, and games read 0.
+
+- Perfect Dark's first screen: "N64 Expansion Pak detected", not detected
+  before. The other 18 games draw as before at field 900, by eye.
+- n64-systemtest (base): 6 of 4689 fail, as before.
+
 ## 2026-12-23 · The VR4300's caches
 
 `cpu/vr4300/`: every cached access goes through a code cache of 16 KB and a
