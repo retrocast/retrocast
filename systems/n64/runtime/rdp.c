@@ -26,6 +26,7 @@
  * Compiled with -fwrapv: the interpolators wrap at 32 bits. */
 #include "rdp.h"
 
+#include <stddef.h>
 #include <string.h>
 
 #include "n64.h"
@@ -95,6 +96,7 @@ typedef struct span {
     int32_t c[4], t[4];
     int32_t left[4], right[4];                  /* per subline, in eighths of a pixel */
     int32_t base_x, start, end, lod_length;
+    int32_t full, full_end;                     /* the pixels wholly inside */
     bool valid;
 } span;
 
@@ -106,6 +108,8 @@ typedef struct modes {
     int rgb_dither, a_dither, cvg_dest, z_mode;
     uint8_t blend[2][4];                        /* 1a, 1b, 2a, 2b of each cycle */
     uint8_t rgb[2][4], alpha[2][4];             /* the combiner's selectors: a, b, c, d */
+    uint8_t pick[2][4][4];                      /* and for each channel their places in `inputs` */
+    bool shade;                                 /* the shade is read */
     bool texel0, texel1, later0, later1, lod, noise;    /* later: the next pixel's */
 } modes;
 
@@ -135,6 +139,7 @@ static void span_setup(const rdp *r, const prim *p, const modes *m, int32_t y, s
     bool over = true, under = true, any = false;
     s->start = 0xffff;
     s->end = 0;
+    int32_t most_left = 0, least_right = 0xffff;
     for (int i = 0; i < 4; ++i) {
         int32_t sub = y * 4 + i;
         int32_t h = p->xh + (sub - (p->yh & ~3)) * p->dxhdy;
@@ -151,8 +156,12 @@ static void span_setup(const rdp *r, const prim *p, const modes *m, int32_t y, s
         s->right[i] = invalid ? 0 : min(max(right, lo), hi);
         s->start = min(s->start, s->left[i]);
         s->end = max(s->end, s->right[i]);
+        most_left = max(most_left, s->left[i]);
+        least_right = min(least_right, s->right[i]);
         any |= !invalid;
     }
+    s->full = (most_left + 7) >> 3;
+    s->full_end = least_right >> 3;
     s->start >>= 3;
     s->end >>= 3;
     s->valid = any && !over && !under && !(r->interlace && (y & 1) != r->keep_odd);
@@ -163,6 +172,7 @@ static void span_setup(const rdp *r, const prim *p, const modes *m, int32_t y, s
 static unsigned coverage_mask(const span *s, int32_t x)
 {
     static const uint8_t at[8] = {0, 4, 2, 6, 0, 4, 2, 6};
+    if (x >= s->full && x < s->full_end) return 0xff;
     unsigned mask = 0;
     for (int i = 0; i < 8; ++i) {
         int32_t sx = x * 8 + at[i];
@@ -264,88 +274,71 @@ static int32_t lod_two_cycles(const rdp *r, const prim *p, const modes *m, const
 
 static uint32_t tmem16(const rdp *r, uint32_t a) { return (uint32_t)r->tmem[a & 0xffe] << 8 | r->tmem[a | 1]; }
 
-static void rgba16(uint32_t v, int32_t out[4])
+/* A texel in 16-bit lanes: red the lowest, then green, blue and alpha. */
+static uint64_t grey(uint32_t v, uint32_t alpha) { return v * 0x100010001ull | (uint64_t)alpha << 48; }
+static uint64_t ia16(uint32_t v) { return grey(v >> 8, v & 0xff); }
+static uint64_t pairs(uint32_t v) { return (v >> 8) * 0x100000001ull | (v & 0xff) * 0x1000000010000ull; }
+
+static uint64_t rgba16(uint32_t v)
 {
-    for (int i = 0; i < 3; ++i) {
-        uint32_t c = v >> (11 - 5 * i) & 31;
-        out[i] = (int32_t)(c << 3 | c >> 2);
-    }
-    out[3] = v & 1 ? 0xff : 0;
+    uint64_t c = (v >> 11 & 31) | (v >> 6 & 31) << 16 | (uint64_t)(v >> 1 & 31) << 32;
+    return (c * 33 >> 2 & 0xff00ff00ffull) | (v & 1 ? 0xffull << 48 : 0);
 }
 
-static void ia16(uint32_t v, int32_t out[4])
+static void unpack(uint64_t v, int32_t out[4])
 {
-    out[0] = out[1] = out[2] = (int32_t)(v >> 8);
-    out[3] = (int32_t)(v & 0xff);
+    for (int i = 0; i < 4; ++i) out[i] = (int32_t)(v >> (16 * i) & 0xffff);
 }
 
-/* One texel; odd lines have the halves of each 8 bytes swapped. */
-static void texel(const rdp *r, const rdp_tile *t, uint32_t s, uint32_t line, int32_t out[4])
+/* One texel, not YUV; odd lines have the halves of each 8 bytes swapped. */
+static inline uint64_t texel(const rdp *r, const rdp_tile *t, uint32_t s, uint32_t line)
 {
     uint32_t a = t->addr + t->line * line, swap = (line & 1) << 2, v;
-    unsigned size = t->size;
-    if (t->fmt == FMT_YUV) size = 4;
-    switch (size) {
+    switch (t->size) {
     case 0:
         v = r->tmem[((a + (s >> 1)) & 0xfff) ^ swap] >> (~s & 1) * 4 & 15;
         if (t->fmt == FMT_IA) {
             uint32_t i = v & 14;
-            out[0] = out[1] = out[2] = (int32_t)(i << 4 | i << 1 | i >> 2);
-            out[3] = v & 1 ? 0xff : 0;
-        } else {
-            v |= t->fmt == FMT_CI ? t->palette << 4 : v << 4;
-            out[0] = out[1] = out[2] = out[3] = (int32_t)v;
+            return grey(i << 4 | i << 1 | i >> 2, v & 1 ? 0xff : 0);
         }
-        break;
+        v |= t->fmt == FMT_CI ? t->palette << 4 : v << 4;
+        return grey(v, v);
     case 1:
         v = r->tmem[((a + s) & 0xfff) ^ swap];
-        out[0] = out[1] = out[2] = out[3] = (int32_t)v;
-        if (t->fmt == FMT_IA) {
-            out[0] = out[1] = out[2] = (int32_t)((v >> 4) * 0x11);
-            out[3] = (int32_t)((v & 15) * 0x11);
-        }
-        break;
-    case 4: {                                                    /* YUV: chroma in the low half, luma in the high */
-        uint32_t c = tmem16(r, ((a + (s & ~1u)) & 0x7ff) ^ swap);
-        out[0] = (int32_t)(c >> 8) - 0x80;
-        out[1] = (int32_t)(c & 0xff) - 0x80;
-        out[2] = out[3] = r->tmem[(((a + s) & 0x7ff) ^ swap) | 0x800];
-        break;
-    }
-    default:
-        if (t->fmt == FMT_RGBA && size == 3) {                   /* 32 bits: RG in the low half, BA in the high */
+        return t->fmt == FMT_IA ? grey((v >> 4) * 0x11, (v & 15) * 0x11) : grey(v, v);
+    case 3:
+        if (t->fmt == FMT_RGBA) {                                /* 32 bits: RG in the low half, BA in the high */
             a = ((a + s * 2) & 0x7ff) ^ swap;
             uint32_t rg = tmem16(r, a), ba = tmem16(r, a | 0x800);
-            out[0] = (int32_t)(rg >> 8);
-            out[1] = (int32_t)(rg & 0xff);
-            out[2] = (int32_t)(ba >> 8);
-            out[3] = (int32_t)(ba & 0xff);
-            break;
+            return rg >> 8 | (rg & 0xff) << 16 | (uint64_t)(ba >> 8) << 32 | (uint64_t)(ba & 0xff) << 48;
         }
+        return pairs(tmem16(r, ((a + s * 2) & 0xfff) ^ swap));
+    default:
         v = tmem16(r, ((a + s * 2) & 0xfff) ^ swap);
-        if (size == 2 && t->fmt == FMT_RGBA) {
-            rgba16(v, out);
-        } else if (size == 2 && t->fmt == FMT_IA) {
-            ia16(v, out);
-        } else {
-            out[0] = out[2] = (int32_t)(v >> 8);
-            out[1] = out[3] = (int32_t)(v & 0xff);
-        }
-        break;
+        return t->fmt == FMT_RGBA ? rgba16(v) : t->fmt == FMT_IA ? ia16(v) : pairs(v);
     }
 }
 
-/* The same through the TLUT, which holds each colour four times: a bank for
+/* YUV: chroma in the low half, luma in the high. */
+static void texel_yuv(const rdp *r, const rdp_tile *t, uint32_t s, uint32_t line, int32_t out[4])
+{
+    uint32_t a = t->addr + t->line * line, swap = (line & 1) << 2;
+    uint32_t c = tmem16(r, ((a + (s & ~1u)) & 0x7ff) ^ swap);
+    out[0] = (int32_t)(c >> 8) - 0x80;
+    out[1] = (int32_t)(c & 0xff) - 0x80;
+    out[2] = out[3] = r->tmem[(((a + s) & 0x7ff) ^ swap) | 0x800];
+}
+
+/* A texel through the TLUT, which holds each colour four times: a bank for
  * each texel of the quad. */
-static void texel_tlut(const rdp *r, const rdp_tile *t, uint32_t s, uint32_t line, unsigned bank, bool ia, int32_t out[4])
+static inline uint64_t texel_tlut(const rdp *r, const rdp_tile *t, uint32_t s, uint32_t line, unsigned bank, bool ia)
 {
     uint32_t a = t->addr + t->line * line, swap = (line & 1) << 2, v;
     if (t->size == 0) v = (r->tmem[((a + (s >> 1)) & 0x7ff) ^ swap] >> (~s & 1) * 4 & 15) | t->palette << 4;
     else if (t->size == 1) v = r->tmem[((a + s) & 0x7ff) ^ swap];
     else v = r->tmem[((a + s * 2) & 0x7ff & ~1u) ^ swap];
     v = tmem16(r, 0x800 + v * 8 + bank * 2);
-    if (ia) ia16(v, out);
-    else rgba16(v, out);
+    return ia ? ia16(v) : rgba16(v);
 }
 
 static int32_t shift_coord(int32_t v, uint32_t shift)
@@ -397,42 +390,59 @@ static void sample(const rdp *r, const modes *m, const rdp_tile *t, const int32_
 
     bool mid = m->mid && bilerp && fs == 16 && ft == 16;
     bool upper = fs + ft >= 32, take_upper = upper && !mid;
+    if (m->quad && bilerp && !mid && !yuv && !convert_one) {     /* most pixels: three texels, by weight */
+        uint32_t sb = (uint32_t)(upper ? s1 : s0), tb = (uint32_t)(upper ? t1 : t0);
+        uint64_t base, a, b;
+        if (m->tlut) {
+            unsigned flip = upper ? 3 : 0;
+            base = texel_tlut(r, t, sb, tb, 0, m->tlut_ia);      /* 3 ^ flip, or flip */
+            a = texel_tlut(r, t, (uint32_t)s1, (uint32_t)t0, 1 ^ flip, m->tlut_ia);
+            b = texel_tlut(r, t, (uint32_t)s0, (uint32_t)t1, 2 ^ flip, m->tlut_ia);
+        } else {
+            base = texel(r, t, sb, tb);
+            a = texel(r, t, (uint32_t)s1, (uint32_t)t0);
+            b = texel(r, t, (uint32_t)s0, (uint32_t)t1);
+        }
+        uint32_t wa = (uint32_t)(upper ? 32 - ft : fs), wb = (uint32_t)(upper ? 32 - fs : ft);
+        unpack((base * (32 - wa - wb) + a * wa + b * wb + 0x10001000100010ull) >> 5 & 0xff00ff00ff00ffull, out);
+        return;
+    }
     int32_t q[4][4];                                             /* the base, s+1, t+1, both */
     bool quad = m->quad || (m->tlut && bilerp);
     if (m->tlut) {
         /* without the quad all four are one texel, from the TLUT's four banks */
         int32_t su = m->quad ? s1 : s0, tu = m->quad ? t1 : t0;
         unsigned flip = upper ? 3 : 0;
-        if (take_upper) texel_tlut(r, t, (uint32_t)su, (uint32_t)tu, 3 ^ flip, m->tlut_ia, q[0]);
-        else texel_tlut(r, t, (uint32_t)s0, (uint32_t)t0, flip, m->tlut_ia, q[0]);
+        if (take_upper) unpack(texel_tlut(r, t, (uint32_t)su, (uint32_t)tu, 3 ^ flip, m->tlut_ia), q[0]);
+        else unpack(texel_tlut(r, t, (uint32_t)s0, (uint32_t)t0, flip, m->tlut_ia), q[0]);
         if (bilerp) {
-            texel_tlut(r, t, (uint32_t)su, (uint32_t)t0, 1 ^ flip, m->tlut_ia, q[1]);
-            texel_tlut(r, t, (uint32_t)s0, (uint32_t)tu, 2 ^ flip, m->tlut_ia, q[2]);
+            unpack(texel_tlut(r, t, (uint32_t)su, (uint32_t)t0, 1 ^ flip, m->tlut_ia), q[1]);
+            unpack(texel_tlut(r, t, (uint32_t)s0, (uint32_t)tu, 2 ^ flip, m->tlut_ia), q[2]);
         } else {
             memcpy(q[1], q[0], sizeof q[0]);
             memcpy(q[2], q[0], sizeof q[0]);
         }
-        if (mid) texel_tlut(r, t, (uint32_t)su, (uint32_t)tu, 3 ^ flip, m->tlut_ia, q[3]);
+        if (mid) unpack(texel_tlut(r, t, (uint32_t)su, (uint32_t)tu, 3 ^ flip, m->tlut_ia), q[3]);
     } else if (yuv) {
         /* chroma has half the resolution: its own fraction and neighbours */
         int32_t next = s1 + (s1 - s0);
-        texel(r, t, (uint32_t)s0, (uint32_t)t0, q[0]);
+        texel_yuv(r, t, (uint32_t)s0, (uint32_t)t0, q[0]);
         if (quad) {
             int32_t c[4];
-            texel(r, t, (uint32_t)s1, (uint32_t)t0, q[1]);
-            texel(r, t, (uint32_t)next, (uint32_t)t0, c);
+            texel_yuv(r, t, (uint32_t)s1, (uint32_t)t0, q[1]);
+            texel_yuv(r, t, (uint32_t)next, (uint32_t)t0, c);
             q[1][0] = c[0]; q[1][1] = c[1];
-            texel(r, t, (uint32_t)s0, (uint32_t)t1, q[2]);
-            texel(r, t, (uint32_t)s1, (uint32_t)t1, q[3]);
-            texel(r, t, (uint32_t)next, (uint32_t)t1, c);
+            texel_yuv(r, t, (uint32_t)s0, (uint32_t)t1, q[2]);
+            texel_yuv(r, t, (uint32_t)s1, (uint32_t)t1, q[3]);
+            texel_yuv(r, t, (uint32_t)next, (uint32_t)t1, c);
             q[3][0] = c[0]; q[3][1] = c[1];
         }
     } else {
-        texel(r, t, (uint32_t)(take_upper ? s1 : s0), (uint32_t)(take_upper ? t1 : t0), q[0]);
+        unpack(texel(r, t, (uint32_t)(take_upper ? s1 : s0), (uint32_t)(take_upper ? t1 : t0)), q[0]);
         if (quad) {
-            texel(r, t, (uint32_t)s1, (uint32_t)t0, q[1]);
-            texel(r, t, (uint32_t)s0, (uint32_t)t1, q[2]);
-            if (mid) texel(r, t, (uint32_t)s1, (uint32_t)t1, q[3]);
+            unpack(texel(r, t, (uint32_t)s1, (uint32_t)t0), q[1]);
+            unpack(texel(r, t, (uint32_t)s0, (uint32_t)t1), q[2]);
+            if (mid) unpack(texel(r, t, (uint32_t)s1, (uint32_t)t1), q[3]);
         }
     }
 
@@ -483,8 +493,10 @@ static uint32_t sample_copy(const rdp *r, const modes *m, const rdp_tile *t, con
     if (k < 2 && t->size != 2 && !m->tlut) {                     /* the first two hold two decoded texels each */
         v = 0;
         for (int32_t i = 0; i < 2; ++i) {
+            uint32_t u = (uint32_t)wrap(s + 2 * k + i, t->mask_s, t->mirror_s);
             int32_t c[4];
-            texel(r, t, (uint32_t)wrap(s + 2 * k + i, t->mask_s, t->mirror_s), (uint32_t)line, c);
+            if (t->fmt == FMT_YUV) texel_yuv(r, t, u, (uint32_t)line, c);
+            else unpack(texel(r, t, u, (uint32_t)line), c);
             v = v << 8 | (uint32_t)(c[0] & 0xff);
         }
     } else {
@@ -502,49 +514,51 @@ static uint32_t sample_copy(const rdp *r, const modes *m, const rdp_tile *t, con
 
 /* -- the colour combiner: (a - b) * c + d ---------------------------------- */
 
-typedef struct inputs {
-    int32_t combined[4], texel0[4], texel1[4], shade[4], lod_frac, noise;
+typedef union inputs {
+    struct {
+        int32_t combined[4], texel0[4], texel1[4], shade[4], lod_frac, noise;
+        int32_t prim[4], env[4], key_center[3], key_scale[3], prim_lod_frac, k4, k5, zero, one;
+    };
+    int32_t at[37];
 } inputs;
+#define AT(field) (offsetof(inputs, field) / sizeof(int32_t))
 
 static int32_t channel(uint32_t rgba, int i) { return (int32_t)(rgba >> (24 - 8 * i) & 0xff); }
 static int32_t special9(int32_t v) { return sext((uint32_t)(v - 0x80), 9) + 0x80; }
 
-static void combine(const rdp *r, const modes *m, int cycle, const inputs *in, int32_t out[4])
+/* Where selector x takes input k (a, b, c, d) of channel i from. */
+static uint8_t picked(unsigned x, int k, int i)
 {
-    const uint8_t *sel = m->rgb[cycle], *asel = m->alpha[cycle];
+    static const uint8_t vectors[6] = {AT(combined), AT(texel0), AT(texel1), AT(prim), AT(shade), AT(env)};
+    static const uint8_t more[8] = {AT(texel0) + 3, AT(texel1) + 3, AT(prim) + 3, AT(shade) + 3, AT(env) + 3,
+                                    AT(lod_frac), AT(prim_lod_frac), AT(k5)};
+    if (x == 0 && k == 2 && i == 3) return AT(lod_frac);
+    if (x < 6) return (uint8_t)(vectors[x] + i);
+    if (x == 6) return k == 1 && i < 3 ? (uint8_t)(AT(key_center) + i) : k != 2 ? AT(one)
+                     : i == 3 ? AT(prim_lod_frac) : (uint8_t)(AT(key_scale) + i);
+    if (x == 7) return i == 3 || k == 3 ? AT(zero) : k == 0 ? AT(noise) : k == 1 ? AT(k4) : AT(combined) + 3;
+    return k == 2 && x < 16 ? more[x - 8] : AT(zero);
+}
+
+static void constants(const rdp *r, inputs *in)
+{
+    memset(in, 0, sizeof *in);
     for (int i = 0; i < 4; ++i) {
-        int32_t v[4];
-        for (int k = 0; k < 4; ++k) {
-            unsigned x = i < 3 ? sel[k] : asel[k];
-            int32_t c;
-            switch (x) {
-            case 0: c = i == 3 && k == 2 ? in->lod_frac : in->combined[i]; break;
-            case 1: c = in->texel0[i]; break;
-            case 2: c = in->texel1[i]; break;
-            case 3: c = channel(r->prim, i); break;
-            case 4: c = in->shade[i]; break;
-            case 5: c = channel(r->env, i); break;
-            case 6: c = k != 2 ? 0x100 : i == 3 ? r->prim_lod_frac : r->key_scale[i]; break;
-            case 7:
-                if (i == 3 || k == 3) c = 0;
-                else c = k == 0 ? in->noise : k == 1 ? r->convert[4] : in->combined[3];
-                break;
-            /* only c has more, and b's 6 is the key's centre */
-            case 8: c = k == 2 ? in->texel0[3] : 0; break;
-            case 9: c = k == 2 ? in->texel1[3] : 0; break;
-            case 10: c = k == 2 ? channel(r->prim, 3) : 0; break;
-            case 11: c = k == 2 ? in->shade[3] : 0; break;
-            case 12: c = k == 2 ? channel(r->env, 3) : 0; break;
-            case 13: c = k == 2 ? in->lod_frac : 0; break;
-            case 14: c = k == 2 ? r->prim_lod_frac : 0; break;
-            case 15: c = k == 2 ? r->convert[5] : 0; break;
-            default: c = 0; break;
-            }
-            if (k == 1 && x == 6 && i < 3) c = r->key_center[i];
-            v[k] = c;
-        }
-        out[i] = (((special9(v[0]) - special9(v[1])) * sext((uint32_t)v[2], 9) + 0x80) >> 8) + special9(v[3]);
+        in->prim[i] = channel(r->prim, i);
+        in->env[i] = channel(r->env, i);
     }
+    memcpy(in->key_center, r->key_center, sizeof in->key_center);
+    memcpy(in->key_scale, r->key_scale, sizeof in->key_scale);
+    in->prim_lod_frac = r->prim_lod_frac;
+    in->k4 = r->convert[4];
+    in->k5 = r->convert[5];
+    in->one = 0x100;
+}
+
+static int32_t combine(const uint8_t pick[4], const inputs *in)
+{
+    return (((special9(in->at[pick[0]]) - special9(in->at[pick[1]])) * sext((uint32_t)in->at[pick[2]], 9) + 0x80) >> 8)
+           + special9(in->at[pick[3]]);
 }
 
 /* -- noise and dither ------------------------------------------------------- */
@@ -631,16 +645,22 @@ static depth_result depth_test(const prim *p, const modes *m, int32_t z, uint32_
 
 /* -- the blender ------------------------------------------------------------- */
 
-static void blender(const rdp *r, const modes *m, int cycle, bool final, const depth_result *d, const int32_t shift[2],
+/* What the pixels of a primitive share, and what one leaves for the next. */
+typedef struct brush {
+    inputs in, later;                           /* later: the next pixel's, as far as this one needs them */
+    int32_t fog[4], blend[4];
+    uint32_t color;                             /* the framebuffer's colour and depth shifts at the last pixel */
+    int32_t shift[2];
+    int32_t x, st[2], lod_frac;                 /* the texture unit's work already done for pixel x */
+    uint32_t tile0, tile1;
+    bool overflow, sampled0, sampled1;          /* and whether later's texels are that pixel's */
+} brush;
+
+static void blender(const brush *b, const modes *m, int cycle, bool final, const depth_result *d, const int32_t shift[2],
                     int32_t pixel[4], const int32_t mem[4], int32_t shade_alpha)
 {
     const uint8_t *sel = m->blend[cycle];
-    int32_t fog[4], blend[4];
-    for (int i = 0; i < 4; ++i) {
-        fog[i] = channel(r->fog, i);
-        blend[i] = channel(r->blend, i);
-    }
-    const int32_t *source[4] = {pixel, mem, blend, fog};
+    const int32_t *source[4] = {pixel, mem, b->blend, b->fog};
     const int32_t *c0 = source[sel[0]], *c1 = source[sel[2]];
     if (final) {
         const int32_t *only = NULL;
@@ -651,7 +671,7 @@ static void blender(const rdp *r, const modes *m, int cycle, bool final, const d
             return;
         }
     }
-    int32_t a0 = sel[1] == 0 ? pixel[3] : sel[1] == 1 ? fog[3] : sel[1] == 2 ? shade_alpha : 0;
+    int32_t a0 = sel[1] == 0 ? pixel[3] : sel[1] == 1 ? b->fog[3] : sel[1] == 2 ? shade_alpha : 0;
     int32_t a1 = sel[3] == 0 ? ~a0 & 0xff : sel[3] == 1 ? mem[3] : sel[3] == 2 ? 0xff : 0;
     a0 >>= 3;
     a1 >>= 3;
@@ -674,30 +694,31 @@ static uint32_t color_address(const rdp *r, int32_t x, int32_t y)
     return r->color_size == 3 ? (r->color_addr & ~3u) + i * 4 : r->color_size == 2 ? (r->color_addr & ~1u) + i * 2 : r->color_addr + i;
 }
 
-static void load_color(const N64 *n, uint32_t a, bool image_read, int32_t c[4])
+/* A pixel of the colour image: red the lowest byte, then green, blue and
+ * alpha, whose top three bits are the coverage. */
+static uint32_t load_color(const N64 *n, uint32_t a, bool image_read)
 {
     const rdp *r = &n->rdp;
-    c[0] = c[1] = c[2] = 0;
-    c[3] = 0xe0;
+    uint32_t c = 0, alpha = 0xe0;
     if (r->color_size == 1) {
-        c[0] = c[1] = c[2] = (int32_t)ram8(n, a);
+        c = ram8(n, a) * 0x10101;
     } else if (r->color_size == 2) {
         uint32_t v = ram16(n, a);
         if (r->color_fmt) {
-            c[0] = c[1] = c[2] = (int32_t)(v >> 8);
-            c[3] = (int32_t)(v & 0xe0);
+            c = (v >> 8) * 0x10101;
+            alpha = v & 0xe0;
         } else {
-            c[0] = (int32_t)(v >> 8 & 0xf8);
-            c[1] = (int32_t)(v >> 3 & 0xf8);
-            c[2] = (int32_t)(v << 2 & 0xf8);
-            c[3] = (int32_t)((v & 1) << 7 | hidden16(n, a) << 5);
+            c = (v >> 8 & 0xf8) | (v << 5 & 0xf800) | (v << 18 & 0xf80000);
+            alpha = (v & 1) << 7 | hidden16(n, a) << 5;
         }
     } else if (r->color_size == 3) {
-        for (uint32_t i = 0; i < 3; ++i) c[i] = (int32_t)ram8(n, a + i);
-        c[3] = (int32_t)(ram8(n, a + 3) & 0xe0);
+        c = ram8(n, a) | ram8(n, a + 1) << 8 | ram8(n, a + 2) << 16;
+        alpha = ram8(n, a + 3) & 0xe0;
     }
-    if (!image_read) c[3] = 0xe0;
+    return c | (image_read ? alpha : 0xe0) << 24;
 }
+
+static void bytes(uint32_t v, int32_t out[4]) { for (int i = 0; i < 4; ++i) out[i] = (int32_t)(v >> (8 * i) & 0xff); }
 
 static void store_color(N64 *n, uint32_t a, const int32_t c[3], int32_t alpha)
 {
@@ -768,50 +789,63 @@ static int32_t shade_at(const prim *p, const span *s, int i, int32_t dx, unsigne
     return clamp9((c * 4 + sx * (p->cdx[i] >> 14) + sy * (p->cdy[i] >> 14)) >> 4);
 }
 
-static void draw_pixel(N64 *n, const prim *p, const modes *m, const span *s, const span *next, int32_t x, int32_t y)
+static void draw_pixel(N64 *n, brush *b, const prim *p, const modes *m, const span *s, const span *next, int32_t x, int32_t y)
 {
     const rdp *r = &n->rdp;
     unsigned mask = coverage_mask(s, x);
     uint32_t at = color_address(r, x, y), zat = (r->z_addr & ~1u) + (r->color_width * (uint32_t)y + (uint32_t)x) * 2;
-    int32_t mem[4], last[4];
-    memcpy(last, r->last_mem, sizeof last);
-    load_color(n, at, m->image_read, mem);
-    memcpy(n->rdp.last_mem, mem, sizeof mem);
-    int32_t shift[2] = {0, min(15 - p->dz_log, 4)}, last_shift[2];
+    uint32_t color = load_color(n, at, m->image_read), last_color = b->color;
+    b->color = color;
+    int32_t shift[2] = {0, min(15 - p->dz_log, 4)}, last_shift[2] = {shift[0], shift[1]};
     uint32_t mem_z = 0;
     if (m->z_compare) {
         mem_z = ram16(n, zat) << 2 | hidden16(n, zat);
         depth_shifts(p, mem_z, shift);
-        memcpy(last_shift, r->last_shift, sizeof last_shift);
-        memcpy(n->rdp.last_shift, shift, sizeof shift);
-    } else {
-        memcpy(last_shift, shift, sizeof shift);
+        for (int i = 0; i < 2; ++i) {
+            last_shift[i] = b->shift[i];
+            b->shift[i] = shift[i];
+        }
     }
     if (!mask || (!m->aa && !(mask & 1))) return;
     int32_t cvg = __builtin_popcount(mask), dx = x - s->base_x, dir = p->flip ? 1 : -1;
     int32_t first = __builtin_ctz(mask), sy = first >> 1, sx = (first & 1) * 2 + (sy & 1);
 
+    int32_t z = 0, mem_cvg = (int32_t)(color >> 29), tested_cvg = cvg;
+    if (m->z_compare || m->z_update) {
+        z = (s->t[Z] + p->tdx[Z] * dx) >> 10;
+        z = (z * 4 + sx * (p->tdx[Z] >> 10) + sy * (p->tdy[Z] >> 10)) >> 5;
+        z = clamp(sext((uint32_t)(z - (1 << 17)), 19) + (1 << 17), 0, 0x3ffff);
+    }
+    depth_result d;
+    if (!m->cvg_alpha) {                                         /* no need to know the colour */
+        d = depth_test(p, m, z, mem_z, &tested_cvg, mem_cvg);
+        if (!d.pass || (m->aa && !tested_cvg)) return;
+    }
+
     /* In two cycles parts of the pipeline are already at the next pixel. */
-    inputs in, later;
-    memset(&in, 0, sizeof in);
-    for (int i = 0; i < 4; ++i) in.shade[i] = shade_at(p, s, i, dx, mask);
-    later = in;
-    unsigned later_mask = coverage_mask(s, x + dir);
-    if (m->cycle == CYCLE_2) later.shade[3] = shade_at(p, s, 3, dx + dir, later_mask);
-    int32_t z = (s->t[Z] + p->tdx[Z] * dx) >> 10;
-    z = (z * 4 + sx * (p->tdx[Z] >> 10) + sy * (p->tdy[Z] >> 10)) >> 5;
-    z = clamp(sext((uint32_t)(z - (1 << 17)), 19) + (1 << 17), 0, 0x3ffff);
+    inputs *in = &b->in, *later = &b->later;
+    unsigned later_mask = m->cycle == CYCLE_2 ? coverage_mask(s, x + dir) : 0;
+    if (m->shade) {
+        for (int i = 0; i < 4; ++i) in->shade[i] = shade_at(p, s, i, dx, mask);
+        later->shade[3] = m->cycle == CYCLE_2 ? shade_at(p, s, 3, dx + dir, later_mask) : in->shade[3];
+    }
 
     if (m->texel0 || m->texel1 || m->later0 || m->later1 || m->lod) {
         int32_t a[4], st[2], st1[2];
-        bool overflow = false;
+        bool overflow = false, known = b->x == x, sampled0 = known && b->sampled0, sampled1 = known && b->sampled1;
         for (int i = 0; i < 4; ++i) a[i] = s->t[i] + (p->tdx[i] & ~0x1f) * dx;
-        divide_st(m, a[S], a[T], a[W], st, &overflow);
+        if (known) {
+            memcpy(st, b->st, sizeof st);
+            overflow = b->overflow;
+        } else {
+            divide_st(m, a[S], a[T], a[W], st, &overflow);
+        }
+        b->x = INT32_MIN;
         uint32_t tile0 = p->tile, tile1 = (p->tile + 1) & 7;
         /* In one cycle the pipeline is a pixel ahead: texel 1 is the next
          * pixel's texel 0, and the LOD comes from the two pixels after this
          * one. There, at a long span's end the next pixel is the next line's first,
-         * and just before it (or at the end of one of 7) the last stands in. */
+         * and just before it (or at the end of one of 7) the last stands in-> */
         int32_t step[4], ahead[4], left = dir * ((p->flip ? s->end : s->start) - x);
         bool next_line = m->cycle == CYCLE_1 && left == 0 && s->lod_length >= 8 && next->valid;
         for (int i = 0; i < 4; ++i) {
@@ -819,8 +853,12 @@ static void draw_pixel(N64 *n, const prim *p, const modes *m, const span *s, con
             ahead[i] = next_line ? next->t[i] : a[i] + step[i];
         }
         if (m->lod) {
-            if (m->cycle == CYCLE_2) {
-                in.lod_frac = lod_two_cycles(r, p, m, a, step, st, overflow, &tile0, &tile1);
+            if (m->cycle == CYCLE_2 && known) {
+                in->lod_frac = b->lod_frac;
+                tile0 = b->tile0;
+                tile1 = b->tile1;
+            } else if (m->cycle == CYCLE_2) {
+                in->lod_frac = lod_two_cycles(r, p, m, a, step, st, overflow, &tile0, &tile1);
             } else {
                 int32_t at[2], sdx[2], far[4];
                 bool back = next->valid && ((left == 1 && s->lod_length >= 8) || (left == 0 && s->lod_length == 7));
@@ -828,13 +866,16 @@ static void draw_pixel(N64 *n, const prim *p, const modes *m, const span *s, con
                 overflow = false;
                 divide_st(m, ahead[S], ahead[T], ahead[W], at, &overflow);
                 divide_st(m, far[S], far[T], far[W], sdx, &overflow);
-                in.lod_frac = select_lod(r, p, m, at, sdx, sdx, overflow, &tile0, &tile1);
+                in->lod_frac = select_lod(r, p, m, at, sdx, sdx, overflow, &tile0, &tile1);
             }
         }
-        if (m->texel0) sample(r, m, &r->tile[tile0], st, m->bilerp[0], false, NULL, in.texel0);
-        if (m->texel1) {
-            if (m->convert_one && !m->bilerp[1]) convert(r, in.texel0, in.texel1);
-            else sample(r, m, &r->tile[tile1], st, m->bilerp[1], m->convert_one, in.texel0, in.texel1);
+        if (sampled0) memcpy(in->texel0, later->texel0, sizeof in->texel0);
+        else if (m->texel0) sample(r, m, &r->tile[tile0], st, m->bilerp[0], false, NULL, in->texel0);
+        if (sampled1) {
+            memcpy(in->texel1, later->texel1, sizeof in->texel1);
+        } else if (m->texel1) {
+            if (m->convert_one && !m->bilerp[1]) convert(r, in->texel0, in->texel1);
+            else sample(r, m, &r->tile[tile1], st, m->bilerp[1], m->convert_one, in->texel0, in->texel1);
         }
         if (m->later0 || m->later1) {
             /* shortcut: in one cycle with mipmaps it takes this pixel's level, not its own */
@@ -843,19 +884,29 @@ static void draw_pixel(N64 *n, const prim *p, const modes *m, const span *s, con
             if (m->cycle == CYCLE_2) {
                 tile0 = p->tile;
                 tile1 = (p->tile + 1) & 7;
-                if (m->lod) later.lod_frac = lod_two_cycles(r, p, m, ahead, step, st1, overflow, &tile0, &tile1);
+                if (m->lod) later->lod_frac = lod_two_cycles(r, p, m, ahead, step, st1, overflow, &tile0, &tile1);
+                b->lod_frac = later->lod_frac;
+                b->tile0 = tile0;
+                b->tile1 = tile1;
             }
-            sample(r, m, &r->tile[tile0], st1, m->bilerp[0], false, NULL, later.texel0);
-            if (m->cycle == CYCLE_1) memcpy(in.texel1, later.texel0, sizeof in.texel1);
+            if (m->cycle == CYCLE_2 || (!m->lod && !next_line)) {
+                b->x = x + dir;
+                memcpy(b->st, st1, sizeof st1);
+                b->overflow = overflow;
+                b->sampled0 = true;
+                b->sampled1 = m->later1;
+            }
+            sample(r, m, &r->tile[tile0], st1, m->bilerp[0], false, NULL, later->texel0);
+            if (m->cycle == CYCLE_1) memcpy(in->texel1, later->texel0, sizeof in->texel1);
             if (m->later1) {
-                if (m->convert_one && !m->bilerp[1]) convert(r, later.texel0, later.texel1);
-                else sample(r, m, &r->tile[tile1], st1, m->bilerp[1], m->convert_one, later.texel0, later.texel1);
+                if (m->convert_one && !m->bilerp[1]) convert(r, later->texel0, later->texel1);
+                else sample(r, m, &r->tile[tile1], st1, m->bilerp[1], m->convert_one, later->texel0, later->texel1);
             }
         }
     }
 
     uint32_t rnd = m->noise ? noise((uint32_t)x, (uint32_t)y, r->primitives) : 0;
-    in.noise = (int32_t)((rnd >> 12 & 7) << 6 | 0x20);
+    in->noise = (int32_t)((rnd >> 12 & 7) << 6 | 0x20);
     int cell = (y >> r->interlace & 3) * 4 + (x & 3);
     int32_t dith[3] = {0}, adith = 0;
     if (m->rgb_dither < 2) dith[0] = dith[1] = dith[2] = dither_matrix[m->rgb_dither][cell];
@@ -865,23 +916,22 @@ static void draw_pixel(N64 *n, const prim *p, const modes *m, const span *s, con
 
     int32_t c[4], reference = 0;
     if (m->cycle == CYCLE_2) {
-        combine(r, m, 0, &in, c);
+        memset(in->combined, 0, sizeof in->combined);
+        for (int i = 0; i < 4; ++i) c[i] = combine(m->pick[0][i], in);
         if (m->alpha_test) {
-            int32_t tested[4], count = __builtin_popcount(later_mask);
+            int32_t count = __builtin_popcount(later_mask);
             /* shortcut: texel 1's alpha here is a guess at a line's last pixel, where angrylion's differs in some modes */
-            combine(r, m, 0, &later, tested);
-            int32_t a = clamp9(tested[3]);
+            int32_t a = clamp9(combine(m->pick[0][3], later));
             a += (a + 1) >> 8;
             if (m->alpha_cvg) a = m->cvg_alpha ? (a * count + 4) >> 3 : count << 5;
             else a += adith;
             reference = clamp(a, 0, 0xff);
         }
-        memcpy(in.texel0, in.texel1, sizeof in.texel0);          /* the pipeline has moved on a texel */
-        memcpy(in.texel1, later.texel0, sizeof in.texel1);
-        memcpy(in.combined, c, sizeof c);
+        memcpy(in->texel0, in->texel1, sizeof in->texel0);          /* the pipeline has moved on a texel */
+        memcpy(in->texel1, later->texel0, sizeof in->texel1);
+        memcpy(in->combined, c, sizeof c);
     }
-    combine(r, m, 1, &in, c);
-    for (int i = 0; i < 4; ++i) c[i] = clamp9(c[i]);
+    for (int i = 0; i < 4; ++i) c[i] = clamp9(combine(m->pick[1][i], in));
     int32_t alpha = c[3] + ((c[3] + 1) >> 8), scaled = cvg << 5;
     if (m->cvg_alpha) {
         scaled = (alpha * cvg + 4) >> 3;
@@ -892,17 +942,28 @@ static void draw_pixel(N64 *n, const prim *p, const modes *m, const span *s, con
     if (m->aa && !cvg) return;
     if (m->alpha_test && reference < (m->alpha_dither ? (int32_t)(noise((uint32_t)y, (uint32_t)x, r->primitives) & 0xff) : channel(r->blend, 3))) return;
 
-    int32_t mem_cvg = mem[3] >> 5;
-    depth_result d = depth_test(p, m, z, mem_z, &cvg, mem_cvg);
-    if (!d.pass || (m->aa && !cvg)) return;
+    if (m->cvg_alpha) {
+        d = depth_test(p, m, z, mem_z, &cvg, mem_cvg);
+        if (!d.pass || (m->aa && !cvg)) return;
+    } else {
+        cvg = tested_cvg;
+    }
 
-    int32_t shade_alpha = min(in.shade[3] + adith, 0xff);
+    int32_t shade_alpha = min(in->shade[3] + adith, 0xff);
     /* the first blend still sees the last pixel's memory */
-    if (m->cycle == CYCLE_2) blender(r, m, 0, false, &d, last_shift, c, last, shade_alpha);
-    blender(r, m, m->cycle == CYCLE_2, true, &d, shift, c, mem, min(later.shade[3] + adith, 0xff));
-    if (m->rgb_dither != 3)
-        for (int i = 0; i < 3; ++i)
-            if (dith[i] < (c[i] & 7)) c[i] = c[i] > 247 ? 255 : (c[i] & 0xf8) + 8;
+    int32_t mem[4];
+    if (m->cycle == CYCLE_2) {
+        bytes(last_color, mem);
+        blender(b, m, 0, false, &d, last_shift, c, mem, shade_alpha);
+    }
+    bytes(color, mem);
+    blender(b, m, m->cycle == CYCLE_2, true, &d, shift, c, mem, min(later->shade[3] + adith, 0xff));
+    if (m->rgb_dither != 3) {
+        for (int i = 0; i < 3; ++i) {                            /* no branch: it would be a coin toss */
+            int32_t up = min((c[i] & 0xf8) + 8, 255);
+            c[i] ^= (c[i] ^ up) & -(dith[i] < (c[i] & 7));
+        }
+    }
 
     int32_t out = m->cvg_dest == 0 ? (d.blend ? min(7, mem_cvg + cvg) : (cvg - 1) & 7)
                 : m->cvg_dest == 1 ? (cvg + mem_cvg) & 7 : m->cvg_dest == 2 ? 7 : mem_cvg;
@@ -941,6 +1002,15 @@ static modes decode_modes(const rdp *r)
     }
     m.noise |= m.rgb_dither == 2 || m.a_dither == 2 || (m.alpha_test && m.alpha_dither);
     m.lod = lod;
+    for (int c = m.cycle == CYCLE_2 ? 0 : 1; c < 2; ++c) {
+        for (int i = 0; i < 4; ++i) {
+            for (int k = 0; k < 4; ++k) {
+                m.pick[c][i][k] = picked(i < 3 ? m.rgb[c][k] : m.alpha[c][k], k, i);
+                m.shade |= m.pick[c][i][k] >= AT(shade) && m.pick[c][i][k] < AT(shade) + 4;
+            }
+        }
+    }
+    m.shade |= m.blend[0][1] == 2 || m.blend[1][1] == 2;
     m.later0 = t[1][1];                                          /* the last cycle's texel 1 is the next pixel's texel 0 */
     if (m.cycle == CYCLE_2) {
         m.texel1 = t[0][1] || t[1][0];
@@ -978,6 +1048,16 @@ static uint32_t draw(N64 *n, prim *p)
     int32_t first = max(p->yh, r->sylo) >> 2, last = (min(p->yl, r->syhi) - 1) >> 2;
     uint32_t pixels = 0, lines = 0;
     if (first > last) return 0;
+    brush b;
+    constants(r, &b.in);
+    b.later = b.in;
+    for (int i = 0; i < 4; ++i) {
+        b.fog[i] = channel(r->fog, i);
+        b.blend[i] = channel(r->blend, i);
+    }
+    b.color = 0;
+    for (int i = 0; i < 4; ++i) b.color |= (uint32_t)(r->last_mem[i] & 0xff) << (8 * i);
+    memcpy(b.shift, r->last_shift, sizeof b.shift);
     span spans[2], *s = &spans[0], *next = &spans[1];
     span_setup(r, p, &m, first, s);
     for (int32_t y = first; y <= last; ++y) {
@@ -985,12 +1065,13 @@ static uint32_t draw(N64 *n, prim *p)
         if (s->valid && s->start <= s->end) {
             int32_t end = min(s->end, (int32_t)r->color_width - 1);
             int32_t dir = p->flip ? 1 : -1;
+            b.x = INT32_MIN;
             for (int32_t x = p->flip ? s->start : s->end; x >= s->start && x <= s->end; x += dir) {
                 if (x > end) {
-                    if (m.cycle == CYCLE_2) load_color(n, color_address(r, x, y), m.image_read, r->last_mem);
+                    if (m.cycle == CYCLE_2) b.color = load_color(n, color_address(r, x, y), m.image_read);
                 } else if (m.cycle == CYCLE_FILL) fill_pixel(n, x, y);
                 else if (m.cycle == CYCLE_COPY) copy_pixel(n, p, &m, s, x, y);
-                else draw_pixel(n, p, &m, s, next, x, y);
+                else draw_pixel(n, &b, p, &m, s, next, x, y);
             }
             if (end >= s->start) pixels += (uint32_t)(end - s->start + 1);
             ++lines;
@@ -999,6 +1080,8 @@ static uint32_t draw(N64 *n, prim *p)
         s = next;
         next = t;
     }
+    bytes(b.color, r->last_mem);
+    memcpy(r->last_shift, b.shift, sizeof b.shift);
     return lines * 4 + (m.cycle == CYCLE_1 ? pixels : m.cycle == CYCLE_2 ? pixels * 2 : pixels / 4);
 }
 
