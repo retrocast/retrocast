@@ -655,6 +655,8 @@ typedef struct brush {
     int32_t x, st[2], lod_frac;                 /* the texture unit's work already done for pixel x */
     uint32_t tile0, tile1;
     bool overflow, sampled0, sampled1;          /* and whether later's texels are that pixel's */
+    int32_t group;                              /* the last 8 pixels written to, and how many such groups */
+    uint16_t written;
 } brush;
 
 static void blender(const brush *b, const modes *m, int cycle, bool final, const depth_result *d, const int32_t shift[2],
@@ -963,6 +965,10 @@ static void draw_pixel(N64 *n, const rdp *r, brush *b, const prim *p, const mode
 
     int32_t out = m->cvg_dest == 0 ? (d.blend ? min(7, mem_cvg + cvg) : (cvg - 1) & 7)
                 : m->cvg_dest == 1 ? (cvg + mem_cvg) & 7 : m->cvg_dest == 2 ? 7 : mem_cvg;
+    if (b->group != x >> 3) {
+        b->group = x >> 3;
+        ++b->written;
+    }
     store_color(n, r, at, c, out << 5);
     if (m->z_update) {
         uint32_t v = z_compress(z) << 4 | (uint32_t)p->dz_log;
@@ -1022,6 +1028,51 @@ static modes decode_modes(const rdp *r)
     return m;
 }
 
+/* How long a primitive takes, in RCP cycles. In one and two cycles a line's
+ * pixels take 1 or 2 each and memory often more: that depends on what is
+ * read and written, on the pixels that pass, and on whether both images lie
+ * in one bank of RDRAM, where each closes the other's row. `lines` are a
+ * console's times for a line of 320 pixels at 16 bits, the VI off, as
+ * Thar0's RDP-Timing-Tests measured them (docs/sources.md); they are taken
+ * to grow with the groups of 8 pixels touched.
+ * shortcut: not measured, so assumed: short spans, triangles, 32-bit images
+ * (their transfers counted), fill and copy beside other users of the memory,
+ * and the VI's share in other modes than 320 pixels at 16 bits. */
+typedef struct pace {
+    uint32_t pixel, start, failed, passed;      /* a pixel, a line; a group of 8 with nothing or something written, in 1/40 */
+    uint32_t shared[2];                         /* what the VI adds to those, in 1/1000 */
+} pace;
+
+static pace pace_of(const N64 *n, const rdp *r, const modes *m)
+{
+    static const uint16_t lines[2][2][3][4] = {  /* [two cycles][one bank][nothing, colour, both written][z read + 2 * colour read] */
+        {{{324, 442, 442, 693}, {335, 730, 682, 970}, {580, 941, 925, 1171}},
+         {{324, 442, 442, 795}, {335, 831, 682, 1098}, {782, 1145, 1134, 1500}}},
+        {{{646, 735, 659, 764}, {656, 763, 675, 899}, {675, 894, 894, 1158}},
+         {{646, 735, 659, 831}, {656, 786, 675, 1022}, {800, 1162, 1155, 1524}}},
+    };
+    static const uint8_t vi[3][5] = {{0, 5, 40, 100, 95}, {0, 10, 80, 160, 200}, {0, 20, 50, 120, 110}};  /* [with an image in its bank, with both][transfers] */
+    const bool two = m->cycle == CYCLE_2, depth = m->z_compare || m->z_update, one_bank = depth && r->color_addr >> 20 == r->z_addr >> 20;
+    const unsigned reads = m->z_compare + 2 * m->image_read, writes = 1 + m->z_update;
+    const uint32_t base = two ? 646 : 324;
+    uint32_t t[2];
+    for (unsigned i = 0; i < 2; ++i) {
+        const unsigned w = i ? writes : 0;
+        t[i] = lines[two][one_bank][w][reads];
+        if (r->color_size == 3) {                                /* the colour's transfers twice: 8.65 cycles a read, 6.5 a write */
+            const uint32_t memory = 346 * (m->z_compare + 2 * m->image_read) + 260 * (i ? 2 + m->z_update : 0) + t[i] - lines[two][0][w][reads];
+            if (t[i] < memory) t[i] = memory;
+        }
+    }
+    pace p = {.pixel = two ? 2 : 1, .start = base - (two ? 640 : 320), .failed = t[0] - base, .passed = t[1] - base - 8};
+    if (n->vi[0] & 3) {
+        const uint32_t bank = (n->vi[1] & 0xffffff) >> 20;
+        const bool color = bank == r->color_addr >> 20, z = depth && bank == r->z_addr >> 20;
+        for (unsigned i = 0; i < 2; ++i) p.shared[i] = vi[color && z ? 2 : color || z][m->z_compare + m->image_read + i * writes];
+    }
+    return p;
+}
+
 /* Primitives wait in a queue until something could see their pixels: the
  * list's SYNC_FULL, the VI, the end of the field, a texture loaded from what
  * they draw, or another image to draw into. Then several threads draw them,
@@ -1032,6 +1083,7 @@ typedef struct line {
     uint32_t color;                             /* the brush after the line, if it drew */
     int32_t shift[2];
     bool drew;
+    uint16_t written;                           /* groups of 8 pixels with one that was written */
 } line;
 
 typedef struct job {
@@ -1041,6 +1093,8 @@ typedef struct job {
     const rdp *r;
     line *lines;                                /* from first to last, and one more */
     int32_t first, last;
+    pace t;
+    uint64_t ahead, from;                       /* it starts so long after the one before, and not before `from` */
 } job;
 
 enum { JOBS = 1024, STATES = 256, LINES = 16384 };
@@ -1051,6 +1105,7 @@ static struct {
     bool stale;                                 /* the last of `state` is not the registers any more */
     bool chained;                               /* the primitive being drawn needs the last pixel's memory: in order, one thread */
     uint32_t color[2], z[2];                    /* what it writes in RDRAM, from and to */
+    uint64_t ahead, from;                       /* as a job's, for what comes after the last one */
     job job[JOBS];
     rdp state[STATES];
     line line[LINES];
@@ -1064,7 +1119,8 @@ static void draw_line(N64 *n, const job *j, brush *b, line *l, int32_t y)
     const span *s = &l->s;
     if (!s->valid || s->start > s->end) return;
     int32_t end = min(s->end, (int32_t)r->color_width - 1), dir = p->flip ? 1 : -1;
-    b->x = INT32_MIN;
+    b->x = b->group = INT32_MIN;
+    b->written = 0;
     for (int32_t x = p->flip ? s->start : s->end; x >= s->start && x <= s->end; x += dir) {
         if (x > end) {
             if (m->cycle == CYCLE_2 && queue.chained) b->color = load_color(n, r, color_address(r, x, y), m->image_read);
@@ -1074,8 +1130,41 @@ static void draw_line(N64 *n, const job *j, brush *b, line *l, int32_t y)
     }
     l->drew = end >= s->start && m->cycle < CYCLE_COPY;
     l->color = b->color;
+    l->written = b->written;
     memcpy(l->shift, b->shift, sizeof l->shift);
 }
+
+static uint64_t job_time(const job *j)
+{
+    const pace *t = &j->t;
+    uint64_t cycles = 0, groups = 0, written = 0;
+    for (int32_t y = j->first; y <= j->last; ++y) {
+        const line *l = &j->lines[y - j->first];
+        int32_t end = min(l->s.end, (int32_t)j->r->color_width - 1);
+        if (!l->s.valid || end < l->s.start) continue;
+        if (j->m.cycle >= CYCLE_COPY) {                          /* 64 bits a cycle */
+            const unsigned size = j->r->color_size;
+            cycles += 12 + (uint32_t)((end << size >> 4) - (l->s.start << size >> 4) + 1);
+            continue;
+        }
+        cycles += t->start + (l->written ? 8 : 0) + t->pixel * (uint32_t)(end - l->s.start + 1);
+        groups += (uint32_t)((end >> 3) - (l->s.start >> 3) + 1);
+        written += l->written;
+    }
+    if (!groups) return cycles;
+    cycles += ((groups - written) * t->failed + written * t->passed) / 40;
+    return cycles + cycles * ((groups - written) * t->shared[0] + written * t->shared[1]) / (groups * 1000);
+}
+
+/* The time that passes, and the work that cannot start earlier. Kept apart
+ * until the primitives before are drawn: only then is their time known. */
+static void elapse(uint32_t cycles)
+{
+    queue.ahead += cycles * 3;
+    queue.from += cycles * 3;
+}
+
+static uint64_t later(uint64_t a, uint64_t b) { return a > b ? a : b; }
 
 static void draw_lane(void *context, unsigned lane)
 {
@@ -1132,6 +1221,12 @@ static void flush(void)
         wrote(n, queue.color);
         wrote(n, queue.z);
     }
+    for (unsigned i = 0; i < queue.jobs; ++i) {
+        const job *j = &queue.job[i];
+        n->rdp.busy = later(n->rdp.busy + j->ahead, j->from) + job_time(j) * 3;
+    }
+    if (queue.ahead || queue.from) n->rdp.busy = later(n->rdp.busy + queue.ahead, queue.from);
+    queue.ahead = queue.from = 0;
     queue.jobs = queue.states = queue.lines = queue.pixels = 0;
     queue.color[0] = queue.z[0] = UINT32_MAX;
     queue.color[1] = queue.z[1] = 0;
@@ -1141,7 +1236,7 @@ static void flush(void)
 
 void rdp_flush(N64 *n)
 {
-    if (queue.n != n || queue.jobs) flush();
+    if (queue.n != n || queue.jobs || queue.ahead || queue.from) flush();
     queue.n = n;
 }
 
@@ -1152,7 +1247,7 @@ static void join(uint32_t range[2], const uint32_t more[2])
     range[1] = range[1] > more[1] ? range[1] : more[1];
 }
 
-/* Returns the RCP cycles it takes: a cycle or two a pixel, four pixels a cycle in copy and fill. */
+/* Returns the RCP cycles it takes before its first line. */
 static uint32_t draw(N64 *n, prim *p)
 {
     rdp *r = &n->rdp;
@@ -1172,7 +1267,8 @@ static uint32_t draw(N64 *n, prim *p)
     for (int i = 0; i < 16; ++i) if (p->dz >> i & 1) p->dz_log |= i;
 
     int32_t first = max(p->yh, r->sylo) >> 2, last = (min(p->yl, r->syhi) - 1) >> 2;
-    if (first > last) return 0;
+    const uint32_t above = (uint32_t)max((r->sylo >> 2) - (p->yh >> 2), 0);  /* it steps through the lines over the scissor */
+    if (first > last) return above;
 
     /* what it writes, and whether its lines can be drawn apart */
     uint32_t color[2] = {color_address(r, 0, first), color_address(r, 0, last + 1)}, z[2] = {0, 0};
@@ -1198,6 +1294,10 @@ static uint32_t draw(N64 *n, prim *p)
     j->r = &queue.state[queue.states - 1];
     j->first = first;
     j->last = last;
+    j->t = pace_of(n, r, &m);
+    j->ahead = queue.ahead;
+    j->from = queue.from;
+    queue.ahead = queue.from = 0;
     j->lines = &queue.line[queue.lines];
     queue.lines += (unsigned)(last - first + 2);
     queue.chained = chained;
@@ -1214,16 +1314,16 @@ static uint32_t draw(N64 *n, prim *p)
     b->color = 0;
     memset(b->shift, 0, sizeof b->shift);
 
-    uint32_t pixels = 0, lines = 0;
+    uint32_t pixels = 0;
     for (int32_t y = first; y <= last + 1; ++y) {
         line *l = &j->lines[y - first];
         const span *s = &l->s;
         span_setup(r, p, &m, y, &l->s);
         l->drew = false;
+        l->written = 0;
         if (y > last || !s->valid || s->start > s->end) continue;
         int32_t end = min(s->end, (int32_t)r->color_width - 1);
         if (end >= s->start) pixels += (uint32_t)(end - s->start + 1);
-        ++lines;
     }
     queue.pixels += pixels;
     if (chained) {                                               /* drawn now, going on from the last pixel */
@@ -1233,12 +1333,13 @@ static uint32_t draw(N64 *n, prim *p)
         for (int32_t y = first; y <= last; ++y) draw_line(n, j, &b1, &j->lines[y - first], y);
         bytes(b1.color, r->last_mem);
         memcpy(r->last_shift, b1.shift, sizeof b1.shift);
+        r->busy = later(r->busy + j->ahead, j->from) + job_time(j) * 3;
         --queue.jobs;
         wrote(n, color);
         wrote(n, z);
         flush();
     }
-    return lines * 4 + (m.cycle == CYCLE_1 ? pixels : m.cycle == CYCLE_2 ? pixels * 2 : pixels / 4);
+    return above;
 }
 
 /* -- the commands ------------------------------------------------------------------ */
@@ -1254,6 +1355,8 @@ static void attributes(const uint32_t *w, int32_t out[4])
     out[2] = high_low(w[1], w[5]);
     out[3] = low_low(w[1], w[5]);
 }
+
+enum { PRIMITIVE = 12 };                         /* and its words: 14 for a rectangle, measured for cen64 */
 
 static uint32_t triangle(N64 *n, const uint32_t *w)
 {
@@ -1297,7 +1400,7 @@ static uint32_t triangle(N64 *n, const uint32_t *w)
         p.tde[Z] = (int32_t)w[2];
         p.tdy[Z] = (int32_t)w[3];
     }
-    return draw(n, &p);
+    return PRIMITIVE + draw(n, &p);
 }
 
 static uint32_t rectangle(N64 *n, const uint32_t *w)
@@ -1325,7 +1428,7 @@ static uint32_t rectangle(N64 *n, const uint32_t *w)
             p.tde[S] = p.tdy[S] = ds;
         }
     }
-    return draw(n, &p);
+    return PRIMITIVE + draw(n, &p);
 }
 
 /* Eight bytes from RDRAM into TMEM at pos (in 8-byte units from the tile's
@@ -1355,6 +1458,8 @@ static void before_load(uint32_t from, uint32_t size)
     if (queue.jobs && (range[1] > 0x1000000 || overlap(range, queue.color) || overlap(range, queue.z))) flush();
 }
 
+/* Its cycles: 8 bytes in each, an entry for LOAD_TLUT, and each row's request (taken to be as a line's that is drawn) */
+enum { ROW = 12 };
 static uint32_t load(N64 *n, const uint32_t *w)
 {
     rdp *r = &n->rdp;
@@ -1376,9 +1481,9 @@ static uint32_t load(N64 *n, const uint32_t *w)
             uint32_t line = k * (uint32_t)t->thi >> 11;
             load_qword(n, t, from + x * bytes, t->addr + t->line * line, split ? x / step : x << t->size >> 4, line & 1);
         }
-        return width / step + 8;
+        return ROW + (width + step - 1) / step;
     }
-    uint32_t width = (uint32_t)((t->shi >> 2) - (t->slo >> 2) + 1) & 0xfff, cost = 8;
+    uint32_t width = (uint32_t)((t->shi >> 2) - (t->slo >> 2) + 1) & 0xfff, cost = 0;
     uint32_t from = r->tex_addr + (r->tex_width * (uint32_t)(t->tlo >> 2) + (uint32_t)(t->slo >> 2)) * bytes;
     before_load(from, (r->tex_width * (uint32_t)max((t->thi >> 2) - (t->tlo >> 2), 0) + width + 4) * bytes + 8);
     if (command == 0x30) {                                       /* LOAD_TLUT: each entry in all four banks */
@@ -1390,13 +1495,13 @@ static uint32_t load(N64 *n, const uint32_t *w)
                 r->tmem[to + 1] = (uint8_t)v;
             }
         }
-        return cost + width;
+        return ROW + width;
     }
     for (int32_t y = 0; y <= (t->thi >> 2) - (t->tlo >> 2); ++y) {
         for (uint32_t x = 0; x < width; x += step)
             load_qword(n, t, from + (r->tex_width * (uint32_t)y + x) * bytes, t->addr + t->line * (uint32_t)y,
                        split ? x / step : x << t->size >> 4, y & 1);
-        cost += width / step + 1;
+        cost += ROW + (width + step - 1) / step;
     }
     return cost;
 }
@@ -1419,6 +1524,7 @@ static void set_tile(rdp *r, const uint32_t *w)
     t->shift_s = w[1] & 15;
 }
 
+/* Its RCP cycles, a primitive's lines aside */
 static uint32_t command(N64 *n, const uint32_t *w)
 {
     rdp *r = &n->rdp;
@@ -1428,7 +1534,11 @@ static uint32_t command(N64 *n, const uint32_t *w)
     case 0x08: case 0x09: case 0x0a: case 0x0b: case 0x0c: case 0x0d: case 0x0e: case 0x0f: return triangle(n, w);
     case 0x24: case 0x25: case 0x36: return rectangle(n, w);
     case 0x30: case 0x33: case 0x34: return load(n, w);
+    case 0x26: return 25;                                        /* SYNC_LOAD, _PIPE and _TILE: as n64brew has them */
+    case 0x27: return 50;
+    case 0x28: return 33;
     case 0x29:                                                   /* SYNC_FULL */
+        elapse(50);                                              /* the pipeline empties: cen64's guess */
         rdp_flush(n);
         n64_rdp_sync(n);
         break;
@@ -1494,10 +1604,13 @@ static uint32_t command(N64 *n, const uint32_t *w)
         r->color_width = (w[0] & 0x3ff) + 1;
         r->color_addr = w[1] & 0xffffff;
         break;
-    default: break;                                              /* the other syncs; no such command */
+    default: break;                                              /* no such command */
     }
     return 0;
 }
+
+/* Now: the RSP's clock while it runs, some way behind the CPU's */
+static uint64_t half_cycles(const N64 *n) { return n->rsp_running ? n->rsp.clock : n->cpu.cycles * 2; }
 
 static unsigned command_words(uint32_t w)
 {
@@ -1506,13 +1619,14 @@ static unsigned command_words(uint32_t w)
     return c == 0x24 || c == 0x25 ? 4 : 2;
 }
 
-/* Run the list up to its end. shortcut: it is drawn at its SYNC_FULL and only its
- * duration, an estimate, is on the timeline; to be checked with the timing. */
+/* Run the list up to its end. shortcut: the RDP takes all of it at once, so DPC_CURRENT
+ * is at the end while the console's follows; only SYNC_FULL waits for the work. */
 static void run(N64 *n)
 {
     rdp *r = &n->rdp;
     if (r->status & DPC_FREEZE) return;
-    if (r->busy < n->cpu.cycles * 2) r->busy = n->cpu.cycles * 2;
+    if (queue.n != n) rdp_flush(n);
+    queue.from = later(queue.from, half_cycles(n));
     r->status |= DPC_PIPE | DPC_GCLK;                            /* until SYNC_FULL, even with nothing to run */
     while (r->current < r->end) {
         for (int i = 0; i < 2; ++i) {
@@ -1523,7 +1637,8 @@ static void run(N64 *n)
             r->current += 4;
         }
         if (r->count < command_words(r->words[0])) continue;
-        r->busy += (r->count / 2 + command(n, r->words)) * 3;
+        elapse(r->count / 2);
+        elapse(command(n, r->words));
         r->count = 0;
     }
 }
@@ -1536,7 +1651,7 @@ uint32_t dpc_read(N64 *n, unsigned r)
     case 1: return d->end;
     case 2: return d->current;
     case 3: return d->status | DPC_READY;
-    case 4: return (uint32_t)((n->rsp_running ? n->rsp.clock : n->cpu.cycles * 2) / 3) & 0xffffff;
+    case 4: return (uint32_t)(half_cycles(n) / 3) & 0xffffff;
     default: return 0;
     }
 }

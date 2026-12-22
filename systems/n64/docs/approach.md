@@ -147,6 +147,10 @@ is known; the player itself stays at low level.
   pixels as angrylion's renderer and ParaLLEl-RDP (which matches
   angrylion), so reference pictures compare exactly. A GPU path can come
   later, checked against it.
+- **The RDP's timing**: primitives are drawn late, on several threads, and
+  their time depends on which pixels passed. Each keeps when it could start,
+  and the times are added up in order once they are drawn; the interrupt of
+  SYNC_FULL falls at the sum. The RDP takes its commands at once, though.
 - **VI**: the video interface's resampling, anti-aliasing and dither
   filter, as the console outputs them.
 

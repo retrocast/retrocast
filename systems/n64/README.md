@@ -10,7 +10,7 @@ in the default `SYSTEMS` or the release yet. How it will work:
 |---|---|---|
 | CPU (VR4300) | ✅ interpreter | MIPS III, COP0 with the TLB, COP1, both caches, the pipeline's timing; [tests](docs/tests.md) |
 | RSP | ✅ interpreter, recompiler | scalar and vector units, DMA, the pipeline's timing |
-| RDP | ✅ software renderer | the same pixels as angrylion's renderer, a few rare cases aside; drawn on up to 8 threads; no timing of its own yet |
+| RDP | ✅ software renderer | the same pixels as angrylion's renderer, a few rare cases aside; drawn on up to 8 threads; timed after a console's measured rectangles |
 | Machine (PI, SI, VI, AI, boot) | 🟡 in progress | boots through the game's own IPL3, no PIF ROM; the VI's filters done; the save chips and player 1's Controller Pak |
 | Recompiler | ✅ CPU code and RSP microcode | traced code, one C function per region, run only while RAM (or IMEM) holds the same words; `-DROMS` builds a game |
 | Window | ✅ `retrocast` plays it | four pads, 48 kHz sound, saves beside the ROM; built only with `-DSYSTEMS=n64` for now |

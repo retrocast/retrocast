@@ -2,6 +2,35 @@
 
 Newest first.
 
+## 2026-12-23 · The RDP's timing
+
+`rdp.c`: a primitive takes what a console was measured to need, by its mode,
+the pixels that pass, the banks its images lie in and the VI beside it. A list
+sent by the RSP starts at the RSP's time, not the CPU's.
+
+- Thar0's RDP-Timing-Tests, their 100 rectangles against the console times
+  published with them: 0.3% off on average, 2.3% at most (the VI on); the VI
+  off, under 2%. The model was fitted to these same numbers.
+- n64_tests: 9 of them kept as a check, and that a list waits for the one
+  before. CTest 10 of 10; the Python tests pass.
+- A list's mean length in 19 games, before and now, fields 700 to 1,500: ms
+  Majora's Mask 8.1, 12.2; Ocarina of Time 10.2, 14.7; Super Mario 64 16.2, 16.6;
+  GoldenEye 14.3, 16.5; Yoshi's Story 5.9, 13.5; Castlevania 10.1, 17.3; Turok
+  19.1, 23.2. Turok shows fewer pictures for it (403, 326), Ocarina of Time too
+  (771, 720), GoldenEye a little (410, 400); the others the same within 1%.
+- Majora's Mask's file select is said to run at 60 pictures a second on a
+  console, with 10.7 to 16 ms of RDP work (wScottSh/ares, issue 11): the same here.
+- 19 games, 1,500 fields with input, beside the build of before, by eye: the
+  same scenes, no drawing faults.
+- Star Fox 64, Paper Mario, Turok, GoldenEye and Banjo-Kazooie recompiled, 700
+  fields in lockstep with the interpreter: no difference. n64-systemtest: 6, 3
+  and 9 fail, as before.
+- Four games go on from a save state as if they had not stopped. Linux: GCC and
+  Clang with warnings as errors; ASan with UBSan, and TSan: no reports, the same
+  states. The host's time per field is unchanged in five games.
+- No console's times are published for triangles, short spans, fill, copy,
+  texture loads and 32-bit images: assumed from the rectangles' and cen64's.
+
 ## 2026-12-23 · The RSP's and the cartridge's timing
 
 `rsp_time.c`: a scalar and a vector instruction go in one cycle where they

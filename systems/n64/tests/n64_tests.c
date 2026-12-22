@@ -306,6 +306,52 @@ static int rdp_queue(void)
     return 0;
 }
 
+/* A console's times for a rectangle of 320x240, from Thar0's RDP-Timing-Tests (docs/sources.md). */
+static uint32_t rdp_list(N64 *n, const uint32_t *w, unsigned count)
+{
+    for (unsigned i = 0; i < 4 * count; ++i) n->rdram[0x600000 + i] = (uint8_t)(w[i / 4] >> (24 - 8 * (i % 4)));
+    const uint64_t from = n->rdp.busy > n->cpu.cycles * 2 ? n->rdp.busy : n->cpu.cycles * 2;
+    dpc_write(n, 0, 0x600000);
+    dpc_write(n, 1, 0x600000 + 4 * count);
+    return (uint32_t)((n->rdp.busy - from) / 3);
+}
+
+static int rdp_times(void)
+{
+    enum { TWO = 1 << 20, READ = 0x40, Z_READ = 0x10, Z_WRITE = 0x20, FAR = 0x400000, NEAR = 0x125800 };
+    static const struct { uint32_t cycle, mode, z_addr, z, vi, cycles; } known[] = {
+        {0, 0, FAR, 0xfffc, 0, 80494}, {TWO, 0, FAR, 0xfffc, 0, 157385}, {0, READ, FAR, 0xfffc, 0, 163567},
+        {0, READ | Z_READ | Z_WRITE, FAR, 0xfffc, 0, 280964}, {TWO, READ | Z_READ | Z_WRITE, FAR, 0xfffc, 0, 277845},
+        {0, READ | Z_READ | Z_WRITE, NEAR, 0xfffc, 0, 360029}, {0, READ | Z_READ | Z_WRITE, FAR, 0, 0, 167090},  /* one bank; behind what is there */
+        {0, READ | Z_READ | Z_WRITE, FAR, 0xfffc, 0x500000, 309818}, {0, READ | Z_READ | Z_WRITE, FAR, 0xfffc, 0x14b000, 339893},
+    };
+    static N64 n;
+    n.rdram = calloc(1, N64_RDRAM);
+    n.hidden = calloc(1, N64_RDRAM / 2);
+    CHECK(n.rdram && n.hidden);
+    rdp_init();
+    for (unsigned i = 0; i < sizeof known / sizeof *known; ++i) {
+        for (uint32_t k = 0; k < 320 * 240 * 2; ++k) n.rdram[known[i].z_addr + k] = (uint8_t)(known[i].z >> (k & 1 ? 0 : 8));
+        n.vi[VI_CONTROL] = known[i].vi ? 2 : 0;
+        n.vi[VI_ORIGIN] = known[i].vi;
+        const uint32_t setup[] = {
+            0x2d000000, 320 << 14 | 240 << 2, 0x3f100000 | 319, 0x100000, 0x3e000000, known[i].z_addr, 0x3cffffff, 0xfffdf6fb,
+            0x2f0000f0 | known[i].cycle, 0x204 | known[i].mode, 0x2e000000, 0x7fff0000, 0x29000000, 0,
+        };
+        CHECK(rdp_list(&n, setup, sizeof setup / 4) == 7 + 50);
+        const uint32_t cycles = rdp_list(&n, (const uint32_t[]){0x36000000 | 320 << 14 | 240 << 2, 0, 0x29000000, 0}, 4) - 51;
+        CHECK(cycles > known[i].cycles * 0.99 && cycles < known[i].cycles * 1.01);
+    }
+    /* what comes while it works waits; after a pause it starts when it comes */
+    const uint32_t sync[] = {0x27000000, 0, 0x29000000, 0};
+    CHECK(rdp_list(&n, sync, 4) == 102);
+    n.cpu.cycles = n.rdp.busy;
+    CHECK(rdp_list(&n, sync, 4) == 102 && n.rdp.busy == n.cpu.cycles * 2 + 306);
+    free(n.rdram);
+    free(n.hidden);
+    return 0;
+}
+
 /* -- saves and sound ------------------------------------------------------- */
 
 static void cartridge(N64 *n, uint8_t *rom, const char *id, uint8_t revision)
@@ -526,7 +572,7 @@ int main(void)
 
     if (saves(&n, rom) || cartridge_time(&n) || sound(&n)) return 1;
     memset(&n, 0, sizeof n);
-    if (rsp_small(&n) || rsp_times(&n) || rsp_random(&n) || rdp_lists(&n, 5, false) || rdp_queue()) return 1;
+    if (rsp_small(&n) || rsp_times(&n) || rsp_random(&n) || rdp_lists(&n, 5, false) || rdp_queue() || rdp_times()) return 1;
     uint32_t drawn = hash(n.rdram + FRAMEBUFFERS, LISTS * 0x4000), shown = 2166136261u;
     for (unsigned i = 0; i < n.width * n.height; ++i) shown = (shown ^ n.picture[i]) * 16777619u;
     if (drawn != 0x84828a29 || shown != 0x2ca5a17c) {
