@@ -6,15 +6,19 @@
  * and the upper address bits in 32-bit mode follow n64-systemtest
  * (docs/sources.md). */
 #include "vr4300.h"
+#include "vr4300_code.h"
 #include "vr4300_ops.h"
 
 #include <fenv.h>
 #include <math.h>
 #include <string.h>
+#ifdef __x86_64__
+#include <xmmintrin.h>
+#endif
 
 enum {
     ST_IE = 1, ST_EXL = 2, ST_ERL = 4, ST_UX = 0x20, ST_SX = 0x40, ST_KX = 0x80,
-    ST_BEV = 1 << 22, ST_RE = 1 << 25, ST_FR = 1 << 26, ST_CU0 = 1 << 28, ST_CU1 = 1 << 29, ST_CU2 = 1 << 30,
+    ST_BEV = 1 << 22, ST_RE = 1 << 25, ST_CU0 = 1 << 28, ST_CU1 = 1 << 29, ST_CU2 = 1 << 30,
     CAUSE_BD = 1u << 31, CAUSE_TIMER = 1 << 15,
 };
 
@@ -138,6 +142,28 @@ static bool tlb_lookup(vr4300 *c, uint64_t address, bool write, uint32_t *physic
     return false;
 }
 
+/* The entry a kseg2 or kuseg address maps to, for a read. */
+bool vr4300_probe(vr4300 *c, uint64_t a, uint32_t *physical)
+{
+    if (!vr4300_direct(c) || (uint64_t)(int64_t)(int32_t)a != a) return false;
+    if ((uint32_t)a >= 0x80000000u && (uint32_t)a < 0xc0000000u) {
+        *physical = (uint32_t)a & 0x1fffffff;
+        return true;
+    }
+    unsigned asid = c->cop0[R_ENTRYHI] & 0xff;
+    for (unsigned i = 0; i < 32; ++i) {
+        const vr4300_tlb *e = &c->tlb[i];
+        uint64_t high = ~((uint64_t)e->mask | 0x1fff) & 0xffffffffffull;
+        if ((a & high) != (e->hi & high) || (a >> 62) != (e->hi >> 62)) continue;
+        if (!(e->hi & 0x1000) && (e->hi & 0xff) != asid) continue;
+        uint64_t low = ((uint64_t)e->mask | 0x1fff) >> 1;
+        uint32_t lo = e->lo[(a & (low + 1)) != 0];
+        *physical = (uint32_t)((((uint64_t)lo & 0x3fffffc0) << 6) + (a & low));
+        return lo & 2;
+    }
+    return false;
+}
+
 static bool translate64(vr4300 *c, uint64_t a, bool write, uint32_t *physical)
 {
     unsigned m = mode(c);
@@ -188,6 +214,10 @@ bool vr4300_translate(vr4300 *c, uint64_t a, bool write, uint32_t *physical)
 bool vr4300_load(vr4300 *c, uint64_t address, unsigned size, uint64_t *value)
 {
     uint32_t physical;
+    if (vr4300_direct(c) && vr4300_ram(address, size, &physical)) {
+        *value = vr4300_ram_read(c, physical, size);
+        return true;
+    }
     if (address & (size - 1)) return address_error(c, address, false);
     if (!vr4300_translate(c, address, false, &physical)) return false;
     *value = c->bus.read(c->bus.context, endian(c, physical, size), size);
@@ -197,6 +227,10 @@ bool vr4300_load(vr4300 *c, uint64_t address, unsigned size, uint64_t *value)
 bool vr4300_store(vr4300 *c, uint64_t address, unsigned size, uint64_t value)
 {
     uint32_t physical;
+    if (vr4300_direct(c) && vr4300_ram(address, size, &physical)) {
+        vr4300_ram_write(c, physical, size, value);
+        return true;
+    }
     if (address & (size - 1)) return address_error(c, address, true);
     if (!vr4300_translate(c, address, true, &physical)) return false;
     c->bus.write(c->bus.context, endian(c, physical, size), value, size);  /* the whole register: narrow writes to the RCP keep it all */
@@ -326,16 +360,34 @@ void vr4300_cache(vr4300 *c, uint32_t w)
 
 /* -- COP0 ------------------------------------------------------------ */
 
+/* Random counts down to Wired, then wraps to 31; with Wired above 31 it
+ * runs through all 64 values (n64-systemtest; ares uses a random number) */
+static unsigned random_now(const vr4300 *c)
+{
+    unsigned wired = c->cop0[R_WIRED] & 63;
+    uint64_t n = c->steps - c->random_from;
+    return wired > 31 ? (31 - n) & 63 : 31 - n % (32 - wired);
+}
+
+/* After a change of Count or Compare, or once it has come: when Count next reaches Compare. */
+static void timer_set(vr4300 *c)
+{
+    uint64_t count = (c->cycles + c->count_offset) >> 1;
+    uint32_t left = (uint32_t)c->cop0[R_COMPARE] - (uint32_t)count;
+    c->timer_at = ((count + (left ? left : 1ull << 32)) << 1) - c->count_offset;
+    c->until = 0;
+}
+
 static uint64_t cop0_read(vr4300 *c, unsigned n)
 {
     switch (n) {
     case R_INDEX: return c->cop0[R_INDEX] & 0x8000003f;
-    case R_RANDOM: return c->random;
+    case R_RANDOM: return random_now(c);
     case R_LO0: case R_LO1: case R_CONTEXT: case R_PAGEMASK: case R_WIRED: case R_BADVADDR:
     case R_ENTRYHI: case R_COMPARE: case R_STATUS: case R_CAUSE: case R_EPC: case R_LLADDR:
     case R_WATCHLO: case R_WATCHHI: case R_XCONTEXT: case R_PARITY: case R_TAGLO: case R_ERROREPC:
         return c->cop0[n];
-    case R_COUNT: return (uint32_t)(c->count2 >> 1);
+    case R_COUNT: return (uint32_t)((c->cycles + c->count_offset) >> 1);
     case R_PRID: return 0x0b22;
     case R_CONFIG: return 0x70066460 | c->cop0[R_CONFIG];
     case R_CACHEERR: case R_TAGHI: return 0;
@@ -352,10 +404,10 @@ static void cop0_write(vr4300 *c, unsigned n, uint64_t v)
     case R_LO0: case R_LO1: r[n] = v & 0x3fffffff; break;
     case R_CONTEXT: r[n] = (r[n] & 0x7ffff0) | (v & ~0x7fffffull); break;
     case R_PAGEMASK: r[n] = v & 0x01ffe000; break;
-    case R_WIRED: r[n] = v & 0x3f; c->random = 31; break;
-    case R_COUNT: c->count2 = (uint64_t)(uint32_t)v << 1; break;
+    case R_WIRED: r[n] = v & 0x3f; c->random_from = c->steps; break;
+    case R_COUNT: c->count_offset = ((uint64_t)(uint32_t)v << 1) - c->cycles; timer_set(c); break;
     case R_ENTRYHI: r[n] = v & 0xc00000ffffffe0ffull; break;
-    case R_COMPARE: r[n] = (uint32_t)v; r[R_CAUSE] &= ~(uint64_t)CAUSE_TIMER; break;
+    case R_COMPARE: r[n] = (uint32_t)v; r[R_CAUSE] &= ~(uint64_t)CAUSE_TIMER; timer_set(c); break;
     case R_STATUS: r[n] = (v & 0xff57ffff) | (r[n] & 0x200000); break;
     case R_CAUSE: r[n] = (r[n] & ~0x300ull) | (v & 0x300); break;
     case R_EPC: case R_ERROREPC: r[n] = v; break;
@@ -412,7 +464,7 @@ void vr4300_cop0(vr4300 *c, uint32_t w)
             break;
         }
         case 0x02: tlb_write(c, c->cop0[R_INDEX] & 63); break;                               /* TLBWI */
-        case 0x06: tlb_write(c, c->random); break;                                           /* TLBWR */
+        case 0x06: tlb_write(c, random_now(c)); break;                                           /* TLBWR */
         case 0x08: {                                                                         /* TLBP */
             uint64_t hi = c->cop0[R_ENTRYHI];
             c->cop0[R_INDEX] = 0x80000000;
@@ -469,34 +521,8 @@ void vr4300_cop2(vr4300 *c, uint32_t w)
 enum { F_I, F_U, F_O, F_Z, F_V };  /* the order of FCR31's flag, enable and cause fields */
 enum { FCR_E = 1 << 17, FCR_C = 1 << 23, FCR_FS = 1 << 24 };
 
-/* Register access by the FR bit, as the console does it: a 32-bit read of
- * an odd register with FR clear is the high half of the even one for moves
- * (MFC1, MTC1, LWC1, SWC1); arithmetic reads fs from the even register,
- * and ft and fd by their own number. */
-static bool fr(const vr4300 *c) { return c->cop0[R_STATUS] & ST_FR; }
-
-uint32_t vr4300_fpr32(const vr4300 *c, unsigned n)
-{
-    if (fr(c)) return (uint32_t)c->fpr[n];
-    return (uint32_t)(c->fpr[n & ~1u] >> (n & 1 ? 32 : 0));
-}
-
-void vr4300_set_fpr32(vr4300 *c, unsigned n, uint32_t v)
-{
-    if (fr(c)) {
-        c->fpr[n] = (c->fpr[n] & 0xffffffff00000000ull) | v;
-    } else if (n & 1) {
-        c->fpr[n & ~1u] = (c->fpr[n & ~1u] & 0xffffffffull) | (uint64_t)v << 32;
-    } else {
-        c->fpr[n] = (c->fpr[n] & 0xffffffff00000000ull) | v;
-    }
-}
-
-uint64_t vr4300_fpr64(const vr4300 *c, unsigned n) { return c->fpr[fr(c) ? n : n & ~1u]; }
-void vr4300_set_fpr64(vr4300 *c, unsigned n, uint64_t v) { c->fpr[fr(c) ? n : n & ~1u] = v; }
-
-static uint32_t fs32(const vr4300 *c, unsigned n) { return (uint32_t)c->fpr[fr(c) ? n : n & ~1u]; }
-static uint64_t fs64(const vr4300 *c, unsigned n) { return c->fpr[fr(c) ? n : n & ~1u]; }
+static uint32_t fs32(const vr4300 *c, unsigned n) { return (uint32_t)c->fpr[vr4300_fr(c) ? n : n & ~1u]; }
+static uint64_t fs64(const vr4300 *c, unsigned n) { return c->fpr[vr4300_fr(c) ? n : n & ~1u]; }
 
 static float f32_of(uint32_t v) { float f; memcpy(&f, &v, 4); return f; }
 static double f64_of(uint64_t v) { double f; memcpy(&f, &v, 8); return f; }
@@ -617,14 +643,45 @@ static bool check_output64(vr4300 *c, uint64_t *v)
     return true;
 }
 
+/* Around one host operation: the console's rounding mode set and the flags
+ * cleared, then the flags read and the mode put back. x86-64 has both in one
+ * register; fenv.h's functions are several times slower there. */
+#ifdef __x86_64__
+static void host_begin(const vr4300 *c)
+{
+    static const unsigned round[4] = {0x0000, 0x6000, 0x4000, 0x2000};
+    _mm_setcsr(0x1f80 | round[c->fcr31 & 3]);
+}
+
+static int host_end(void)
+{
+    unsigned f = _mm_getcsr();
+    _mm_setcsr(0x1f80);
+    return (f & 1 ? FE_INVALID : 0) | (f & 4 ? FE_DIVBYZERO : 0) | (f & 8 ? FE_OVERFLOW : 0) |
+           (f & 16 ? FE_UNDERFLOW : 0) | (f & 32 ? FE_INEXACT : 0);  /* MinGW's constants are not these bits */
+}
+#else
+static void host_begin(const vr4300 *c)
+{
+    fesetround(host_round[c->fcr31 & 3]);
+    feclearexcept(FE_ALL_EXCEPT);
+}
+
+static int host_end(void)
+{
+    int flags = fetestexcept(FE_DIVBYZERO | FE_INEXACT | FE_UNDERFLOW | FE_OVERFLOW | FE_INVALID);
+    fesetround(FE_TONEAREST);
+    return flags;
+}
+#endif
+
 /* One host operation in the console's rounding mode. The volatile copies
  * keep the compiler from moving the operation past the mode changes. */
 enum { OP_ADD, OP_SUB, OP_MUL, OP_DIV, OP_SQRT, OP_NEG, OP_TO32, OP_TO64 };
 
 static int host_op32(const vr4300 *c, unsigned op, float a, float b, float *out)
 {
-    fesetround(host_round[c->fcr31 & 3]);
-    feclearexcept(FE_ALL_EXCEPT);
+    host_begin(c);
     volatile float x = a, y = b, r;
     switch (op) {
     case OP_ADD: r = x + y; break;
@@ -635,15 +692,12 @@ static int host_op32(const vr4300 *c, unsigned op, float a, float b, float *out)
     default: r = -x; break;
     }
     *out = r;
-    int flags = fetestexcept(FE_DIVBYZERO | FE_INEXACT | FE_UNDERFLOW | FE_OVERFLOW | FE_INVALID);
-    fesetround(FE_TONEAREST);
-    return flags;
+    return host_end();
 }
 
 static int host_op64(const vr4300 *c, unsigned op, double a, double b, double *out)
 {
-    fesetround(host_round[c->fcr31 & 3]);
-    feclearexcept(FE_ALL_EXCEPT);
+    host_begin(c);
     volatile double x = a, y = b, r;
     switch (op) {
     case OP_ADD: r = x + y; break;
@@ -654,46 +708,35 @@ static int host_op64(const vr4300 *c, unsigned op, double a, double b, double *o
     default: r = -x; break;
     }
     *out = r;
-    int flags = fetestexcept(FE_DIVBYZERO | FE_INEXACT | FE_UNDERFLOW | FE_OVERFLOW | FE_INVALID);
-    fesetround(FE_TONEAREST);
-    return flags;
+    return host_end();
 }
 
 /* Conversions: to single from double or an integer, to double from an integer. */
 static int host_to32(const vr4300 *c, double a, float *out)
 {
-    fesetround(host_round[c->fcr31 & 3]);
-    feclearexcept(FE_ALL_EXCEPT);
+    host_begin(c);
     volatile double x = a;
     volatile float r = (float)x;
     *out = r;
-    int flags = fetestexcept(FE_INEXACT | FE_UNDERFLOW | FE_OVERFLOW | FE_INVALID);
-    fesetround(FE_TONEAREST);
-    return flags;
+    return host_end();
 }
 
 static int host_int_to32(const vr4300 *c, int64_t a, float *out)
 {
-    fesetround(host_round[c->fcr31 & 3]);
-    feclearexcept(FE_ALL_EXCEPT);
+    host_begin(c);
     volatile int64_t x = a;
     volatile float r = (float)x;
     *out = r;
-    int flags = fetestexcept(FE_INEXACT);
-    fesetround(FE_TONEAREST);
-    return flags;
+    return host_end();
 }
 
 static int host_int_to64(const vr4300 *c, int64_t a, double *out)
 {
-    fesetround(host_round[c->fcr31 & 3]);
-    feclearexcept(FE_ALL_EXCEPT);
+    host_begin(c);
     volatile int64_t x = a;
     volatile double r = (double)x;
     *out = r;
-    int flags = fetestexcept(FE_INEXACT);
-    fesetround(FE_TONEAREST);
-    return flags;
+    return host_end();
 }
 
 /* ROUND, TRUNC, CEIL, FLOOR and CVT to a 32- or 64-bit integer. */
@@ -709,13 +752,16 @@ static void to_integer(vr4300 *c, unsigned fd, double value, int class, unsigned
     }
     double r;
     switch (how) {
-    case 0: fesetround(FE_TONEAREST); r = nearbyint(value); break;
+    case 0: r = nearbyint(value); break;
     case 1: r = trunc(value); break;
     case 2: r = ceil(value); break;
     case 3: r = floor(value); break;
-    default: fesetround(host_round[c->fcr31 & 3]); r = nearbyint(value); break;
+    default:
+        if (c->fcr31 & 3) fesetround(host_round[c->fcr31 & 3]);
+        r = nearbyint(value);
+        if (c->fcr31 & 3) fesetround(FE_TONEAREST);
+        break;
     }
-    fesetround(FE_TONEAREST);
     if (!wide && (r >= 0x1p31 || r < -0x1p31)) {
         unimplemented(c);
         return;
@@ -894,13 +940,10 @@ void vr4300_cop1(vr4300 *c, uint32_t w)
 {
     unsigned fs = (w >> 11) & 31;
     switch ((w >> 21) & 31) {
-    case 0x00: if (fpu_usable(c)) VR_RT = vr4300_sx32(vr4300_fpr32(c, fs)); break;           /* MFC1 */
-    case 0x01: if (fpu_usable(c)) VR_RT = vr4300_fpr64(c, fs); break;                        /* DMFC1 */
+    case 0x00: case 0x01: case 0x04: case 0x05: if (fpu_usable(c)) vr4300_cop1_move(c, w); break;  /* MFC1 DMFC1 MTC1 DMTC1 */
     case 0x02:                                                                               /* CFC1 */
         if (fpu_usable(c)) VR_RT = vr4300_sx32(fs == 0 ? 0x0a00 : fs == 31 ? c->fcr31 : 0);
         break;
-    case 0x04: if (fpu_usable(c)) vr4300_set_fpr32(c, fs, (uint32_t)VR_RT); break;           /* MTC1 */
-    case 0x05: if (fpu_usable(c)) vr4300_set_fpr64(c, fs, VR_RT); break;                     /* DMTC1 */
     case 0x06: if (fpu_usable(c)) ctc1(c, fs, (uint32_t)VR_RT); break;                       /* CTC1 */
     case 0x08: {                                                                             /* BC1F BC1T BC1FL BC1TL */
         if (!fpu_start(c)) break;
@@ -941,20 +984,27 @@ void vr4300_cop_load_store(vr4300 *c, uint32_t w)
 
 /* -- the step -------------------------------------------------------- */
 
-void vr4300_advance(vr4300 *c, unsigned cycles)
-{
-    uint32_t before = (uint32_t)(c->count2 >> 1);
-    c->cycles += cycles;
-    c->count2 += cycles;
-    uint32_t span = (uint32_t)(c->count2 >> 1) - before;
-    uint32_t to = (uint32_t)c->cop0[R_COMPARE] - before;
-    if (span && to && to <= span) c->cop0[R_CAUSE] |= CAUSE_TIMER;
-}
-
 void vr4300_set_line(vr4300 *c, unsigned line, bool level)
 {
     uint64_t bit = 1ull << (8 + line);
     c->cop0[R_CAUSE] = level ? c->cop0[R_CAUSE] | bit : c->cop0[R_CAUSE] & ~bit;
+}
+
+static void timer_due(vr4300 *c)
+{
+    c->cop0[R_CAUSE] |= CAUSE_TIMER;
+    timer_set(c);
+}
+
+/* "b self; nop", a game's idle loop: nothing changes before `until`, so
+ * whole rounds of it pass at once. */
+static void idle(vr4300 *c, uint32_t offset)
+{
+    if (c->in_delay || (offset & 0xfff) == 0xffc || vr4300_ram_read(c, offset + 4, 4)) return;
+    if (c->until <= c->cycles + 2) return;
+    uint64_t skip = (c->until - c->cycles - 1) & ~1ull;
+    c->cycles += skip;
+    c->steps += skip;
 }
 
 void vr4300_step(vr4300 *c)
@@ -963,31 +1013,54 @@ void vr4300_step(vr4300 *c)
     c->delay = false;
     c->after = c->next + 4;
     uint64_t status = c->cop0[R_STATUS];
+    uint32_t physical;
     if ((status & (ST_IE | ST_EXL | ST_ERL)) == ST_IE && (c->cop0[R_CAUSE] & status & 0xff00)) {
         vr4300_exception(c, VR4300_EXC_INT, 0);
-    } else {
-        uint32_t physical;
-        if (c->pc & 3) {
-            address_error(c, c->pc, false);
-        } else if (vr4300_translate(c, c->pc, false, &physical)) {
-            uint32_t w = (uint32_t)c->bus.read(c->bus.context, endian(c, physical, 4), 4);
-            vr4300_execute(c, w);
-        }
+    } else if (vr4300_direct(c) && vr4300_ram(c->pc, 4, &physical)) {
+        uint32_t w = (uint32_t)vr4300_ram_read(c, physical, 4);
+        if (w == 0x1000ffff) idle(c, physical);
+        vr4300_execute(c, w);
+    } else if (c->pc & 3) {
+        address_error(c, c->pc, false);
+    } else if (vr4300_translate(c, c->pc, false, &physical)) {
+        vr4300_execute(c, (uint32_t)c->bus.read(c->bus.context, endian(c, physical, 4), 4));
     }
-    /* Random counts down to Wired, then wraps to 31; with Wired above 31 it
-     * runs through all 64 values (n64-systemtest; ares uses a random number) */
-    unsigned wired = c->cop0[R_WIRED] & 63;
-    c->random = wired > 31 ? (c->random - 1) & 63 : c->random <= wired ? 31 : c->random - 1;
-    vr4300_advance(c, 1);
+    ++c->steps;
+    ++c->cycles;
+    if (c->cycles >= c->timer_at) timer_due(c);
     c->pc = c->next;
     c->next = c->after;
+}
+
+void vr4300_run(vr4300 *c)
+{
+    if (c->until > c->timer_at) c->until = c->timer_at;
+    if (!c->code) {
+        while (c->cycles < c->until) vr4300_step(c);
+        return;
+    }
+    while (c->cycles < c->until) {
+        uint64_t status = c->cop0[R_STATUS];
+        bool interrupt = (status & (ST_IE | ST_EXL | ST_ERL)) == ST_IE && (c->cop0[R_CAUSE] & status & 0xff00);
+        if (!c->delay && !interrupt) {
+            uint32_t page;
+            vr4300_block block = vr4300_code_at(c, &page);
+            /* true: the next instruction is the interpreter's */
+            if (block) {
+                bool step = block(c, page);
+                if (c->cycles >= c->timer_at) timer_due(c);
+                if (!step || c->cycles >= c->until) continue;
+            }
+        }
+        ++c->code->interpreted;
+        vr4300_step(c);
+    }
 }
 
 void vr4300_reset(vr4300 *c, vr4300_bus bus)
 {
     memset(c, 0, sizeof *c);
     c->bus = bus;
-    c->random = 31;
     c->cop0[R_STATUS] = 0x34000000;   /* CU0, CU1 and FR, as the PIF leaves them */
     c->cop0[R_CONFIG] = 0x00008003;   /* big-endian; Config reads 0x7006e463 */
     c->cop0[R_EPC] = c->cop0[R_ERROREPC] = UINT64_MAX;
@@ -996,4 +1069,5 @@ void vr4300_reset(vr4300 *c, vr4300_bus bus)
     c->cop0[R_XCONTEXT] = 0x1fffffff0ull;
     c->pc = 0xffffffffa4000040ull;
     c->next = c->pc + 4;
+    timer_set(c);
 }

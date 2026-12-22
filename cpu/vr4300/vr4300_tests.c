@@ -59,7 +59,7 @@ static void bus_write(void *context, uint32_t a, uint64_t v, unsigned size)
     }
 }
 
-static const vr4300_bus bus = {bus_read, bus_write, NULL};
+static const vr4300_bus bus = {bus_read, bus_write, NULL, rdram};
 static vr4300 cpu;
 
 /* -- built-in checks: a few words in RDRAM, run from kseg0 ------------ */
@@ -127,9 +127,11 @@ static bool test_tlb_refill(void)
 
 static bool test_timer(void)
 {
-    const uint32_t words[] = {0, 0, 0, 0, 0, 0, 0, 0};
-    program(words, 8);
-    cpu.cop0[11] = 2;                                            /* Compare */
+    const uint32_t words[] = {
+        0x24010002,  /* addiu r1, r0, 2 */
+        0x40815800,  /* mtc0 r1, Compare */
+    };
+    program(words, 2);
     for (int i = 0; i < 3; ++i) vr4300_step(&cpu);
     CHECK(!(cpu.cop0[13] & 0x8000));
     vr4300_step(&cpu);                                           /* Count reaches 2 after 4 cycles */

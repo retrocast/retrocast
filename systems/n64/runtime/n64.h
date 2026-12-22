@@ -12,7 +12,7 @@
 
 #include "rdp.h"
 #include "rsp.h"
-#include "vr4300.h"
+#include "vr4300_code.h"
 
 enum { N64_RDRAM = 8 << 20, N64_CLOCK = 93750000 };
 
@@ -69,6 +69,8 @@ typedef struct N64 {
     uint32_t ri[8];
     uint32_t rdram_regs[10];
 
+    bool rsp_running;               /* the registers are being read or written by the RSP, at its own time */
+
     /* the timeline: the cycle of each pending event, UINT64_MAX if none */
     uint64_t pi_done, si_done, vi_next, ai_next, sp_done, dp_done;  /* sp_done: this row of the SP's DMA; dp_done: SYNC_FULL */
     uint64_t pi_write_done;          /* a CPU write to the cartridge in flight */
@@ -91,9 +93,15 @@ typedef struct N64 {
     size_t sound_length, sound_cap;
 } N64;
 
+/* The program's recompiled code, or NULL (recomp_none.c) */
+extern const vr4300_program *const n64_recomp_program;
+
 /* Load a ROM (copied; .z64, .v64 or .n64) and power on. */
 int n64_load(N64 *n, const uint8_t *rom, size_t size, char *err, size_t errlen);
 void n64_free(N64 *n);
+/* Recompiled code on or off (at power-on: on, if the program has any); record:
+ * what the interpreter runs goes to n->cpu.code->record. False: out of memory. */
+bool n64_use_code(N64 *n, bool on, bool record);
 /* Run until the VI has scanned out a field (or a frame's time with the VI off). */
 void n64_run_frame(N64 *n);
 /* The boot chip of a ROM's boot code (bytes 0x40-0xFFF). */

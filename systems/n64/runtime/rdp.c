@@ -69,6 +69,7 @@ static void put16(N64 *n, uint32_t a, uint32_t v, unsigned hidden)
 {
     a &= 0xfffffe;
     if (a >= N64_RDRAM) return;
+    ++n->cpu.written[a >> 12];
     n->rdram[a] = (uint8_t)(v >> 8);
     n->rdram[a + 1] = (uint8_t)v;
     n->hidden[a >> 1] = (uint8_t)hidden;
@@ -705,6 +706,7 @@ static void store_color(N64 *n, uint32_t a, const int32_t c[3], int32_t alpha)
         uint32_t v = r->color_size == 0 ? 0 : (uint32_t)c[0];    /* 4 bits: only zeros */
         a &= 0xffffff;
         if (a >= N64_RDRAM) return;
+        ++n->cpu.written[a >> 12];
         n->rdram[a] = (uint8_t)v;
         if ((a & 1) && r->color_size) n->hidden[a >> 1] = (uint8_t)((v & 1) * 3);
     } else if (r->color_size == 2) {

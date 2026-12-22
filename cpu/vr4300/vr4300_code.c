@@ -1,0 +1,84 @@
+#include "vr4300_code.h"
+
+#include <stdlib.h>
+#include <string.h>
+
+#include "vr4300_ops.h"
+
+vr4300_code *vr4300_code_new(const vr4300_program *program, bool record)
+{
+    vr4300_code *code = calloc(1, sizeof *code);
+    if (!code) return NULL;
+    code->program = program;
+    if (record) {
+        code->record = calloc(1, sizeof *code->record);
+        code->seen = calloc(VR4300_RAM / 4, sizeof *code->seen);
+        if (!code->record || !code->seen) {
+            vr4300_code_free(code);
+            return NULL;
+        }
+    }
+    return code;
+}
+
+void vr4300_code_free(vr4300_code *code)
+{
+    if (!code) return;
+    if (code->record) vr4300_regions_free(code->record);
+    free(code->record);
+    free(code->seen);
+    free(code);
+}
+
+/* The region with this address whose words RAM holds now. */
+static vr4300_block find(const vr4300 *c, uint32_t pc, uint32_t page)
+{
+    const vr4300_program *p = c->code->program;
+    uint32_t low = 0, high = p->entry_count;
+    while (low < high) {
+        uint32_t middle = low + (high - low) / 2;
+        if (p->entry_pc[middle] < pc) low = middle + 1;
+        else high = middle;
+    }
+    for (; low < p->entry_count && p->entry_pc[low] == pc; ++low) {
+        uint32_t region = p->entry_region[low], i = p->region_run[region], end = p->region_run[region + 1];
+        while (i < end && !memcmp(c->bus.ram + (page << 12) + p->run[i].at * 4, p->word + p->run[i].from, p->run[i].count * 4)) ++i;
+        if (i == end) return p->block[region];
+    }
+    return NULL;
+}
+
+/* Interpreted code: the code around it, as RAM has it now. */
+static void record(vr4300 *c, uint32_t pc, uint32_t physical)
+{
+    vr4300_code *code = c->code;
+    uint32_t page = physical >> 12, stamp = c->written[page] + 1;
+    uint32_t *seen = &code->seen[page << 10];
+    if (seen[(pc >> 2) & 1023] == stamp) return;
+    vr4300_region r = {.page = pc & ~0xfffu};
+    for (unsigned i = 0; i < 1024; ++i) r.word[i] = (uint32_t)vr4300_ram_read(c, (page << 12) + 4 * i, 4);
+    vr4300_explore(&r, (pc >> 2) & 1023);
+    seen[(pc >> 2) & 1023] = stamp;
+    for (unsigned i = 0; i < 1024; ++i) if (r.known[i]) seen[i] = stamp;
+    if (r.known[(pc >> 2) & 1023]) vr4300_regions_add(code->record, &r);  /* out of memory: not recorded */
+}
+
+vr4300_block vr4300_code_at(vr4300 *c, uint32_t *page)
+{
+    vr4300_code *code = c->code;
+    uint32_t physical, pc = (uint32_t)c->pc;
+    if (!vr4300_direct(c)) return NULL;
+    if (!vr4300_ram(c->pc, 4, &physical) &&
+        ((pc & 3) || !vr4300_probe(c, c->pc, &physical) || physical >= VR4300_RAM)) return NULL;
+    *page = physical >> 12;
+    uint32_t written = c->written[*page];
+    unsigned slot = (pc >> 2) % VR4300_CODE_CACHE;
+    if (code->cache[slot].pc != pc || code->cache[slot].page != *page || code->cache[slot].written != written) {
+        code->cache[slot].pc = pc;
+        code->cache[slot].page = *page;
+        code->cache[slot].written = written;
+        code->cache[slot].block = code->program ? find(c, pc, *page) : NULL;
+    }
+    if (!code->cache[slot].block && code->record) record(c, pc, physical);
+    return code->cache[slot].block;
+}

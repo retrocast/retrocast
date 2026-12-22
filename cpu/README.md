@@ -40,7 +40,9 @@ The 65816 and the SPC700 have no templates or generator: each is one
 interpreter in C (`cpu65816.c`, `spc700.c`). The VR4300 has no generator
 either: its instructions are one inline function of the instruction word
 (`vr4300_ops.h`), which the interpreter calls with the word it fetched and
-recompiled code will call with the word as a constant.
+recompiled code (`vr4300_recomp.c`, `vr4300_block.h`) with the word as a
+constant. Its games load code into RAM, so recompiled code is matched by
+its words (`vr4300_code.h`).
 
 ## How a system uses a CPU
 1. The root `CMakeLists.txt` maps systems to CPUs (`set(CPU_nes 6502)`)

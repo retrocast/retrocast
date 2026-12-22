@@ -8,7 +8,13 @@
 #ifndef VR4300_OPS_H
 #define VR4300_OPS_H
 
+#include <string.h>
+
 #include "vr4300.h"
+
+#ifdef VR4300_BLOCKS  /* recompiled code runs in kernel mode only (vr4300_code.c) */
+#define vr4300_kernel64_ok(c) true
+#endif
 
 #define VR_RS c->r[(w >> 21) & 31]
 #define VR_RT c->r[(w >> 16) & 31]
@@ -18,6 +24,82 @@
 #define VR_UIMM ((uint64_t)(w & 0xffff))
 
 static inline uint64_t vr4300_sx32(uint64_t v) { return (uint64_t)(int64_t)(int32_t)(uint32_t)v; }
+
+/* -- RAM without translation ------------------------------------------- */
+
+/* In kernel mode with 32-bit addresses, kseg0 and kseg1 reach the bus's RAM
+ * directly. vr4300_ram gives the offset, or false for any other address
+ * (the bus, the TLB, an error, not aligned). */
+static inline bool vr4300_direct(const vr4300 *c)
+{
+    uint32_t s = (uint32_t)c->cop0[VR4300_STATUS];
+    return !(s & 0x80) && ((s & 6) || !(s & 0x18));              /* KX; EXL and ERL; KSU */
+}
+
+static inline bool vr4300_ram(uint64_t address, unsigned size, uint32_t *offset)
+{
+    uint64_t a = address - 0xffffffff80000000ull;
+    *offset = (uint32_t)a & (VR4300_RAM - 1);
+    return !(a & (~(0x20000000ull | (VR4300_RAM - 1)) | (size - 1)));
+}
+
+static inline uint64_t vr4300_ram_read(const vr4300 *c, uint32_t offset, unsigned size)
+{
+    const uint8_t *p = c->bus.ram + offset;
+    uint64_t v = 0;
+    for (unsigned i = 0; i < size; ++i) v = v << 8 | p[i];
+    return v;
+}
+
+static inline void vr4300_ram_write(vr4300 *c, uint32_t offset, unsigned size, uint64_t v)
+{
+    uint8_t *p = c->bus.ram + offset;
+    ++c->written[offset >> 12];
+    for (unsigned i = size; i-- > 0; v >>= 8) p[i] = (uint8_t)v;
+}
+
+/* -- FPU registers ------------------------------------------------------ */
+
+/* Register access by the FR bit, as the console does it: a 32-bit read of
+ * an odd register with FR clear is the high half of the even one for moves
+ * (MFC1, MTC1, LWC1, SWC1); arithmetic reads fs from the even register,
+ * and ft and fd by their own number. */
+static inline bool vr4300_fr(const vr4300 *c) { return c->cop0[VR4300_STATUS] & (1 << 26); }
+
+static inline uint32_t vr4300_fpr32(const vr4300 *c, unsigned n)
+{
+    if (vr4300_fr(c)) return (uint32_t)c->fpr[n];
+    return (uint32_t)(c->fpr[n & ~1u] >> (n & 1 ? 32 : 0));
+}
+
+static inline void vr4300_set_fpr32(vr4300 *c, unsigned n, uint32_t v)
+{
+    if (vr4300_fr(c)) {
+        c->fpr[n] = (c->fpr[n] & 0xffffffff00000000ull) | v;
+    } else if (n & 1) {
+        c->fpr[n & ~1u] = (c->fpr[n & ~1u] & 0xffffffffull) | (uint64_t)v << 32;
+    } else {
+        c->fpr[n] = (c->fpr[n] & 0xffffffff00000000ull) | v;
+    }
+}
+
+static inline uint64_t vr4300_fpr64(const vr4300 *c, unsigned n) { return c->fpr[vr4300_fr(c) ? n : n & ~1u]; }
+static inline void vr4300_set_fpr64(vr4300 *c, unsigned n, uint64_t v) { c->fpr[vr4300_fr(c) ? n : n & ~1u] = v; }
+
+/* MFC1, DMFC1, MTC1, DMTC1 (the FPU is known to be usable) */
+static inline void vr4300_cop1_move(vr4300 *c, uint32_t w)
+{
+    unsigned fs = (w >> 11) & 31;
+    switch ((w >> 21) & 31) {
+    case 0x00: VR_RT = vr4300_sx32(vr4300_fpr32(c, fs)); break;
+    case 0x01: VR_RT = vr4300_fpr64(c, fs); break;
+    case 0x04: vr4300_set_fpr32(c, fs, (uint32_t)VR_RT); break;
+    default: vr4300_set_fpr64(c, fs, VR_RT); break;
+    }
+    c->r[0] = 0;
+}
+
+/* -- branches ----------------------------------------------------------- */
 
 /* A branch's delay slot runs next whether or not it is taken; a likely
  * branch not taken skips it. A branch counts from the address the PC holds
@@ -35,6 +117,18 @@ static inline void vr4300_branch(vr4300 *c, bool taken, bool likely, uint64_t ta
     } else {
         c->delay = true;
         c->branch_pc = c->pc;
+    }
+}
+
+/* Is this branch taken? BEQ, BNE, BLEZ, BGTZ and REGIMM's, likely or not. */
+static inline bool vr4300_taken(uint64_t rs, uint64_t rt, uint32_t w)
+{
+    switch (w >> 26) {
+    case 0x01: return (w >> 16) & 1 ? (int64_t)rs >= 0 : (int64_t)rs < 0;                    /* BGEZ, BLTZ */
+    case 0x04: case 0x14: return rs == rt;
+    case 0x05: case 0x15: return rs != rt;
+    case 0x06: case 0x16: return (int64_t)rs <= 0;
+    default: return (int64_t)rs > 0;                                                         /* BGTZ */
     }
 }
 
@@ -216,31 +310,33 @@ static inline void vr4300_regimm(vr4300 *c, uint32_t w)
     int64_t rs = (int64_t)VR_RS;
     uint64_t target = vr4300_branch_target(c, w);
     switch ((w >> 16) & 31) {
-    case 0x00: vr4300_branch(c, rs < 0, false, target); break;                               /* BLTZ */
-    case 0x01: vr4300_branch(c, rs >= 0, false, target); break;                              /* BGEZ */
-    case 0x02: vr4300_branch(c, rs < 0, true, target); break;                                /* BLTZL */
-    case 0x03: vr4300_branch(c, rs >= 0, true, target); break;                               /* BGEZL */
+    case 0x10: case 0x11: case 0x12: case 0x13:                                              /* BLTZAL BGEZAL BLTZALL BGEZALL */
+        c->r[31] = c->next + 4;
+        /* fall through */
+    case 0x00: case 0x01: case 0x02: case 0x03:                                              /* BLTZ BGEZ BLTZL BGEZL */
+        vr4300_branch(c, vr4300_taken((uint64_t)rs, 0, w), (w >> 17) & 1, target);
+        break;
     case 0x08: if (rs >= (int64_t)VR_IMM) vr4300_exception(c, VR4300_EXC_TR, 0); break;      /* TGEI */
     case 0x09: if ((uint64_t)rs >= VR_IMM) vr4300_exception(c, VR4300_EXC_TR, 0); break;     /* TGEIU */
     case 0x0a: if (rs < (int64_t)VR_IMM) vr4300_exception(c, VR4300_EXC_TR, 0); break;       /* TLTI */
     case 0x0b: if ((uint64_t)rs < VR_IMM) vr4300_exception(c, VR4300_EXC_TR, 0); break;      /* TLTIU */
     case 0x0c: if (rs == (int64_t)VR_IMM) vr4300_exception(c, VR4300_EXC_TR, 0); break;      /* TEQI */
     case 0x0e: if (rs != (int64_t)VR_IMM) vr4300_exception(c, VR4300_EXC_TR, 0); break;      /* TNEI */
-    case 0x10: c->r[31] = c->next + 4; vr4300_branch(c, rs < 0, false, target); break;         /* BLTZAL */
-    case 0x11: c->r[31] = c->next + 4; vr4300_branch(c, rs >= 0, false, target); break;        /* BGEZAL */
-    case 0x12: c->r[31] = c->next + 4; vr4300_branch(c, rs < 0, true, target); break;          /* BLTZALL */
-    case 0x13: c->r[31] = c->next + 4; vr4300_branch(c, rs >= 0, true, target); break;         /* BGEZALL */
     default: vr4300_exception(c, VR4300_EXC_RI, 0); break;
     }
+}
+
+/* A loaded value as LB, LH and LW (sign-extended) or the unsigned loads and LD give it. */
+static inline uint64_t vr4300_extend(uint64_t v, unsigned size, bool sign)
+{
+    if (!sign) return v;
+    return size == 1 ? (uint64_t)(int64_t)(int8_t)v : size == 2 ? (uint64_t)(int64_t)(int16_t)v : vr4300_sx32(v);
 }
 
 static inline void vr4300_load_op(vr4300 *c, uint32_t w, unsigned size, bool sign)
 {
     uint64_t v;
-    if (!vr4300_load(c, VR_RS + VR_IMM, size, &v)) return;
-    if (sign) v = size == 1 ? (uint64_t)(int64_t)(int8_t)v : size == 2 ? (uint64_t)(int64_t)(int16_t)v
-                : size == 4 ? vr4300_sx32(v) : v;
-    VR_RT = v;
+    if (vr4300_load(c, VR_RS + VR_IMM, size, &v)) VR_RT = vr4300_extend(v, size, sign);
 }
 
 static inline void vr4300_execute(vr4300 *c, uint32_t w)
@@ -256,10 +352,9 @@ static inline void vr4300_execute(vr4300 *c, uint32_t w)
         c->r[31] = c->next + 4;
         vr4300_branch(c, true, false, (c->next & ~0x0fffffffull) | ((w & 0x3ffffff) << 2));
         break;
-    case 0x04: vr4300_branch(c, rs == VR_RT, false, vr4300_branch_target(c, w)); break;      /* BEQ */
-    case 0x05: vr4300_branch(c, rs != VR_RT, false, vr4300_branch_target(c, w)); break;      /* BNE */
-    case 0x06: vr4300_branch(c, (int64_t)rs <= 0, false, vr4300_branch_target(c, w)); break; /* BLEZ */
-    case 0x07: vr4300_branch(c, (int64_t)rs > 0, false, vr4300_branch_target(c, w)); break;  /* BGTZ */
+    case 0x04: case 0x05: case 0x06: case 0x07: case 0x14: case 0x15: case 0x16: case 0x17:  /* BEQ BNE BLEZ BGTZ, likely too */
+        vr4300_branch(c, vr4300_taken(rs, VR_RT, w), (w >> 26) & 0x10, vr4300_branch_target(c, w));
+        break;
     case 0x08:                                                                               /* ADDI */
         if (vr4300_add32_overflows((uint32_t)rs, (uint32_t)VR_IMM)) vr4300_exception(c, VR4300_EXC_OV, 0);
         else VR_RT = vr4300_sx32((uint32_t)rs + (uint32_t)VR_IMM);
@@ -274,10 +369,6 @@ static inline void vr4300_execute(vr4300 *c, uint32_t w)
     case 0x10: vr4300_cop0(c, w); break;
     case 0x11: vr4300_cop1(c, w); break;
     case 0x12: vr4300_cop2(c, w); break;
-    case 0x14: vr4300_branch(c, rs == VR_RT, true, vr4300_branch_target(c, w)); break;       /* BEQL */
-    case 0x15: vr4300_branch(c, rs != VR_RT, true, vr4300_branch_target(c, w)); break;       /* BNEL */
-    case 0x16: vr4300_branch(c, (int64_t)rs <= 0, true, vr4300_branch_target(c, w)); break;  /* BLEZL */
-    case 0x17: vr4300_branch(c, (int64_t)rs > 0, true, vr4300_branch_target(c, w)); break;   /* BGTZL */
     case 0x18:                                                                               /* DADDI */
         if (!vr4300_kernel64_ok(c)) vr4300_exception(c, VR4300_EXC_RI, 0);
         else if (vr4300_add64_overflows(rs, VR_IMM)) vr4300_exception(c, VR4300_EXC_OV, 0);

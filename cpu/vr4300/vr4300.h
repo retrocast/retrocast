@@ -16,7 +16,10 @@ typedef struct vr4300_bus {
     uint64_t (*read)(void *context, uint32_t address, unsigned size);
     void (*write)(void *context, uint32_t address, uint64_t value, unsigned size);
     void *context;
+    uint8_t *ram;                /* VR4300_RAM bytes at physical address 0, big endian: read and written directly */
 } vr4300_bus;
+
+enum { VR4300_RAM = 8 << 20, VR4300_PAGES = VR4300_RAM >> 12 };
 
 typedef struct vr4300_tlb {
     uint64_t hi;          /* EntryHi: R, VPN2, ASID */
@@ -31,6 +34,8 @@ enum {
     VR4300_EXC_FPE = 15, VR4300_EXC_WATCH = 23
 };
 
+struct vr4300_code;
+
 typedef struct vr4300 {
     uint64_t r[32], hi, lo;
     uint64_t pc, next, after;    /* this instruction, the next and the one after */
@@ -43,17 +48,23 @@ typedef struct vr4300 {
     uint64_t fpr[32];
     uint32_t fcr31;
     vr4300_tlb tlb[32];
-    uint64_t count2;             /* Count times two: it runs at half the pipeline clock */
     uint64_t cycles;             /* pipeline cycles, 93.75 MHz */
-    uint8_t random;
+    uint64_t until;              /* vr4300_run stops at this cycle; 0: after this instruction */
+    uint64_t count_offset;       /* Count times two is cycles + this: it runs at half the pipeline clock */
+    uint64_t timer_at;           /* the cycle Count next reaches Compare */
+    uint64_t steps, random_from; /* instructions run; when Random was last 31 */
+    uint32_t written[VR4300_PAGES];  /* a page's generation: raised by every write to its RAM, by whoever writes */
     uint8_t lines;               /* external interrupt lines, Cause.IP2 to IP6 (bits 2 to 6) */
     vr4300_bus bus;
+    struct vr4300_code *code;    /* recompiled code (vr4300_code.h); NULL: none */
 } vr4300;
 
 /* Power-on, as the PIF leaves the CPU before the game's boot code. */
 void vr4300_reset(vr4300 *c, vr4300_bus bus);
 /* Run one instruction (or take a pending interrupt). */
 void vr4300_step(vr4300 *c);
+/* Run instructions while cycles < until, recompiled ones where there are. */
+void vr4300_run(vr4300 *c);
 /* Set or clear an external interrupt line (2 to 6; 2 is the RCP's). */
 void vr4300_set_line(vr4300 *c, unsigned line, bool level);
 
@@ -61,16 +72,13 @@ void vr4300_set_line(vr4300 *c, unsigned line, bool level);
 void vr4300_exception(vr4300 *c, unsigned code, unsigned coprocessor);
 bool vr4300_load(vr4300 *c, uint64_t address, unsigned size, uint64_t *value);
 bool vr4300_store(vr4300 *c, uint64_t address, unsigned size, uint64_t value);
+bool vr4300_probe(vr4300 *c, uint64_t address, uint32_t *physical);  /* a read's translation, no exceptions */
 bool vr4300_translate(vr4300 *c, uint64_t address, bool write, uint32_t *physical);
 void vr4300_cop0(vr4300 *c, uint32_t word);
 void vr4300_cop1(vr4300 *c, uint32_t word);
 void vr4300_cop2(vr4300 *c, uint32_t word);
-void vr4300_advance(vr4300 *c, unsigned cycles);
 bool vr4300_kernel64_ok(vr4300 *c);   /* a 64-bit instruction is allowed here */
-uint32_t vr4300_fpr32(const vr4300 *c, unsigned n);
-void vr4300_set_fpr32(vr4300 *c, unsigned n, uint32_t value);
-uint64_t vr4300_fpr64(const vr4300 *c, unsigned n);
-void vr4300_set_fpr64(vr4300 *c, unsigned n, uint64_t value);
+static inline void vr4300_advance(vr4300 *c, unsigned cycles) { c->cycles += cycles; }
 
 enum { VR4300_STATUS = 12, VR4300_CAUSE = 13 };
 

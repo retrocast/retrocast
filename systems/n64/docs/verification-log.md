@@ -2,6 +2,50 @@
 
 Newest first.
 
+## 2026-12-22 · P4: the recompiler
+
+`cpu/vr4300/`: traces (`vr4300_regions.c`), the emitter (`vr4300_recomp.c`,
+`vr4300_block.h`), matching by words at run time (`vr4300_code.c`);
+`systems/n64/recomp/main.c`. The interpreter's side changed with it: RDRAM
+read directly, Count, Compare and Random worked out when needed, "b self"
+idle loops skipped to the next event, the RSP in slices of 128 cycles, the
+FPU's rounding and flags through MXCSR on x86-64.
+
+- The new interpreter against P3's, five games, 600 fields: before the
+  RSP's slices, registers, RDRAM, SP memory and cycles the same every 50
+  fields. With them the RSP's DMA counts from its own clock, so states
+  move by some cycles; of 24 pictures (four games, every 100 fields) 23
+  are the same, the other (Ocarina of Time, field 600) differs in 1583 of
+  460800 bytes, all in one spot of 78 by 17 pixels; its cause was not
+  looked for.
+- Recompiled against interpreted (`--diff`, after every field: CPU, RSP,
+  SP memory, the RCP's registers and events, RDRAM), 1500 fields with
+  scripted input: Star Fox 64, Super Mario 64, Ocarina of Time and
+  Banjo-Kazooie the same; Yoshi's Story over 600 (it halts, P5). Traced
+  for 600 fields; interpreted of all instructions, skipped idle loops
+  included: 0.7 %, 0.8 %, 1.2 % and 2.4 %.
+- n64-systemtest's base set, recompiled in lockstep: the same, 52
+  failures, as in P3. dillonb's 26 ROMs pass.
+- `n64_random_tests`: random code, 42315 slices the same. Eight bugs
+  planted one at a time (cycles not given back, a wrong EPC in a delay
+  slot, words not compared, stores not counted, stores into the own page,
+  a stale mapping, ...) all make it fail.
+- ASan and UBSan (GCC, WSL): the random code, Star Fox 64 for 120 fields
+  with `--diff --misses`, six broken trace files: no reports.
+- Speed, 600 fields (10 s) on one core, MinGW GCC 16.2, no input:
+
+  | Game | P3 | Interpreter now | Recompiled |
+  |---|---|---|---|
+  | Star Fox 64 | 9.4 s | 2.2 s | 1.9 s |
+  | Ocarina of Time | 12.8 s | 5.3 s | 4.7 s |
+  | Super Mario 64 | 15.8 s | 6.8 s | 5.8 s |
+  | Banjo-Kazooie | 19.8 s | 9.4 s | 8.8 s |
+
+  Recompiled code itself is 0.1 to 0.4 s of it (gprof); the rest is the
+  RSP, the RDP and the VI's filters.
+- Not checked: a game with TLB-mapped code (only the random test has it),
+  Arm64, PAL, a sweep of the library.
+
 ## 2026-12-22 · P3, part 3: the RDP and the VI's filters
 
 `systems/n64/runtime/rdp.c`: every RDP command drawn on the CPU (spans and

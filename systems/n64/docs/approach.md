@@ -47,24 +47,32 @@ N64 code runs from RDRAM (after boot, from SP DMEM and cartridge ROM). The
 same address holds different code as overlays come and go, so an address
 alone does not name the code.
 
-- **The trace** (`AUTO_HINTS`, `--misses`) records each executed block: its
-  virtual and physical address and its instruction words.
-- **The recompiler** compiles those blocks from the recorded words, keyed
-  by physical address. Each block carries a hash of its words.
-- **The door check**: RDRAM is split into 4 KB pages, each with a
-  generation number. CPU stores, PI, SI and SP DMA into a page bump its
-  number. When the dispatcher picks a block, it compares the block's
-  remembered generation; on a change it compares the words in RDRAM with
-  the block's (once per change, not per run). A mismatch runs the
+- **The trace** (`--misses`): when the interpreter runs code that is not
+  recompiled, it follows that code's branches within its 4 KB page and
+  records the words found, as RAM holds them then. Pieces that share words
+  are joined into a **region**, about a function. The same address may be
+  in several regions (overlays). A trace holds the game's code: like an
+  embedded ROM, it must not be shared.
+- **The recompiler** (`n64recomp`) writes a C function per region, with an
+  entry at every instruction. It reads only traces, not the ROM, whose
+  code is often compressed.
+- **The door check**: every page of RDRAM has a counter, raised by CPU
+  stores, by PI, SI and SP DMA and by the RDP. The dispatcher remembers
+  which region an address led to; when the page's counter has moved it
+  compares the region's words with RDRAM again. A mismatch runs the
   interpreter, and the miss feeds the next build. A wrong guess costs
   speed, never correctness: the same rule as banks on the other systems.
-- **Code that changes itself**: a block that stores into its own page
-  returns after the store if the page's generation changed, as blocks
-  return after a bank switch elsewhere.
-- **TLB**: the dispatcher translates the PC first, so mapped code
-  (GoldenEye, Perfect Dark, Conker) is found by physical address. Loads and
-  stores translate through the same TLB code in both the interpreter and
-  the recompiled blocks.
+- **Only the common case is compiled**: a load or store in RDRAM, an
+  addition that does not overflow, an FPU operation with the FPU on.
+  Anything else (a register of the RCP, a store into the code's own page,
+  COP0, a trap) leaves before the instruction and the interpreter runs it,
+  so its rules exist once.
+- **Time**: a stretch of code runs only if its cycles fit before the next
+  event, and pays them at its start; the rest is interpreted up to the
+  event. So both reach every event at the same instruction.
+- **TLB**: mapped code (GoldenEye, Perfect Dark, Conker) is translated by
+  the dispatcher first; its regions carry their virtual address. Loads and
+  stores through the TLB are the interpreter's.
 - **Overlays loaded at varying addresses** (Ocarina of Time's actors) give
   different words wherever their relocations land. The first version
   interprets those and lists them as misses. If coverage is poor, a later
@@ -106,6 +114,9 @@ need a model of every microcode and would not match the console's pixels.
 It may come back as an option for a single recompiled game, whose microcode
 is known; the player itself stays at low level.
 
+- **The RSP beside the CPU**: it runs on its own clock, at most 128 CPU
+  cycles behind; an access of the CPU to the RCP catches it up first. The
+  SP's DMA and the RDP's end happen at their time on that clock.
 - **RSP**: an interpreter of the scalar unit and the vector unit, with the
   vector unit's accumulator, clamping and divide tables exact (n64-systemtest's
   RSP tests check them). The microcode is just code: later it can be

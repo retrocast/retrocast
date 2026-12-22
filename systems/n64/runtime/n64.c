@@ -11,6 +11,7 @@
 #include "pif.h"
 
 enum { NEVER = 0 };  /* an event time of 0: none pending */
+enum { RSP_SLICE = 128 };  /* the RSP runs at most this many CPU cycles behind; an access to its side catches it up */
 
 static uint64_t get_be(const uint8_t *p, unsigned size)
 {
@@ -124,7 +125,7 @@ static void mi_update(N64 *n)
 static void mi_raise(N64 *n, uint32_t bit) { n->mi_intr |= bit; mi_update(n); }
 static void mi_lower(N64 *n, uint32_t bit) { n->mi_intr &= ~bit; mi_update(n); }
 
-static uint64_t now(const N64 *n) { return n->cpu.cycles; }
+static uint64_t now(const N64 *n) { return n->rsp_running ? n->rsp.clock / 2 : n->cpu.cycles; }
 
 static uint32_t video_clock(const N64 *n) { return n->pal ? 49656530u : 48681818u; }
 
@@ -275,6 +276,13 @@ static void ai_write(N64 *n, unsigned r, uint32_t v)
     }
 }
 
+/* RDRAM written by a DMA: recompiled code from those pages is checked again. */
+static void rdram_written(N64 *n, uint32_t from, uint32_t bytes)
+{
+    if (!bytes) return;
+    for (uint32_t page = from >> 12; page <= (from + bytes - 1) >> 12; ++page) ++n->cpu.written[page % VR4300_PAGES];
+}
+
 /* -- the PI and the cartridge ----------------------------------------- */
 
 /* A 16-bit read on the cartridge bus. Nothing there: the bus keeps the
@@ -320,6 +328,7 @@ static void pi_to_rdram(N64 *n)
         dram = (dram + 7) & ~7u;
         n->pi_wr_len = size <= 8 ? (uint32_t)(127 - misalign) : 127;
         first = false;
+        rdram_written(n, (dram - 1) & (N64_RDRAM - 1), 1);       /* a block stays in one page */
         max = to_row < 8 ? 128 - misalign : 128;
     }
     n->pi_dram = dram & 0xfffffe;
@@ -386,6 +395,7 @@ static void si_done(N64 *n)
     n->si_done = NEVER;
     if (n->si_to_rdram) {
         pif_read(n);
+        rdram_written(n, n->si_dram & (N64_RDRAM - 1), 64);
         for (unsigned i = 0; i < 64; ++i) n->rdram[(n->si_dram + i) & (N64_RDRAM - 1)] = n->pif_ram[i];
     } else {
         for (unsigned i = 0; i < 64; ++i) n->pif_ram[i] = n->rdram[(n->si_dram + i) & (N64_RDRAM - 1)];
@@ -432,6 +442,7 @@ static void sp_dma_start(N64 *n)
 static void sp_dma_row(N64 *n)
 {
     sp_dma *d = &n->sp_now;
+    if (d->direction == SP_SAVE) rdram_written(n, d->dram, d->length + 8);
     for (uint32_t i = 0; i < d->length + 8; ++i) {
         uint8_t *sp = &n->sp_mem[(d->mem & 0x1000) | ((d->mem + i) & 0xfff)];
         uint32_t a = (d->dram + i) & 0xffffff;                   /* past RDRAM: reads 0, writes nothing */
@@ -624,12 +635,40 @@ static void isviewer_write(N64 *n, uint32_t a, uint64_t v, unsigned size)
     n->text[n->text_length] = 0;
 }
 
+/* The RSP runs up to the CPU's time, on its own clock: the SP's DMA and the
+ * RDP's end happen in between when they are due. */
+static void rcp_events(N64 *n)
+{
+    if (n->sp_done != NEVER && n->sp_done <= now(n)) sp_dma_row(n);
+    if (n->dp_done != NEVER && n->dp_done <= now(n)) {
+        n->dp_done = NEVER;
+        n->rdp.status &= ~(uint32_t)DPC_BUSY;
+        mi_raise(n, MI_DP);
+    }
+}
+
+static void rsp_catch_up(N64 *n)
+{
+    uint64_t end = n->cpu.cycles * 2;
+    n->rsp_running = true;
+    while (!(n->sp_status & 1) && n->rsp.clock < end) {
+        uint64_t to = end;
+        if (n->sp_done != NEVER && n->sp_done * 2 < to) to = n->sp_done * 2;
+        if (n->dp_done != NEVER && n->dp_done * 2 < to) to = n->dp_done * 2;
+        if (to > n->rsp.clock) rsp_run(n, to);
+        rcp_events(n);
+    }
+    n->rsp_running = false;
+}
+
 static uint64_t bus_read(void *context, uint32_t a, unsigned size)
 {
     N64 *n = context;
     if (a < N64_RDRAM) return get_be(n->rdram + a, size);
     if (a < 0x04900000) {
         if (a < 0x03f00000) return 0;
+        rsp_catch_up(n);
+        n->cpu.until = 0;                                        /* an access may move the next event */
         uint32_t v = reg_read(n, a & ~3u);
         return size == 8 ? (uint64_t)v << 32 | reg_read(n, (a & ~3u) + 4) : lane_read(a, v, size);
     }
@@ -659,8 +698,11 @@ static void bus_write(void *context, uint32_t a, uint64_t v, unsigned size)
 {
     N64 *n = context;
     if (a < N64_RDRAM) {
+        ++n->cpu.written[a >> 12];
         put_be(n->rdram + a, v, size);
     } else if (a >= 0x03f00000 && a < 0x04900000) {
+        rsp_catch_up(n);
+        n->cpu.until = 0;
         reg_write(n, a & ~3u, lane_write(a, v, size));
     } else if (a >= 0x13ff0000 && a < 0x14000000) {
         isviewer_write(n, a, v, size);
@@ -683,7 +725,7 @@ static void bus_write(void *context, uint32_t a, uint64_t v, unsigned size)
 static void boot(N64 *n)
 {
     static const uint8_t seed[] = {0x3f, 0x3f, 0x78, 0x91, 0x85, 0x3f, 0x3f};
-    vr4300_reset(&n->cpu, (vr4300_bus){bus_read, bus_write, n});
+    vr4300_reset(&n->cpu, (vr4300_bus){bus_read, bus_write, n, n->rdram});
     memcpy(n->sp_mem, n->rom, 0x1000);
     n->cpu.r[19] = 0;                                            /* s3: a cartridge */
     n->cpu.r[20] = n->pal ? 0 : 1;                               /* s4: the TV type */
@@ -742,11 +784,26 @@ int n64_load(N64 *n, const uint8_t *rom, size_t size, char *err, size_t errlen)
     char region = (char)n->rom[0x3e];
     n->pal = strchr("DFIPSUXYL", region) != NULL || n->cic == CIC_7102;
     boot(n);
+    if (!n64_use_code(n, true, false)) {
+        n64_free(n);
+        snprintf(err, errlen, "out of memory");
+        return -1;
+    }
     return 0;
+}
+
+bool n64_use_code(N64 *n, bool on, bool record)
+{
+    vr4300_code_free(n->cpu.code);
+    n->cpu.code = NULL;
+    const vr4300_program *program = on ? n64_recomp_program : NULL;
+    if (program || record) n->cpu.code = vr4300_code_new(program, record);
+    return n->cpu.code || !(program || record);
 }
 
 void n64_free(N64 *n)
 {
+    vr4300_code_free(n->cpu.code);
     free(n->rom);
     free(n->rdram);
     free(n->hidden);
@@ -772,12 +829,7 @@ static void events(N64 *n)
         mi_raise(n, MI_PI);
     }
     if (n->si_done != NEVER && n->si_done <= now(n)) si_done(n);
-    if (n->sp_done != NEVER && n->sp_done <= now(n)) sp_dma_row(n);
-    if (n->dp_done != NEVER && n->dp_done <= now(n)) {
-        n->dp_done = NEVER;
-        n->rdp.status &= ~(uint32_t)DPC_BUSY;
-        mi_raise(n, MI_DP);
-    }
+    rcp_events(n);
     if (n->ai_next != NEVER && n->ai_next <= now(n)) ai_done(n);
     if (n->vi_next != NEVER && n->vi_next <= now(n)) vi_line(n);
 }
@@ -786,10 +838,11 @@ void n64_run_frame(N64 *n)
 {
     n->frame_done = false;
     while (!n->frame_done) {
-        while (now(n) < next_event(n)) {
-            vr4300_step(&n->cpu);
-            if (!(n->sp_status & 1)) rsp_run(n, now(n) * 2);
-        }
+        uint64_t until = next_event(n);
+        if (!(n->sp_status & 1) && until > now(n) + RSP_SLICE) until = now(n) + RSP_SLICE;
+        n->cpu.until = until;
+        vr4300_run(&n->cpu);
+        rsp_catch_up(n);
         events(n);
     }
 }
