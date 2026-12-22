@@ -1,6 +1,6 @@
 /* The N64 machine's self-checks: the three ROM byte orders, the refusals
  * a broken file gets, a pad read through the PIF's joybus, the save chips
- * and the Controller Pak, the sound, a small RSP program, and random display lists drawn by the RDP and shown by the VI. */
+ * and the Controller Pak, the sound, a small RSP program, random RSP instructions, and random display lists drawn by the RDP and shown by the VI. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -182,6 +182,43 @@ static uint32_t hash(const void *data, size_t size)
     uint32_t h = 2166136261u;
     for (const uint8_t *p = data; size--; ++p) h = (h ^ *p) * 16777619u;
     return h;
+}
+
+/* Random vector instructions, loads and stores. The hash is of what the first
+ * version did, one lane at a time, which n64-systemtest checked. */
+static int rsp_random(N64 *n)
+{
+    static const uint16_t edges[8] = {0, 1, 0x7fff, 0x8000, 0xffff, 0x8001, 0xfffe, 0x20};
+    memset(n, 0, sizeof *n);
+    rsp_init();
+    rsp *s = &n->rsp;
+    uint16_t *const accumulator[] = {s->acch, s->accm, s->accl}, *const flags[] = {s->vcol, s->vcoh, s->vccl, s->vcch, s->vce};
+    uint32_t h = 2166136261u;
+    seed = 9;
+    for (unsigned t = 0; t < 200000; ++t) {
+        if (t % 64 == 0) {
+            for (unsigned i = 1; i < 32; ++i) s->r[i] = rnd(0x10000000) * 9;
+            for (unsigned i = 0; i < 256; ++i) s->v[i / 8][i % 8] = (uint16_t)(rnd(3) ? rnd(0x10000) : edges[rnd(8)]);
+            for (unsigned i = 0; i < 24; ++i) accumulator[i / 8][i % 8] = (uint16_t)(rnd(2) ? rnd(0x10000) : edges[rnd(8)]);
+            for (unsigned i = 0; i < 40; ++i) flags[i / 8][i % 8] = (uint16_t)rnd(2);
+            for (unsigned i = 0; i < 0x1000; ++i) n->sp_mem[i] = (uint8_t)rnd(256);
+        }
+        static const uint32_t kinds[8] = {0x4a000000, 0x4a000000, 0x4a000000, 0x4a000000, 0x4a000000, 0x48000000, 0xc8000000, 0xe8000000};
+        unsigned k = rnd(8);
+        uint32_t op = kinds[k] | rnd(k < 6 ? 0x2000000 : 0x4000000);
+        for (unsigned i = 0; i < 4; ++i) n->sp_mem[0x1000 + i] = (uint8_t)(op >> (24 - 8 * i));
+        s->clock = 0;
+        rsp_set_pc(s, 0);
+        rsp_run(n, 1);
+        if (t % 16) continue;
+        for (unsigned i = 0; i < 32; ++i) h = (h ^ s->r[i]) * 16777619u;
+        for (unsigned i = 0; i < 256; ++i) h = (h ^ s->v[i / 8][i % 8]) * 16777619u;
+        for (unsigned i = 0; i < 24; ++i) h = (h ^ accumulator[i / 8][i % 8]) * 16777619u;
+        for (unsigned i = 0; i < 40; ++i) h = (h ^ flags[i / 8][i % 8]) * 16777619u;
+        if (t % 1024 == 0) for (unsigned i = 0; i < 0x1000; ++i) h = (h ^ n->sp_mem[i]) * 16777619u;
+    }
+    if (h != 0xe620a292) return printf("FAIL: the random RSP instructions gave %08x\n", (unsigned)h), 1;
+    return 0;
 }
 
 /* The same lists drawn by angrylion's renderer give these hashes
@@ -435,7 +472,7 @@ int main(void)
 
     if (saves(&n, rom) || sound(&n)) return 1;
     memset(&n, 0, sizeof n);
-    if (rsp_program(&n) || rdp_lists(&n, 5, false) || rdp_queue()) return 1;
+    if (rsp_program(&n) || rsp_random(&n) || rdp_lists(&n, 5, false) || rdp_queue()) return 1;
     uint32_t drawn = hash(n.rdram + FRAMEBUFFERS, LISTS * 0x4000), shown = 2166136261u;
     for (unsigned i = 0; i < n.width * n.height; ++i) shown = (shown ^ n.picture[i]) * 16777619u;
     if (drawn != 0x84828a29 || shown != 0x2ca5a17c) {

@@ -2,6 +2,24 @@
 
 Newest first.
 
+## 2026-12-22 · The RSP's vector unit, eight lanes at once
+
+`runtime/rsp_ops.h` (new, from `rsp.c`): each vector instruction works on
+the whole register in the compiler's vector types; aligned loads and stores
+move a register at once.
+
+- 20 million random instructions (COP2, LWC2, SWC2 and the scalar unit, on
+  random and edge values): registers, accumulator, flags and DMEM the same as
+  the version that went lane by lane. With one comparison of VCH changed on
+  purpose, 5343 differ. A smaller run is now in n64_tests, by its hash.
+- 19 games, 900 fields with input: the same states and sound, byte for byte.
+- n64-systemtest (base): 52 of 4689 tests fail, as before.
+- ms a field for the RSP, interpreted, before and now: Turok 5.7, 2.6;
+  Perfect Dark 5.2, 2.5; Banjo-Kazooie 4.1, 2.2; Ocarina of Time 3.0, 1.3;
+  Majora's Mask 2.9, 1.3; GoldenEye 2.6, 1.5; Super Mario 64 2.6, 1.2;
+  Paper Mario 0.5, 0.3.
+- Not checked: NEON, and the plain code for a CPU with neither.
+
 ## 2026-12-22 · Mapped memory, faster
 
 `cpu/vr4300/vr4300.c`: the pages the TLB translated lately are kept, so
