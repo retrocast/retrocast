@@ -1,11 +1,12 @@
 retrocast - static recompiler for NES, Famicom Disk System, Game Boy, Game Boy Color,
 Genesis / Mega Drive, Atari 2600, 5200 and 7800, Master System, Game Gear, PC Engine /
-TurboGrafx-16, SG-1000, ColecoVision, MSX, Super Nintendo, Neo Geo and Capcom arcade
-games (CPS-1 and CPS-2)
+TurboGrafx-16, SG-1000, ColecoVision, MSX, Super Nintendo, Nintendo 64, Neo Geo and
+Capcom arcade games (CPS-1 and CPS-2)
 https://github.com/retrocast/retrocast
 
 No games are included. Use your own legally dumped games (.nes, .fds, .gb, .gbc,
-.md, .a26, .sms, .gg, .pce, .a78, .a52, .sg, .sc, .col, .rom, .sfc, .smc; CPS-1: the game's .zip as MAME and FBNeo name it).
+.md, .a26, .sms, .gg, .pce, .a78, .a52, .sg, .sc, .col, .rom, .sfc, .smc, .z64, .v64,
+.n64; CPS-1: the game's .zip as MAME and FBNeo name it).
 
 
 WHAT IS IN HERE
@@ -18,7 +19,7 @@ WHAT IS IN HERE
                   menu (Esc), switches to it. When the file does not say
                   which system it is for, retrocast asks.
                   The system is read from the file itself (its header);
-                  --system nes|gb|md|a26|sms|gg|pce|a78|a52|sg|col|msx|snes
+                  --system nes|gb|md|a26|sms|gg|pce|a78|a52|sg|col|msx|snes|n64
                   picks one when the file does not say (games without a header: name Atari
                   ones .a26, .a78 or .a52 and HuCards .pce;
                   Sega 8-bit games without one: .sms or .gg).
@@ -56,6 +57,7 @@ WHAT IS IN HERE
     SG-1000, ColecoVision      sgrecomp
     MSX                        msxrecomp
     Super Nintendo             snesrecomp
+    Nintendo 64                n64recomp
 
     The Neo Geo also runs as the AES home console: mode = aes in [neogeo]
     (beside retrocast), or --set mode=aes with retrocast --headless. It needs aes.zip
@@ -113,6 +115,10 @@ MSX: the pad is joystick 1 and the cursor keys; Z = Space (trigger A), X = M
 Space, Return, Esc and Backspace type on the MSX's.
 Super Nintendo: B, A = Z, X (gamepad South, East); Y, X = A, S (West, North);
 L, R = Q, W (shoulders); Start = Enter; Select = Right Shift.
+Nintendo 64: the stick = the arrows (a gamepad's left stick; its D-pad is the
+stick too, or the D-pad with arrows = dpad in [n64]); A, B = Z, A (South,
+West); Z, R = Q, W (shoulders); C up, down, left, right = I, K, J, L (right
+stick); Start = Enter; L = Right Shift (Back).
 CPS-1: buttons 1, 2, 3 = Z, X, S (gamepad South, East, North); a coin =
 Right Shift (Back); Start = Enter; Street Fighter II's kicks = A, Q, W;
 Forgotten Worlds' dial = Q, W.
@@ -120,7 +126,7 @@ Settings are in retrocast.ini. Its [retrocast] section holds the window and
 picture settings shared by every system (scale, shader, gpu_driver, osd,
 fullscreen, aspect, window_scale); a section per system ([nes], [gb], [genesis], [atari2600],
 [mastersystem], [gamegear], [cps1], [cps2], [neogeo], [pce], [atari7800],
-[atari5200], [sg1000], [colecovision], [msx], [snes]) holds its own, each written on first use with every setting's
+[atari5200], [sg1000], [colecovision], [msx], [snes], [n64]) holds its own, each written on first use with every setting's
 help. A shared setting written in a system's section applies to that system
 alone. The menu changes them and writes the file at once: the start screen's
 Settings tab the shared ones, a game's Video tab (Esc) that system's, where
@@ -294,6 +300,18 @@ and dsp1b in [snes]. The kit traces such a game with its firmware beside the
 game or in SNES_DSP1 / SNES_DSP1B; without it only the game's entry points
 are recompiled. No Super FX or other chips yet.
 More: systems/snes/README.md on the project page.
+
+
+NINTENDO 64
+
+Cartridges in any byte order (.z64, .v64, .n64), NTSC and PAL, up to 4
+players, with their own saves (GAME.sav) and player 1's Controller Pak
+(GAME.pak) beside the game; no BIOS is needed. It is the heaviest system
+here: the picture is drawn on several of the processor's cores. resolution
+= 2x or 4x in [n64] draws edges and distant things finer, on the graphics
+card. The kit recompiles the code a game ran while it was traced; what your
+own play reaches is added when you build again. No Rumble Pak, Transfer Pak
+or 64DD yet. More: systems/n64/README.md on the project page.
 
 
 LICENSES

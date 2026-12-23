@@ -15,7 +15,7 @@ calls, so every system with the same CPU uses the same code.
 | HuC6280 (a 65C02 with an MMU, block transfers and the T flag) | PC Engine / TurboGrafx-16 | SingleStepTests huc6280 | [huc6280/](huc6280/) |
 | 65816 | Super Nintendo / Super Famicom (main CPU) | SingleStepTests 65816 | [65816/](65816/) |
 | SPC700 | Super Nintendo / Super Famicom (sound CPU) | SingleStepTests spc700 | [spc700/](spc700/) |
-| VR4300 (MIPS III, with its TLB and FPU) | Nintendo 64 (in progress) | dillonb n64-tests, n64-systemtest | [vr4300/](vr4300/) |
+| VR4300 (MIPS III, with its TLB and FPU) | Nintendo 64 | dillonb n64-tests, n64-systemtest | [vr4300/](vr4300/) |
 
 ## What a CPU folder holds
 - The instruction templates, written once: the opcode table and C per

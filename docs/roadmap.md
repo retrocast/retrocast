@@ -25,6 +25,7 @@ What is left for each is in its own roadmap.
 | SG-1000 / SC-3000, ColecoVision | [SG-1000](../systems/sg1000/docs/roadmap.md) | VRAM access timing, the interrupt's place in the line, the MegaCart |
 | MSX | [MSX](../systems/msx/docs/roadmap.md) | the whole keyboard, other special mappers, MSX2 |
 | Super Nintendo / Super Famicom | [Super Nintendo](../systems/snes/docs/roadmap.md) | Super FX and the other coprocessors |
+| Nintendo 64 | [Nintendo 64](../systems/n64/docs/roadmap.md) | speed in the browser page, the Rumble Pak, Controller Paks for players 2 to 4 |
 | CPS-1 (arcade) | [CPS-1](../systems/cps1/docs/roadmap.md) | the SF2 bootlegs, the Q-Sound DSP |
 | CPS-2 (arcade) | [CPS-2](../systems/cps2/docs/roadmap.md) | late drift in a few sets |
 | Neo Geo MVS and AES | [Neo Geo](../systems/neogeo/docs/roadmap.md) | a few sets drifting from MAME, the AES sets that don't match, special inputs |
@@ -38,7 +39,6 @@ with that CPU (the list: [cpu/README.md](../cpu/README.md)).
 
 ## Next systems
 
-Nintendo 64, in progress ([#75](https://github.com/retrocast/retrocast/issues/75)), then
 Sega 32X, Mega CD and CPS-3 (SH-2) ([systems roadmap](https://github.com/retrocast/retrocast/issues/76)).
 Disc systems (Mega CD, CD-ROM²) read raw `.cue`/`.bin` and CHD images.
 

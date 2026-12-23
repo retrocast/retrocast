@@ -878,6 +878,9 @@ void n64_reset(N64 *n)
     for (unsigned i = 0; i < VR4300_PAGES; ++i) n->cpu.written[i] = written[i] + 1;
 }
 
+/* The header's region letter (ares and the others do the same); homebrew and betas have none: NTSC. */
+bool n64_pal_region(uint8_t letter) { return letter && strchr("DFIPSUXYL", letter); }
+
 int n64_load(N64 *n, const uint8_t *rom, size_t size, char *err, size_t errlen)
 {
     memset(n, 0, sizeof *n);
@@ -909,9 +912,7 @@ int n64_load(N64 *n, const uint8_t *rom, size_t size, char *err, size_t errlen)
         snprintf(err, errlen, "unknown boot chip (CIC): the ROM's boot code is not one of the known six");
         return -1;
     }
-    /* PAL by the region letter in the header (ares and the others do the same) */
-    char region = (char)n->rom[0x3e];
-    n->pal = strchr("DFIPSUXYL", region) != NULL || n->cic == CIC_7102;
+    n->pal = n64_pal_region(n->rom[0x3e]) || n->cic == CIC_7102;
     save_detect(n);
     boot(n);
     if (!n64_use_code(n, true, false)) {

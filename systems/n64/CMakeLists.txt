@@ -1,5 +1,4 @@
-# Nintendo 64 (#75; included from ../../CMakeLists.txt). Its CPU is cpu/vr4300.
-# Not in the default SYSTEMS until #75 is done.
+# Nintendo 64 (included from ../../CMakeLists.txt). Its CPU is cpu/vr4300.
 
 # The machine (P3): memory map, the RCP's interfaces, the PIF, the boot.
 add_library(n64core STATIC runtime/detect.c runtime/n64.c runtime/pif.c runtime/pool.c runtime/rdp.c runtime/rsp.c runtime/rsp_code.c runtime/rsp_time.c runtime/save.c runtime/scaled.c runtime/state.c runtime/vi.c)

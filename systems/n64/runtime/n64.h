@@ -150,6 +150,7 @@ bool n64_use_code(N64 *n, bool on, bool record);
 void n64_run_frame(N64 *n);
 /* The boot chip of a ROM's boot code (bytes 0x40-0xFFF). */
 int n64_cic(const uint8_t *rom);
+bool n64_pal_region(uint8_t letter);
 /* Change a ROM to big-endian order in place; false if the first word is not a known order. */
 bool n64_byteswap(uint8_t *rom, size_t size);
 uint64_t n64_pi_time(const N64 *n, uint32_t cart, uint32_t bytes);  /* a DMA's, in CPU cycles */

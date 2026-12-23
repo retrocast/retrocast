@@ -560,6 +560,26 @@ def fetch_n64():
     return path
 
 
+# n64-systemtest (github.com/project64/n64-systemtest): the build with the base, timing and cycle sets
+SYSTEMTEST_URL = "https://github.com/project64/n64-systemtest/releases/download/v3.0.0-1d87f63/n64-systemtest-base-cycle-timing.z64"
+SYSTEMTEST_SHA = "5f97a96173b7eee5ef7a97e899dfdede3eaae849ac0341f12ea058b8d76e330a"
+
+
+def fetch_n64_systemtest():
+    """Return the path of n64-systemtest's ROM, 2.7 MB."""
+    path = os.path.join(ROMS, "n64", "n64-systemtest.z64")
+    if not os.path.exists(path):
+        req = urllib.request.Request(SYSTEMTEST_URL, headers={"User-Agent": "retrocast-tests"})
+        data = urllib.request.urlopen(req, timeout=120).read()
+        if hashlib.sha256(data).hexdigest() != SYSTEMTEST_SHA:
+            raise RuntimeError("n64-systemtest.z64: hash mismatch")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path + ".tmp", "wb") as f:
+            f.write(data)
+        os.replace(path + ".tmp", path)
+    return path
+
+
 def fetch_ntr(path):
     """Return the local path of a test ROM from the pinned mirror."""
     local = os.path.join(ROMS, "ntr", *path.split("/"))
@@ -610,8 +630,9 @@ if __name__ == "__main__":
         with ThreadPoolExecutor(8) as ex:
             for p in ex.map(fetch_sst_huc6280, range(256)):
                 print(p)
-    if "--n64" in sys.argv:  # Nintendo 64 CPU: 18 MB download, 40 MB on disk
+    if "--n64" in sys.argv:  # Nintendo 64: 21 MB download, 43 MB on disk
         print("n64-tests ->", fetch_n64())
+        print("n64-systemtest ->", fetch_n64_systemtest())
     if "--sst-snes" in sys.argv:  # 65816 and SPC700: ~470 MB download, ~465 MB packed
         from concurrent.futures import ThreadPoolExecutor
         with ThreadPoolExecutor(8) as ex:

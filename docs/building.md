@@ -57,7 +57,7 @@ build/retrocast path/to/game
 
 The systems' short names: `nes`, `gb`, `genesis`, `atari2600`,
 `mastersystem`, `cps1`, `cps2`, `neogeo`, `pce`, `atari7800`, `atari5200`,
-`sg1000` (with the ColecoVision), `msx`, `snes`.
+`sg1000` (with the ColecoVision), `msx`, `snes`, `n64`.
 
 The display shaders are compiled ahead of time and committed, so a build
 needs no shader compiler. To change or add one:
@@ -82,7 +82,7 @@ On `retrocast.github.io` only, it counts visits and the systems played with Goat
 game's name; a copy on another server counts nothing.
 CI, the releases and the site build it with the version in `.github/actions/web-build`.
 
-With the N64 among the systems, the build makes a second program that uses threads (`retrocast-threads.js`). A browser
+With the Nintendo 64 among the systems (the default), the build makes a second program that uses threads (`retrocast-threads.js`). A browser
 allows threads only to a page sent with two headers (`Cross-Origin-Opener-Policy: same-origin` and
 `Cross-Origin-Embedder-Policy: require-corp`). Where the server does not send them, `sw.js`, a service worker, adds them,
 and the page loads itself again once on the first visit (https or `localhost` only). Without them, or with fewer than
@@ -108,7 +108,8 @@ From the file's bytes, not its name:
 | ColecoVision | $AA55 or $55AA at its start |
 | MSX | "AB" at its start or at 16 KB |
 | Super Nintendo | its LoROM or HiROM header (title, map mode, checksum), also after a copier header or in a ZIP |
+| Nintendo 64 | the first word of its header, in any byte order |
 | Arcade (CPS-1, CPS-2, Neo Geo) | the chips inside the ZIP |
 
-When a file is unclear it says so; `--system nes|gb|md|a26|sms|gg|pce|a78|a52|sg|col|msx|snes`
+When a file is unclear it says so; `--system nes|gb|md|a26|sms|gg|pce|a78|a52|sg|col|msx|snes|n64`
 picks one.

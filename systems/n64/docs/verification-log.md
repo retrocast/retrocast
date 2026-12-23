@@ -2,6 +2,41 @@
 
 Newest first.
 
+## 2026-12-24 · P8: in the release, and the library beside Mupen64Plus-Next
+
+The Nintendo 64 joins the default `SYSTEMS`, CI, the release kit, the browser page and the site.
+
+- **A ROM without a region letter** in its header (betas, prototypes, homebrew) ran as a PAL console:
+  `strchr` finds the end of its string too. Ten that stayed blank or never set the VI up now show a picture
+  (Doubutsu Banchou, Toon Panic, two betas of Blues Brothers 2000, Hercules...); none of the 60 got worse.
+  New check in `n64_tests`.
+- **The library**, 1,102 ROMs with input (`site_data.py`): 1,065 boot, 24 stay blank and 13 are refused.
+  By game, 512 of 520 boot. The blank ones: betas, prototypes, Wii Virtual Console files, Wide-Boy64 CGB, and one release
+  sold in shops, Wayne Gretzky's 3D Hockey '98 (Europe). Its sound thread builds its first list 0.65 ms before the
+  main thread registers its music; the RSP's microcode then asks for a DMA of length -1, which wipes DMEM.
+  How long a console takes there is not known. The refused: cheat cartridges and the modem (own boot chips), four betas or
+  demos, one Wii file. The LodgeNet files refused on 2026-12-23 load: most likely that run took the small second file
+  in their archives.
+- **Beside Mupen64Plus-Next** (`tools/reference/n64_mupen_sweep.py`; angrylion's renderer, a Controller Pak in both),
+  no input, fields 600 and 1200, each against its closest picture up to 180 fields away: 2,134 pictures of 1,067 ROMs,
+  80.6% of them with 95% of the pixels within 8 levels. The 66 releases below 90%, again with up to 600 fields:
+  then 952 of the 1,067 ROMs have a picture at 95% or more, 1,044 at 75%.
+- **What is left**, some 40 of the lowest by eye: the same scene at another moment or with other random
+  numbers, and noise from the VI's dither on black. Not a fault of the picture in any. Two differences to know:
+  NASCAR 2000 and Virtual Chess 64 are one line higher here; in NASCAR 2000 the framebuffer and the game's table of
+  video modes are the same as there, and Carmageddon 64 with the same VI registers matches. Turok (Europe, Germany,
+  Japan) goes on to its intro here and waits in its Controller Pak menu there; which a console does is not known.
+- Not compared: 15 ROMs at another size or without a picture there (World Driver Championship and Stunt Racer 64, which
+  show theirs here), 9 whose run there took over 4 minutes, one that crashes it.
+- **n64-systemtest** in CI (`tests/n64/test_systemtest.py`): 6 of 4689, 3 of 1616 and 9 of 9 cycle tests fail, each by name.
+- **All 15 systems in one build**: GCC with warnings as errors, CTest 39 of 39 (3 skipped, no data), the Python tests pass. Clang with
+  ASan and UBSan, the Nintendo 64 alone: CTest 11 of 11, its Python tests, no reports.
+- **The release archive** for Windows x64, made here: the kit recompiles dillonb's `basic.z64`, 30 fields in lockstep.
+  `retrocast.exe` grows from 8.8 to 9.7 MB.
+- **The browser page** with every system: `test.js` with a Game Boy game in both programs; in Edge a first and a second visit,
+  a forced reload, Kirby 64 at 1x, 2x and 4x, a state, a reset, six restarts, then a Game Boy game.
+- Not checked: the release archives of the other platforms, the page after the region fix.
+
 ## 2026-12-23 · Threads in the browser page
 
 A second program built with threads (`retrocast-threads.js`), and `core/frontend/web/sw.js`, which adds the two

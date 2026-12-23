@@ -534,6 +534,7 @@ int main(void)
     CHECK(n64_byteswap(v64, 8) && !memcmp(v64, z64, 8));
     CHECK(n64_byteswap(n64, 8) && !memcmp(n64, z64, 8));
     CHECK(!n64_byteswap(bad, 8));
+    CHECK(n64_pal_region(0x50) && !n64_pal_region(0x45) && !n64_pal_region(0));  /* P, E, none */
 
     static uint8_t rom[0x2000];
     static N64 n;

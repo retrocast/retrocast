@@ -35,6 +35,7 @@ A hobby, open-source project, built for the challenge. Bring your own games.
 | SG-1000 / SC-3000, ColecoVision | SG-1000 cartridges and their RAM; ColecoVision cartridges, keypads; the ColecoVision needs your BIOS | [README](systems/sg1000/README.md) |
 | MSX | MSX1 cartridges, Konami SCC sound; needs a BIOS (C-BIOS is free) | [README](systems/msx/README.md) |
 | Super Nintendo / Super Famicom | LoROM and HiROM, SA-1 and DSP-1 games, NTSC and PAL, battery saves | [README](systems/snes/README.md) |
+| Nintendo 64 | NTSC and PAL cartridges, up to 4 players, the games' saves and player 1's Controller Pak; 2x and 4x resolution | [README](systems/n64/README.md) |
 | CPS-1 (arcade) | Capcom's CPS-1 boards, up to 4 players | [README](systems/cps1/README.md) |
 | CPS-2 (arcade) | Capcom's CPS-2 boards | [README](systems/cps2/README.md) |
 | Neo Geo MVS and AES | MVS and AES sets, memory card on the AES | [README](systems/neogeo/README.md) |

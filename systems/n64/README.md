@@ -1,24 +1,35 @@
 # Nintendo 64
 
-Work in progress ([#75](https://github.com/retrocast/retrocast/issues/75)): not
-in the default `SYSTEMS` or the release yet. How it will work:
-[approach](docs/approach.md); what comes next: [roadmap](docs/roadmap.md).
+`retrocast game.z64` plays a Nintendo 64 cartridge; `n64_headless game.z64
+--frames 600 --ppm out.ppm` runs one without a window, for tests and scripts.
+Every game tested: [compatibility](docs/compatibility.md).
 
 ## Status
 
 | Part | State | Notes |
 |---|---|---|
-| CPU (VR4300) | ✅ interpreter | MIPS III, COP0 with the TLB, COP1, both caches, the pipeline's timing; [tests](docs/tests.md) |
-| RSP | ✅ interpreter, recompiler | scalar and vector units, DMA, the pipeline's timing |
-| RDP | ✅ software renderer | the same pixels as angrylion's renderer, a few rare cases aside; drawn on up to 8 threads; timed after a console's measured rectangles |
-| Machine (PI, SI, VI, AI, boot) | 🟡 in progress | boots through the game's own IPL3, no PIF ROM; the VI's filters done; the save chips and player 1's Controller Pak |
-| Recompiler | ✅ CPU code and RSP microcode | traced code, one C function per region, run only while RAM (or IMEM) holds the same words; `-DROMS` builds a game |
-| Window | ✅ `retrocast` plays it | four pads, 48 kHz sound, saves beside the ROM; built only with `-DSYSTEMS=n64` for now |
-| Save states | ✅ works | F2 and F4 in `retrocast`, the same bytes from every compiler; 13 MB each |
+| CPU (VR4300) | ✅ works | `cpu/vr4300`: MIPS III, COP0 with the TLB, COP1, both caches, the pipeline's timing; [tests](docs/tests.md) |
+| RSP | ✅ works | scalar and vector units, DMA, the pipeline's timing; any microcode |
+| Picture (RDP and VI) | ✅ works | drawn on the processor, on up to 8 threads: the same pixels as angrylion's renderer, a few rare cases aside; the VI's filters |
+| Cartridges | ✅ works | started by the game's own boot code, no BIOS; NTSC and PAL; EEPROM, SRAM, FlashRAM |
+| Pads | 🟡 partial | four pads, a Controller Pak for player 1; no Rumble Pak or Transfer Pak |
+| Recompiler | ✅ works | `n64recomp`: the CPU code and RSP microcode a traced run executed, one C function per region, run only while RAM (or IMEM) holds the same words, checked in lockstep with the interpreter |
+| Window | ✅ works | in `retrocast`: 48 kHz stereo, saves beside the ROM, the picture at 1x, 2x or 4x |
+| Save states | ✅ works | in `retrocast`, the same bytes from every compiler; 13 MB each |
 
 ## Playing
 
-`retrocast game.z64` (also `.v64` and `.n64`, any byte order).
+```
+cmake -S . -B build -DSYSTEMS=n64
+cmake --build build --config Release
+build/retrocast path/to/game.z64
+```
+
+`.z64`, `.v64` and `.n64`, any byte order. It is the heaviest system here: on
+the desktop it has room to spare, in the browser page the heaviest scenes need a fast
+computer.
+
+## Controls and settings
 
 | Pad | Keyboard | Is |
 |---|---|---|
@@ -56,3 +67,18 @@ See the [root guide](../../docs/recompiling.md). For the Nintendo 64:
   quitting): build again to recompile it.
 - The RSP's microcode is traced and recompiled with the CPU's code. The
   picture (the RDP and the VI) takes the same time as in the interpreter.
+
+## Known gaps
+
+- No Rumble Pak, Transfer Pak, mouse or 64DD, and only player 1 has a Controller Pak ([roadmap](docs/roadmap.md)).
+- The browser page is slower than the program ([roadmap](docs/roadmap.md)).
+
+## Docs
+
+| File | Content |
+|---|---|
+| [approach](docs/approach.md) | how its code is found, recompiled and checked |
+| [renderer](docs/renderer.md) | the picture at 2x and 4x, on the graphics card |
+| [compatibility](docs/compatibility.md) | every game tested |
+| [tests](docs/tests.md), [verification log](docs/verification-log.md) | the test suites, and how each change was checked |
+| [roadmap](docs/roadmap.md) | what remains |
