@@ -1,8 +1,8 @@
 # Higher resolutions: the design
 
 Status: steps 1 and 2, the scaled pass in C on a thread of its own, are in the
-program (`runtime/scaled.c`, `rdp.c`, `vi.c`) as the setting `resolution`. The
-GPU's part is proposed.
+program (`runtime/scaled.c`, `rdp.c`, `vi.c`) as the setting `resolution`. Step 3,
+one mode on the GPU (`gpu/`), is built and tested, and nothing shows its picture yet.
 
 ## In short
 
@@ -81,25 +81,49 @@ larger window picture (`MAX_H`). `n64_headless --scale 2` or `4` writes the scal
 
 ## The GPU version
 
-A compute shader in HLSL, compiled by `tools/gen/shaders.py` like the display
-shaders (it needs a compute profile there).
+A compute shader in HLSL, `gpu/rdp.hlsl`, compiled by `tools/gen/shaders.py` like the
+display shaders; `gpu/rdp_gpu.c` packs a drawing for it (`gpu/layout.h`) and starts it.
 
 - **Input**, once a flush: the primitives, the register states with their TMEM, and
   the pixels that differ from the copy of RDRAM. All of it is in `queue` already.
-- **Work:** first a list of the primitives of each 8 x 8 tile; then each tile, on
-  its own, runs its primitives in order through the pixel pipeline. Between tiles
-  the order does not matter, as between lines now.
+- **Work:** the processor lists the primitives of each 8 x 8 tile, from their edges;
+  `spans` works out each line of each primitive; `draw` then runs each tile, on
+  its own, through its primitives in order. Between tiles the order does not matter,
+  as between lines now.
+- **Memory:** scaled RDRAM with a 32-bit word for 16 bits and their ninth bits: 64 MB at
+  2x, 256 MB at 4x.
 - **Integers only,** 32 bits wide. So every GPU must give the C pass's bytes, and
   the test compares bytes, not likeness.
 - **Output** stays on the GPU: the window's renderer has the same device
   (`SDL_GetGPURendererDevice`) and draws the texture. The display shaders follow as now.
-- **Without a GPU renderer** (another SDL driver, the web page): the C pass, up to 2x.
+- **Without a GPU renderer** (another SDL driver): the C pass, up to 2x.
+- **The web page:** WebGL 2 has no compute shaders, so this one cannot follow the display
+  shaders there as GLSL. WebGPU has them, in a language of its own (WGSL): to be
+  used where the browser has it, else the C pass.
 
 **Known limit of the pass:** 2D pictures made of triangles can show a thin seam
 (Off Road Challenge's dashboard).
 
-Not known yet: how fast it is, and whether one large shader compiles acceptably on
-all three back ends. Step 3 answers both with one mode before the rest is written.
+**What step 3 measured:** 14 games, 36 stretches of six fields,
+every primitive but fills and copies made one-cycle; ms a field at 4x:
+
+| | Mean | Most |
+|---|---|---|
+| Radeon Graphics with 2 cores, in a Ryzen 9 9950X | 2.8 | 8.8 (F-Zero X) |
+| GeForce RTX 4080 | 0.2 | 0.9 |
+| The C pass, 8 threads | 8.1 | 23.8 |
+
+The Radeon is among the slowest GPUs there are, and any card is several times as
+fast: the limit of 5 ms is kept,
+though no card in the middle was at hand to measure. At 2x it needs 1.7 to 2.4 ms in the three games tried.
+
+The shader compiles in 0.3 s or less the first time, and then comes from the driver's
+cache in about 0.03 s (Vulkan and Direct3D 12). AMD's Vulkan driver compiled one
+condition wrongly, which Direct3D 12 on the same GPU did not: the test has to run on
+each maker's driver, not on one.
+
+Not known yet: Metal, and the cost of two cycles, of uploading
+the pixels that differ and of the VI's filters.
 
 ## Steps
 
@@ -107,7 +131,7 @@ all three back ends. Step 3 answers both with one mode before the rest is writte
 |---|---|---|
 | 1 | The scaled pass in C, with the setting and the VI | 1x is unchanged byte for byte in 19 games; RDRAM, sound and states are the same at 2x; `n64_tests` draws its lists at 2x and 4x and keeps their hashes; the games by eye |
 | 2 | The pass on its own thread, if fields run late | done: on the desktop above 1 to 4 late fields of 300 in GoldenEye, none in three other games ([log](verification-log.md)). The first aim, under 10 ms on 4 threads, is out of reach: the pass alone is more work than that |
-| 3 | One mode on the GPU: one-cycle shaded and textured triangles with depth | the C pass's bytes at 1x, 2x and 4x on Direct3D 12 and Vulkan (Metal in CI). **Stop here** if 4x takes over 5 ms on a middling GPU |
+| 3 | One mode on the GPU: one-cycle shaded and textured triangles with depth | the C pass's bytes at 1x, 2x and 4x on Direct3D 12 and Vulkan (Metal in CI). **Stop here** if 4x takes over 5 ms on a middling GPU. Done but for Metal, which CI has not run yet |
 | 4 | The rest of the modes, then the window | the 64 random lists and 19 games the same as in C |
 
 Step 1 is useful by itself.

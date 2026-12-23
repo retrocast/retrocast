@@ -1,7 +1,7 @@
 """core/frontend/shaders: each shader's compiled files were made from its
 source as it is (tools/gen/shaders.py records the source's hash in the
 folder's shader.sha256), every folder has the files CMake embeds and the page's, and
-CMake and shaders.h list the same shaders."""
+CMake and shaders.h list the same shaders. The same for the N64's RDP."""
 import hashlib
 import os
 import re
@@ -14,6 +14,21 @@ DIR = os.path.join(ROOT, "core", "frontend", "shaders")
 
 def folders():
     return sorted(n for n in os.listdir(DIR) if os.path.isfile(os.path.join(DIR, n, "shader.hlsl")))
+
+
+class TestRdp(unittest.TestCase):
+    def test_outputs_match_sources(self):
+        folder = os.path.join(ROOT, "systems", "n64", "gpu")
+        with open(os.path.join(folder, "rdp.sha256")) as f:
+            for line, name in zip(f.read().splitlines(), ("rdp.hlsl", "layout.h"), strict=True):
+                with open(os.path.join(folder, name), "rb") as g:
+                    digest = hashlib.sha256(g.read().replace(b"\r\n", b"\n")).hexdigest()
+                self.assertEqual(line, digest + "  " + name, name + " changed: run python tools/gen/shaders.py")
+        for entry in ("spans", "draw"):
+            for ext in ("spv", "dxil", "msl"):
+                self.assertGreater(os.path.getsize(os.path.join(folder, entry + "." + ext)), 0, entry + "." + ext)
+            with open(os.path.join(folder, entry + ".msl")) as f:  # the name rdp_gpu.c asks for
+                self.assertIn("kernel void %s(" % entry, f.read())
 
 
 class TestShaders(unittest.TestCase):

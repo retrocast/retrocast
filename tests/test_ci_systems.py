@@ -37,7 +37,8 @@ class TestCiSystems(unittest.TestCase):
     def test_shaders_recompiled(self):
         self.assertTrue(shaders(["README.md", "core/frontend/shaders/crt/shader.msl"]))
         self.assertTrue(shaders(["tools/gen/shaders.py"]))
-        self.assertFalse(shaders(["core/frontend/shaders/crt/test.c", "core/frontend/shaders.c"]))
+        self.assertTrue(shaders(["systems/n64/gpu/layout.h"]))
+        self.assertFalse(shaders(["core/frontend/shaders/crt/test.c", "core/frontend/shaders.c", "systems/n64/gpu/rdp_gpu.c"]))
 
     def test_docs_select_nothing(self):
         self.assertEqual(systems_for(["README.md", "systems/nes/README.md", "docs/roadmap.md", "dist/README.txt",

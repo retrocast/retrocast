@@ -1,9 +1,10 @@
 """Compile the window's display shaders (core/frontend/shaders/<name>/shader.hlsl)
-for SDL's GPU renderer: SPIR-V (Vulkan) and DXIL (Direct3D 12) with DXC,
+and the N64's RDP (systems/n64/gpu/rdp.hlsl, compute, no GLSL)
+for SDL's GPU API: SPIR-V (Vulkan) and DXIL (Direct3D 12) with DXC,
 MSL (Metal) from the SPIR-V with SPIRV-Cross, as SDL_shadercross does; and
 GLSL for the browser page's WebGL 2 (core/frontend/web), the same way.
 The outputs are committed and embedded by CMake, so a build needs neither
-tool; each folder's shader.sha256 records which source they were made
+tool; each folder's .sha256 records which sources they were made
 from (tests/test_shaders.py checks it).
 
     python tools/gen/shaders.py --get-tools    once (Windows or Linux, x64): into .tools/
@@ -26,6 +27,8 @@ import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DIR = os.path.join(ROOT, "core", "frontend", "shaders")
+RDP = os.path.join(ROOT, "systems", "n64", "gpu")
+RDP_SOURCES, RDP_ENTRIES = ("rdp.hlsl", "layout.h"), ("spans", "draw")
 
 DXC_VERSION = "1.10.2611.19"  # as dxc --version names it
 DXC_RELEASE = "https://github.com/microsoft/DirectXShaderCompiler/releases/download/v1.10.2611/"
@@ -79,6 +82,38 @@ def default(path, name):
     return path if os.path.exists(path) else name
 
 
+def lf(path):
+    with open(path, "rb") as f:
+        return f.read().replace(b"\r\n", b"\n")
+
+
+def unix(path):  # SPIRV-Cross writes CRLF on Windows
+    data = lf(path)
+    with open(path, "wb") as f:
+        f.write(data)
+
+
+def record(path, folder, sources):
+    with open(path, "w", newline="\n") as f:
+        for name in sources:
+            f.write("%s  %s\n" % (hashlib.sha256(lf(os.path.join(folder, name))).hexdigest(), name))
+
+
+def rdp(run, dxc, cross):
+    source, metal = os.path.join(RDP, "rdp.hlsl"), os.path.join(RDP, "metal.tmp")
+    for entry in RDP_ENTRIES:
+        out = os.path.join(RDP, entry)
+        flags = ("-HV", "2021", "-T", "cs_6_0", "-E", entry)
+        run(dxc, *flags, "-spirv", "-fspv-target-env=vulkan1.0", "-Fo", out + ".spv", source)
+        run(dxc, *flags, "-Fo", out + ".dxil", source)
+        run(dxc, *flags, "-DMETAL", "-spirv", "-fspv-target-env=vulkan1.0", "-Fo", metal, source)  # its buffers have other numbers
+        run(cross, metal, "--msl", "--msl-version", "20100", "--msl-decoration-binding", "--output", out + ".msl")
+        os.remove(metal)
+        unix(out + ".msl")
+    record(os.path.join(RDP, "rdp.sha256"), RDP, RDP_SOURCES)
+    print("rdp")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--dxc", default=default(DXC, "dxc"))
@@ -98,16 +133,11 @@ def main():
         run(a.dxc, "-T", "ps_6_0", "-E", "main", "-Fo", stem + ".dxil", stem + ".hlsl")
         run(a.spirv_cross, stem + ".spv", "--msl", "--msl-version", "20100", "--output", stem + ".msl")
         run(a.spirv_cross, stem + ".spv", "--es", "--version", "300", "--output", stem + ".glsl")
-        for text in (stem + ".msl", stem + ".glsl"):  # SPIRV-Cross writes CRLF on Windows
-            with open(text, "rb") as f:
-                data = f.read().replace(b"\r\n", b"\n")
-            with open(text, "wb") as f:
-                f.write(data)
-        with open(stem + ".hlsl", "rb") as f:
-            digest = hashlib.sha256(f.read().replace(b"\r\n", b"\n")).hexdigest()
-        with open(stem + ".sha256", "w", newline="\n") as f:
-            f.write("%s  shader.hlsl\n" % digest)
+        unix(stem + ".msl")
+        unix(stem + ".glsl")
+        record(stem + ".sha256", os.path.join(DIR, name), ["shader.hlsl"])
         print(name)
+    rdp(run, a.dxc, a.spirv_cross)
 
 
 if __name__ == "__main__":

@@ -26,6 +26,8 @@ typedef struct n64_scaled {
     uint8_t *copy;                  /* RDRAM as the plane shows it, once the messages are read */
     uint32_t *layout;               /* of every 64 bytes of it: the rows of the image there (scaled.c); 0: none yet */
     struct scaled_thread *thread;
+    bool (*gpu)(struct n64_scaled *s, const void *drawing);  /* on the thread, a drawing (rdp_job.h) before the processor draws it; true: done. NULL: none */
+    void *gpu_context;
 } n64_scaled;
 
 struct N64;

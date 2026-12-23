@@ -1,0 +1,2127 @@
+#pragma clang diagnostic ignored "-Wmissing-prototypes"
+#pragma clang diagnostic ignored "-Wmissing-braces"
+
+#include <metal_stdlib>
+#include <simd/simd.h>
+
+using namespace metal;
+
+template<typename T, uint Num>
+struct spvUnsafeArray
+{
+    T elements[Num ? Num : 1];
+    
+    thread T& operator [] (size_t pos) thread
+    {
+        return elements[pos];
+    }
+    constexpr const thread T& operator [] (size_t pos) const thread
+    {
+        return elements[pos];
+    }
+    
+    device T& operator [] (size_t pos) device
+    {
+        return elements[pos];
+    }
+    constexpr const device T& operator [] (size_t pos) const device
+    {
+        return elements[pos];
+    }
+    
+    constexpr const constant T& operator [] (size_t pos) const constant
+    {
+        return elements[pos];
+    }
+    
+    threadgroup T& operator [] (size_t pos) threadgroup
+    {
+        return elements[pos];
+    }
+    constexpr const threadgroup T& operator [] (size_t pos) const threadgroup
+    {
+        return elements[pos];
+    }
+};
+
+// Implementation of the GLSL findLSB() function
+template<typename T>
+inline T spvFindLSB(T x)
+{
+    return select(ctz(x), T(-1), x == T(0));
+}
+
+// Implementation of the unsigned GLSL findMSB() function
+template<typename T>
+inline T spvFindUMSB(T x)
+{
+    return select(clz(T(0)) - (clz(x) + T(1)), T(-1), x == T(0));
+}
+
+struct type_Context
+{
+    uint color_at;
+    uint depth_at;
+    uint width;
+    uint _log2;
+    uint size;
+    uint format;
+    uint2 origin;
+    uint2 tiles;
+    uint lines;
+    uint unused;
+};
+
+struct type_ByteAddressBuffer
+{
+    uint _m0[1];
+};
+
+struct type_RWByteAddressBuffer
+{
+    uint _m0[1];
+};
+
+constant int _198 = {};
+
+constant spvUnsafeArray<uint, 2> _192 = spvUnsafeArray<uint, 2>({ 891580768u, 102187603u });
+constant spvUnsafeArray<uint, 2> _193 = spvUnsafeArray<uint, 2>({ 352604480u, 641163891u });
+constant spvUnsafeArray<spvUnsafeArray<uint, 2>, 2> _194 = spvUnsafeArray<spvUnsafeArray<uint, 2>, 2>({ spvUnsafeArray<uint, 2>({ 891580768u, 102187603u }), spvUnsafeArray<uint, 2>({ 352604480u, 641163891u }) });
+
+kernel void draw(constant type_Context& Context [[buffer(0)]], device type_ByteAddressBuffer& jobs [[buffer(1)]], device type_ByteAddressBuffer& spans_in [[buffer(2)]], device type_ByteAddressBuffer& bins [[buffer(3)]], device type_ByteAddressBuffer& tmem [[buffer(4)]], device type_ByteAddressBuffer& tables [[buffer(5)]], device type_RWByteAddressBuffer& ram [[buffer(6)]], uint3 gl_WorkGroupID [[threadgroup_position_in_grid]], uint3 gl_GlobalInvocationID [[thread_position_in_grid]])
+{
+    do
+    {
+        uint _217 = (((gl_WorkGroupID.y * Context.tiles.x) + gl_WorkGroupID.x) * 4u) >> 2u;
+        uint _220 = _217 + 1u;
+        uint2 _227 = (Context.origin * uint2(8u)) + gl_GlobalInvocationID.xy;
+        bool _239;
+        if (bins._m0[_217] != bins._m0[_220])
+        {
+            _239 = _227.x >= (Context.width << (Context._log2 & 31u));
+        }
+        else
+        {
+            _239 = true;
+        }
+        if (_239)
+        {
+            break;
+        }
+        uint _251 = (_227.y * (Context.width << (Context._log2 & 31u))) + _227.x;
+        bool _254 = Context.size == 3u;
+        uint _256 = uint(_254 ? 2 : 1);
+        uint _259 = 4194304u << ((2u * Context._log2) & 31u);
+        uint _266 = min((Context.color_at + (_251 * _256)), (_259 - _256)) * 4u;
+        uint _273 = _266 >> 2u;
+        bool _276 = _256 == 2u;
+        uint _284;
+        if (_276)
+        {
+            _284 = ram._m0[(_266 + 4u) >> 2u];
+        }
+        else
+        {
+            _284 = 0u;
+        }
+        uint _285 = (min((Context.depth_at + _251), (_259 - 1u)) * 4u) >> 2u;
+        uint _287 = ram._m0[_285];
+        uint3 _290;
+        _290 = uint3(ram._m0[_273], _284, _287);
+        spvUnsafeArray<int4, 4> _202;
+        uint3 _291;
+        for (uint _293 = bins._m0[_217]; _293 < bins._m0[_220]; _290 = _291, _293++)
+        {
+            int2 _302 = int2(_227);
+            do
+            {
+                uint _305 = bins._m0[(_293 * 4u) >> 2u] * 84u;
+                uint _308 = ((_305 + 78u) * 4u) >> 2u;
+                int _314 = int(Context._log2 - jobs._m0[_308]) & 31;
+                int _315 = _302.x >> _314;
+                int _317 = _302.y >> _314;
+                int _324 = _317 - int(jobs._m0[((_305 + 79u) * 4u) >> 2u]);
+                bool _335;
+                if (_324 >= 0)
+                {
+                    _335 = _324 >= int(jobs._m0[((_305 + 80u) * 4u) >> 2u]);
+                }
+                else
+                {
+                    _335 = true;
+                }
+                if (_335)
+                {
+                    _291 = _290;
+                    break;
+                }
+                uint _346 = uint((int(jobs._m0[((_305 + 81u) * 4u) >> 2u]) + _324) * 64);
+                uint _347 = _346 >> 2u;
+                bool _361;
+                if (_315 >= int(spans_in._m0[_347] >> 16u))
+                {
+                    _361 = _315 > int(spans_in._m0[_347] & 65535u);
+                }
+                else
+                {
+                    _361 = true;
+                }
+                if (_361)
+                {
+                    _291 = _290;
+                    break;
+                }
+                int _369 = int(jobs._m0[((_305 + 77u) * 4u) >> 2u]);
+                uint _371 = (_346 + 16u) >> 2u;
+                uint4 _383 = uint4(spans_in._m0[_371], spans_in._m0[_371 + 1u], spans_in._m0[_371 + 2u], spans_in._m0[_371 + 3u]);
+                int4 _385 = int4(_383 >> uint4(16u));
+                int4 _387 = int4(_383 & uint4(65535u));
+                int4 _389 = int4(_315 * 8);
+                int4 _390 = _389 + int4(0, 2, 0, 2);
+                int4 _391 = _389 + int4(4, 6, 4, 6);
+                uint4 _396 = uint4(_390 >= _385) & uint4(_390 < _387);
+                uint4 _401 = uint4(_391 >= _385) & uint4(_391 < _387);
+                uint _423 = (((_396.x + (_396.y * 4u)) + (_396.z * 16u)) + (_396.w * 64u)) + ((((_401.x * 2u) + (_401.y * 8u)) + (_401.z * 32u)) + (_401.w * 128u));
+                if (_423 == 0u)
+                {
+                    _291 = _290;
+                    break;
+                }
+                bool _429 = (_369 & 65536) != 0;
+                bool _435;
+                if (!_429)
+                {
+                    _435 = (_423 & 1u) == 0u;
+                }
+                else
+                {
+                    _435 = false;
+                }
+                if (_435)
+                {
+                    _291 = _290;
+                    break;
+                }
+                int4 _485;
+                if (_254)
+                {
+                    _485 = int4(int((_290.x >> 8u) & 255u), int(_290.x & 255u), int((_290.y >> 8u) & 255u), int(_290.y & 224u));
+                }
+                else
+                {
+                    int4 _484;
+                    if (Context.format != 0u)
+                    {
+                        int _465 = int((_290.x >> 8u) & 255u);
+                        _484 = int4(_465, _465, _465, int(_290.x & 224u));
+                    }
+                    else
+                    {
+                        _484 = int4(int((_290.x >> 8u) & 248u), int((_290.x >> 3u) & 248u), int((_290.x << 2u) & 248u), int(((_290.x & 1u) << 7u) | ((_290.x >> 16u) << 5u)));
+                    }
+                    _485 = _484;
+                }
+                int4 _491;
+                if ((_369 & 8192) == 0)
+                {
+                    int4 _490 = _485;
+                    _490.w = 224;
+                    _491 = _490;
+                }
+                else
+                {
+                    _491 = _485;
+                }
+                uint _494 = ((_305 + 44u) * 4u) >> 2u;
+                int4 _507 = int4(uint4(jobs._m0[_494], jobs._m0[_494 + 1u], jobs._m0[_494 + 2u], jobs._m0[_494 + 3u]));
+                int _508 = _507.y;
+                bool _513 = (_369 & 32768) != 0;
+                int2 _527;
+                uint _528;
+                if (_513)
+                {
+                    uint _520 = ((_290.z & 65535u) << 2u) | (_290.z >> 16u);
+                    int _522 = int(_520 & 15u);
+                    _527 = clamp(int2(_508 - _522, _522 - _508), int2(0), int2(4));
+                    _528 = _520;
+                }
+                else
+                {
+                    _527 = int2(0, min((15 - _508), 4));
+                    _528 = 0u;
+                }
+                int _530 = int(popcount(_423));
+                int _532 = _315 - int(spans_in._m0[_347 + 1u]);
+                int _534 = int(spvFindLSB(_423));
+                int _535 = _534 >> 1;
+                int _539 = ((_534 & 1) * 2) + (_535 & 1);
+                int _541 = _491.w >> 5;
+                uint _543 = (_346 + 48u) >> 2u;
+                int4 _556 = int4(uint4(spans_in._m0[_543], spans_in._m0[_543 + 1u], spans_in._m0[_543 + 2u], spans_in._m0[_543 + 3u]));
+                uint _559 = ((_305 + 32u) * 4u) >> 2u;
+                int4 _572 = int4(uint4(jobs._m0[_559], jobs._m0[_559 + 1u], jobs._m0[_559 + 2u], jobs._m0[_559 + 3u]));
+                int _620;
+                if ((_369 & 49152) != 0)
+                {
+                    int4 _578 = _572.zzzz;
+                    int _579 = int(jobs._m0[_308]);
+                    int _580 = _579 & 31;
+                    _620 = clamp((((((((((_556.z + ((int4(_532 >> _580) * _578) + (int4(_532 & ((1 << _580) - 1)) * (_578 >> (int4(_579) & int4(31))))).x) >> 10) * (4 << _580)) + (_539 * (_572.z >> 10))) + (_535 * (int(jobs._m0[((_305 + 42u) * 4u) >> 2u]) >> 10))) >> (int(5u + jobs._m0[_308]) & 31)) - 131072) << 13) >> 13) + 131072, 0, 262143);
+                }
+                else
+                {
+                    _620 = 0;
+                }
+                bool _622 = (_369 & 2048) != 0;
+                bool _765;
+                bool _766;
+                int _767;
+                if (!_622)
+                {
+                    bool _631;
+                    int _753;
+                    bool _754;
+                    bool _755;
+                    do
+                    {
+                        _631 = (_530 + _541) >= 8;
+                        bool _632 = (_369 & 512) == 0;
+                        bool _637;
+                        if (_632)
+                        {
+                            _637 = (!_631) ? _429 : false;
+                        }
+                        else
+                        {
+                            _637 = true;
+                        }
+                        if (!_513)
+                        {
+                            _753 = _530;
+                            _754 = true;
+                            _755 = _637;
+                            break;
+                        }
+                        uint _641 = _528 >> 4u;
+                        int _643 = int(_641 >> 11u);
+                        int _653 = ((int(_641 & 2047u) << (max((6 - _643), 0) & 31)) + 262144) - (262144 >> (_643 & 31));
+                        int _655 = int(_528 >> 15u);
+                        int _659 = 1 << (int(_528 & 15u) & 31);
+                        bool _672;
+                        int _673;
+                        if (_655 < 3)
+                        {
+                            bool _663 = _659 == 32768;
+                            int _671;
+                            if (_663)
+                            {
+                                _671 = 65535;
+                            }
+                            else
+                            {
+                                _671 = max((_659 << 1), (16 >> (_655 & 31)));
+                            }
+                            _672 = _663;
+                            _673 = _671;
+                        }
+                        else
+                        {
+                            _672 = false;
+                            _673 = _659;
+                        }
+                        uint _675 = uint(_507.x | _673);
+                        int _682;
+                        if (_675 != 0u)
+                        {
+                            _682 = int(spvFindUMSB(_675));
+                        }
+                        else
+                        {
+                            _682 = -1;
+                        }
+                        int _685 = 1 << (max(_682, 0) & 31);
+                        bool _686 = !_672;
+                        bool _692;
+                        if (_686)
+                        {
+                            _692 = (_620 + (_685 << 3)) >= _653;
+                        }
+                        else
+                        {
+                            _692 = true;
+                        }
+                        bool _698;
+                        if (_686)
+                        {
+                            _698 = (_620 - (_685 << 3)) <= _653;
+                        }
+                        else
+                        {
+                            _698 = true;
+                        }
+                        bool _699 = _620 < _653;
+                        bool _700 = _653 == 262143;
+                        bool _706;
+                        if (_632)
+                        {
+                            _706 = ((!_631) ? _429 : false) ? _692 : false;
+                        }
+                        else
+                        {
+                            _706 = true;
+                        }
+                        bool _707 = !_700;
+                        bool _711;
+                        if (_707)
+                        {
+                            _711 = _631 ? _699 : _698;
+                        }
+                        else
+                        {
+                            _711 = true;
+                        }
+                        uint _714 = uint((_369 >> 20) & 3);
+                        bool _718 = (((_714 == 1u) ? _699 : false) ? _692 : false) ? _631 : false;
+                        int _739;
+                        if (_718)
+                        {
+                            uint _722 = uint(_685 & 65535);
+                            int _729;
+                            if (_722 != 0u)
+                            {
+                                _729 = int(spvFindUMSB(_722));
+                            }
+                            else
+                            {
+                                _729 = -1;
+                            }
+                            int _731 = max(_729, 0) & 31;
+                            _739 = min((((((_653 >> _731) - (_620 >> _731)) & 15) * _530) >> 3), 8);
+                        }
+                        else
+                        {
+                            _739 = _530;
+                        }
+                        bool _746;
+                        if (_714 == 2u)
+                        {
+                            _746 = (!_699) ? _700 : true;
+                        }
+                        else
+                        {
+                            _746 = _718 ? true : _711;
+                        }
+                        bool _752;
+                        if (_714 == 3u)
+                        {
+                            _752 = (_692 ? _698 : false) ? _707 : false;
+                        }
+                        else
+                        {
+                            _752 = _746;
+                        }
+                        _753 = _739;
+                        _754 = _752;
+                        _755 = _706;
+                        break;
+                    } while(false);
+                    bool _762;
+                    if (_754)
+                    {
+                        bool _761;
+                        if (_429)
+                        {
+                            _761 = _753 == 0;
+                        }
+                        else
+                        {
+                            _761 = false;
+                        }
+                        _762 = _761;
+                    }
+                    else
+                    {
+                        _762 = true;
+                    }
+                    if (_762)
+                    {
+                        _291 = _290;
+                        break;
+                    }
+                    _765 = _755;
+                    _766 = _631;
+                    _767 = _753;
+                }
+                else
+                {
+                    _765 = false;
+                    _766 = false;
+                    _767 = _530;
+                }
+                int4 _200 = int4(0);
+                int4 _201 = int4(0);
+                if ((_369 & 524288) != 0)
+                {
+                    uint _774 = ((_305 + 16u) * 4u) >> 2u;
+                    int4 _787 = int4(uint4(jobs._m0[_774], jobs._m0[_774 + 1u], jobs._m0[_774 + 2u], jobs._m0[_774 + 3u]));
+                    uint _789 = (_346 + 32u) >> 2u;
+                    int _804 = int(jobs._m0[_308]);
+                    uint _823 = ((_305 + 24u) * 4u) >> 2u;
+                    int4 _849 = clamp((((((((((int4(uint4(spans_in._m0[_789], spans_in._m0[_789 + 1u], spans_in._m0[_789 + 2u], spans_in._m0[_789 + 3u])) + (((_787 & int4(-32)) >> (int4(_804) & int4(31))) * int4(_532))) >> int4(14)) * int4(4 << (_804 & 31))) + (int4(_539) * (_787 >> int4(14)))) + (int4(_535) * (int4(uint4(jobs._m0[_823], jobs._m0[_823 + 1u], jobs._m0[_823 + 2u], jobs._m0[_823 + 3u])) >> int4(14)))) >> (int4(int(4u + jobs._m0[_308])) & int4(31))) - int4(128)) << int4(23)) >> int4(23)) + int4(128), int4(0), int4(255));
+                    _200 = _849;
+                }
+                if ((_369 & 262144) != 0)
+                {
+                    int4 _861 = _556 + (((_572 & int4(-32)) >> (int4(int(jobs._m0[_308])) & int4(31))) * int4(_532));
+                    int2 _936;
+                    do
+                    {
+                        int2 _869 = int2(_861.xy) >> int2(16);
+                        if ((_369 & 16) == 0)
+                        {
+                            _936 = _869;
+                            break;
+                        }
+                        int _873 = _861.w >> 16;
+                        int _875 = _873 & 32767;
+                        uint _876 = uint(_875);
+                        int _883;
+                        if (_876 != 0u)
+                        {
+                            _883 = int(spvFindUMSB(_876));
+                        }
+                        else
+                        {
+                            _883 = -1;
+                        }
+                        int _885 = min((14 - _883), 14);
+                        int _886 = _885 & 31;
+                        int _887 = _875 << _886;
+                        uint _892 = uint(((_887 & 16383) >> 8) * 4) >> 2u;
+                        int2 _899 = int2(uint2(tables._m0[_892], tables._m0[_892 + 1u]));
+                        int _901 = _899.x;
+                        int2 _911 = _869 * int2((((_899.y - _901) * (_887 & 255)) >> 8) + _901);
+                        int2 _912 = int2(1073741823 & (-(536870912 >> _886)));
+                        int2 _913 = _911 & _912;
+                        bool _914 = _885 == 14;
+                        int2 _923;
+                        if (_914)
+                        {
+                            _923 = _911 << int2(1);
+                        }
+                        else
+                        {
+                            _923 = _911 >> (int2(13 - _885) & int2(31));
+                        }
+                        bool2 _926 = _913 != _912;
+                        bool2 _927 = _913 != int2(0);
+                        _936 = clamp(select(select(_923, select(int2(32767), int2(-32768), (select(_923, _911, bool2(_914)) & int2(536870912)) != int2(0)), bool2(_926.x && _927.x, _926.y && _927.y)), int2(32767), bool2(_873 <= 0)), int2(-65536), int2(65535));
+                        break;
+                    } while(false);
+                    int4 _2719;
+                    do
+                    {
+                        uint _941 = ((_305 + 68u) * 4u) >> 2u;
+                        uint _944 = _941 + 1u;
+                        uint _947 = _941 + 2u;
+                        uint _950 = _941 + 3u;
+                        uint _955 = ((_305 + 72u) * 4u) >> 2u;
+                        int4 _968 = int4(uint4(jobs._m0[_955], jobs._m0[_955 + 1u], jobs._m0[_955 + 2u], jobs._m0[_955 + 3u]));
+                        uint _969 = jobs._m0[_941] & 7u;
+                        uint _971 = (jobs._m0[_941] >> 3u) & 3u;
+                        uint _973 = (jobs._m0[_941] >> 5u) & 15u;
+                        uint _974 = jobs._m0[_944] & 65535u;
+                        uint _975 = jobs._m0[_944] >> 16u;
+                        bool _977 = (_369 & 32) != 0;
+                        bool _979 = (_369 & 64) != 0;
+                        int _983 = _968.x;
+                        int _984 = _968.y;
+                        uint _986 = (jobs._m0[_947] >> 4u) & 15u;
+                        int _1022;
+                        do
+                        {
+                            int _989 = clamp(_936.x, -32768, 32767);
+                            int _1002;
+                            if (_986 < 11u)
+                            {
+                                _1002 = _989 >> (int(_986) & 31);
+                            }
+                            else
+                            {
+                                _1002 = (_989 << (int(32u - _986) & 31)) >> 16;
+                            }
+                            if ((jobs._m0[_947] & 1u) == 0u)
+                            {
+                                _1022 = _1002 - (_983 << 3);
+                                break;
+                            }
+                            int _1021;
+                            if ((_1002 >> 3) >= _984)
+                            {
+                                _1021 = (((_984 >> 2) - (_983 >> 2)) & 1023) << 5;
+                            }
+                            else
+                            {
+                                _1021 = max((_1002 - (_983 << 3)), 0);
+                            }
+                            _1022 = _1021;
+                            break;
+                        } while(false);
+                        int _1025 = _968.z;
+                        int _1026 = _968.w;
+                        uint _1028 = (jobs._m0[_947] >> 8u) & 15u;
+                        int _1064;
+                        do
+                        {
+                            int _1031 = clamp(_936.y, -32768, 32767);
+                            int _1044;
+                            if (_1028 < 11u)
+                            {
+                                _1044 = _1031 >> (int(_1028) & 31);
+                            }
+                            else
+                            {
+                                _1044 = (_1031 << (int(32u - _1028) & 31)) >> 16;
+                            }
+                            if ((jobs._m0[_947] & 2u) == 0u)
+                            {
+                                _1064 = _1044 - (_1025 << 3);
+                                break;
+                            }
+                            int _1063;
+                            if ((_1044 >> 3) >= _1026)
+                            {
+                                _1063 = (((_1026 >> 2) - (_1025 >> 2)) & 1023) << 5;
+                            }
+                            else
+                            {
+                                _1063 = max((_1044 - (_1025 << 3)), 0);
+                            }
+                            _1064 = _1063;
+                            break;
+                        } while(false);
+                        bool _1065 = (_369 & 128) == 0;
+                        bool _1066 = _1065 ? _977 : true;
+                        int _1071;
+                        if (_1066)
+                        {
+                            _1071 = _1022 & 31;
+                        }
+                        else
+                        {
+                            _1071 = 0;
+                        }
+                        int _1076;
+                        if (_1066)
+                        {
+                            _1076 = _1064 & 31;
+                        }
+                        else
+                        {
+                            _1076 = 0;
+                        }
+                        bool _1089;
+                        int _1077 = _1022 >> 5;
+                        int _1078 = _1064 >> 5;
+                        uint _1080 = (jobs._m0[_947] >> 12u) & 15u;
+                        uint _1082 = (jobs._m0[_947] >> 16u) & 15u;
+                        bool _1084 = (jobs._m0[_947] & 4u) != 0u;
+                        bool _1086 = (jobs._m0[_947] & 8u) != 0u;
+                        int _1104;
+                        do
+                        {
+                            _1089 = _1080 == 0u;
+                            if (_1089)
+                            {
+                                _1104 = _1077;
+                                break;
+                            }
+                            int _1094 = 1 << (int(_1080) & 31);
+                            int _1101;
+                            if (_1084)
+                            {
+                                _1101 = _1077 ^ max(((_1077 & _1094) - 1), 0);
+                            }
+                            else
+                            {
+                                _1101 = _1077;
+                            }
+                            _1104 = _1101 & (_1094 - 1);
+                            break;
+                        } while(false);
+                        bool _1107;
+                        int _1122;
+                        do
+                        {
+                            _1107 = _1082 == 0u;
+                            if (_1107)
+                            {
+                                _1122 = _1078;
+                                break;
+                            }
+                            int _1112 = 1 << (int(_1082) & 31);
+                            int _1119;
+                            if (_1086)
+                            {
+                                _1119 = _1078 ^ max(((_1078 & _1112) - 1), 0);
+                            }
+                            else
+                            {
+                                _1119 = _1078;
+                            }
+                            _1122 = _1119 & (_1112 - 1);
+                            break;
+                        } while(false);
+                        bool _1126;
+                        if (_1065)
+                        {
+                            _1126 = !_977;
+                        }
+                        else
+                        {
+                            _1126 = false;
+                        }
+                        if (_1126)
+                        {
+                            uint _1129 = uint(_1104);
+                            uint _1131 = uint(_1122 & 255);
+                            int4 _1427;
+                            do
+                            {
+                                uint _1135 = _974 + (_975 * _1131);
+                                uint _1137 = (_1131 & 1u) << 2u;
+                                if (_977)
+                                {
+                                    uint _1198;
+                                    if (_971 == 0u)
+                                    {
+                                        uint _1148 = jobs._m0[_950] + (((_1135 + (_1129 >> 1u)) & 2047u) ^ _1137);
+                                        _1198 = ((((tmem._m0[(_1148 & 4294967292u) >> 2u] >> ((8u * (_1148 & 3u)) & 31u)) & 255u) >> ((((~_1129) & 1u) * 4u) & 31u)) & 15u) | (_973 << 4u);
+                                    }
+                                    else
+                                    {
+                                        uint _1197;
+                                        if (_971 == 1u)
+                                        {
+                                            uint _1173 = jobs._m0[_950] + (((_1135 + _1129) & 2047u) ^ _1137);
+                                            _1197 = (tmem._m0[(_1173 & 4294967292u) >> 2u] >> ((8u * (_1173 & 3u)) & 31u)) & 255u;
+                                        }
+                                        else
+                                        {
+                                            uint _1187 = jobs._m0[_950] + (((_1135 + (_1129 * 2u)) & 2046u) ^ _1137);
+                                            _1197 = (tmem._m0[(_1187 & 4294967292u) >> 2u] >> ((8u * (_1187 & 3u)) & 31u)) & 255u;
+                                        }
+                                        _1198 = _1197;
+                                    }
+                                    uint _1201 = (jobs._m0[_950] + 2048u) + (_1198 * 8u);
+                                    uint _1209 = tmem._m0[(_1201 & 4294967292u) >> 2u] >> ((8u * (_1201 & 2u)) & 31u);
+                                    uint _1214 = ((_1209 & 255u) << 8u) | ((_1209 >> 8u) & 255u);
+                                    int4 _1241;
+                                    if (_979)
+                                    {
+                                        int _1220 = int(_1214 >> 8u);
+                                        _1241 = int4(_1220, _1220, _1220, int(_1214 & 255u));
+                                    }
+                                    else
+                                    {
+                                        int3 _1230 = int3(int(_1214 >> 11u), int(_1214 >> 6u), int(_1214 >> 1u)) & int3(31);
+                                        _1241 = int4((_1230 << int3(3)) | (_1230 >> int3(2)), ((_1214 & 1u) != 0u) ? 255 : 0);
+                                    }
+                                    _1427 = _1241;
+                                    break;
+                                }
+                                if (_971 == 0u)
+                                {
+                                    uint _1249 = jobs._m0[_950] + (((_1135 + (_1129 >> 1u)) & 4095u) ^ _1137);
+                                    uint _1263 = ((tmem._m0[(_1249 & 4294967292u) >> 2u] >> ((8u * (_1249 & 3u)) & 31u)) & 255u) >> ((((~_1129) & 1u) * 4u) & 31u);
+                                    uint _1264 = _1263 & 15u;
+                                    if (_969 == 3u)
+                                    {
+                                        uint _1268 = _1263 & 14u;
+                                        int _1277 = int(((_1268 << 4u) | (_1268 << 1u)) | (_1268 >> 2u));
+                                        _1427 = int4(_1277, _1277, _1277, ((_1263 & 1u) != 0u) ? 255 : 0);
+                                        break;
+                                    }
+                                    uint _1285;
+                                    if (_969 == 2u)
+                                    {
+                                        _1285 = _973 << 4u;
+                                    }
+                                    else
+                                    {
+                                        _1285 = _1264 << 4u;
+                                    }
+                                    _1427 = int4(int(_1264 | _1285));
+                                    break;
+                                }
+                                if (_971 == 1u)
+                                {
+                                    uint _1295 = jobs._m0[_950] + (((_1135 + _1129) & 4095u) ^ _1137);
+                                    uint _1303 = tmem._m0[(_1295 & 4294967292u) >> 2u] >> ((8u * (_1295 & 3u)) & 31u);
+                                    uint _1304 = _1303 & 255u;
+                                    int4 _1318;
+                                    if (_969 == 3u)
+                                    {
+                                        int _1313 = int((_1304 >> 4u) * 17u);
+                                        _1318 = int4(_1313, _1313, _1313, int((_1303 & 15u) * 17u));
+                                    }
+                                    else
+                                    {
+                                        _1318 = int4(int(_1304));
+                                    }
+                                    _1427 = _1318;
+                                    break;
+                                }
+                                bool _1323;
+                                if (_971 == 3u)
+                                {
+                                    _1323 = _969 == 0u;
+                                }
+                                else
+                                {
+                                    _1323 = false;
+                                }
+                                if (_1323)
+                                {
+                                    uint _1329 = ((_1135 + (_1129 * 2u)) & 2047u) ^ _1137;
+                                    uint _1330 = jobs._m0[_950] + _1329;
+                                    uint _1338 = tmem._m0[(_1330 & 4294967292u) >> 2u] >> ((8u * (_1330 & 2u)) & 31u);
+                                    uint _1343 = ((_1338 & 255u) << 8u) | ((_1338 >> 8u) & 255u);
+                                    uint _1345 = jobs._m0[_950] + (_1329 | 2048u);
+                                    uint _1353 = tmem._m0[(_1345 & 4294967292u) >> 2u] >> ((8u * (_1345 & 2u)) & 31u);
+                                    uint _1358 = ((_1353 & 255u) << 8u) | ((_1353 >> 8u) & 255u);
+                                    _1427 = int4(int(_1343 >> 8u), int(_1343 & 255u), int(_1358 >> 8u), int(_1358 & 255u));
+                                    break;
+                                }
+                                uint _1372 = jobs._m0[_950] + (((_1135 + (_1129 * 2u)) & 4095u) ^ _1137);
+                                uint _1380 = tmem._m0[(_1372 & 4294967292u) >> 2u] >> ((8u * (_1372 & 2u)) & 31u);
+                                uint _1385 = ((_1380 & 255u) << 8u) | ((_1380 >> 8u) & 255u);
+                                bool _1386 = _971 == 2u;
+                                bool _1390;
+                                if (_1386)
+                                {
+                                    _1390 = _969 == 0u;
+                                }
+                                else
+                                {
+                                    _1390 = false;
+                                }
+                                if (_1390)
+                                {
+                                    int3 _1400 = int3(int(_1385 >> 11u), int(_1385 >> 6u), int(_1385 >> 1u)) & int3(31);
+                                    _1427 = int4((_1400 << int3(3)) | (_1400 >> int3(2)), ((_1385 & 1u) != 0u) ? 255 : 0);
+                                    break;
+                                }
+                                bool _1414;
+                                if (_1386)
+                                {
+                                    _1414 = _969 == 3u;
+                                }
+                                else
+                                {
+                                    _1414 = false;
+                                }
+                                if (_1414)
+                                {
+                                    int _1419 = int(_1385 >> 8u);
+                                    _1427 = int4(_1419, _1419, _1419, int(_1385 & 255u));
+                                    break;
+                                }
+                                int _1423 = int(_1385 >> 8u);
+                                int _1425 = int(_1385 & 255u);
+                                _1427 = int4(_1423, _1425, _1423, _1425);
+                                break;
+                            } while(false);
+                            _2719 = _1427;
+                            break;
+                        }
+                        int _1428 = _1077 + 1;
+                        int _1445;
+                        do
+                        {
+                            if (_1089)
+                            {
+                                _1445 = _1428;
+                                break;
+                            }
+                            int _1435 = 1 << (int(_1080) & 31);
+                            int _1442;
+                            if (_1084)
+                            {
+                                _1442 = _1428 ^ max(((_1428 & _1435) - 1), 0);
+                            }
+                            else
+                            {
+                                _1442 = _1428;
+                            }
+                            _1445 = _1442 & (_1435 - 1);
+                            break;
+                        } while(false);
+                        int _1446 = _1078 + 1;
+                        int _1463;
+                        do
+                        {
+                            if (_1107)
+                            {
+                                _1463 = _1446;
+                                break;
+                            }
+                            int _1453 = 1 << (int(_1082) & 31);
+                            int _1460;
+                            if (_1086)
+                            {
+                                _1460 = _1446 ^ max(((_1446 & _1453) - 1), 0);
+                            }
+                            else
+                            {
+                                _1460 = _1446;
+                            }
+                            _1463 = _1460 & (_1453 - 1);
+                            break;
+                        } while(false);
+                        int _1464 = _1122 & 255;
+                        int _1468 = _1065 ? _1464 : (_1464 + max((_1463 - _1122), (-255)));
+                        int _1469 = _1065 ? _1104 : _1445;
+                        bool _1475;
+                        if ((_369 & 256) != 0)
+                        {
+                            _1475 = _1071 == 16;
+                        }
+                        else
+                        {
+                            _1475 = false;
+                        }
+                        bool _1479;
+                        if (_1475)
+                        {
+                            _1479 = _1076 == 16;
+                        }
+                        else
+                        {
+                            _1479 = false;
+                        }
+                        bool _1481 = (_1071 + _1076) >= 32;
+                        uint _1483 = uint(_1481 ? 3 : 0);
+                        bool _1487;
+                        if (_1481)
+                        {
+                            _1487 = !_1479;
+                        }
+                        else
+                        {
+                            _1487 = false;
+                        }
+                        uint _1489 = uint(_1487 ? _1469 : _1104);
+                        uint _1491 = uint(_1487 ? _1468 : _1464);
+                        uint _1496;
+                        if (_1487)
+                        {
+                            _1496 = 3u ^ _1483;
+                        }
+                        else
+                        {
+                            _1496 = _1483;
+                        }
+                        int4 _1794;
+                        do
+                        {
+                            uint _1500 = _974 + (_975 * _1491);
+                            uint _1502 = (_1491 & 1u) << 2u;
+                            if (_977)
+                            {
+                                uint _1563;
+                                if (_971 == 0u)
+                                {
+                                    uint _1513 = jobs._m0[_950] + (((_1500 + (_1489 >> 1u)) & 2047u) ^ _1502);
+                                    _1563 = ((((tmem._m0[(_1513 & 4294967292u) >> 2u] >> ((8u * (_1513 & 3u)) & 31u)) & 255u) >> ((((~_1489) & 1u) * 4u) & 31u)) & 15u) | (_973 << 4u);
+                                }
+                                else
+                                {
+                                    uint _1562;
+                                    if (_971 == 1u)
+                                    {
+                                        uint _1538 = jobs._m0[_950] + (((_1500 + _1489) & 2047u) ^ _1502);
+                                        _1562 = (tmem._m0[(_1538 & 4294967292u) >> 2u] >> ((8u * (_1538 & 3u)) & 31u)) & 255u;
+                                    }
+                                    else
+                                    {
+                                        uint _1552 = jobs._m0[_950] + (((_1500 + (_1489 * 2u)) & 2046u) ^ _1502);
+                                        _1562 = (tmem._m0[(_1552 & 4294967292u) >> 2u] >> ((8u * (_1552 & 3u)) & 31u)) & 255u;
+                                    }
+                                    _1563 = _1562;
+                                }
+                                uint _1568 = ((jobs._m0[_950] + 2048u) + (_1563 * 8u)) + (_1496 * 2u);
+                                uint _1576 = tmem._m0[(_1568 & 4294967292u) >> 2u] >> ((8u * (_1568 & 2u)) & 31u);
+                                uint _1581 = ((_1576 & 255u) << 8u) | ((_1576 >> 8u) & 255u);
+                                int4 _1608;
+                                if (_979)
+                                {
+                                    int _1587 = int(_1581 >> 8u);
+                                    _1608 = int4(_1587, _1587, _1587, int(_1581 & 255u));
+                                }
+                                else
+                                {
+                                    int3 _1597 = int3(int(_1581 >> 11u), int(_1581 >> 6u), int(_1581 >> 1u)) & int3(31);
+                                    _1608 = int4((_1597 << int3(3)) | (_1597 >> int3(2)), ((_1581 & 1u) != 0u) ? 255 : 0);
+                                }
+                                _1794 = _1608;
+                                break;
+                            }
+                            if (_971 == 0u)
+                            {
+                                uint _1616 = jobs._m0[_950] + (((_1500 + (_1489 >> 1u)) & 4095u) ^ _1502);
+                                uint _1630 = ((tmem._m0[(_1616 & 4294967292u) >> 2u] >> ((8u * (_1616 & 3u)) & 31u)) & 255u) >> ((((~_1489) & 1u) * 4u) & 31u);
+                                uint _1631 = _1630 & 15u;
+                                if (_969 == 3u)
+                                {
+                                    uint _1635 = _1630 & 14u;
+                                    int _1644 = int(((_1635 << 4u) | (_1635 << 1u)) | (_1635 >> 2u));
+                                    _1794 = int4(_1644, _1644, _1644, ((_1630 & 1u) != 0u) ? 255 : 0);
+                                    break;
+                                }
+                                uint _1652;
+                                if (_969 == 2u)
+                                {
+                                    _1652 = _973 << 4u;
+                                }
+                                else
+                                {
+                                    _1652 = _1631 << 4u;
+                                }
+                                _1794 = int4(int(_1631 | _1652));
+                                break;
+                            }
+                            if (_971 == 1u)
+                            {
+                                uint _1662 = jobs._m0[_950] + (((_1500 + _1489) & 4095u) ^ _1502);
+                                uint _1670 = tmem._m0[(_1662 & 4294967292u) >> 2u] >> ((8u * (_1662 & 3u)) & 31u);
+                                uint _1671 = _1670 & 255u;
+                                int4 _1685;
+                                if (_969 == 3u)
+                                {
+                                    int _1680 = int((_1671 >> 4u) * 17u);
+                                    _1685 = int4(_1680, _1680, _1680, int((_1670 & 15u) * 17u));
+                                }
+                                else
+                                {
+                                    _1685 = int4(int(_1671));
+                                }
+                                _1794 = _1685;
+                                break;
+                            }
+                            bool _1690;
+                            if (_971 == 3u)
+                            {
+                                _1690 = _969 == 0u;
+                            }
+                            else
+                            {
+                                _1690 = false;
+                            }
+                            if (_1690)
+                            {
+                                uint _1696 = ((_1500 + (_1489 * 2u)) & 2047u) ^ _1502;
+                                uint _1697 = jobs._m0[_950] + _1696;
+                                uint _1705 = tmem._m0[(_1697 & 4294967292u) >> 2u] >> ((8u * (_1697 & 2u)) & 31u);
+                                uint _1710 = ((_1705 & 255u) << 8u) | ((_1705 >> 8u) & 255u);
+                                uint _1712 = jobs._m0[_950] + (_1696 | 2048u);
+                                uint _1720 = tmem._m0[(_1712 & 4294967292u) >> 2u] >> ((8u * (_1712 & 2u)) & 31u);
+                                uint _1725 = ((_1720 & 255u) << 8u) | ((_1720 >> 8u) & 255u);
+                                _1794 = int4(int(_1710 >> 8u), int(_1710 & 255u), int(_1725 >> 8u), int(_1725 & 255u));
+                                break;
+                            }
+                            uint _1739 = jobs._m0[_950] + (((_1500 + (_1489 * 2u)) & 4095u) ^ _1502);
+                            uint _1747 = tmem._m0[(_1739 & 4294967292u) >> 2u] >> ((8u * (_1739 & 2u)) & 31u);
+                            uint _1752 = ((_1747 & 255u) << 8u) | ((_1747 >> 8u) & 255u);
+                            bool _1753 = _971 == 2u;
+                            bool _1757;
+                            if (_1753)
+                            {
+                                _1757 = _969 == 0u;
+                            }
+                            else
+                            {
+                                _1757 = false;
+                            }
+                            if (_1757)
+                            {
+                                int3 _1767 = int3(int(_1752 >> 11u), int(_1752 >> 6u), int(_1752 >> 1u)) & int3(31);
+                                _1794 = int4((_1767 << int3(3)) | (_1767 >> int3(2)), ((_1752 & 1u) != 0u) ? 255 : 0);
+                                break;
+                            }
+                            bool _1781;
+                            if (_1753)
+                            {
+                                _1781 = _969 == 3u;
+                            }
+                            else
+                            {
+                                _1781 = false;
+                            }
+                            if (_1781)
+                            {
+                                int _1786 = int(_1752 >> 8u);
+                                _1794 = int4(_1786, _1786, _1786, int(_1752 & 255u));
+                                break;
+                            }
+                            int _1790 = int(_1752 >> 8u);
+                            int _1792 = int(_1752 & 255u);
+                            _1794 = int4(_1790, _1792, _1790, _1792);
+                            break;
+                        } while(false);
+                        uint _1795 = uint(_1469);
+                        uint _1796 = uint(_1464);
+                        int4 _2095;
+                        do
+                        {
+                            uint _1801 = _974 + (_975 * _1796);
+                            uint _1803 = (_1796 & 1u) << 2u;
+                            if (_977)
+                            {
+                                uint _1864;
+                                if (_971 == 0u)
+                                {
+                                    uint _1814 = jobs._m0[_950] + (((_1801 + (_1795 >> 1u)) & 2047u) ^ _1803);
+                                    _1864 = ((((tmem._m0[(_1814 & 4294967292u) >> 2u] >> ((8u * (_1814 & 3u)) & 31u)) & 255u) >> ((((~_1795) & 1u) * 4u) & 31u)) & 15u) | (_973 << 4u);
+                                }
+                                else
+                                {
+                                    uint _1863;
+                                    if (_971 == 1u)
+                                    {
+                                        uint _1839 = jobs._m0[_950] + (((_1801 + _1795) & 2047u) ^ _1803);
+                                        _1863 = (tmem._m0[(_1839 & 4294967292u) >> 2u] >> ((8u * (_1839 & 3u)) & 31u)) & 255u;
+                                    }
+                                    else
+                                    {
+                                        uint _1853 = jobs._m0[_950] + (((_1801 + (_1795 * 2u)) & 2046u) ^ _1803);
+                                        _1863 = (tmem._m0[(_1853 & 4294967292u) >> 2u] >> ((8u * (_1853 & 3u)) & 31u)) & 255u;
+                                    }
+                                    _1864 = _1863;
+                                }
+                                uint _1869 = ((jobs._m0[_950] + 2048u) + (_1864 * 8u)) + ((1u ^ _1483) * 2u);
+                                uint _1877 = tmem._m0[(_1869 & 4294967292u) >> 2u] >> ((8u * (_1869 & 2u)) & 31u);
+                                uint _1882 = ((_1877 & 255u) << 8u) | ((_1877 >> 8u) & 255u);
+                                int4 _1909;
+                                if (_979)
+                                {
+                                    int _1888 = int(_1882 >> 8u);
+                                    _1909 = int4(_1888, _1888, _1888, int(_1882 & 255u));
+                                }
+                                else
+                                {
+                                    int3 _1898 = int3(int(_1882 >> 11u), int(_1882 >> 6u), int(_1882 >> 1u)) & int3(31);
+                                    _1909 = int4((_1898 << int3(3)) | (_1898 >> int3(2)), ((_1882 & 1u) != 0u) ? 255 : 0);
+                                }
+                                _2095 = _1909;
+                                break;
+                            }
+                            if (_971 == 0u)
+                            {
+                                uint _1917 = jobs._m0[_950] + (((_1801 + (_1795 >> 1u)) & 4095u) ^ _1803);
+                                uint _1931 = ((tmem._m0[(_1917 & 4294967292u) >> 2u] >> ((8u * (_1917 & 3u)) & 31u)) & 255u) >> ((((~_1795) & 1u) * 4u) & 31u);
+                                uint _1932 = _1931 & 15u;
+                                if (_969 == 3u)
+                                {
+                                    uint _1936 = _1931 & 14u;
+                                    int _1945 = int(((_1936 << 4u) | (_1936 << 1u)) | (_1936 >> 2u));
+                                    _2095 = int4(_1945, _1945, _1945, ((_1931 & 1u) != 0u) ? 255 : 0);
+                                    break;
+                                }
+                                uint _1953;
+                                if (_969 == 2u)
+                                {
+                                    _1953 = _973 << 4u;
+                                }
+                                else
+                                {
+                                    _1953 = _1932 << 4u;
+                                }
+                                _2095 = int4(int(_1932 | _1953));
+                                break;
+                            }
+                            if (_971 == 1u)
+                            {
+                                uint _1963 = jobs._m0[_950] + (((_1801 + _1795) & 4095u) ^ _1803);
+                                uint _1971 = tmem._m0[(_1963 & 4294967292u) >> 2u] >> ((8u * (_1963 & 3u)) & 31u);
+                                uint _1972 = _1971 & 255u;
+                                int4 _1986;
+                                if (_969 == 3u)
+                                {
+                                    int _1981 = int((_1972 >> 4u) * 17u);
+                                    _1986 = int4(_1981, _1981, _1981, int((_1971 & 15u) * 17u));
+                                }
+                                else
+                                {
+                                    _1986 = int4(int(_1972));
+                                }
+                                _2095 = _1986;
+                                break;
+                            }
+                            bool _1991;
+                            if (_971 == 3u)
+                            {
+                                _1991 = _969 == 0u;
+                            }
+                            else
+                            {
+                                _1991 = false;
+                            }
+                            if (_1991)
+                            {
+                                uint _1997 = ((_1801 + (_1795 * 2u)) & 2047u) ^ _1803;
+                                uint _1998 = jobs._m0[_950] + _1997;
+                                uint _2006 = tmem._m0[(_1998 & 4294967292u) >> 2u] >> ((8u * (_1998 & 2u)) & 31u);
+                                uint _2011 = ((_2006 & 255u) << 8u) | ((_2006 >> 8u) & 255u);
+                                uint _2013 = jobs._m0[_950] + (_1997 | 2048u);
+                                uint _2021 = tmem._m0[(_2013 & 4294967292u) >> 2u] >> ((8u * (_2013 & 2u)) & 31u);
+                                uint _2026 = ((_2021 & 255u) << 8u) | ((_2021 >> 8u) & 255u);
+                                _2095 = int4(int(_2011 >> 8u), int(_2011 & 255u), int(_2026 >> 8u), int(_2026 & 255u));
+                                break;
+                            }
+                            uint _2040 = jobs._m0[_950] + (((_1801 + (_1795 * 2u)) & 4095u) ^ _1803);
+                            uint _2048 = tmem._m0[(_2040 & 4294967292u) >> 2u] >> ((8u * (_2040 & 2u)) & 31u);
+                            uint _2053 = ((_2048 & 255u) << 8u) | ((_2048 >> 8u) & 255u);
+                            bool _2054 = _971 == 2u;
+                            bool _2058;
+                            if (_2054)
+                            {
+                                _2058 = _969 == 0u;
+                            }
+                            else
+                            {
+                                _2058 = false;
+                            }
+                            if (_2058)
+                            {
+                                int3 _2068 = int3(int(_2053 >> 11u), int(_2053 >> 6u), int(_2053 >> 1u)) & int3(31);
+                                _2095 = int4((_2068 << int3(3)) | (_2068 >> int3(2)), ((_2053 & 1u) != 0u) ? 255 : 0);
+                                break;
+                            }
+                            bool _2082;
+                            if (_2054)
+                            {
+                                _2082 = _969 == 3u;
+                            }
+                            else
+                            {
+                                _2082 = false;
+                            }
+                            if (_2082)
+                            {
+                                int _2087 = int(_2053 >> 8u);
+                                _2095 = int4(_2087, _2087, _2087, int(_2053 & 255u));
+                                break;
+                            }
+                            int _2091 = int(_2053 >> 8u);
+                            int _2093 = int(_2053 & 255u);
+                            _2095 = int4(_2091, _2093, _2091, _2093);
+                            break;
+                        } while(false);
+                        uint _2102;
+                        uint _2104;
+                        uint _2096 = uint(_1104);
+                        uint _2097 = uint(_1468);
+                        int4 _2396;
+                        do
+                        {
+                            _2102 = _974 + (_975 * _2097);
+                            _2104 = (_2097 & 1u) << 2u;
+                            if (_977)
+                            {
+                                uint _2165;
+                                if (_971 == 0u)
+                                {
+                                    uint _2115 = jobs._m0[_950] + (((_2102 + (_2096 >> 1u)) & 2047u) ^ _2104);
+                                    _2165 = ((((tmem._m0[(_2115 & 4294967292u) >> 2u] >> ((8u * (_2115 & 3u)) & 31u)) & 255u) >> ((((~_2096) & 1u) * 4u) & 31u)) & 15u) | (_973 << 4u);
+                                }
+                                else
+                                {
+                                    uint _2164;
+                                    if (_971 == 1u)
+                                    {
+                                        uint _2140 = jobs._m0[_950] + (((_2102 + _2096) & 2047u) ^ _2104);
+                                        _2164 = (tmem._m0[(_2140 & 4294967292u) >> 2u] >> ((8u * (_2140 & 3u)) & 31u)) & 255u;
+                                    }
+                                    else
+                                    {
+                                        uint _2154 = jobs._m0[_950] + (((_2102 + (_2096 * 2u)) & 2046u) ^ _2104);
+                                        _2164 = (tmem._m0[(_2154 & 4294967292u) >> 2u] >> ((8u * (_2154 & 3u)) & 31u)) & 255u;
+                                    }
+                                    _2165 = _2164;
+                                }
+                                uint _2170 = ((jobs._m0[_950] + 2048u) + (_2165 * 8u)) + ((2u ^ _1483) * 2u);
+                                uint _2178 = tmem._m0[(_2170 & 4294967292u) >> 2u] >> ((8u * (_2170 & 2u)) & 31u);
+                                uint _2183 = ((_2178 & 255u) << 8u) | ((_2178 >> 8u) & 255u);
+                                int4 _2210;
+                                if (_979)
+                                {
+                                    int _2189 = int(_2183 >> 8u);
+                                    _2210 = int4(_2189, _2189, _2189, int(_2183 & 255u));
+                                }
+                                else
+                                {
+                                    int3 _2199 = int3(int(_2183 >> 11u), int(_2183 >> 6u), int(_2183 >> 1u)) & int3(31);
+                                    _2210 = int4((_2199 << int3(3)) | (_2199 >> int3(2)), ((_2183 & 1u) != 0u) ? 255 : 0);
+                                }
+                                _2396 = _2210;
+                                break;
+                            }
+                            if (_971 == 0u)
+                            {
+                                uint _2218 = jobs._m0[_950] + (((_2102 + (_2096 >> 1u)) & 4095u) ^ _2104);
+                                uint _2232 = ((tmem._m0[(_2218 & 4294967292u) >> 2u] >> ((8u * (_2218 & 3u)) & 31u)) & 255u) >> ((((~_2096) & 1u) * 4u) & 31u);
+                                uint _2233 = _2232 & 15u;
+                                if (_969 == 3u)
+                                {
+                                    uint _2237 = _2232 & 14u;
+                                    int _2246 = int(((_2237 << 4u) | (_2237 << 1u)) | (_2237 >> 2u));
+                                    _2396 = int4(_2246, _2246, _2246, ((_2232 & 1u) != 0u) ? 255 : 0);
+                                    break;
+                                }
+                                uint _2254;
+                                if (_969 == 2u)
+                                {
+                                    _2254 = _973 << 4u;
+                                }
+                                else
+                                {
+                                    _2254 = _2233 << 4u;
+                                }
+                                _2396 = int4(int(_2233 | _2254));
+                                break;
+                            }
+                            if (_971 == 1u)
+                            {
+                                uint _2264 = jobs._m0[_950] + (((_2102 + _2096) & 4095u) ^ _2104);
+                                uint _2272 = tmem._m0[(_2264 & 4294967292u) >> 2u] >> ((8u * (_2264 & 3u)) & 31u);
+                                uint _2273 = _2272 & 255u;
+                                int4 _2287;
+                                if (_969 == 3u)
+                                {
+                                    int _2282 = int((_2273 >> 4u) * 17u);
+                                    _2287 = int4(_2282, _2282, _2282, int((_2272 & 15u) * 17u));
+                                }
+                                else
+                                {
+                                    _2287 = int4(int(_2273));
+                                }
+                                _2396 = _2287;
+                                break;
+                            }
+                            bool _2292;
+                            if (_971 == 3u)
+                            {
+                                _2292 = _969 == 0u;
+                            }
+                            else
+                            {
+                                _2292 = false;
+                            }
+                            if (_2292)
+                            {
+                                uint _2298 = ((_2102 + (_2096 * 2u)) & 2047u) ^ _2104;
+                                uint _2299 = jobs._m0[_950] + _2298;
+                                uint _2307 = tmem._m0[(_2299 & 4294967292u) >> 2u] >> ((8u * (_2299 & 2u)) & 31u);
+                                uint _2312 = ((_2307 & 255u) << 8u) | ((_2307 >> 8u) & 255u);
+                                uint _2314 = jobs._m0[_950] + (_2298 | 2048u);
+                                uint _2322 = tmem._m0[(_2314 & 4294967292u) >> 2u] >> ((8u * (_2314 & 2u)) & 31u);
+                                uint _2327 = ((_2322 & 255u) << 8u) | ((_2322 >> 8u) & 255u);
+                                _2396 = int4(int(_2312 >> 8u), int(_2312 & 255u), int(_2327 >> 8u), int(_2327 & 255u));
+                                break;
+                            }
+                            uint _2341 = jobs._m0[_950] + (((_2102 + (_2096 * 2u)) & 4095u) ^ _2104);
+                            uint _2349 = tmem._m0[(_2341 & 4294967292u) >> 2u] >> ((8u * (_2341 & 2u)) & 31u);
+                            uint _2354 = ((_2349 & 255u) << 8u) | ((_2349 >> 8u) & 255u);
+                            bool _2355 = _971 == 2u;
+                            bool _2359;
+                            if (_2355)
+                            {
+                                _2359 = _969 == 0u;
+                            }
+                            else
+                            {
+                                _2359 = false;
+                            }
+                            if (_2359)
+                            {
+                                int3 _2369 = int3(int(_2354 >> 11u), int(_2354 >> 6u), int(_2354 >> 1u)) & int3(31);
+                                _2396 = int4((_2369 << int3(3)) | (_2369 >> int3(2)), ((_2354 & 1u) != 0u) ? 255 : 0);
+                                break;
+                            }
+                            bool _2383;
+                            if (_2355)
+                            {
+                                _2383 = _969 == 3u;
+                            }
+                            else
+                            {
+                                _2383 = false;
+                            }
+                            if (_2383)
+                            {
+                                int _2388 = int(_2354 >> 8u);
+                                _2396 = int4(_2388, _2388, _2388, int(_2354 & 255u));
+                                break;
+                            }
+                            int _2392 = int(_2354 >> 8u);
+                            int _2394 = int(_2354 & 255u);
+                            _2396 = int4(_2392, _2394, _2392, _2394);
+                            break;
+                        } while(false);
+                        if (_1479)
+                        {
+                            int4 _2695;
+                            do
+                            {
+                                if (_977)
+                                {
+                                    uint _2464;
+                                    if (_971 == 0u)
+                                    {
+                                        uint _2414 = jobs._m0[_950] + (((_2102 + (_1795 >> 1u)) & 2047u) ^ _2104);
+                                        _2464 = ((((tmem._m0[(_2414 & 4294967292u) >> 2u] >> ((8u * (_2414 & 3u)) & 31u)) & 255u) >> ((((~_1795) & 1u) * 4u) & 31u)) & 15u) | (_973 << 4u);
+                                    }
+                                    else
+                                    {
+                                        uint _2463;
+                                        if (_971 == 1u)
+                                        {
+                                            uint _2439 = jobs._m0[_950] + (((_2102 + _1795) & 2047u) ^ _2104);
+                                            _2463 = (tmem._m0[(_2439 & 4294967292u) >> 2u] >> ((8u * (_2439 & 3u)) & 31u)) & 255u;
+                                        }
+                                        else
+                                        {
+                                            uint _2453 = jobs._m0[_950] + (((_2102 + (_1795 * 2u)) & 2046u) ^ _2104);
+                                            _2463 = (tmem._m0[(_2453 & 4294967292u) >> 2u] >> ((8u * (_2453 & 3u)) & 31u)) & 255u;
+                                        }
+                                        _2464 = _2463;
+                                    }
+                                    uint _2469 = ((jobs._m0[_950] + 2048u) + (_2464 * 8u)) + ((3u ^ _1483) * 2u);
+                                    uint _2477 = tmem._m0[(_2469 & 4294967292u) >> 2u] >> ((8u * (_2469 & 2u)) & 31u);
+                                    uint _2482 = ((_2477 & 255u) << 8u) | ((_2477 >> 8u) & 255u);
+                                    int4 _2509;
+                                    if (_979)
+                                    {
+                                        int _2488 = int(_2482 >> 8u);
+                                        _2509 = int4(_2488, _2488, _2488, int(_2482 & 255u));
+                                    }
+                                    else
+                                    {
+                                        int3 _2498 = int3(int(_2482 >> 11u), int(_2482 >> 6u), int(_2482 >> 1u)) & int3(31);
+                                        _2509 = int4((_2498 << int3(3)) | (_2498 >> int3(2)), ((_2482 & 1u) != 0u) ? 255 : 0);
+                                    }
+                                    _2695 = _2509;
+                                    break;
+                                }
+                                if (_971 == 0u)
+                                {
+                                    uint _2517 = jobs._m0[_950] + (((_2102 + (_1795 >> 1u)) & 4095u) ^ _2104);
+                                    uint _2531 = ((tmem._m0[(_2517 & 4294967292u) >> 2u] >> ((8u * (_2517 & 3u)) & 31u)) & 255u) >> ((((~_1795) & 1u) * 4u) & 31u);
+                                    uint _2532 = _2531 & 15u;
+                                    if (_969 == 3u)
+                                    {
+                                        uint _2536 = _2531 & 14u;
+                                        int _2545 = int(((_2536 << 4u) | (_2536 << 1u)) | (_2536 >> 2u));
+                                        _2695 = int4(_2545, _2545, _2545, ((_2531 & 1u) != 0u) ? 255 : 0);
+                                        break;
+                                    }
+                                    uint _2553;
+                                    if (_969 == 2u)
+                                    {
+                                        _2553 = _973 << 4u;
+                                    }
+                                    else
+                                    {
+                                        _2553 = _2532 << 4u;
+                                    }
+                                    _2695 = int4(int(_2532 | _2553));
+                                    break;
+                                }
+                                if (_971 == 1u)
+                                {
+                                    uint _2563 = jobs._m0[_950] + (((_2102 + _1795) & 4095u) ^ _2104);
+                                    uint _2571 = tmem._m0[(_2563 & 4294967292u) >> 2u] >> ((8u * (_2563 & 3u)) & 31u);
+                                    uint _2572 = _2571 & 255u;
+                                    int4 _2586;
+                                    if (_969 == 3u)
+                                    {
+                                        int _2581 = int((_2572 >> 4u) * 17u);
+                                        _2586 = int4(_2581, _2581, _2581, int((_2571 & 15u) * 17u));
+                                    }
+                                    else
+                                    {
+                                        _2586 = int4(int(_2572));
+                                    }
+                                    _2695 = _2586;
+                                    break;
+                                }
+                                bool _2591;
+                                if (_971 == 3u)
+                                {
+                                    _2591 = _969 == 0u;
+                                }
+                                else
+                                {
+                                    _2591 = false;
+                                }
+                                if (_2591)
+                                {
+                                    uint _2597 = ((_2102 + (_1795 * 2u)) & 2047u) ^ _2104;
+                                    uint _2598 = jobs._m0[_950] + _2597;
+                                    uint _2606 = tmem._m0[(_2598 & 4294967292u) >> 2u] >> ((8u * (_2598 & 2u)) & 31u);
+                                    uint _2611 = ((_2606 & 255u) << 8u) | ((_2606 >> 8u) & 255u);
+                                    uint _2613 = jobs._m0[_950] + (_2597 | 2048u);
+                                    uint _2621 = tmem._m0[(_2613 & 4294967292u) >> 2u] >> ((8u * (_2613 & 2u)) & 31u);
+                                    uint _2626 = ((_2621 & 255u) << 8u) | ((_2621 >> 8u) & 255u);
+                                    _2695 = int4(int(_2611 >> 8u), int(_2611 & 255u), int(_2626 >> 8u), int(_2626 & 255u));
+                                    break;
+                                }
+                                uint _2640 = jobs._m0[_950] + (((_2102 + (_1795 * 2u)) & 4095u) ^ _2104);
+                                uint _2648 = tmem._m0[(_2640 & 4294967292u) >> 2u] >> ((8u * (_2640 & 2u)) & 31u);
+                                uint _2653 = ((_2648 & 255u) << 8u) | ((_2648 >> 8u) & 255u);
+                                bool _2654 = _971 == 2u;
+                                bool _2658;
+                                if (_2654)
+                                {
+                                    _2658 = _969 == 0u;
+                                }
+                                else
+                                {
+                                    _2658 = false;
+                                }
+                                if (_2658)
+                                {
+                                    int3 _2668 = int3(int(_2653 >> 11u), int(_2653 >> 6u), int(_2653 >> 1u)) & int3(31);
+                                    _2695 = int4((_2668 << int3(3)) | (_2668 >> int3(2)), ((_2653 & 1u) != 0u) ? 255 : 0);
+                                    break;
+                                }
+                                bool _2682;
+                                if (_2654)
+                                {
+                                    _2682 = _969 == 3u;
+                                }
+                                else
+                                {
+                                    _2682 = false;
+                                }
+                                if (_2682)
+                                {
+                                    int _2687 = int(_2653 >> 8u);
+                                    _2695 = int4(_2687, _2687, _2687, int(_2653 & 255u));
+                                    break;
+                                }
+                                int _2691 = int(_2653 >> 8u);
+                                int _2693 = int(_2653 & 255u);
+                                _2695 = int4(_2691, _2693, _2691, _2693);
+                                break;
+                            } while(false);
+                            _2719 = ((((_1794 + _2095) + _2396) + _2695) + int4(2)) >> int4(2);
+                            break;
+                        }
+                        int _2704;
+                        if (_1481)
+                        {
+                            _2704 = 32 - _1076;
+                        }
+                        else
+                        {
+                            _2704 = _1071;
+                        }
+                        int _2712;
+                        if (_1481)
+                        {
+                            _2712 = 32 - _1071;
+                        }
+                        else
+                        {
+                            _2712 = _1076;
+                        }
+                        _2719 = (((((_2095 - _1794) * int4(_2704)) + ((_2396 - _1794) * int4(_2712))) + int4(16)) >> int4(5)) + _1794;
+                        break;
+                    } while(false);
+                    _201 = _2719;
+                }
+                uint _2722 = ((_305 + 48u) * 4u) >> 2u;
+                uint4 _2734 = uint4(jobs._m0[_2722], jobs._m0[_2722 + 1u], jobs._m0[_2722 + 2u], jobs._m0[_2722 + 3u]);
+                for (uint _2736 = 0u; _2736 < 4u; _2736++)
+                {
+                    uint4 _203 = (_2734 >> (uint4(8u * _2736) & uint4(31u))) & uint4(255u);
+                    uint _2751 = ((_305 + (52u + (4u * _2736))) * 4u) >> 2u;
+                    _202[_2736] = int4(uint4(jobs._m0[_2751], jobs._m0[_2751 + 1u], jobs._m0[_2751 + 2u], jobs._m0[_2751 + 3u]));
+                    for (uint _2767 = 0u; _2767 < 4u; _2767++)
+                    {
+                        if (_203[_2767] < 4u)
+                        {
+                            _202[_2736][_2767] = _201[_203[_2767]];
+                        }
+                        else
+                        {
+                            if (_203[_2767] < 8u)
+                            {
+                                _202[_2736][_2767] = _200[_203[_2767] - 4u];
+                            }
+                        }
+                    }
+                }
+                int4 _204 = clamp(((((((((_202[0] - _202[1]) * _202[2]) + int4(128)) >> int4(8)) + _202[3]) - int4(128)) << int4(23)) >> int4(23)) + int4(128), int4(0), int4(255));
+                int _2816;
+                if ((_369 & 4) != 0)
+                {
+                    _2816 = _317 >> 1;
+                }
+                else
+                {
+                    _2816 = _317;
+                }
+                uint _2821 = uint(((_2816 & 3) * 4) + (_315 & 3));
+                uint _2824 = uint((_369 >> 24) & 3);
+                uint _2827 = uint((_369 >> 26) & 3);
+                int _2837 = int((_194[_2824 & 1u][_2821 >> 3u] >> ((4u * (_2821 & 7u)) & 31u)) & 15u);
+                int _2845;
+                if (_2827 < 2u)
+                {
+                    _2845 = _2837 ^ ((_2827 == 1u) ? 7 : 0);
+                }
+                else
+                {
+                    _2845 = 0;
+                }
+                int _2851 = _204.w + ((_204.w + 1) >> 8);
+                int _2859;
+                int _2860;
+                if (_622)
+                {
+                    int _2857 = ((_2851 * _530) + 4) >> 3;
+                    _2859 = _2857 >> 5;
+                    _2860 = _2857;
+                }
+                else
+                {
+                    _2859 = _530;
+                    _2860 = _530 << 5;
+                }
+                int _2867;
+                if ((_369 & 1024) != 0)
+                {
+                    _2867 = _2860;
+                }
+                else
+                {
+                    _2867 = _2851 + _2845;
+                }
+                _204.w = clamp(_2867, 0, 255);
+                bool _2872;
+                if (_429)
+                {
+                    _2872 = _2859 == 0;
+                }
+                else
+                {
+                    _2872 = false;
+                }
+                if (_2872)
+                {
+                    _291 = _290;
+                    break;
+                }
+                bool _2882;
+                if ((_369 & 131072) != 0)
+                {
+                    _2882 = _204.w < _507.w;
+                }
+                else
+                {
+                    _2882 = false;
+                }
+                if (_2882)
+                {
+                    _291 = _290;
+                    break;
+                }
+                int _3027;
+                bool _3028;
+                bool _3029;
+                if (_622)
+                {
+                    bool _2893;
+                    int _3015;
+                    bool _3016;
+                    bool _3017;
+                    do
+                    {
+                        _2893 = (_2859 + _541) >= 8;
+                        bool _2894 = (_369 & 512) == 0;
+                        bool _2899;
+                        if (_2894)
+                        {
+                            _2899 = (!_2893) ? _429 : false;
+                        }
+                        else
+                        {
+                            _2899 = true;
+                        }
+                        if (!_513)
+                        {
+                            _3015 = _2859;
+                            _3016 = true;
+                            _3017 = _2899;
+                            break;
+                        }
+                        uint _2903 = _528 >> 4u;
+                        int _2905 = int(_2903 >> 11u);
+                        int _2915 = ((int(_2903 & 2047u) << (max((6 - _2905), 0) & 31)) + 262144) - (262144 >> (_2905 & 31));
+                        int _2917 = int(_528 >> 15u);
+                        int _2921 = 1 << (int(_528 & 15u) & 31);
+                        bool _2934;
+                        int _2935;
+                        if (_2917 < 3)
+                        {
+                            bool _2925 = _2921 == 32768;
+                            int _2933;
+                            if (_2925)
+                            {
+                                _2933 = 65535;
+                            }
+                            else
+                            {
+                                _2933 = max((_2921 << 1), (16 >> (_2917 & 31)));
+                            }
+                            _2934 = _2925;
+                            _2935 = _2933;
+                        }
+                        else
+                        {
+                            _2934 = false;
+                            _2935 = _2921;
+                        }
+                        uint _2937 = uint(_507.x | _2935);
+                        int _2944;
+                        if (_2937 != 0u)
+                        {
+                            _2944 = int(spvFindUMSB(_2937));
+                        }
+                        else
+                        {
+                            _2944 = -1;
+                        }
+                        int _2947 = 1 << (max(_2944, 0) & 31);
+                        bool _2948 = !_2934;
+                        bool _2954;
+                        if (_2948)
+                        {
+                            _2954 = (_620 + (_2947 << 3)) >= _2915;
+                        }
+                        else
+                        {
+                            _2954 = true;
+                        }
+                        bool _2960;
+                        if (_2948)
+                        {
+                            _2960 = (_620 - (_2947 << 3)) <= _2915;
+                        }
+                        else
+                        {
+                            _2960 = true;
+                        }
+                        bool _2961 = _620 < _2915;
+                        bool _2962 = _2915 == 262143;
+                        bool _2968;
+                        if (_2894)
+                        {
+                            _2968 = ((!_2893) ? _429 : false) ? _2954 : false;
+                        }
+                        else
+                        {
+                            _2968 = true;
+                        }
+                        bool _2969 = !_2962;
+                        bool _2973;
+                        if (_2969)
+                        {
+                            _2973 = _2893 ? _2961 : _2960;
+                        }
+                        else
+                        {
+                            _2973 = true;
+                        }
+                        uint _2976 = uint((_369 >> 20) & 3);
+                        bool _2980 = (((_2976 == 1u) ? _2961 : false) ? _2954 : false) ? _2893 : false;
+                        int _3001;
+                        if (_2980)
+                        {
+                            uint _2984 = uint(_2947 & 65535);
+                            int _2991;
+                            if (_2984 != 0u)
+                            {
+                                _2991 = int(spvFindUMSB(_2984));
+                            }
+                            else
+                            {
+                                _2991 = -1;
+                            }
+                            int _2993 = max(_2991, 0) & 31;
+                            _3001 = min((((((_2915 >> _2993) - (_620 >> _2993)) & 15) * _2859) >> 3), 8);
+                        }
+                        else
+                        {
+                            _3001 = _2859;
+                        }
+                        bool _3008;
+                        if (_2976 == 2u)
+                        {
+                            _3008 = (!_2961) ? _2962 : true;
+                        }
+                        else
+                        {
+                            _3008 = _2980 ? true : _2973;
+                        }
+                        bool _3014;
+                        if (_2976 == 3u)
+                        {
+                            _3014 = (_2954 ? _2960 : false) ? _2969 : false;
+                        }
+                        else
+                        {
+                            _3014 = _3008;
+                        }
+                        _3015 = _3001;
+                        _3016 = _3014;
+                        _3017 = _2968;
+                        break;
+                    } while(false);
+                    bool _3024;
+                    if (_3016)
+                    {
+                        bool _3023;
+                        if (_429)
+                        {
+                            _3023 = _3015 == 0;
+                        }
+                        else
+                        {
+                            _3023 = false;
+                        }
+                        _3024 = _3023;
+                    }
+                    else
+                    {
+                        _3024 = true;
+                    }
+                    if (_3024)
+                    {
+                        _291 = _290;
+                        break;
+                    }
+                    _3027 = _3015;
+                    _3028 = _3017;
+                    _3029 = _2893;
+                }
+                else
+                {
+                    _3027 = _767;
+                    _3028 = _765;
+                    _3029 = _766;
+                }
+                int _3030 = _507.z;
+                uint4 _3039 = uint4(uint(_3030), uint(_3030 >> 8), uint(_3030 >> 16), uint(_3030 >> 24)) & uint4(3u);
+                uint _3042 = ((_305 + 82u) * 4u) >> 2u;
+                int _3054 = int(jobs._m0[_3042] >> 24u);
+                int4 _3055 = int4(int(jobs._m0[_3042] & 255u), int((jobs._m0[_3042] >> 8u) & 255u), int((jobs._m0[_3042] >> 16u) & 255u), _3054);
+                uint _3058 = ((_305 + 83u) * 4u) >> 2u;
+                int4 _3069 = int4(int(jobs._m0[_3058] & 255u), int((jobs._m0[_3058] >> 8u) & 255u), int((jobs._m0[_3058] >> 16u) & 255u), _198);
+                uint _3070 = _3039.x;
+                int3 _3090;
+                if (_3070 == 0u)
+                {
+                    _3090 = _204.xyz;
+                }
+                else
+                {
+                    int3 _3089;
+                    if (_3070 == 1u)
+                    {
+                        _3089 = _491.xyz;
+                    }
+                    else
+                    {
+                        int3 _3088;
+                        if (_3070 == 2u)
+                        {
+                            _3088 = _3069.xyz;
+                        }
+                        else
+                        {
+                            _3088 = _3055.xyz;
+                        }
+                        _3089 = _3088;
+                    }
+                    _3090 = _3089;
+                }
+                uint _3091 = _3039.z;
+                int3 _3111;
+                if (_3091 == 0u)
+                {
+                    _3111 = _204.xyz;
+                }
+                else
+                {
+                    int3 _3110;
+                    if (_3091 == 1u)
+                    {
+                        _3110 = _491.xyz;
+                    }
+                    else
+                    {
+                        int3 _3109;
+                        if (_3091 == 2u)
+                        {
+                            _3109 = _3069.xyz;
+                        }
+                        else
+                        {
+                            _3109 = _3055.xyz;
+                        }
+                        _3110 = _3109;
+                    }
+                    _3111 = _3110;
+                }
+                bool _3117;
+                if ((_369 & 4096) != 0)
+                {
+                    _3117 = !_3029;
+                }
+                else
+                {
+                    _3117 = false;
+                }
+                if (_3117)
+                {
+                    _204 = int4(_3111.x, _3111.y, _3111.z, _204.w);
+                }
+                else
+                {
+                    bool _3137;
+                    if (_3028)
+                    {
+                        bool _3131;
+                        if (_3039.y == 0u)
+                        {
+                            _3131 = _3039.w == 0u;
+                        }
+                        else
+                        {
+                            _3131 = false;
+                        }
+                        bool _3136;
+                        if (_3131)
+                        {
+                            _3136 = _204.w == 255;
+                        }
+                        else
+                        {
+                            _3136 = false;
+                        }
+                        _3137 = _3136;
+                    }
+                    else
+                    {
+                        _3137 = true;
+                    }
+                    if (_3137)
+                    {
+                        _204 = int4(_3090.x, _3090.y, _3090.z, _204.w);
+                    }
+                    else
+                    {
+                        uint _3143 = _3039.y;
+                        int _3163;
+                        if (_3143 == 0u)
+                        {
+                            _3163 = _204.w;
+                        }
+                        else
+                        {
+                            int _3162;
+                            if (_3143 == 1u)
+                            {
+                                _3162 = _3054;
+                            }
+                            else
+                            {
+                                int _3161;
+                                if (_3143 == 2u)
+                                {
+                                    _3161 = min((_200.w + _2845), 255);
+                                }
+                                else
+                                {
+                                    _3161 = 0;
+                                }
+                                _3162 = _3161;
+                            }
+                            _3163 = _3162;
+                        }
+                        uint _3164 = _3039.w;
+                        int _3178;
+                        if (_3164 == 0u)
+                        {
+                            _3178 = (~_3163) & 255;
+                        }
+                        else
+                        {
+                            int _3177;
+                            if (_3164 == 1u)
+                            {
+                                _3177 = _491.w;
+                            }
+                            else
+                            {
+                                _3177 = (_3164 == 2u) ? 255 : 0;
+                            }
+                            _3178 = _3177;
+                        }
+                        int _3179 = _3163 >> 3;
+                        int _3180 = _3178 >> 3;
+                        int _3192;
+                        int _3193;
+                        if (_3164 == 1u)
+                        {
+                            _3192 = (_3180 >> (_527.y & 31)) | 3;
+                            _3193 = (_3179 >> (_527.x & 31)) & 60;
+                        }
+                        else
+                        {
+                            _3192 = _3180;
+                            _3193 = _3179;
+                        }
+                        int3 _3199 = (_3090 * int3(_3193)) + (_3111 * int3(_3192 + 1));
+                        int3 _205 = _3199;
+                        if ((_369 & 512) != 0)
+                        {
+                            int3 _3206 = (_3199 >> int3(5)) & int3(255);
+                            _204 = int4(_3206.x, _3206.y, _3206.z, _204.w);
+                        }
+                        else
+                        {
+                            uint _3213 = uint(((_3193 >> 2) + (_3192 >> 2)) + 1);
+                            for (uint _3215 = 0u; _3215 < 3u; )
+                            {
+                                uint _3226 = (_3213 << 11u) | uint((_205[_3215] >> 2) & 2047);
+                                _204[_3215] = int((tables._m0[(260u + (_3226 & 4294967292u)) >> 2u] >> ((8u * (_3226 & 3u)) & 31u)) & 255u);
+                                _3215++;
+                                continue;
+                            }
+                        }
+                    }
+                }
+                if (_2824 < 2u)
+                {
+                    int3 _3250 = select(_204.xyz, min(((_204.xyz & int3(248)) + int3(8)), int3(255)), int3(_2837) < (_204.xyz & int3(7)));
+                    _204 = int4(_3250.x, _3250.y, _3250.z, _204.w);
+                }
+                uint _3254 = uint((_369 >> 22) & 3);
+                int _3276;
+                if (_3254 == 0u)
+                {
+                    int _3266;
+                    if (_3028)
+                    {
+                        _3266 = min(7, (_541 + _3027));
+                    }
+                    else
+                    {
+                        _3266 = (_3027 - 1) & 7;
+                    }
+                    _3276 = _3266;
+                }
+                else
+                {
+                    int _3275;
+                    if (_3254 == 1u)
+                    {
+                        _3275 = (_3027 + _541) & 7;
+                    }
+                    else
+                    {
+                        _3275 = (_3254 == 2u) ? 7 : _541;
+                    }
+                    _3276 = _3275;
+                }
+                uint _3278 = uint(_3276 << 5);
+                uint3 _3335;
+                if (_254)
+                {
+                    uint2 _3298 = uint2(uint(((_204.x << 8) | _204.y) | ((_204.y & 1) * 196608)), uint(_204.z << 8) | _3278);
+                    _3335 = uint3(_3298.x, _3298.y, _290.z);
+                }
+                else
+                {
+                    uint3 _3334;
+                    if (Context.format != 0u)
+                    {
+                        uint3 _3311 = _290;
+                        _3311.x = uint(_204.x << 8) | _3278;
+                        _3334 = _3311;
+                    }
+                    else
+                    {
+                        uint3 _3333 = _290;
+                        _3333.x = (uint((((_204.x & 248) << 8) | ((_204.y & 248) << 3)) | ((_204.z & 248) >> 2)) | (_3278 >> 7u)) | (((_3278 >> 5u) & 3u) << 16u);
+                        _3334 = _3333;
+                    }
+                    _3335 = _3334;
+                }
+                uint3 _3368;
+                if ((_369 & 16384) != 0)
+                {
+                    uint _3342 = uint(max((262143 - _620), 1));
+                    int _3349;
+                    if (_3342 != 0u)
+                    {
+                        _3349 = int(spvFindUMSB(_3342));
+                    }
+                    else
+                    {
+                        _3349 = -1;
+                    }
+                    int _3351 = clamp(17 - _3349, 0, 7);
+                    uint _3362 = (uint((_3351 << 11) | ((_620 >> (max((6 - _3351), 0) & 31)) & 2047)) << 4u) | uint(_508);
+                    uint3 _3367 = _3335;
+                    _3367.z = (_3362 >> 2u) | ((_3362 & 3u) << 16u);
+                    _3368 = _3367;
+                }
+                else
+                {
+                    _3368 = _3335;
+                }
+                _291 = _3368;
+                break;
+            } while(false);
+        }
+        if (_290.x != ram._m0[_273])
+        {
+            ram._m0[_273] = _290.x;
+        }
+        bool _3377;
+        if (_276)
+        {
+            _3377 = _290.y != _284;
+        }
+        else
+        {
+            _3377 = false;
+        }
+        if (_3377)
+        {
+            ram._m0[(_266 + 4u) >> 2u] = _290.y;
+        }
+        if (_290.z != _287)
+        {
+            ram._m0[_285] = _290.z;
+        }
+        break;
+    } while(false);
+}
+

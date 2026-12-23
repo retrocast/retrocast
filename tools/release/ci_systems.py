@@ -63,6 +63,7 @@ def label(picked):
 def shaders(files):
     """Could the committed shader files no longer be what tools/gen/shaders.py makes?"""
     return any(f.startswith("core/frontend/shaders/") and not f.endswith("/test.c") or
+               f.startswith("systems/n64/gpu/") and not f.endswith(("rdp_gpu.c", "rdp_gpu.h")) or
                f in ("tools/gen/shaders.py", ".github/workflows/ci.yml") for f in files)
 
 

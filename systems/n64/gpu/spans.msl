@@ -1,0 +1,220 @@
+#include <metal_stdlib>
+#include <simd/simd.h>
+
+using namespace metal;
+
+struct type_Context
+{
+    uint color_at;
+    uint depth_at;
+    uint width;
+    uint _log2;
+    uint size;
+    uint format;
+    uint2 origin;
+    uint2 tiles;
+    uint lines;
+    uint unused;
+};
+
+struct type_ByteAddressBuffer
+{
+    uint _m0[1];
+};
+
+struct type_RWByteAddressBuffer
+{
+    uint _m0[1];
+};
+
+kernel void spans(constant type_Context& Context [[buffer(0)]], device type_ByteAddressBuffer& jobs [[buffer(1)]], device type_ByteAddressBuffer& lines_in [[buffer(2)]], device type_RWByteAddressBuffer& spans_out [[buffer(3)]], uint3 gl_GlobalInvocationID [[thread_position_in_grid]])
+{
+    do
+    {
+        if (gl_GlobalInvocationID.x >= Context.lines)
+        {
+            break;
+        }
+        uint _94 = (gl_GlobalInvocationID.x * 4u) >> 2u;
+        uint _96 = lines_in._m0[_94];
+        uint _97 = _96 >> 16u;
+        int _99 = int(_96 & 65535u);
+        uint _100 = _97 * 84u;
+        uint _102 = (_97 * 336u) >> 2u;
+        int4 _115 = int4(uint4(jobs._m0[_102], jobs._m0[_102 + 1u], jobs._m0[_102 + 2u], jobs._m0[_102 + 3u]));
+        uint _118 = ((_100 + 4u) * 4u) >> 2u;
+        int4 _131 = int4(uint4(jobs._m0[_118], jobs._m0[_118 + 1u], jobs._m0[_118 + 2u], jobs._m0[_118 + 3u]));
+        uint _134 = ((_100 + 8u) * 4u) >> 2u;
+        int4 _147 = int4(uint4(jobs._m0[_134], jobs._m0[_134 + 1u], jobs._m0[_134 + 2u], jobs._m0[_134 + 3u]));
+        int _148 = _115.w;
+        int _161 = int(jobs._m0[((_100 + 77u) * 4u) >> 2u]);
+        uint _164 = ((_100 + 78u) * 4u) >> 2u;
+        uint _166 = jobs._m0[_164];
+        bool _170 = (_161 & 2) != 0;
+        int _172 = int(_166);
+        int _173 = _172 & 31;
+        int _174 = (_148 & (-4)) << _173;
+        int _176 = _99 - (_174 >> 2);
+        int _178 = _115.x << _173;
+        int _179 = _131.x;
+        int _182 = _178 + (_176 * (_179 << 2));
+        int _188;
+        if (_170)
+        {
+            _188 = _182 + ((3 << _173) * _179);
+        }
+        else
+        {
+            _188 = _182;
+        }
+        int _190 = (_188 >> 7) & 255;
+        uint _193 = ((_100 + 12u) * 4u) >> 2u;
+        uint _195 = jobs._m0[_193];
+        uint _198 = jobs._m0[_193 + 1u];
+        uint _201 = jobs._m0[_193 + 2u];
+        uint _204 = jobs._m0[_193 + 3u];
+        uint _209 = ((_100 + 16u) * 4u) >> 2u;
+        uint _211 = jobs._m0[_209];
+        uint _214 = jobs._m0[_209 + 1u];
+        uint _217 = jobs._m0[_209 + 2u];
+        uint _220 = jobs._m0[_209 + 3u];
+        uint _225 = ((_100 + 20u) * 4u) >> 2u;
+        int4 _238 = int4(uint4(jobs._m0[_225], jobs._m0[_225 + 1u], jobs._m0[_225 + 2u], jobs._m0[_225 + 3u]));
+        uint _241 = ((_100 + 24u) * 4u) >> 2u;
+        int4 _264;
+        if (_170)
+        {
+            int4 _257 = _238 & int4(-512);
+            int4 _258 = int4(uint4(jobs._m0[_241], jobs._m0[_241 + 1u], jobs._m0[_241 + 2u], jobs._m0[_241 + 3u])) & int4(-512);
+            _264 = ((_257 - (_257 >> int4(2))) - _258) + (_258 >> int4(2));
+        }
+        else
+        {
+            _264 = int4(0);
+        }
+        int4 _266 = int4(_176 >> _173);
+        int _269 = (1 << _173) - 1;
+        int4 _271 = int4(_176 & _269);
+        int4 _273 = int4(_172) & int4(31);
+        int4 _281 = (int4(uint4(_211, _214, _217, _220)) >> int4(8)) & int4(-2);
+        int4 _283 = int4(_190 >> _173);
+        int4 _286 = int4(_190 & _269);
+        uint _294 = ((_100 + 28u) * 4u) >> 2u;
+        uint _296 = jobs._m0[_294];
+        uint _299 = jobs._m0[_294 + 1u];
+        uint _302 = jobs._m0[_294 + 2u];
+        uint _305 = jobs._m0[_294 + 3u];
+        uint _310 = ((_100 + 32u) * 4u) >> 2u;
+        uint _312 = jobs._m0[_310];
+        uint _315 = jobs._m0[_310 + 1u];
+        uint _318 = jobs._m0[_310 + 2u];
+        uint _321 = jobs._m0[_310 + 3u];
+        uint _326 = ((_100 + 36u) * 4u) >> 2u;
+        int4 _339 = int4(uint4(jobs._m0[_326], jobs._m0[_326 + 1u], jobs._m0[_326 + 2u], jobs._m0[_326 + 3u]));
+        uint _342 = ((_100 + 40u) * 4u) >> 2u;
+        int4 _365;
+        if (_170)
+        {
+            int4 _358 = _339 & int4(-512);
+            int4 _359 = int4(uint4(jobs._m0[_342], jobs._m0[_342 + 1u], jobs._m0[_342 + 2u], jobs._m0[_342 + 3u])) & int4(-512);
+            _365 = ((_358 - (_358 >> int4(2))) - _359) + (_359 >> int4(2));
+        }
+        else
+        {
+            _365 = int4(0);
+        }
+        int4 _374 = (int4(uint4(_312, _315, _318, _321)) >> int4(8)) & int4(-2);
+        int _384 = int(1u + _166) & 31;
+        int4 _396 = int4(_99 * 4) + int4(0, 1, 2, 3);
+        int4 _399 = _396 - int4(_174);
+        int4 _404 = int4(_131.w << _173);
+        int4 _425 = int4(int(5u - _166)) & int4(31);
+        int4 _427 = ((int4(_178) + (_399 * int4(_179))) << _425) >> _425;
+        int4 _429 = (select(int4(_115.z << _173) + ((_396 - _404) * int4(_131.z)), int4(_115.y << _173) + (_399 * int4(_131.y)), _396 < _404) << _425) >> _425;
+        int4 _434 = (_427 >> int4(12)) | int4((_427 & int4(4095)) != int4(0));
+        int4 _439 = (_429 >> int4(12)) | int4((_429 & int4(4095)) != int4(0));
+        bool4 _440 = bool4((_161 & 1) != 0);
+        int4 _441 = select(_439, _434, _440);
+        int4 _442 = select(_434, _439, _440);
+        bool4 _445 = (_441 >> int4(1)) > (_442 >> int4(1));
+        bool4 _447 = _396 < int4(max(_148, _147.y) << _173);
+        bool4 _448 = bool4(_445.x || _447.x, _445.y || _447.y, _445.z || _447.z, _445.w || _447.w);
+        bool4 _450 = _396 >= int4(min(int(jobs._m0[((_100 + 76u) * 4u) >> 2u]), _147.w) << _173);
+        bool4 _451 = bool4(_448.x || _450.x, _448.y || _450.y, _448.z || _450.z, _448.w || _450.w);
+        int4 _453 = int4(_147.z << _384);
+        int4 _457 = int4(_147.x << _384);
+        int4 _462 = select(min(max(_441, _457), _453), int4(65535), _451);
+        int4 _465 = select(min(max(_442, _457), _453), int4(0), _451);
+        bool _487;
+        if (!all(_451))
+        {
+            _487 = !all(min(_441, _442) >= _453);
+        }
+        else
+        {
+            _487 = false;
+        }
+        bool _491;
+        if (_487)
+        {
+            _491 = !all(max(_441, _442) < _457);
+        }
+        else
+        {
+            _491 = false;
+        }
+        bool _506;
+        if (_491)
+        {
+            bool _504;
+            if ((_161 & 4) != 0)
+            {
+                _504 = ((_99 >> _173) & 1) != int((_161 & 8) != 0);
+            }
+            else
+            {
+                _504 = false;
+            }
+            _506 = !_504;
+        }
+        else
+        {
+            _506 = false;
+        }
+        uint _507 = gl_GlobalInvocationID.x * 64u;
+        uint _508 = _507 >> 2u;
+        uint _515;
+        if (_506)
+        {
+            _515 = uint(((min(min(_462.x, _462.y), min(_462.z, _462.w)) >> 3) << 16) | (max(max(_465.x, _465.y), max(_465.z, _465.w)) >> 3));
+        }
+        else
+        {
+            _515 = 4294901760u;
+        }
+        spans_out._m0[_508] = _515;
+        spans_out._m0[_508 + 1u] = uint(_188 >> 15);
+        spans_out._m0[_508 + 2u] = 0u;
+        spans_out._m0[_508 + 3u] = 0u;
+        uint _526 = (_507 + 16u) >> 2u;
+        uint4 _529 = uint4((_462 << int4(16)) | _465);
+        spans_out._m0[_526] = _529.x;
+        spans_out._m0[_526 + 1u] = _529.y;
+        spans_out._m0[_526 + 2u] = _529.z;
+        spans_out._m0[_526 + 3u] = _529.w;
+        uint _542 = (_507 + 32u) >> 2u;
+        uint4 _543 = uint4(((((int4(uint4(_195, _198, _201, _204)) + ((_266 * _238) + (_271 * (_238 >> _273)))) & int4(-512)) + _264) - ((_283 * _281) + (_286 * (_281 >> _273)))) & int4(-1024));
+        spans_out._m0[_542] = _543.x;
+        spans_out._m0[_542 + 1u] = _543.y;
+        spans_out._m0[_542 + 2u] = _543.z;
+        spans_out._m0[_542 + 3u] = _543.w;
+        uint _556 = (_507 + 48u) >> 2u;
+        uint4 _557 = uint4(((((int4(uint4(_296, _299, _302, _305)) + ((_266 * _339) + (_271 * (_339 >> _273)))) & int4(-512)) + _365) - ((_283 * _374) + (_286 * (_374 >> _273)))) & int4(-1024));
+        spans_out._m0[_556] = _557.x;
+        spans_out._m0[_556 + 1u] = _557.y;
+        spans_out._m0[_556 + 2u] = _557.z;
+        spans_out._m0[_556 + 3u] = _557.w;
+        break;
+    } while(false);
+}
+

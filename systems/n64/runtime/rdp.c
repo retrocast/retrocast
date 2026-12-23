@@ -31,9 +31,8 @@
 
 #include "n64.h"
 #include "pool.h"
+#include "rdp_job.h"
 
-enum { FMT_RGBA, FMT_YUV, FMT_CI, FMT_IA, FMT_I };
-enum { CYCLE_1, CYCLE_2, CYCLE_COPY, CYCLE_FILL };
 enum { DPC_XBUS = 1, DPC_FREEZE = 2, DPC_FLUSH = 4, DPC_GCLK = 8, DPC_TMEM = 16, DPC_PIPE = 32,
        DPC_CMD = 64, DPC_READY = 128, DPC_END_VALID = 512, DPC_START_VALID = 1024 };
 
@@ -62,6 +61,13 @@ void rdp_init(void)
     }
 }
 
+void rdp_tables(int32_t rcp[65], uint8_t divide[0x8000])
+{
+    rdp_init();                                                  /* there may be no console yet */
+    memcpy(rcp, rcp_base, sizeof rcp_base);
+    memcpy(divide, blend_divide, sizeof blend_divide);
+}
+
 /* -- memory: RDRAM with its ninth bits (two per 16 bits, in n->hidden),
  * -- or its scaled copy (scaled.h) ---------------------------------------- */
 
@@ -88,39 +94,6 @@ static inline int32_t steps(int32_t slope, int32_t count, unsigned log2)
 }
 
 /* -- the primitive and its spans ----------------------------------------- */
-
-enum { S, T, Z, W };
-
-typedef struct prim {
-    int32_t xh, xm, xl, dxhdy, dxmdy, dxldy;    /* 16.15 */
-    int32_t yh, ym, yl;                         /* 12.2 */
-    bool flip, offset, rectangle;               /* offset: attributes latched on the last subline */
-    uint32_t tile, max_level;
-    int32_t c[4], cdx[4], cde[4], cdy[4];       /* RGBA, 16.16 */
-    int32_t t[4], tdx[4], tde[4], tdy[4];       /* S, T, Z, W */
-    int32_t dz, dz_log;
-} prim;
-
-typedef struct span {
-    int32_t c[4], t[4];
-    int32_t left[4], right[4];                  /* per subline, in eighths of a pixel */
-    int32_t base_x, start, end, lod_length;
-    int32_t full, full_end;                     /* the pixels wholly inside */
-    bool valid;
-} span;
-
-/* The modes decoded once per primitive. */
-typedef struct modes {
-    int cycle;
-    bool perspective, detail, sharpen, tex_lod, tlut, tlut_ia, quad, mid, bilerp[2], convert_one;
-    bool force_blend, alpha_cvg, cvg_alpha, color_on_cvg, image_read, z_update, z_compare, aa, alpha_test, alpha_dither;
-    int rgb_dither, a_dither, cvg_dest, z_mode;
-    uint8_t blend[2][4];                        /* 1a, 1b, 2a, 2b of each cycle */
-    uint8_t rgb[2][4], alpha[2][4];             /* the combiner's selectors: a, b, c, d */
-    uint8_t pick[2][4][4];                      /* and for each channel their places in `inputs` */
-    bool shade;                                 /* the shade is read */
-    bool texel0, texel1, later0, later1, lod, noise;    /* later: the next pixel's */
-} modes;
 
 static void attribute(int32_t out[4], const int32_t v[4], const int32_t dx[4], const int32_t de[4], const int32_t dy[4],
                       int32_t lines, int32_t xfrac, bool offset, unsigned log2)
@@ -526,15 +499,6 @@ static uint32_t sample_copy(const rdp *r, const modes *m, const rdp_tile *t, con
 
 /* -- the colour combiner: (a - b) * c + d ---------------------------------- */
 
-typedef union inputs {
-    struct {
-        int32_t combined[4], texel0[4], texel1[4], shade[4], lod_frac, noise;
-        int32_t prim[4], env[4], key_center[3], key_scale[3], prim_lod_frac, k4, k5, zero, one;
-    };
-    int32_t at[37];
-} inputs;
-#define AT(field) (offsetof(inputs, field) / sizeof(int32_t))
-
 static int32_t channel(uint32_t rgba, int i) { return (int32_t)(rgba >> (24 - 8 * i) & 0xff); }
 static int32_t special9(int32_t v) { return sext((uint32_t)(v - 0x80), 9) + 0x80; }
 
@@ -656,20 +620,6 @@ static depth_result depth_test(const prim *p, const modes *m, int32_t z, uint32_
 }
 
 /* -- the blender ------------------------------------------------------------- */
-
-/* What the pixels of a primitive share, and what one leaves for the next. */
-typedef struct brush {
-    inputs in, later;                           /* later: the next pixel's, as far as this one needs them */
-    int32_t fog[4], blend[4];
-    uint32_t color;                             /* the framebuffer's colour and depth shifts at the last pixel */
-    int32_t shift[2];
-    uint32_t seed;                              /* the noise's: the primitive's number */
-    int32_t x, st[2], lod_frac;                 /* the texture unit's work already done for pixel x */
-    uint32_t tile0, tile1;
-    bool overflow, sampled0, sampled1;          /* and whether later's texels are that pixel's */
-    int32_t group;                              /* the last 8 pixels written to, and how many such groups */
-    uint16_t written;
-} brush;
 
 static void blender(const brush *b, const modes *m, int cycle, bool final, const depth_result *d, const int32_t shift[2],
                     int32_t pixel[4], const int32_t mem[4], int32_t shade_alpha)
@@ -1054,11 +1004,6 @@ static modes decode_modes(const rdp *r)
  * shortcut: not measured, so assumed: short spans, triangles, 32-bit images
  * (their transfers counted), fill and copy beside other users of the memory,
  * and the VI's share in other modes than 320 pixels at 16 bits. */
-typedef struct pace {
-    uint32_t pixel, start, failed, passed;      /* a pixel, a line; a group of 8 with nothing or something written, in 1/40 */
-    uint32_t shared[2];                         /* what the VI adds to those, in 1/1000 */
-} pace;
-
 static pace pace_of(const N64 *n, const rdp *r, const modes *m)
 {
     static const uint16_t lines[2][2][3][4] = {  /* [two cycles][one bank][nothing, colour, both written][z read + 2 * colour read] */
@@ -1094,27 +1039,6 @@ static pace pace_of(const N64 *n, const rdp *r, const modes *m)
  * they draw, or another image to draw into. Then several threads draw them,
  * each its own lines. Between two lines nothing depends on their order, one
  * case aside (`chained`), so the pixels are the same with any number. */
-typedef struct line {
-    span s;
-    uint32_t color;                             /* the brush after the line, if it drew */
-    int32_t shift[2];
-    bool drew;
-    uint16_t written;                           /* groups of 8 pixels with one that was written */
-} line;
-
-typedef struct job {
-    prim p;
-    modes m;
-    brush b;
-    const rdp *r;
-    line *lines;                                /* from first to last, and one more */
-    int32_t first, last;
-    pace t;
-    uint64_t ahead, from;                       /* it starts so long after the one before, and not before `from` */
-} job;
-
-enum { JOBS = 1024, STATES = 256, LINES = 16384 };
-
 static struct {
     N64 *n;
     unsigned jobs, states, lines, pixels, lanes;
@@ -1222,8 +1146,6 @@ static void draw_lane(void *context, unsigned lane)
     }
 }
 
-/* The queue as a message (scaled.h): the jobs and the registers they point to follow. */
-typedef struct drawing { unsigned jobs, lanes; bool chained; _Alignas(64) job job[]; } drawing;
 typedef struct drawing_on { const n64_scaled *s; const drawing *d; } drawing_on;
 
 static void draw_lane_scaled(void *context, unsigned lane)
@@ -1241,10 +1163,15 @@ static void draw_lane_scaled(void *context, unsigned lane)
     }
 }
 
-static void draw_scaled(n64_scaled *s, const void *message)
+void rdp_draw_scaled(n64_scaled *s, const void *message)
 {
     drawing_on on = {s, message};
     pool_run(&scaled_pool, draw_lane_scaled, &on, on.d->lanes);
+}
+
+static void draw_scaled(n64_scaled *s, const void *message)
+{
+    if (!s->gpu || !s->gpu(s, message)) rdp_draw_scaled(s, message);
 }
 
 /* Is the queue's image one to scale (scaled.h)? */

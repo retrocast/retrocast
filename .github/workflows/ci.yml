@@ -212,7 +212,7 @@ jobs:
           RETROCAST_STRICT: "1"
         run: python -m unittest tests.test_detect tests.test_zip tests.test_headless -v
 
-  # The committed display shaders are what the locked compilers make of their sources.
+  # The committed shaders are what the locked compilers make of their sources.
   shaders:
     needs: changes
     if: needs.changes.outputs.shaders == 'true'
@@ -224,7 +224,7 @@ jobs:
       - name: Recompile and compare
         run: |
           python tools/gen/shaders.py
-          git diff --exit-code --stat -- core/frontend/shaders
+          git diff --exit-code --stat -- core/frontend/shaders systems/n64/gpu
 
   # The browser page: every system with Emscripten, warnings as errors, its free game played in Node.
   web:
