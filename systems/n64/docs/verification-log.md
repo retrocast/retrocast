@@ -2,6 +2,27 @@
 
 Newest first.
 
+## 2026-12-23 · The scaled pass on the GPU: one mode
+
+`gpu/rdp.hlsl`, `gpu/rdp_gpu.c`: one-cycle primitives with one texture, shade and
+depth, as a compute shader, against the C pass. The other modes are made this one,
+for both sides, so that their shapes, textures and blending are compared too.
+
+- **Bytes:** the display lists of 8 seeds, 221 drawings of 519 primitives, at 1x, 2x and 4x: the
+  same colours, ninth bits and depths on a GeForce RTX 4080 and a Radeon Graphics
+  (Ryzen 9 9950X), each with Vulkan and Direct3D 12. New: `n64_rdp_gpu` in CTest.
+- **Games:** 14, 1,500 fields of scripted play, 2 of every 250 compared at 4x, 12 games on
+  the Radeon and 2 on the RTX: the same.
+- **Faults found by the second GPU:** AMD's Vulkan driver took the coverage for 0 after a condition
+  that tested it twice (now two conditions); the last 16-bit pixel of RDRAM was read
+  and written one place off.
+- **Time** at 4x: mean 2.8 ms a field on the Radeon and 0.2 on the RTX,
+  at most 8.8 and 0.9 ([table](renderer.md)); about the same without the depth test in most games.
+- **The machine:** states and sound of 14 games over 600 fields at 2x as before the change.
+  CTest 11 of 11, the Python tests pass; GCC and Clang with warnings as errors,
+  ASan with UBSan and TSan on `n64_tests`: no reports.
+- Not checked: Metal (the shader is compiled for it, not run), Intel's GPUs, Linux's Vulkan drivers.
+
 ## 2026-12-23 · BattleTanx starts: the time IPL3 takes
 
 BattleTanx (USA) crashed at 0.497 s, before its first picture: `osContInit` sets a
