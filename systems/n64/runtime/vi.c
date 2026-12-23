@@ -26,22 +26,12 @@
 
 #include "n64.h"
 #include "pool.h"
-
-enum { WIDTH = 640, LINE = 3200 };  /* LINE: the farthest pixel X_SCALE can reach, and its neighbours; scaled, twice what games ask for */
+#include "vi_job.h"
 
 typedef struct pixel { uint8_t c[3], cvg; } pixel;
 
 static int min(int a, int b) { return a < b ? a : b; }
 static int max(int a, int b) { return a > b ? a : b; }
-
-/* The image the VI reads, in RDRAM or its scaled copy (scaled.h) */
-typedef struct source {
-    rdp_plane from;
-    uint32_t control;
-    int64_t line;                                                /* the address of its first line's pixel 0, in RDRAM */
-    int32_t row, step, left;                                     /* bytes from a line to the next in the image and as the VI steps; the picture's first pixel */
-    unsigned size;
-} source;
 
 /* Framebuffer pixels -3 .. count+2 of a line; out points at pixel 0. */
 static void fetch(const source *s, int y, int count, bool aa, pixel *out)
@@ -136,12 +126,6 @@ static unsigned root(unsigned v)
     return r;
 }
 
-typedef struct scan {
-    source from;
-    uint32_t field;                                              /* its number: the noise */
-    int width, count, lines, xs, xadd, ys, yadd, hstart, first, last;
-    uint32_t *out;
-} scan;
 enum { BAND = 16 };                                              /* lines a thread takes at a time */
 
 static uint8_t gamma[256 << 6];                                  /* by a channel and 6 bits of noise */
@@ -168,20 +152,20 @@ static void scan_band(void *context, unsigned band)
             row[k] = kept[slot];
             slot = (slot + 1) % 3;
         }
-        uint32_t *out = s->out + y * s->width, noise = ((s->field + 1) * 2654435761u ^ (uint32_t)y * 2246822519u) | 1;
+        uint32_t *out = s->out + y * s->width;
+        const uint32_t seed = (s->field + 1) * 2654435761u ^ (uint32_t)y * 2246822519u;
         for (int x = s->first; x < s->last; ++x) {
             int ax = (x - s->hstart) * s->xadd + s->xs, px = min(ax >> 10, count - 2), fx = ax >> 5 & 31;
-            uint32_t rgb = 0;
+            uint32_t rgb = 0, noise = 0;
+            if (control & 4) {                                   /* gamma dither: the console's noise; ours repeats with the field */
+                noise = seed + (uint32_t)x * 3266489917u;
+                noise = (noise ^ noise >> 15) * 2246822519u;
+                noise = (noise ^ noise >> 13) * 3266489917u;
+            }
             for (int i = 0; i < 3; ++i) {
                 int c = row[0][px].c[i];
                 if (scale) c = lerp(lerp(c, row[1][px].c[i], fy), lerp(row[0][px + 1].c[i], row[1][px + 1].c[i], fy), fx);
-                int random = 0;
-                if (control & 4) {                               /* gamma dither: the console's noise; ours repeats with the field */
-                    noise ^= noise << 13;
-                    noise ^= noise >> 17;
-                    noise ^= noise << 5;
-                    random = (int)(noise >> 26);
-                }
+                const int random = (int)(noise >> (26 - 6 * i) & 63);
                 if (control & 8) c = gamma[c << 6 | random];
                 else c = min(c + (random & 1), 255);
                 rgb = rgb << 8 | (uint32_t)c;
@@ -191,23 +175,27 @@ static void scan_band(void *context, unsigned band)
     }
 }
 
+void vi_gamma(uint8_t to[256 << 6]) { for (unsigned i = 0; i < 256 << 6; ++i) to[i] = (uint8_t)(root(i) << 1); }
+
 static void show(pool *p, scan *c)
 {
-    c->count = min(((c->xs + (c->last - c->hstart) * c->xadd) >> 10) + 2, LINE);
     pool_run(p, scan_band, c, (unsigned)(c->lines + BAND - 1) / BAND);
 }
 
-/* A picture as a message (scaled.h) */
-typedef struct showing { scan c; int start, height; } showing;       /* the scan with no lines: a blank one */
+void vi_show_scaled(n64_scaled *s, const showing *m, uint32_t *to)
+{
+    scan c = m->c;
+    memset(to, 0, (size_t)(WIDTH * m->height) * sizeof *to << 2 * s->plane.log2);
+    c.out = to + (size_t)(m->start << s->plane.log2) * (WIDTH << s->plane.log2);
+    if (c.lines) show(&scaled_pool, &c);
+}
 
 static void show_scaled(n64_scaled *s, const void *message)
 {
-    showing m = *(const showing *)message;
-    const unsigned log2 = s->plane.log2, width = WIDTH << log2, height = (unsigned)m.height << log2;
-    memset(scaled_canvas(s), 0, (size_t)width * height * sizeof(uint32_t));
-    m.c.out = scaled_canvas(s) + (size_t)(m.start << log2) * width;
-    if (m.c.lines) show(&scaled_pool, &m.c);
-    scaled_shown(s, width, height);
+    const showing *m = message;
+    if (!s->gpu) vi_show_scaled(s, m, scaled_canvas(s));
+    else if (scaled_on_gpu(s) && !s->gpu->show(s->gpu, m, scaled_canvas(s))) scaled_fail(s);
+    scaled_shown(s, WIDTH << s->plane.log2, (unsigned)m->height << s->plane.log2);
 }
 
 static void send_picture(N64 *n, const scan *c, int start, int height)
@@ -218,9 +206,11 @@ static void send_picture(N64 *n, const scan *c, int start, int height)
     scaled_send(&n->scaled, sizeof *m, show_scaled);
 }
 
+static void farthest(scan *c) { c->count = min(((c->xs + (c->last - c->hstart) * c->xadd) >> 10) + 2, LINE); }
+
 void vi_scanout(N64 *n)
 {
-    if (!gamma[sizeof gamma - 1]) for (unsigned i = 0; i < sizeof gamma; ++i) gamma[i] = (uint8_t)(root(i) << 1);
+    if (!gamma[sizeof gamma - 1]) vi_gamma(gamma);
     uint32_t control = n->vi[VI_CONTROL];
     bool pal = (n->vi[VI_V_SYNC] & 0x3ff) > 550;
     int height = pal ? 288 : 240, left = pal ? 128 : 108, top = pal ? 44 : 34;
@@ -255,6 +245,7 @@ void vi_scanout(N64 *n)
     const uint32_t origin = n->vi[VI_ORIGIN] & 0xffffff & ~(size - 1);
     scan c = {{{n->rdram, n->hidden, 0xffffff, N64_RDRAM, 0}, control, origin, step, step, 0, size}, (uint32_t)n->frames, WIDTH, 0, lines, xs, xadd, ys, yadd,
               hstart, first, last, n->picture + vstart * WIDTH};
+    farthest(&c);
     show(&machine_pool, &c);
     if (!n->scaled.on) return;
 
@@ -273,5 +264,6 @@ void vi_scanout(N64 *n)
     c.from.line = (int64_t)origin - c.from.left * (int32_t)size;
     c.width <<= log2, c.lines <<= log2, c.hstart <<= log2, c.first <<= log2, c.last <<= log2;
     c.xs <<= log2, c.ys <<= log2;
+    farthest(&c);
     send_picture(n, &c, vstart, height);
 }

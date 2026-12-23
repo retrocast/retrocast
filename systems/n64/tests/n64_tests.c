@@ -9,7 +9,9 @@
 #include "pif.h"
 #include "save.h"
 
+#include "rdp_job.h"
 #include "rdp_lists.h"
+#include "vi_job.h"
 
 static uint32_t word(const N64 *n, unsigned a)
 {
@@ -157,7 +159,7 @@ static int rdp_queue(void)
  * again; at 2 and 4 times it leaves them alone, and its own keep their hashes. */
 static int rdp_scaled(const N64 *plain)
 {
-    static const uint32_t known[3][2] = {{0x2af7e285, 0x2ca5a17c}, {0xc6fafe62, 0xf4e75140}, {0xf180c7e0, 0x0a492871}};
+    static const uint32_t known[3][2] = {{0x2af7e285, 0x2ca5a17c}, {0x7a94ba43, 0x90a5cb40}, {0xc4fa2263, 0xc0e93471}};
     static N64 n;
     for (unsigned log2 = 0; log2 < 3; ++log2) {
         times = 1u << log2;
@@ -250,6 +252,32 @@ static int rdp_times(void)
     return 0;
 }
 
+/* A card that fails: the machine goes on without a scaled picture, and says so */
+static unsigned fails, closed;
+static bool fail_cells(scaled_gpu *g, const cells *m) { (void)g, (void)m; return true; }
+static bool fail_draw(scaled_gpu *g, const drawing *d) { (void)g, (void)d; return ++fails, false; }
+static bool fail_show(scaled_gpu *g, const showing *m, uint32_t *to) { (void)g, (void)m, (void)to; return ++fails, true; }
+static void fail_close(scaled_gpu *g) { (void)g; ++closed; }
+static int card_fails(void)
+{
+    static N64 n;
+    static scaled_gpu card = {fail_cells, fail_draw, fail_show, fail_close};
+    times = 2;
+    lists_gpu = &card;
+    const int bad = rdp_lists(&n, 5, false);
+    lists_gpu = NULL;
+    if (bad) return 1;
+    unsigned width, height;
+    n64_scaled_picture(&n, NULL, 0, &width, &height, NULL);
+    CHECK(n64_scaled_failed(&n) && fails == 1 && !closed);       /* asked nothing after that */
+    n64_scale(&n, 0);
+    CHECK(closed == 1 && !n64_scaled_failed(&n) && !n.scaled.on);
+    vi_scanout(&n);
+    n64_free(&n);
+    CHECK(closed == 1);
+    return 0;
+}
+
 /* A picture of strips with edges inside pixels, blended, in each mode: at
  * twice the resolution the same, each pixel four times. */
 static int rdp_strips(void)
@@ -260,9 +288,10 @@ static int rdp_strips(void)
     CHECK(n.rdram && n.hidden && n64_scale(&n, 2));
     for (unsigned i = 0; i < sizeof n.rdp.tmem; ++i) n.rdp.tmem[i] = (uint8_t)rnd(256);
     n.cpu.cycles = 1000;
+    static const uint32_t blend[2] = {0x005041c8, 0x001041c8};   /* the first of two without memory: scaled, that is another pixel's (rdp.c) */
     for (uint32_t cycle = 0; cycle < 4; ++cycle) {
         const uint32_t edge = cycle < 2 ? 0 : 4;                 /* copy and fill draw the pixel of the right edge */
-        const uint32_t set[] = {0xff10013f, 0x200000, 0xed000000, 0x5003c0, 0xef002c00 | cycle << 20, cycle < 2 ? 0x005041c8 : 0,
+        const uint32_t set[] = {0xff10013f, 0x200000, 0xed000000, 0x5003c0, 0xef002c00 | cycle << 20, cycle < 2 ? blend[cycle] : 0,
                                 0xf5101000, 0x0000c030, 0xf2000000, 0x0007c07c, 0xf7000000, 0x12345678, 0xfcffffff, cycle < 2 ? 0xfffcf279 : 0xffffffff};
         memset(n.rdram + 0x200000, 0x55, 320 * 2 * 240);
         rdp_list(&n, set, sizeof set / sizeof *set);
@@ -530,7 +559,7 @@ int main(void)
 
     if (saves(&n, rom) || cartridge_time(&n) || boot_time(&n, rom) || sound(&n)) return 1;
     memset(&n, 0, sizeof n);
-    if (rsp_small(&n) || rsp_times(&n) || rsp_random(&n) || rdp_lists(&n, 5, false) || rdp_scaled(&n) || rdp_queue() || rdp_times() || rdp_strips()) return 1;
+    if (rsp_small(&n) || rsp_times(&n) || rsp_random(&n) || rdp_lists(&n, 5, false) || rdp_scaled(&n) || rdp_queue() || rdp_times() || rdp_strips() || card_fails()) return 1;
     uint32_t drawn = hash(n.rdram + FRAMEBUFFERS, LISTS * 0x4000), shown = 2166136261u;
     for (unsigned i = 0; i < n.width * n.height; ++i) shown = (shown ^ n.picture[i]) * 16777619u;
     if (drawn != 0x84828a29 || shown != 0x2ca5a17c) {

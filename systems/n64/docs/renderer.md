@@ -1,8 +1,8 @@
 # Higher resolutions: the design
 
-Status: steps 1 and 2, the scaled pass in C on a thread of its own, are in the
-program (`runtime/scaled.c`, `rdp.c`, `vi.c`) as the setting `resolution`. Step 3,
-one mode on the GPU (`gpu/`), is built and tested, and nothing shows its picture yet.
+Status: all steps are in the program as the setting `resolution`: the scaled pass in C
+on a thread of its own (`runtime/scaled.c`, `rdp.c`, `vi.c`), and the same on the
+graphics card (`gpu/`). WebGPU, for the web page, is next.
 
 ## In short
 
@@ -56,10 +56,15 @@ only when a second picture is still due. The window waits for the picture until
 
 **Shown** by `vi.c`'s filters, reading the scaled image with the steps divided by `S`:
 twice the dots and lines of the VI's picture at 2x, 1280 x 480 (576 for PAL).
-The setting is `resolution = 1x | 2x`, 1x by default; 4x waits for the GPU, and for a
-larger window picture (`MAX_H`). `n64_headless --scale 2` or `4` writes the scaled picture.
+The setting is `resolution = 1x | 2x | 4x`, 1x by default. The card draws 2x and 4x if
+there is one, else the processor, 2x at most. `n64_headless --scale 2` or `4` writes the
+scaled picture, in C.
 
 **Checked** by running the pass at 1x: it must give RDRAM and the VI's picture again.
+
+**One rule differs when scaled.** On the console the first of two blends still sees the
+colour and depth of the pixel before. Scaled, it reads its own pixel's: they lie a part
+of a console pixel apart, and no pixel waits for its neighbour, which a GPU could not do.
 
 ## What the prototype measured
 
@@ -84,8 +89,8 @@ larger window picture (`MAX_H`). `n64_headless --scale 2` or `4` writes the scal
 A compute shader in HLSL, `gpu/rdp.hlsl`, compiled by `tools/gen/shaders.py` like the
 display shaders; `gpu/rdp_gpu.c` packs a drawing for it (`gpu/layout.h`) and starts it.
 
-- **Input**, once a flush: the primitives, the register states with their TMEM, and
-  the pixels that differ from the copy of RDRAM. All of it is in `queue` already.
+- **Input**, the messages of the scaled thread: the primitives with the register states
+  and their TMEM, the pixels that differ from the copy of RDRAM (`cells`), a picture to show.
 - **Work:** the processor lists the primitives of each 8 x 8 tile, from their edges;
   `spans` works out each line of each primitive; `draw` then runs each tile, on
   its own, through its primitives in order. Between tiles the order does not matter,
@@ -94,9 +99,13 @@ display shaders; `gpu/rdp_gpu.c` packs a drawing for it (`gpu/layout.h`) and sta
   2x, 256 MB at 4x.
 - **Integers only,** 32 bits wide. So every GPU must give the C pass's bytes, and
   the test compares bytes, not likeness.
-- **Output** stays on the GPU: the window's renderer has the same device
-  (`SDL_GetGPURendererDevice`) and draws the texture. The display shaders follow as now.
-- **Without a GPU renderer** (another SDL driver): the C pass, up to 2x.
+- **Output:** `filters` and `scan` do the VI's work. The picture comes back to the
+  processor and goes to the window as every system's does, so the menu, screenshots and the
+  display shaders are as before. That costs a copy of up to 10 MB each way, about 1 ms a field on the RTX
+  below. Leaving it on the card would need the window's device
+  (`SDL_GetGPURendererDevice`), which opens after the game.
+- **Without a card that can:** the C pass, up to 2x. If the card fails while a game runs,
+  the picture goes on at the console's resolution.
 - **The web page:** WebGL 2 has no compute shaders, so this one cannot follow the display
   shaders there as GLSL. WebGPU has them, in a language of its own (WGSL): to be
   used where the browser has it, else the C pass.
@@ -122,8 +131,19 @@ cache in about 0.03 s (Vulkan and Direct3D 12). AMD's Vulkan driver compiled one
 condition wrongly, which Direct3D 12 on the same GPU did not: the test has to run on
 each maker's driver, not on one.
 
-Not known yet: Metal, and the cost of two cycles, of uploading
-the pixels that differ and of the VI's filters.
+**What step 4 measured:** everything the card does, waiting included, over 340 fields
+of scripted play; ms a field, mean and most:
+
+| | RTX 4080, 4x | Radeon, 4x | Radeon, 2x | C, 2x | C, 4x |
+|---|---|---|---|---|---|
+| GoldenEye | 1.1, 4.0 | 7.5, 16.0 | 2.1, 5.9 | 2.0, 4.1 | 7.6, 15.3 |
+| Kirby 64 | 1.1, 1.8 | 6.7, 12.6 | 1.8, 5.2 | 2.4, 5.7 | 8.7, 18.1 |
+| Majora's Mask | 1.2, 22.3 | 8.8, 24.5 | 2.4, 6.1 | 3.6, 14.4 | 13.0, 49.3 |
+
+So a graphics card of its own has room to spare at 4x, but for one field of the RTX's,
+and the Radeon in the processor is for 2x: at 4x 56 fields of Majora's Mask came late.
+
+Not known yet: Metal, Intel's GPUs and a card in the middle.
 
 ## Steps
 
@@ -132,6 +152,6 @@ the pixels that differ and of the VI's filters.
 | 1 | The scaled pass in C, with the setting and the VI | 1x is unchanged byte for byte in 19 games; RDRAM, sound and states are the same at 2x; `n64_tests` draws its lists at 2x and 4x and keeps their hashes; the games by eye |
 | 2 | The pass on its own thread, if fields run late | done: on the desktop above 1 to 4 late fields of 300 in GoldenEye, none in three other games ([log](verification-log.md)). The first aim, under 10 ms on 4 threads, is out of reach: the pass alone is more work than that |
 | 3 | One mode on the GPU: one-cycle shaded and textured triangles with depth | the C pass's bytes at 1x, 2x and 4x on Direct3D 12 and Vulkan (Metal in CI). **Stop here** if 4x takes over 5 ms on a middling GPU. Done but for Metal, which CI has not run yet |
-| 4 | The rest of the modes, then the window | the 64 random lists and 19 games the same as in C |
+| 4 | The rest of the modes, then the window | done: the random lists and 19 games the same as in C ([log](verification-log.md)) |
 
 Step 1 is useful by itself.

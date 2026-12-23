@@ -131,8 +131,7 @@ static void display_list(uint32_t frame)
 /* The same lists drawn by angrylion's renderer give these hashes
  * (docs/verification-log.md): the framebuffers and depths, and the picture. */
 static unsigned times;                                            /* n64_scale's */
-static bool (*lists_gpu)(n64_scaled *s, const void *drawing);     /* and who draws the scaled copy, if not the processor */
-static void *lists_context;
+static scaled_gpu *lists_gpu;                                     /* and who draws the scaled copy, if not the processor */
 static int rdp_lists(N64 *n, uint32_t first, bool at_once)
 {
     static const uint32_t vi[14] = {0x13012, FRAMEBUFFERS + 640, 320, 2, 0, 0x03e52239, 0x20d, 0xc15, 0x0c150c15,
@@ -146,7 +145,6 @@ static int rdp_lists(N64 *n, uint32_t first, bool at_once)
     CHECK(n64_scale(n, times));
     n->scaled.least = 0;
     n->scaled.gpu = lists_gpu;
-    n->scaled.gpu_context = lists_context;
     seed = first;
     for (uint32_t i = 0; i < 0x20000; ++i) n->rdram[TEXTURES + i] = (uint8_t)rnd(256);
     list = n->rdram + LIST;

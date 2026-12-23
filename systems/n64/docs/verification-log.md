@@ -2,6 +2,33 @@
 
 Newest first.
 
+## 2026-12-23 · The scaled pass on the GPU: every mode, and in the window
+
+All of the scaled thread's work on the card: two cycles, LOD, both texels, noise, YUV,
+copies and fills, what the CPU writes, and the VI's filters. `resolution` takes `4x`.
+
+- **Bytes:** `n64_rdp_gpu_test`, 890 drawings of 1,143 primitives and 20 pictures at each of 1x, 2x and
+  4x: the C pass's on a GeForce RTX 4080 and a Radeon Graphics (Ryzen 9 9950X), each with
+  Direct3D 12 and Vulkan. At 1x 209 primitives are left out: they need the pixel before.
+- **Games:** 19, 600 fields each: every picture, and the image and depths of every
+  drawing in 2 of 100 fields. The same at 4x on the RTX with both APIs and on the Radeon with
+  Direct3D 12, and at 2x on the Radeon with Vulkan. Four of them with a state loaded and a
+  reset on the way.
+- **Fault found by GoldenEye:** one primitive larger than 1280 x 1024 dots was left out at 4x, as the
+  tiles' list was too short. It now holds 4096 x 4096, and the test fills that.
+- **Changed on purpose:** scaled, the first of two blends reads its own pixel
+  ([why](renderer.md)); so the 2x and 4x hashes in `n64_tests` are new. The VI's noise is
+  worked out from field, line and dot, not from the dot before: at 1x too other noise, no more of it.
+- **The machine:** sound of 14 games over 600 fields as before the change; states too, but for that noise
+  in the picture they hold (10 games: one step, or within what the noise makes of one colour under gamma). At 1x, 2x and 4x the same states and sound.
+- **The window:** Kirby 64 at 4x (Direct3D 12), Majora's Mask at 4x (Vulkan) and GoldenEye at 2x, 1,500
+  fields, by eye; without a card 4x becomes 2x with a note. Eight cards opened and closed in a row.
+  A recompiled ROM's window runs 300 fields at 4x.
+- **Time:** [the table](renderer.md).
+- CTest 11 of 11, the Python tests pass; GCC and Clang with warnings as errors, ASan with
+  UBSan and TSan on `n64_tests`: no reports. CI's compile of `frontend.c` lacked the VR4300's folder: added.
+- Not checked: Metal (compiled, not run), Intel's GPUs, Linux's Vulkan drivers.
+
 ## 2026-12-23 · The scaled pass on the GPU: one mode
 
 `gpu/rdp.hlsl`, `gpu/rdp_gpu.c`: one-cycle primitives with one texture, shade and

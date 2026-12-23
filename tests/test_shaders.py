@@ -24,7 +24,7 @@ class TestRdp(unittest.TestCase):
                 with open(os.path.join(folder, name), "rb") as g:
                     digest = hashlib.sha256(g.read().replace(b"\r\n", b"\n")).hexdigest()
                 self.assertEqual(line, digest + "  " + name, name + " changed: run python tools/gen/shaders.py")
-        for entry in ("spans", "draw"):
+        for entry in ("spans", "draw", "cells", "filters", "scan"):
             for ext in ("spv", "dxil", "msl"):
                 self.assertGreater(os.path.getsize(os.path.join(folder, entry + "." + ext)), 0, entry + "." + ext)
             with open(os.path.join(folder, entry + ".msl")) as f:  # the name rdp_gpu.c asks for

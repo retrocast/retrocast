@@ -9,8 +9,6 @@
 
 #include "n64.h"
 
-enum { CELL = 64 };                                              /* bytes with one layout: images start at such an address */
-
 /* -- the thread and its messages ------------------------------------------ */
 
 enum { RING = 32 << 20, ALIGN = 64 };                            /* the longest message, a full queue of the RDP's, is under 4 MB */
@@ -93,6 +91,33 @@ void scaled_showing(n64_scaled *s)
     pthread_mutex_unlock(&t->lock);
 }
 
+bool scaled_on_gpu(n64_scaled *s) { return s->gpu && !s->failed; }   /* only this thread sets it */
+
+void scaled_fail(n64_scaled *s)
+{
+    pthread_mutex_lock(&s->thread->lock);
+    s->failed = true;
+    pthread_mutex_unlock(&s->thread->lock);
+}
+
+bool n64_scaled_failed(N64 *n)
+{
+    if (!n->scaled.thread) return false;
+    pthread_mutex_lock(&n->scaled.thread->lock);
+    const bool failed = n->scaled.failed;
+    pthread_mutex_unlock(&n->scaled.thread->lock);
+    return failed;
+}
+
+void n64_scale_gpu(N64 *n, scaled_gpu *gpu)
+{
+    n64_scaled *s = &n->scaled;
+    s->gpu = gpu;
+    free(s->plane.ram);                                          /* the card has its own */
+    free(s->plane.hidden);
+    s->plane.ram = s->plane.hidden = NULL;
+}
+
 uint32_t *scaled_canvas(n64_scaled *s) { return s->thread->canvas; }
 
 void scaled_shown(n64_scaled *s, unsigned width, unsigned height)
@@ -171,6 +196,7 @@ bool n64_scale(N64 *n, unsigned times)
 {
     n64_scaled *s = &n->scaled;
     stop(s->thread);
+    if (s->gpu) s->gpu->close(s->gpu);
     free(s->plane.ram);
     free(s->plane.hidden);
     free(s->copy);
@@ -192,11 +218,6 @@ bool n64_scale(N64 *n, unsigned times)
 
 static uint32_t layout_of(uint32_t base, uint32_t row, unsigned size) { return row << 16 | (base % row) << 2 | size >> 1; }
 
-/* Cells to copy into the plane: the pixels that differ, by the bits of their 16-bit words */
-typedef struct cell { uint32_t at, words; uint8_t ram[CELL], hidden[CELL / 2]; } cell;
-typedef struct cells { uint32_t phase, row, size, count; cell cell[]; } cells;
-enum { CELLS = 1024 };                                           /* a message's */
-
 /* A pixel over its square of the plane */
 static void put(const rdp_plane *p, uint32_t a, const uint8_t *ram, const uint8_t *hidden, uint32_t phase, uint32_t row, unsigned size)
 {
@@ -212,12 +233,17 @@ static void put(const rdp_plane *p, uint32_t a, const uint8_t *ram, const uint8_
     }
 }
 
-static void put_cells(n64_scaled *s, const void *message)
+void scaled_put_cells(n64_scaled *s, const cells *m)
 {
-    const cells *m = message;
     for (const cell *c = m->cell; c < m->cell + m->count; ++c)
         for (uint32_t i = 0; i < CELL; i += m->size)
             if (c->words >> i / 2 & 1) put(&s->plane, c->at + i, c->ram + i, c->hidden + i / 2, m->phase, m->row, m->size);
+}
+
+static void put_cells(n64_scaled *s, const void *message)
+{
+    if (!s->gpu) scaled_put_cells(s, message);
+    else if (scaled_on_gpu(s) && !s->gpu->cells(s->gpu, message)) scaled_fail(s);
 }
 
 void scaled_sync(N64 *n, uint32_t from, uint32_t to, uint32_t base, uint32_t row, unsigned size)

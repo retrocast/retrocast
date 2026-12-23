@@ -13,8 +13,27 @@ add_library(n64_recomp_none STATIC runtime/recomp_none.c)
 target_include_directories(n64_recomp_none PRIVATE runtime)
 target_link_libraries(n64_recomp_none PUBLIC vr4300)  # not n64core: that needs this one, so it links after it
 
+# The scaled pass on a graphics card, for the window: docs/renderer.md
+if(COMMAND embed_file)
+    set(shaders "")
+    foreach(entry spans draw cells filters scan)
+        foreach(format spv dxil msl)
+            embed_file(${CMAKE_CURRENT_SOURCE_DIR}/gpu/${entry}.${format} rdp_${entry}_${format})
+            list(APPEND shaders ${GEN_DIR}/rdp_${entry}_${format}.c)
+        endforeach()
+    endforeach()
+    add_library(n64_gpu STATIC gpu/rdp_gpu.c gpu/rdp_pack.c ${shaders})
+    target_include_directories(n64_gpu PUBLIC gpu)
+    target_compile_definitions(n64_gpu PUBLIC N64_GPU)  # frontend.c asks it for a card
+    target_link_libraries(n64_gpu PUBLIC n64core SDL3::SDL3-static)
+endif()
+
 if(COMMAND frontend_system)
-    frontend_system(n64 n64core n64_recomp_none)  # in retrocast
+    if(TARGET n64_gpu)
+        frontend_system(n64 n64_gpu n64core n64_recomp_none)  # in retrocast
+    else()
+        frontend_system(n64 n64core n64_recomp_none)
+    endif()
 endif()
 
 # Boots a ROM without a window
@@ -79,7 +98,7 @@ function(n64_recompile name rom)
     target_link_libraries(${name}_headless PRIVATE n64core ${name}_code)
     if(FRONTEND)
         frontend(${name} n64)
-        target_link_libraries(${name} PRIVATE n64core ${name}_code)
+        target_link_libraries(${name} PRIVATE n64_gpu n64core ${name}_code)
     endif()
 endfunction()
 
@@ -90,17 +109,9 @@ if(TESTS OR BUILD_TESTING)
     add_test(NAME n64_machine COMMAND n64_tests)
 
     # The scaled pass on the GPU gives the processor's bytes; no window (docs/renderer.md)
-    if(COMMAND embed_file)
-        set(rdp_code "")
-        foreach(entry spans draw)
-            foreach(format spv dxil msl)
-                embed_file(${CMAKE_CURRENT_SOURCE_DIR}/gpu/${entry}.${format} rdp_${entry}_${format})
-                list(APPEND rdp_code ${GEN_DIR}/rdp_${entry}_${format}.c)
-            endforeach()
-        endforeach()
-        add_executable(n64_rdp_gpu_test tests/rdp_gpu_test.c gpu/rdp_gpu.c ${rdp_code})
-        target_include_directories(n64_rdp_gpu_test PRIVATE gpu)
-        target_link_libraries(n64_rdp_gpu_test PRIVATE n64core n64_recomp_none SDL3::SDL3-static)
+    if(TARGET n64_gpu)
+        add_executable(n64_rdp_gpu_test tests/rdp_gpu_test.c)
+        target_link_libraries(n64_rdp_gpu_test PRIVATE n64_gpu n64core n64_recomp_none)
         add_test(NAME n64_rdp_gpu COMMAND n64_rdp_gpu_test)
         set_tests_properties(n64_rdp_gpu PROPERTIES SKIP_RETURN_CODE 77)
     endif()

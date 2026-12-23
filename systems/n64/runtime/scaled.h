@@ -26,9 +26,27 @@ typedef struct n64_scaled {
     uint8_t *copy;                  /* RDRAM as the plane shows it, once the messages are read */
     uint32_t *layout;               /* of every 64 bytes of it: the rows of the image there (scaled.c); 0: none yet */
     struct scaled_thread *thread;
-    bool (*gpu)(struct n64_scaled *s, const void *drawing);  /* on the thread, a drawing (rdp_job.h) before the processor draws it; true: done. NULL: none */
-    void *gpu_context;
+    struct scaled_gpu *gpu;         /* who does the messages' work in the processor's place; NULL: nobody */
+    bool failed;                    /* it could not: there are no more pictures. The thread's lock. */
 } n64_scaled;
+
+/* What the processor and the card copy into the plane: the pixels that differ, by the bits of their 16-bit words */
+enum { CELL = 64, CELLS = 1024 };   /* bytes with one layout: images start at such an address; a message's most cells */
+typedef struct cell { uint32_t at, words; uint8_t ram[CELL], hidden[CELL / 2]; } cell;
+typedef struct cells { uint32_t phase, row, size, count; cell cell[]; } cells;
+struct drawing;
+struct showing;
+
+/* A graphics card with the plane in its own memory (gpu/). The messages' work,
+ * on the thread; false: it failed, for good. */
+typedef struct scaled_gpu {
+    bool (*cells)(struct scaled_gpu *g, const struct cells *m);
+    bool (*draw)(struct scaled_gpu *g, const struct drawing *d);         /* rdp_job.h */
+    bool (*show)(struct scaled_gpu *g, const struct showing *m, uint32_t *to);  /* vi_job.h */
+    void (*close)(struct scaled_gpu *g);
+} scaled_gpu;
+
+void scaled_put_cells(n64_scaled *s, const cells *m);
 
 struct N64;
 
@@ -36,6 +54,11 @@ struct N64;
  * resolution, which must give RDRAM again (the tests); 0: off.
  * False: out of memory, and off. */
 bool n64_scale(struct N64 *n, unsigned times);
+/* After n64_scale, before anything runs: the card does the scaled work from now on, and
+ * n64_scale closes it. */
+void n64_scale_gpu(struct N64 *n, scaled_gpu *gpu);
+/* The card failed: n64_scale again, without it. */
+bool n64_scaled_failed(struct N64 *n);
 /* Copy the last field's scaled picture, as N64's, at most `most` pixels of it.
  * Not finished by `until` (TIME_UTC): the one before. NULL: wait, for all else too. */
 void n64_scaled_picture(struct N64 *n, uint32_t *to, size_t most, unsigned *width, unsigned *height, const struct timespec *until);
@@ -52,7 +75,9 @@ void *scaled_room(n64_scaled *s, size_t size);
 void scaled_send(n64_scaled *s, size_t size, void (*run)(n64_scaled *s, const void *message));
 /* Before a message that shows a picture: at most one picture may still be due. */
 void scaled_showing(n64_scaled *s);
-/* On the thread: where to draw a picture, and that it is done. */
+/* On the thread: whether the card is there; it failed; where to draw a picture, and that it is done. */
+bool scaled_on_gpu(n64_scaled *s);
+void scaled_fail(n64_scaled *s);
 uint32_t *scaled_canvas(n64_scaled *s);
 void scaled_shown(n64_scaled *s, unsigned width, unsigned height);
 

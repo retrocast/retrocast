@@ -757,7 +757,7 @@ static inline __attribute__((always_inline)) void draw_pixel(const rdp_plane *o,
 {
     unsigned mask = coverage_mask(s, x);
     uint32_t at = color_address(r, ax, ay, o->log2), zat = ((r->z_addr & ~1u) << 2 * o->log2) + ((r->color_width << o->log2) * (uint32_t)ay + (uint32_t)ax) * 2;
-    uint32_t color = load_color(o, r, at, m->image_read), last_color = b->color;
+    uint32_t color = load_color(o, r, at, m->image_read), last_color = o->log2 ? color : b->color;
     b->color = color;
     int32_t shift[2] = {0, min(15 - p->dz_log, 4)}, last_shift[2] = {shift[0], shift[1]};
     uint32_t mem_z = 0;
@@ -765,7 +765,7 @@ static inline __attribute__((always_inline)) void draw_pixel(const rdp_plane *o,
         mem_z = get16(o, zat) << 2 | hidden16(o, zat);
         depth_shifts(p, mem_z, shift);
         for (int i = 0; i < 2; ++i) {
-            last_shift[i] = b->shift[i];
+            last_shift[i] = o->log2 ? shift[i] : b->shift[i];
             b->shift[i] = shift[i];
         }
     }
@@ -914,7 +914,7 @@ static inline __attribute__((always_inline)) void draw_pixel(const rdp_plane *o,
     }
 
     int32_t shade_alpha = min(in->shade[3] + adith, 0xff);
-    /* the first blend still sees the last pixel's memory */
+    /* the first blend still sees the last pixel's memory; scaled, its own, a part of a pixel away: so pixels do not wait for each other */
     int32_t mem[4];
     if (m->cycle == CYCLE_2) {
         bytes(last_color, mem);
@@ -1171,7 +1171,8 @@ void rdp_draw_scaled(n64_scaled *s, const void *message)
 
 static void draw_scaled(n64_scaled *s, const void *message)
 {
-    if (!s->gpu || !s->gpu(s, message)) rdp_draw_scaled(s, message);
+    if (!s->gpu) rdp_draw_scaled(s, message);
+    else if (scaled_on_gpu(s) && !s->gpu->draw(s->gpu, message)) scaled_fail(s);
 }
 
 /* Is the queue's image one to scale (scaled.h)? */

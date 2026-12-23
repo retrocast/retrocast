@@ -31,10 +31,12 @@ in the default `SYSTEMS` or the release yet. How it will work:
 - **Settings** (in the menu):
   - `arrows` (at once): `stick`, or `dpad` for games that play with the D-pad,
     such as Kirby 64. A gamepad's left stick is always the stick.
-  - `resolution` (when the game is opened again): `1x`, the console's, or `2x`,
-    which draws edges and distant things finer. The game itself, its saves and
-    its recordings are the same with both; 2D pictures and text keep the
-    console's pixels. With four processors or fewer, 2x slows heavier games down.
+  - `resolution` (when the game is opened again): `1x`, the console's, or `2x`
+    or `4x`, which draw edges and distant things finer. The game itself, its saves
+    and its recordings are the same with all; 2D pictures and text keep the
+    console's pixels. The graphics card does it (`gpu_driver` picks the API);
+    `4x` wants one of its own, not one built into the processor. Without a card
+    the processor does `2x`, and with four cores or fewer that slows heavier games down.
 - **Saves:** `ROM.sav` holds the cartridge's EEPROM, SRAM or FlashRAM, and
   `ROM.pak` player 1's Controller Pak, both written on quitting if the game
   changed them. The chip is known by the game's ID; homebrew names it in its

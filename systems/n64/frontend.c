@@ -12,6 +12,9 @@
 #include "file.h"
 #include "n64.h"
 #include "system.h"
+#ifdef N64_GPU
+#include "n64_gpu.h"
+#endif
 
 #ifndef APP_NAME
 #define APP_NAME "n64"
@@ -22,18 +25,19 @@ static const SettingOption SETTINGS[] = {
      "What the arrow keys and a gamepad's D-pad move: the Nintendo 64 pad's\n"
      "stick, which most games play with, or its D-pad (Kirby 64, puzzle and\n"
      "wrestling games). A gamepad's left stick is always the stick.", 1},
-    {"resolution", "Resolution", "1x=The console's|2x=Twice", "1x",
-     "Twice draws edges and distant things finer, for the window alone: the\n"
-     "game runs the same. It takes a faster computer. Taken when the game is\n"
+    {"resolution", "Resolution", "1x=The console's|2x=Twice|4x=Four times", "1x",
+     "More than the console's draws edges and distant things finer, for the\n"
+     "window alone: the game runs the same. The graphics card does it; without\n"
+     "one that can, the processor draws twice at most. Taken when the game is\n"
      "opened again.", 0},
     {NULL, NULL, NULL, NULL, NULL, 0},
 };
 
 static bool arrows_stick = true;
-static unsigned times = 1;  /* the console's resolution, for the next sys_open */
+static unsigned times = 1, opened = 1;  /* the console's resolution: for the next sys_open, and since the last */
 
 static int sys_setting(const char *key, const char *val) {
-    if (!strcmp(key, "resolution") && (!strcmp(val, "1x") || !strcmp(val, "2x"))) return times = (unsigned)(val[0] - '0'), 1;
+    if (!strcmp(key, "resolution") && (!strcmp(val, "1x") || !strcmp(val, "2x") || !strcmp(val, "4x"))) return times = (unsigned)(val[0] - '0'), 1;
     if (strcmp(key, "arrows") || (strcmp(val, "stick") && strcmp(val, "dpad"))) return 0;
     arrows_stick = val[0] == 's';
     return 1;
@@ -48,6 +52,20 @@ static void load_save(const char *path, uint8_t *to, size_t size) {
     uint8_t *data = size ? file_read(path, &n) : NULL;
     if (data) memcpy(to, data, n < size ? n : size);
     free(data);
+}
+
+/* At `wanted` times the console's resolution, on the graphics card or, twice at most, the processor. Returns what it is. */
+static unsigned scale(unsigned wanted, const Settings *settings) {
+#ifdef N64_GPU
+    if (wanted > 1 && n64_scale(&n64, wanted)) {
+        scaled_gpu *gpu = n64_gpu(wanted, strcmp(settings->gpu_driver, "auto") ? settings->gpu_driver : NULL);
+        if (gpu) return n64_scale_gpu(&n64, gpu), wanted;
+    }
+#endif
+    (void)settings;
+    if (wanted > 2) fprintf(stderr, "%s: no graphics card for four times the resolution: twice\n", APP_NAME), wanted = 2;
+    if (wanted > 1 && !n64_scale(&n64, wanted)) fprintf(stderr, "%s: no memory for twice the resolution\n", APP_NAME), wanted = 1;
+    return wanted;
 }
 
 static int sys_open(const char *path, const Settings *settings, SysInfo *info, char *err, size_t errlen) {
@@ -91,12 +109,9 @@ static int sys_open(const char *path, const Settings *settings, SysInfo *info, c
         if (*p == '/' || *p == '\\') name = p + 1;
     snprintf(info->name, sizeof info->name, "%.255s", name);
     snprintf(info->tag, sizeof info->tag, "%s", n64.pal ? "N64, PAL" : "Nintendo 64");
-    if (times > 1 && !n64_scale(&n64, times)) {
-        fprintf(stderr, "%s: no memory for twice the resolution\n", APP_NAME);
-        times = 1;
-    }
-    info->width = info->cols = 640 * (int)times;
-    info->height = info->lines = (n64.pal ? 288 : 240) * (int)times;
+    opened = scale(times, settings);
+    info->width = info->cols = 640 * (int)opened;
+    info->height = info->lines = (n64.pal ? 288 : 240) * (int)opened;
     info->fps = n64.pal ? 49656530.0 / (3178 * 313) : 48681818.0 / (3094 * 263);  /* 49.92, 59.83: the VI as libultra sets it */
     info->aspect = 4.0 / 3 * info->lines / info->cols;
     info->dot = 2;  /* most games draw 320 across */
@@ -139,12 +154,17 @@ static int sys_frame(const InputFrame *in, uint32_t *rgb, float *samples, int ma
     if (until.tv_nsec >= 1000000000) until.tv_nsec -= 1000000000, until.tv_sec++;
     for (int p = 0; p < 4; p++) pad_of(p, in->pad[p], in->stick[p]);
     n64_run_frame(&n64);
-    const size_t shown = 640u * (n64.pal ? 288 : 240) << 2 * n64.scaled.plane.log2;  /* as opened */
-    const size_t drawn = (size_t)n64.width * n64.height;
+    const unsigned lines = n64.pal ? 288 : 240;
+    const size_t shown = (size_t)(640 * opened) * (lines * opened);
     memset(rgb, 0, shown * sizeof *rgb);  /* a game of one region may set the VI up as the other's */
     unsigned width, height;
+    if (n64_scaled_failed(&n64)) {
+        fprintf(stderr, "%s: the graphics card failed: the console's resolution until the game is opened again\n", APP_NAME);
+        n64_scale(&n64, 0);
+    }
     if (n64.scaled.on) n64_scaled_picture(&n64, rgb, shown, &width, &height, &until);
-    else memcpy(rgb, n64.picture, (drawn < shown ? drawn : shown) * sizeof *rgb);
+    else for (unsigned y = 0; y < (n64.height < lines ? n64.height : lines) * opened; y++)
+        for (unsigned x = 0; x < 640 * opened; x++) rgb[y * 640 * opened + x] = n64.picture[y / opened * 640 + x / opened];
     /* the first field holds all of IPL3's 97 ms, silent: queued whole, the sound would lag */
     if (n64.sound_length / 2 > N64_SOUND_RATE / 12) n64.sound_length = N64_SOUND_RATE / 60 * 2;
     size_t take = n64.sound_length / 2 < (size_t)max ? n64.sound_length : (size_t)max * 2;
