@@ -6,6 +6,7 @@
  * n64_headless runs it.) Exit 77 skips (no data), unless
  * SST_REQUIRED is set. */
 #include "vr4300.h"
+#include "vr4300_float.h"
 
 #include <dirent.h>
 #include <stdio.h>
@@ -377,8 +378,53 @@ static int dillon(const char *dir)
     return failed != 0;
 }
 
+/* vr4300_float.h's software gives the host's results and flags: random operands, near each other's
+ * exponents or anywhere, with few bits set or many, and the edges. */
+static uint64_t random64(void)
+{
+    static uint64_t x = 88172645463325252ull;
+    x ^= x << 13; x ^= x >> 7; x ^= x << 17;
+    return x * 2685821657736338717ull;
+}
+
+static double operand(bool wide, double other)
+{
+    static const double edge[] = {0, 1, 2, 3, 0.5, FLT_MIN, FLT_MAX, FLT_TRUE_MIN, DBL_MIN, DBL_MAX, DBL_TRUE_MIN, 0x1p24, 0x1p53, 0x1p-149, 0x1p-150, INFINITY};
+    const uint64_t r = random64(), bits = random64() & (r & 1 ? ~0ull : random64() & random64() & random64());
+    const int top = wide ? 1023 : 127, low = wide ? -1074 : -149;
+    double v = ldexp(1 + (double)(bits >> 12) * 0x1p-52, low + (int)((r >> 8) % (unsigned)(top - low + 1)));
+    if ((r >> 2 & 3) == 0) v = edge[(r >> 40) % (sizeof edge / sizeof *edge)];
+    if ((r >> 2 & 3) == 1 && isfinite(other) && other != 0) v = ldexp(v, ilogb(other) - (isfinite(v) && v != 0 ? ilogb(v) : 0) + (int)((r >> 32) % 7) - 3);
+    if (r >> 63) v = -v;
+    return wide ? v : (float)v;
+}
+
+static bool arithmetic(void)
+{
+#define SAME(call, type, format, a, b) do { \
+        type host, soft, *out = &host; \
+        const int f = host_##call; \
+        out = &soft; \
+        const int g = soft_##call; \
+        if (f != g || (isnan(host) ? !isnan(soft) : memcmp(&host, &soft, sizeof host))) \
+            return printf("FAIL %s, mode %u, op %u, " format ", " format ": %a, flags %x; the host %a, %x\n", #call, mode, op, a, b, soft, (unsigned)g, host, (unsigned)f), false; \
+    } while (0)
+    for (unsigned i = 0; i < 4000000; ++i) {
+        const unsigned mode = i & 3, op = i / 4 % 6;
+        const double a = operand(true, 0), b = operand(true, a), c = operand(false, 0), d = operand(false, c);
+        const double e = i & 8 || a == 0 || !isfinite(a) ? a : ldexp(a, -ilogb(a) - 155 + (int)(random64() % 290));  /* what a float holds, and a little more */
+        const int64_t n = (int64_t)(random64() >> random64() % 64) * (i & 4 ? 1 : -1);
+        SAME(op64(mode, op, a, b, out), double, "%a", a, b);
+        SAME(op32(mode, op, (float)c, (float)d, out), float, "%a", c, d);
+        SAME(to32(mode, e, out), float, "%a", e, 0.0);
+        SAME(int_to32(mode, n, out), float, "%lld", (long long)n, 0ll);
+        SAME(int_to64(mode, n, out), double, "%lld", (long long)n, 0ll);
+    }
+    return true;
+}
+
 int main(int argc, char **argv)
 {
     if (argc == 3 && !strcmp(argv[1], "dillon")) return dillon(argv[2]);
-    return builtin();
+    return builtin() || !arithmetic();
 }

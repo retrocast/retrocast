@@ -2,6 +2,20 @@
 
 Newest first.
 
+## 2026-12-23 · In the browser page
+
+The page (`core/frontend/web`) builds with the N64. WebAssembly has neither rounding modes nor
+the exceptions' flags, so `cpu/vr4300/vr4300_float.h` works both out in software there.
+
+- **The arithmetic:** 4,000,000 rounds of random and extreme operands in the four rounding modes, each an
+  operation in both widths and three conversions: the results and flags of the x86-64's FPU. New in `vr4300_tests`.
+- **n64-systemtest** in WebAssembly (Node): 6 of 4689 fail, the same as natively, and the timing set the same.
+- **Games:** 14, 600 fields: RDRAM, ninth bits, registers, cycles, sound and picture as natively,
+  and the 2x picture too. The page's own test with three games: saves, states and flushes hold.
+- **Time** in Node on this desktop, one thread: 6 to 12 ms a field in four games, 28 the worst field.
+- A saved state is not read by the other kind of build: the page's pointers are half as wide.
+- The native build: n64-systemtest and CTest as before; GCC and Clang with warnings as errors, ASan and UBSan: no reports.
+
 ## 2026-12-23 · The scaled pass on the GPU: every mode, and in the window
 
 All of the scaled thread's work on the card: two cycles, LOD, both texels, noise, YUV,

@@ -7,14 +7,8 @@
  * (docs/sources.md). */
 #include "vr4300.h"
 #include "vr4300_code.h"
+#include "vr4300_float.h"
 #include "vr4300_ops.h"
-
-#include <fenv.h>
-#include <math.h>
-#include <string.h>
-#ifdef __x86_64__
-#include <xmmintrin.h>
-#endif
 
 enum {
     ST_IE = 1, ST_EXL = 2, ST_ERL = 4, ST_UX = 0x20, ST_SX = 0x40, ST_KX = 0x80,
@@ -833,20 +827,18 @@ static bool check_inputs(vr4300 *c, int a, bool sa, int b, bool sb)
     return true;
 }
 
-static const int host_round[4] = {FE_TONEAREST, FE_TOWARDZERO, FE_UPWARD, FE_DOWNWARD};
-
-/* The host's flags after one operation, mapped to the console's rules. */
+/* The flags of one operation (vr4300_float.h), by the console's rules. */
 static bool check_flags(vr4300 *c, int flags)
 {
     if (!flags) return true;
-    if ((flags & FE_UNDERFLOW) && (!(c->fcr31 & FCR_FS) || (c->fcr31 & (1u << (7 + F_U))) || (c->fcr31 & (1u << (7 + F_I)))))
+    if ((flags & FLOAT_U) && (!(c->fcr31 & FCR_FS) || (c->fcr31 & (1u << (7 + F_U))) || (c->fcr31 & (1u << (7 + F_I)))))
         return unimplemented(c);
     bool raise = false;
-    if (flags & FE_DIVBYZERO) raise |= fpe(c, F_Z);
-    if (flags & FE_INEXACT) raise |= fpe(c, F_I);
-    if (flags & FE_UNDERFLOW) raise |= fpe(c, F_U);
-    if (flags & FE_OVERFLOW) raise |= fpe(c, F_O);
-    if (flags & FE_INVALID) raise |= fpe(c, F_V);
+    if (flags & FLOAT_Z) raise |= fpe(c, F_Z);
+    if (flags & FLOAT_I) raise |= fpe(c, F_I);
+    if (flags & FLOAT_U) raise |= fpe(c, F_U);
+    if (flags & FLOAT_O) raise |= fpe(c, F_O);
+    if (flags & FLOAT_V) raise |= fpe(c, F_V);
     return raise ? fpe_raise(c) : true;
 }
 
@@ -890,102 +882,6 @@ static bool check_output64(vr4300 *c, uint64_t *v)
     return true;
 }
 
-/* Around one host operation: the console's rounding mode set and the flags
- * cleared, then the flags read and the mode put back. x86-64 has both in one
- * register; fenv.h's functions are several times slower there. */
-#ifdef __x86_64__
-static void host_begin(const vr4300 *c)
-{
-    static const unsigned round[4] = {0x0000, 0x6000, 0x4000, 0x2000};
-    _mm_setcsr(0x1f80 | round[c->fcr31 & 3]);
-}
-
-static int host_end(void)
-{
-    unsigned f = _mm_getcsr();
-    _mm_setcsr(0x1f80);
-    return (f & 1 ? FE_INVALID : 0) | (f & 4 ? FE_DIVBYZERO : 0) | (f & 8 ? FE_OVERFLOW : 0) |
-           (f & 16 ? FE_UNDERFLOW : 0) | (f & 32 ? FE_INEXACT : 0);  /* MinGW's constants are not these bits */
-}
-#else
-static void host_begin(const vr4300 *c)
-{
-    fesetround(host_round[c->fcr31 & 3]);
-    feclearexcept(FE_ALL_EXCEPT);
-}
-
-static int host_end(void)
-{
-    int flags = fetestexcept(FE_DIVBYZERO | FE_INEXACT | FE_UNDERFLOW | FE_OVERFLOW | FE_INVALID);
-    fesetround(FE_TONEAREST);
-    return flags;
-}
-#endif
-
-/* One host operation in the console's rounding mode. The volatile copies
- * keep the compiler from moving the operation past the mode changes. */
-enum { OP_ADD, OP_SUB, OP_MUL, OP_DIV, OP_SQRT, OP_NEG, OP_TO32, OP_TO64 };
-
-static int host_op32(const vr4300 *c, unsigned op, float a, float b, float *out)
-{
-    host_begin(c);
-    volatile float x = a, y = b, r;
-    switch (op) {
-    case OP_ADD: r = x + y; break;
-    case OP_SUB: r = x - y; break;
-    case OP_MUL: r = x * y; break;
-    case OP_DIV: r = x / y; break;
-    case OP_SQRT: r = sqrtf(x); break;
-    default: r = -x; break;
-    }
-    *out = r;
-    return host_end();
-}
-
-static int host_op64(const vr4300 *c, unsigned op, double a, double b, double *out)
-{
-    host_begin(c);
-    volatile double x = a, y = b, r;
-    switch (op) {
-    case OP_ADD: r = x + y; break;
-    case OP_SUB: r = x - y; break;
-    case OP_MUL: r = x * y; break;
-    case OP_DIV: r = x / y; break;
-    case OP_SQRT: r = sqrt(x); break;
-    default: r = -x; break;
-    }
-    *out = r;
-    return host_end();
-}
-
-/* Conversions: to single from double or an integer, to double from an integer. */
-static int host_to32(const vr4300 *c, double a, float *out)
-{
-    host_begin(c);
-    volatile double x = a;
-    volatile float r = (float)x;
-    *out = r;
-    return host_end();
-}
-
-static int host_int_to32(const vr4300 *c, int64_t a, float *out)
-{
-    host_begin(c);
-    volatile int64_t x = a;
-    volatile float r = (float)x;
-    *out = r;
-    return host_end();
-}
-
-static int host_int_to64(const vr4300 *c, int64_t a, double *out)
-{
-    host_begin(c);
-    volatile int64_t x = a;
-    volatile double r = (double)x;
-    *out = r;
-    return host_end();
-}
-
 /* Cycles beyond an FPU instruction's own (n64-systemtest): operands whose
  * result needs no arithmetic are quick. */
 enum { QUICK = 1 };
@@ -1013,16 +909,11 @@ static void to_integer(vr4300 *c, unsigned fd, double value, int class, unsigned
         return;
     }
     double r;
-    switch (how) {
+    switch (how < 4 ? how : c->fcr31 & 3) {
     case 0: r = nearbyint(value); break;
     case 1: r = trunc(value); break;
     case 2: r = ceil(value); break;
-    case 3: r = floor(value); break;
-    default:
-        if (c->fcr31 & 3) fesetround(host_round[c->fcr31 & 3]);
-        r = nearbyint(value);
-        if (c->fcr31 & 3) fesetround(FE_TONEAREST);
-        break;
+    default: r = floor(value); break;
     }
     if (!wide && (r >= 0x1p31 || r < -0x1p31)) {
         unimplemented(c);
@@ -1063,7 +954,7 @@ static void fpu_single(vr4300 *c, uint32_t w)
     if (f <= 0x04) {                                                                         /* ADD SUB MUL DIV SQRT */
         vr4300_advance(c, quick(f, ca, cb, a >> 31, !(a << 9) || !(b << 9)) ? QUICK : op_cycles32[f]);
         bool ok = f == 0x04 ? check_input(c, ca, snan32(a)) : check_inputs(c, ca, snan32(a), cb, snan32(b));
-        if (!ok || !check_flags(c, host_op32(c, f, fa, fb, &out))) return;
+        if (!ok || !check_flags(c, host_op32(c->fcr31 & 3, f, fa, fb, &out))) return;
         uint32_t v = bits32(out);
         if (!check_output32(c, &v)) return;
         c->fpr[fd] = v;
@@ -1114,7 +1005,7 @@ static void fpu_double(vr4300 *c, uint32_t w)
     if (f <= 0x04) {
         vr4300_advance(c, quick(f, ca, cb, a >> 63, !(a << 12) || !(b << 12)) ? QUICK : op_cycles64[f]);
         bool ok = f == 0x04 ? check_input(c, ca, snan64(a)) : check_inputs(c, ca, snan64(a), cb, snan64(b));
-        if (!ok || !check_flags(c, host_op64(c, f, fa, fb, &out))) return;
+        if (!ok || !check_flags(c, host_op64(c->fcr31 & 3, f, fa, fb, &out))) return;
         uint64_t v = bits64(out);
         if (!check_output64(c, &v)) return;
         c->fpr[fd] = v;
@@ -1139,7 +1030,7 @@ static void fpu_double(vr4300 *c, uint32_t w)
         vr4300_advance(c, QUICK);
         if (!check_input(c, ca, snan64(a))) return;
         float r;
-        if (!check_flags(c, host_to32(c, fa, &r))) return;
+        if (!check_flags(c, host_to32(c->fcr31 & 3, fa, &r))) return;
         uint32_t v = bits32(r);
         if (!check_output32(c, &v)) return;
         c->fpr[fd] = v;
@@ -1172,13 +1063,13 @@ static void fpu_integer(vr4300 *c, uint32_t w, bool wide)
     }
     if (f == 0x20) {
         float r;
-        if (!check_flags(c, host_int_to32(c, v, &r))) return;
+        if (!check_flags(c, host_int_to32(c->fcr31 & 3, v, &r))) return;
         uint32_t bits = bits32(r);
         if (!check_output32(c, &bits)) return;
         c->fpr[fd] = bits;
     } else {
         double r;
-        if (!check_flags(c, host_int_to64(c, v, &r))) return;
+        if (!check_flags(c, host_int_to64(c->fcr31 & 3, v, &r))) return;
         uint64_t bits = bits64(r);
         if (!check_output64(c, &bits)) return;
         c->fpr[fd] = bits;
