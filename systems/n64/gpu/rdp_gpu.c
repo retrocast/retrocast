@@ -184,7 +184,7 @@ scaled_gpu *rdp_gpu_open(SDL_GPUDevice *device, unsigned log2, bool owned)
         if (owned) SDL_DestroyGPUDevice(device), SDL_QuitSubSystem(SDL_INIT_VIDEO);
         return NULL;
     }
-    g->is = (scaled_gpu){put_cells, draw, show, close_gpu};
+    g->is = (scaled_gpu){put_cells, draw, show, close_gpu, false};
     g->device = device;
     g->owned = owned;
     g->log2 = log2;

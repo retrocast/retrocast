@@ -25,10 +25,12 @@ class TestRdp(unittest.TestCase):
                     digest = hashlib.sha256(g.read().replace(b"\r\n", b"\n")).hexdigest()
                 self.assertEqual(line, digest + "  " + name, name + " changed: run python tools/gen/shaders.py")
         for entry in ("spans", "draw", "cells", "filters", "scan"):
-            for ext in ("spv", "dxil", "msl"):
+            for ext in ("spv", "dxil", "msl", "wgsl"):
                 self.assertGreater(os.path.getsize(os.path.join(folder, entry + "." + ext)), 0, entry + "." + ext)
             with open(os.path.join(folder, entry + ".msl")) as f:  # the name rdp_gpu.c asks for
                 self.assertIn("kernel void %s(" % entry, f.read())
+            with open(os.path.join(folder, entry + ".wgsl")) as f:  # and rdp_web.js
+                self.assertRegex(f.read(), r"fn\s+%s\(" % entry)
 
 
 class TestShaders(unittest.TestCase):

@@ -108,6 +108,7 @@ async function openFiles(files) {
     }
     waiting = null;
     current = {name: game, id: text('web_id')};
+    await withCard();
     count(...game === DEMO ? ['play/demo', 'The free game'] : ['play/' + current.id, current.id], true);
     /* its BIOS or parent sets: there the next time. Other games picked with it are not kept */
     const others = names.filter(n => n !== game && (/\.zip$/i.test(n) ? /\.zip$/i.test(game) : M.FS.stat(DIR + n).size <= 65536));
@@ -133,6 +134,15 @@ function useAsBios(names, why, attempt) {
       M.FS.unlink(DIR + as);
     }
   }
+}
+
+/* A system that can draw with the graphics card (WebGPU) asks for it when a game opens, and has it from the next
+ * time on: so again, once. */
+async function withCard() {
+  if (!M.card?.wanted || !await M.card.prepare()) return;
+  M._web_close();
+  const error = tryOpen(current.name, current.id);
+  if (error) throw new Error(error);
 }
 
 /* ---- the game ---- */
@@ -163,11 +173,17 @@ function stop() {
   showStart();
 }
 /* The open game again from power-on: for the settings it takes only then. */
-function restart() {
-  stop();
-  started = new Date();
-  const error = tryOpen(current.name, current.id);
-  if (error) $('error').textContent = error; else start();
+async function restart() {
+  if (busy) return;
+  busy = true;
+  try {
+    stop();
+    started = new Date();
+    const error = tryOpen(current.name, current.id);
+    if (error) return void ($('error').textContent = error);
+    await withCard();
+    start();
+  } catch (e) { crashed(e); } finally { busy = false; }
 }
 function pause(on) {
   paused = on, last = 0;
@@ -363,10 +379,12 @@ function openSettings() { pause(true), showOptions(), showControls(), $('setting
 let picture, enlarged = new OffscreenCanvas(1, 1);
 const screen2d = $('screen').getContext('2d', {alpha: false});
 function draw() {
-  const shader = look.shader !== 'none' && gl.program(look.shader);
-  M._web_draw(shader ? 1 : 0);
-  const cols = M._web_pic_w(), lines = M._web_pic_h();
-  const pixels = new Uint8ClampedArray(M.HEAPU8.buffer, M._web_picture(), cols * lines * 4);
+  const shader = look.shader !== 'none' && gl.program(look.shader), card = M.card?.canvas;  // the graphics card's picture
+  if (!card) M._web_draw(shader ? 1 : 0);
+  const cols = card ? card.width : M._web_pic_w(), lines = card ? card.height : M._web_pic_h();
+  if (picture?.width !== cols || picture.height !== lines) picture = new OffscreenCanvas(cols, lines);
+  if (card?.width && M.card.fresh) picture.getContext('2d').drawImage(card, 0, 0), M.card.fresh = false;  // it is gone after this task
+  const pixels = card ? picture : new Uint8ClampedArray(M.HEAPU8.buffer, M._web_picture(), cols * lines * 4);
   $('screen').hidden = !!shader, $('shaded').hidden = !shader;
   const c = $(shader ? 'shaded' : 'screen'), W = Math.round(c.clientWidth * devicePixelRatio), H = Math.round(c.clientHeight * devicePixelRatio);
   if (!W || !H) return;
@@ -377,8 +395,7 @@ function draw() {
   const w = Math.round(M._web_width() * sx), h = Math.round(M._web_lines() * sy);
   const x = Math.floor((W - w) / 2), y = Math.floor((H - h) / 2);
   if (shader) return gl.draw(shader, pixels, cols, lines, x, H - y - h, w, h);
-  if (picture?.width !== cols || picture.height !== lines) picture = new OffscreenCanvas(cols, lines);
-  picture.getContext('2d').putImageData(new ImageData(pixels, cols, lines), 0, 0);
+  if (!card) picture.getContext('2d').putImageData(new ImageData(pixels, cols, lines), 0, 0);
   const ew = cols * Math.ceil(w / cols), eh = lines * Math.ceil(h / lines);
   if (enlarged.width !== ew || enlarged.height !== eh) enlarged.width = ew, enlarged.height = eh;
   const big = enlarged.getContext('2d', {alpha: false});
@@ -436,7 +453,8 @@ void main() { vec2 at = vec2(gl_VertexID & 1, gl_VertexID >> 1); in_var_TEXCOORD
     const g = this.g;
     g.clearColor(0, 0, 0, 1), g.clear(g.COLOR_BUFFER_BIT);
     g.viewport(x, y, w, h), g.useProgram(p);
-    g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, cols, lines, 0, g.RGBA, g.UNSIGNED_BYTE, new Uint8Array(pixels.buffer, pixels.byteOffset, pixels.length));
+    const data = pixels.buffer ? new Uint8Array(pixels.buffer, pixels.byteOffset, pixels.length) : pixels;  // or a canvas
+    g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, cols, lines, 0, g.RGBA, g.UNSIGNED_BYTE, data);
     g.bufferData(g.UNIFORM_BUFFER, new Float32Array([cols, lines, w / cols, h / lines, 0, 0, 1, 1]), g.DYNAMIC_DRAW);  // the shaders' Context
     g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
   },

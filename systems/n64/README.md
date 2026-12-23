@@ -37,6 +37,7 @@ in the default `SYSTEMS` or the release yet. How it will work:
     console's pixels. The graphics card does it (`gpu_driver` picks the API);
     `4x` wants one of its own, not one built into the processor. Without a card
     the processor does `2x`, and with four cores or fewer that slows heavier games down.
+    In the browser page the card needs WebGPU.
 - **Saves:** `ROM.sav` holds the cartridge's EEPROM, SRAM or FlashRAM, and
   `ROM.pak` player 1's Controller Pak, both written on quitting if the game
   changed them. The chip is known by the game's ID; homebrew names it in its

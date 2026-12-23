@@ -155,7 +155,7 @@ detail yet.
 | Library | Used for | License |
 |---------|----------|---------|
 | [SDL3](https://libsdl.org), tag `release-3.4.22` via CMake FetchContent | Window, audio, keyboard, gamepad, GPU renderer for the display shaders | zlib |
-| [DirectXShaderCompiler](https://github.com/microsoft/DirectXShaderCompiler) and [SPIRV-Cross](https://github.com/KhronosGroup/SPIRV-Cross) | Tools only: `tools/gen/shaders.py` compiles `core/frontend/shaders` and `systems/n64/gpu` to SPIR-V, DXIL and MSL with the versions locked in it; the outputs are committed, so a build needs neither | NCSA, Apache-2.0 |
+| [DirectXShaderCompiler](https://github.com/microsoft/DirectXShaderCompiler) and [SPIRV-Cross](https://github.com/KhronosGroup/SPIRV-Cross), and Tint from [Dawn](https://github.com/google/dawn) | Tools only: `tools/gen/shaders.py` compiles `core/frontend/shaders` and `systems/n64/gpu` to SPIR-V, DXIL, MSL and, for the browser, GLSL and WGSL with the versions locked in it; the outputs are committed, so a build needs none | NCSA, Apache-2.0, BSD-3-Clause |
 
 ## Display shaders
 

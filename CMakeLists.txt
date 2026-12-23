@@ -391,6 +391,13 @@ if(window_systems AND EMSCRIPTEN)  # the same for a browser: build/web/, served 
         get_filename_component(name ${dir} NAME)
         add_custom_command(TARGET web POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different ${glsl} ${CMAKE_BINARY_DIR}/web/shaders/${name}.glsl)
     endforeach()
+    foreach(sys IN LISTS window_systems)  # the shaders a system draws with itself
+        get_property(own GLOBAL PROPERTY ${sys}_web_shaders)
+        if(own)
+            add_custom_command(TARGET web POST_BUILD COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/web/shaders/${sys}
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different ${own} ${CMAKE_BINARY_DIR}/web/shaders/${sys})
+        endif()
+    endforeach()
 endif()
 
 # Fuzz targets (tests/fuzz), with -DFUZZ=ON and the sanitizers (the nightly run): libFuzzer under Clang,

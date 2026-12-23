@@ -261,7 +261,7 @@ static void fail_close(scaled_gpu *g) { (void)g; ++closed; }
 static int card_fails(void)
 {
     static N64 n;
-    static scaled_gpu card = {fail_cells, fail_draw, fail_show, fail_close};
+    static scaled_gpu card = {fail_cells, fail_draw, fail_show, fail_close, false};
     times = 2;
     lists_gpu = &card;
     const int bad = rdp_lists(&n, 5, false);

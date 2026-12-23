@@ -2,6 +2,24 @@
 
 Newest first.
 
+## 2026-12-23 · WebGPU in the browser page
+
+`gpu/rdp_web.c`, `gpu/rdp_web.js`, and WGSL from the same `rdp.hlsl`: the scaled pass on the card in the
+page, for `resolution` 2x and 4x.
+
+- **Pictures:** 14 games, 300 fields, every 25th read back from the page's canvas, against the C pass's
+  natively: the same at 2x and 4x in Edge 159 on an RTX 4080; Kirby 64 at 2x on the Radeon
+  Graphics. Firefox, whose WGSL compiler is another, on four games. Before a game's first picture
+  the page is black and the native program has none.
+- **The page:** a game opened, 4x set and opened again, reset, a state saved and loaded, a display
+  shader, pause, saves flushed, a Game Boy game after it and back; by its own numbers and by eye. A card lost while
+  a game runs: it goes on at the console's resolution, and at 2x in C when opened again.
+- **Time** in Edge, 900 fields alone, ms a field at 1x, 2x and 4x: Majora's Mask 13.9, 11.9 and 12.6;
+  GoldenEye 12.1, 11.7 and 12.3. A scene of Kirby 64's takes 21 to 23 with all: 80% speed. The first use of the card
+  takes 0.9 to 1.5 s, then under 0.15.
+- The native build after the change: `n64_rdp_gpu_test` and two games on the card, 14 games in C at 2x: the same.
+- Not checked: Safari, Chrome, phones, a page with Intel's or Apple's GPUs; SwiftShader gave an adapter and did not finish.
+
 ## 2026-12-23 · In the browser page
 
 The page (`core/frontend/web`) builds with the N64. WebAssembly has neither rounding modes nor

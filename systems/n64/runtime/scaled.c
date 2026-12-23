@@ -109,15 +109,6 @@ bool n64_scaled_failed(N64 *n)
     return failed;
 }
 
-void n64_scale_gpu(N64 *n, scaled_gpu *gpu)
-{
-    n64_scaled *s = &n->scaled;
-    s->gpu = gpu;
-    free(s->plane.ram);                                          /* the card has its own */
-    free(s->plane.hidden);
-    s->plane.ram = s->plane.hidden = NULL;
-}
-
 uint32_t *scaled_canvas(n64_scaled *s) { return s->thread->canvas; }
 
 void scaled_shown(n64_scaled *s, unsigned width, unsigned height)
@@ -192,7 +183,9 @@ static scaled_thread *start(n64_scaled *s)
     return t;
 }
 
-bool n64_scale(N64 *n, unsigned times)
+bool n64_scale(N64 *n, unsigned times) { return n64_scale_gpu(n, times, NULL); }
+
+bool n64_scale_gpu(N64 *n, unsigned times, scaled_gpu *gpu)
 {
     n64_scaled *s = &n->scaled;
     stop(s->thread);
@@ -205,11 +198,13 @@ bool n64_scale(N64 *n, unsigned times)
     if (!times) return true;
     const unsigned log2 = times / 2;
     const uint32_t size = (uint32_t)N64_RDRAM << 2 * log2;
-    s->plane = (rdp_plane){calloc(1, size), calloc(1, size / 2), UINT32_MAX, size, log2};
+    s->plane = (rdp_plane){NULL, NULL, UINT32_MAX, size, log2};
+    s->gpu = gpu;                                                /* with a plane of its own */
+    if (!gpu) s->plane.ram = calloc(1, size), s->plane.hidden = calloc(1, size / 2);
     s->copy = calloc(1, N64_RDRAM);
     s->layout = calloc(N64_RDRAM / CELL, sizeof *s->layout);
     s->least = 256;
-    if (s->plane.ram && s->plane.hidden && s->copy && s->layout) s->thread = start(s);
+    if ((gpu || (s->plane.ram && s->plane.hidden)) && s->copy && s->layout) s->thread = start(s);
     s->on = s->thread;
     return s->on || (n64_scale(n, 0), false);
 }

@@ -2,7 +2,7 @@
 
 Status: all steps are in the program as the setting `resolution`: the scaled pass in C
 on a thread of its own (`runtime/scaled.c`, `rdp.c`, `vi.c`), and the same on the
-graphics card (`gpu/`). WebGPU, for the web page, is next.
+graphics card (`gpu/`), with WebGPU in the browser page.
 
 ## In short
 
@@ -106,9 +106,11 @@ display shaders; `gpu/rdp_gpu.c` packs a drawing for it (`gpu/layout.h`) and sta
   (`SDL_GetGPURendererDevice`), which opens after the game.
 - **Without a card that can:** the C pass, up to 2x. If the card fails while a game runs,
   the picture goes on at the console's resolution.
-- **The web page:** WebGL 2 has no compute shaders, so this one cannot follow the display
-  shaders there as GLSL. WebGPU has them, in a language of its own (WGSL): to be
-  used where the browser has it, else the C pass.
+- **The browser page:** WebGL 2 has no compute shaders; WebGPU has, in a language of its
+  own. `shaders.py` makes it (WGSL) from the same source with Tint. `gpu/rdp_web.c` packs as
+  `rdp_gpu.c` does, and `gpu/rdp_web.js` sends it. The picture stays on the card: the page
+  draws from its canvas. The card is asked for when the first N64 game that wants it opens, which
+  then opens again. A browser without WebGPU: the C pass, up to 2x, without threads.
 
 **Known limit of the pass:** 2D pictures made of triangles can show a thin seam
 (Off Road Challenge's dashboard).
@@ -143,6 +145,10 @@ of scripted play; ms a field, mean and most:
 So a graphics card of its own has room to spare at 4x, but for one field of the RTX's,
 and the Radeon in the processor is for 2x: at 4x 56 fields of Majora's Mask came late.
 
+In the browser, on the RTX, 2x and 4x cost nothing that could be told from 1x: GoldenEye
+and Majora's Mask take 12 to 14 ms a field with all three, the machine's own work on the
+page's one thread. The C pass at 2x takes over 20 ms in 6 of 14 games.
+
 Not known yet: Metal, Intel's GPUs and a card in the middle.
 
 ## Steps
@@ -153,5 +159,6 @@ Not known yet: Metal, Intel's GPUs and a card in the middle.
 | 2 | The pass on its own thread, if fields run late | done: on the desktop above 1 to 4 late fields of 300 in GoldenEye, none in three other games ([log](verification-log.md)). The first aim, under 10 ms on 4 threads, is out of reach: the pass alone is more work than that |
 | 3 | One mode on the GPU: one-cycle shaded and textured triangles with depth | the C pass's bytes at 1x, 2x and 4x on Direct3D 12 and Vulkan (Metal in CI). **Stop here** if 4x takes over 5 ms on a middling GPU. Done but for Metal, which CI has not run yet |
 | 4 | The rest of the modes, then the window | done: the random lists and 19 games the same as in C ([log](verification-log.md)) |
+| 5 | WebGPU in the browser page | done: 14 games the same as in C in Edge |
 
 Step 1 is useful by itself.

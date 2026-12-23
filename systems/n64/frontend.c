@@ -57,9 +57,9 @@ static void load_save(const char *path, uint8_t *to, size_t size) {
 /* At `wanted` times the console's resolution, on the graphics card or, twice at most, the processor. Returns what it is. */
 static unsigned scale(unsigned wanted, const Settings *settings) {
 #ifdef N64_GPU
-    if (wanted > 1 && n64_scale(&n64, wanted)) {
-        scaled_gpu *gpu = n64_gpu(wanted, strcmp(settings->gpu_driver, "auto") ? settings->gpu_driver : NULL);
-        if (gpu) return n64_scale_gpu(&n64, gpu), wanted;
+    for (unsigned times = wanted; times > 1; times /= 2) {  /* a card may have too little memory for 4 */
+        scaled_gpu *gpu = n64_gpu(times, strcmp(settings->gpu_driver, "auto") ? settings->gpu_driver : NULL);
+        if (gpu && n64_scale_gpu(&n64, times, gpu)) return times;
     }
 #endif
     (void)settings;
@@ -162,9 +162,12 @@ static int sys_frame(const InputFrame *in, uint32_t *rgb, float *samples, int ma
         fprintf(stderr, "%s: the graphics card failed: the console's resolution until the game is opened again\n", APP_NAME);
         n64_scale(&n64, 0);
     }
-    if (n64.scaled.on) n64_scaled_picture(&n64, rgb, shown, &width, &height, &until);
-    else for (unsigned y = 0; y < (n64.height < lines ? n64.height : lines) * opened; y++)
-        for (unsigned x = 0; x < 640 * opened; x++) rgb[y * 640 * opened + x] = n64.picture[y / opened * 640 + x / opened];
+    if (n64.scaled.on && !(n64.scaled.gpu && n64.scaled.gpu->shows)) n64_scaled_picture(&n64, rgb, shown, &width, &height, &until);
+    else for (unsigned y = 0; y < (n64.height < lines ? n64.height : lines) * opened; y++) {
+        uint32_t *row = rgb + y * 640 * opened;
+        if (y % opened) memcpy(row, row - 640 * opened, 640 * opened * sizeof *row);
+        else for (unsigned x = 0; x < 640 * opened; x++) row[x] = n64.picture[y / opened * 640 + x / opened];
+    }
     /* the first field holds all of IPL3's 97 ms, silent: queued whole, the sound would lag */
     if (n64.sound_length / 2 > N64_SOUND_RATE / 12) n64.sound_length = N64_SOUND_RATE / 60 * 2;
     size_t take = n64.sound_length / 2 < (size_t)max ? n64.sound_length : (size_t)max * 2;

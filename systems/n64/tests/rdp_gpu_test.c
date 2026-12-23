@@ -104,7 +104,7 @@ static bool open_both(unsigned log2)
     SDL_free(both.got.hidden);
     SDL_free(both.picture);
     SDL_zero(both);
-    both.is = (scaled_gpu){cells_too, draw_too, show_too, close_neither};
+    both.is = (scaled_gpu){cells_too, draw_too, show_too, close_neither, false};
     both.got = (rdp_plane){SDL_malloc(size), SDL_malloc(size / 2), 0, 0, 0};
     both.picture = SDL_malloc((640 * 288 * sizeof(uint32_t)) << 2 * log2);
     return both.got.ram && both.got.hidden && both.picture;

@@ -44,6 +44,7 @@ typedef struct scaled_gpu {
     bool (*draw)(struct scaled_gpu *g, const struct drawing *d);         /* rdp_job.h */
     bool (*show)(struct scaled_gpu *g, const struct showing *m, uint32_t *to);  /* vi_job.h */
     void (*close)(struct scaled_gpu *g);
+    bool shows;                     /* the picture is not in `to`: it puts it where it is seen */
 } scaled_gpu;
 
 void scaled_put_cells(n64_scaled *s, const cells *m);
@@ -54,9 +55,8 @@ struct N64;
  * resolution, which must give RDRAM again (the tests); 0: off.
  * False: out of memory, and off. */
 bool n64_scale(struct N64 *n, unsigned times);
-/* After n64_scale, before anything runs: the card does the scaled work from now on, and
- * n64_scale closes it. */
-void n64_scale_gpu(struct N64 *n, scaled_gpu *gpu);
+/* The same with the scaled work on a card, which the next n64_scale closes; false closes it too. */
+bool n64_scale_gpu(struct N64 *n, unsigned times, scaled_gpu *gpu);
 /* The card failed: n64_scale again, without it. */
 bool n64_scaled_failed(struct N64 *n);
 /* Copy the last field's scaled picture, as N64's, at most `most` pixels of it.

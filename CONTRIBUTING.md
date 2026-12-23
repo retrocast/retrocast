@@ -73,8 +73,8 @@ into this layout:
 
 ### Display shaders
 
-(The N64's compute shader, `systems/n64/gpu/rdp.hlsl`, is made by the same script and
-checked by `ctest -R n64_rdp_gpu` instead.)
+(The N64's compute shader, `systems/n64/gpu/rdp.hlsl`, is made by the same script, with
+`.wgsl` for the browser's WebGPU, and checked by `ctest -R n64_rdp_gpu` instead.)
 
 Each shader is a folder, `core/frontend/shaders/<name>/`: its source
 `shader.hlsl`, and what is made from it and committed (`shader.spv` for

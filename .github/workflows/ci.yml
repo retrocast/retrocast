@@ -219,8 +219,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - id: tools
+        uses: actions/cache@v6
+        with:
+          path: |
+            .tools
+            !.tools/*-src
+          key: shader-tools-${{ hashFiles('tools/gen/shaders.py') }}
       - name: Get the compilers
-        run: python tools/gen/shaders.py --get-tools
+        if: steps.tools.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update && sudo apt-get install -y ninja-build
+          python tools/gen/shaders.py --get-tools
       - name: Recompile and compare
         run: |
           python tools/gen/shaders.py

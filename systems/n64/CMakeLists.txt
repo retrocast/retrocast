@@ -29,6 +29,15 @@ if(COMMAND embed_file)
     target_include_directories(n64_gpu PUBLIC gpu)
     target_compile_definitions(n64_gpu PUBLIC N64_GPU)  # frontend.c asks it for a card
     target_link_libraries(n64_gpu PUBLIC n64core SDL3::SDL3-static)
+elseif(EMSCRIPTEN)  # the page's, with WebGPU
+    add_library(n64_gpu STATIC gpu/rdp_web.c gpu/rdp_pack.c)
+    target_include_directories(n64_gpu PUBLIC gpu)
+    target_compile_definitions(n64_gpu PUBLIC N64_GPU)
+    target_link_libraries(n64_gpu PUBLIC n64core)
+    target_link_options(n64_gpu INTERFACE --pre-js ${CMAKE_CURRENT_SOURCE_DIR}/gpu/rdp_web.js)
+    foreach(entry spans draw cells filters scan)
+        set_property(GLOBAL APPEND PROPERTY n64_web_shaders ${CMAKE_CURRENT_SOURCE_DIR}/gpu/${entry}.wgsl)
+    endforeach()
 endif()
 
 if(COMMAND frontend_system)
