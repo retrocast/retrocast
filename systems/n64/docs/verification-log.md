@@ -2,6 +2,31 @@
 
 Newest first.
 
+## 2026-12-23 · BattleTanx starts: the time IPL3 takes
+
+BattleTanx (USA) crashed at 0.497 s, before its first picture: `osContInit` sets a
+timer if less than 0.5 s has passed, and the game has not set libultra's timers
+up yet. IPL3 sets Count to 0 and then RDRAM up, which here it skips: 97 ms were
+not counted. `n64.c` counts them; `frontend.c` keeps their silence out of the queue.
+
+- **The time:** IPL3 with ares's model of the RDRAM chips, outside the repository, on this
+  machine's own timing: 98.4 to 99.3 ms to the first DMA with the 6102, 6103, 6105
+  and 6106, 1.3 to 1.5 before; 95 to 105 over chips that need less or more current.
+- BattleTanx: its menus and first level, 3,000 fields with input, by eye. New check of
+  the time in `n64_tests`; CTest 10 of 10; the Python tests pass.
+- **The library:** 470 USA files (betas, prototypes and revisions too), 1,500 fields each:
+  no crash, and every game that showed a picture still does. 39 are refused, mostly
+  LodgeNet's. 14 show no picture, nor before the change: eight prototypes with a
+  black one (Dinosaur Planet, Nuclear Strike 64 of 1999-09-21, South Park Rally (two),
+  Turok 3 (three), WWF No Mercy of 2000-09-11), and six that never set up the VI (Mario Tennis and
+  Ogre Battle 64 for the Wii, GameShark Pro 2.0, betas of Doom 64, Glover and
+  Hercules). Mario Tennis and Glover stop in IPL3's loop for a wrong checksum.
+- n64-systemtest: 6 of 4689 and 9 of 9 cycle tests fail, as before. Five recompiled
+  games, 700 fields in lockstep with the interpreter: no difference.
+- Linux: GCC and Clang with warnings as errors, ASan with UBSan and TSan on `n64_tests`:
+  no reports.
+- Not measured on a console: the 97 ms.
+
 ## 2026-12-23 · The scaled picture on its own thread, and the library at 2x
 
 `scaled.c`, `pool.c`: what the scaled pass needs is sent to a thread of its own.

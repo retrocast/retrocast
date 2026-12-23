@@ -164,7 +164,8 @@ leaves (`s3`-`s7`, `sp`, the CIC seed in `s6`) and runs the game's own boot
 code (IPL3) on the interpreter. The CIC type comes from a hash of the boot
 code (6101, 6102/7101, 6103/7103, 6105/7105, 6106/7106 and the PAL
 variants), as other emulators do. The game's boot code then checks the
-ROM and loads the game.
+ROM and loads the game. RDRAM starts set up, so IPL3 skips that part; the
+time a console takes for it, 97 ms, is counted, as games depend on it.
 
 ### The cartridge and the rest of the machine
 

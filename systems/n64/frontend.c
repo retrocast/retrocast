@@ -145,6 +145,8 @@ static int sys_frame(const InputFrame *in, uint32_t *rgb, float *samples, int ma
     unsigned width, height;
     if (n64.scaled.on) n64_scaled_picture(&n64, rgb, shown, &width, &height, &until);
     else memcpy(rgb, n64.picture, (drawn < shown ? drawn : shown) * sizeof *rgb);
+    /* the first field holds all of IPL3's 97 ms, silent: queued whole, the sound would lag */
+    if (n64.sound_length / 2 > N64_SOUND_RATE / 12) n64.sound_length = N64_SOUND_RATE / 60 * 2;
     size_t take = n64.sound_length / 2 < (size_t)max ? n64.sound_length : (size_t)max * 2;
     for (size_t i = 0; i < take; i++) samples[i] = n64.sound[i] / 32768.0f;
     n64.sound_length -= take;

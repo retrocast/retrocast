@@ -652,7 +652,13 @@ static uint32_t reg_read(N64 *n, uint32_t a)
     case 0x044: return vi_read(n, r & 15);
     case 0x045: return ai_read(n, r & 7);
     case 0x046: return pi_read(n, r & 15);
-    case 0x047: return n->ri[r & 7];
+    case 0x047:
+        /* IPL3's first question: is RDRAM set up? On a console it is not, and finding its chips' currents
+         * takes 95 to 105 ms by ares's model of them. Games count on it: BattleTanx sets a timer before
+         * libultra's timers are ready, which is harmless only when half a second has passed.
+         * shortcut: the time alone, until something needs the chips' registers */
+        if ((r & 7) == 3 && now(n) < 1000) vr4300_advance(&n->cpu, 9100000);
+        return n->ri[r & 7];
     case 0x048: return si_read(n, r & 7);
     default: return 0;
     }

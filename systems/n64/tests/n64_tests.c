@@ -588,6 +588,27 @@ static int cartridge_time(N64 *n)
     return 0;
 }
 
+/* IPL3 sets Count to 0 and asks whether RDRAM is set up: a console would take some 97 ms to do it, once. */
+static int boot_time(N64 *n, uint8_t *rom)
+{
+    static const uint32_t code[] = {0x40804800, 0x3c08a470, 0x8d02000c, 0x40034800, 0x8d02000c, 0x40044800, 0x1000ffff, 0};
+    memset(n, 0, sizeof *n);
+    n->rom = rom;
+    n->rdram = calloc(1, N64_RDRAM);
+    n->hidden = malloc(N64_RDRAM / 2);
+    n->picture = calloc(640 * 288, sizeof *n->picture);
+    CHECK(n->rdram && n->hidden && n->picture);
+    for (unsigned i = 0; i < 32; ++i) rom[0x40 + i] = (uint8_t)(code[i / 4] >> (24 - i % 4 * 8));
+    n64_reset(n);
+    for (int i = 0; i < 8; ++i) n64_run_frame(n);
+    const uint32_t first = (uint32_t)n->cpu.r[3], again = (uint32_t)n->cpu.r[4];
+    CHECK(n->cpu.r[2] == 0x14);
+    CHECK(first >= N64_CLOCK / 2 / 1000 * 95 && first <= N64_CLOCK / 2 / 1000 * 105 && again - first < 200);
+    n->rom = NULL;                                               /* the caller's */
+    n64_free(n);
+    return 0;
+}
+
 /* A save state brings all of it back; one with a value out of range is refused and changes nothing. */
 static int states(N64 *n)
 {
@@ -663,7 +684,7 @@ int main(void)
     CHECK(n.pif_ram[8] == 0x04);  /* pad 2 */
     CHECK(n.pif_ram[63] == 0);
 
-    if (saves(&n, rom) || cartridge_time(&n) || sound(&n)) return 1;
+    if (saves(&n, rom) || cartridge_time(&n) || boot_time(&n, rom) || sound(&n)) return 1;
     memset(&n, 0, sizeof n);
     if (rsp_small(&n) || rsp_times(&n) || rsp_random(&n) || rdp_lists(&n, 5, false) || rdp_scaled(&n) || rdp_queue() || rdp_times() || rdp_strips()) return 1;
     uint32_t drawn = hash(n.rdram + FRAMEBUFFERS, LISTS * 0x4000), shown = 2166136261u;
