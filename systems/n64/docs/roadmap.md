@@ -7,7 +7,7 @@ In order of importance: the first item is the next one to do.
 | # | What | Why it matters |
 |---|---|---|
 | 1 | P8 · release | the default `SYSTEMS`, CI, the release kit, the docs and the site |
-| 2 | Speed in the browser page: threads there (they need headers GitHub Pages does not send), or less work on one | its heavier scenes run at 80% speed on a desktop, at any resolution |
+| 2 | Speed in the browser page: the CPU and the RSP, which run on one thread | with the drawing on threads, Kirby 64's heaviest scene takes 15 of a field's 16.7 ms on a fast desktop: slower computers and phones fall behind |
 | 3 | The Rumble Pak, a Controller Pak for players 2 to 4, and the clock chip of one game (Doubutsu no Mori) | rumble in many games; the rest rarely |
 | 4 | The Transfer Pak, the mouse, the VRU and the 64DD | few games each |
 | 5 | Maybe: high-level graphics as an option for a single recompiled game, its microcode known | higher resolutions and speed; not for the general player |
@@ -19,6 +19,7 @@ In order of importance: the first item is the next one to do.
 
 | Milestone | Content | Exit test |
 |---|---|---|
+| Threads in the browser page | the drawing on up to 8 threads; a service worker adds the headers they need, and a program without threads is there where they are not allowed | the same pictures and sound with and without in 14 games; the page from a first visit in Edge and Firefox |
 | The browser page | the FPU's rounding and flags in software, the RSP with WebAssembly's SIMD, the scaled pass with WebGPU | n64-systemtest and 14 games as natively; the pictures at 2x and 4x the C pass's |
 | The scaled pass on the GPU | every mode, what the CPU writes and the VI's filters as compute shaders; `resolution` 2x and 4x in the window | the C pass's bytes in random display lists and 19 games, on two makers' cards with Direct3D 12 and Vulkan |
 | Accuracy · the boot's time | the 97 ms a console's IPL3 needs to set RDRAM up, which starts set up here | BattleTanx plays |

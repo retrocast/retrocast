@@ -2,6 +2,32 @@
 
 Newest first.
 
+## 2026-12-23 · Threads in the browser page
+
+A second program built with threads (`retrocast-threads.js`), and `core/frontend/web/sw.js`, which adds the two
+headers a browser wants for them. `<meta http-equiv>` cannot set them: tried, the page stays without.
+
+- **The page** on a server that sends no such headers, Edge 159 headless: a first visit loads itself again once and has
+  threads, a second at once. Without: a build that lacks the second program, one whose program is cut short, a forced
+  reload. Kirby 64 at 1x, 2x and 4x, a state, reset, a shader, six restarts, the Game Boy game, Majora's Mask after it.
+  Firefox: both games and 2x in C. A request like the visit counter's, to another server, arrives.
+- **The same pictures and sound** as without threads: 14 games, 600 fields with Start pressed, at 1x. At 2x in C, four
+  games, 400 fields: the sound the same, every picture one of the other's, on time or up to two fields late, as the
+  window shows them when it runs ahead.
+- **Time** in Edge on a 32-thread desktop, no input, ms a field by 300 fields, each game's fastest of 4 or more runs:
+
+| Game, 1x | One thread | Threads |
+|---|---|---|
+| Kirby 64 | 4.4 4.6 11.4 19.7 18.5 | 1.8 1.6 5.4 15.0 12.4 |
+| Majora's Mask | 7.3 10.5 11.6 | 3.8 4.2 5.0 |
+| GoldenEye | 4.5 10.6 12.3 | 2.7 7.1 6.9 |
+
+  With other programs running, about a third of the runs were up to half as slow again or more, with and without threads;
+  all seven threads were counted in nine runs of GoldenEye, slow ones too. The Game Boy, SNES and Genesis run no
+  slower in the program with threads.
+- `core/frontend/web/test.js` passes with both programs in Node; CI runs both once the N64 is in the default `SYSTEMS`.
+- Not checked: GitHub Pages itself, Safari, Chrome, phones, computers with few processors, all systems in one build.
+
 ## 2026-12-23 · WebGPU in the browser page
 
 `gpu/rdp_web.c`, `gpu/rdp_web.js`, and WGSL from the same `rdp.hlsl`: the scaled pass on the card in the

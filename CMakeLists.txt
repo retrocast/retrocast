@@ -22,6 +22,10 @@ endif()
 if(EMSCRIPTEN)  # the web page (core/frontend/web); the 68000 calls setjmp for every instruction: much slower without this
     add_compile_options(-sSUPPORT_LONGJMP=wasm)
     add_link_options(-sSUPPORT_LONGJMP=wasm -sNODERAWFS=1)  # the code generators run in Node, on the disk's files
+    if(WEB_THREADS)  # set by the web target below, for its second program
+        add_compile_options(-pthread)
+        add_link_options(-pthread -Wno-pthreads-mem-growth)
+    endif()
 endif()
 
 set(GEN_DIR ${CMAKE_BINARY_DIR}/gen)
@@ -371,7 +375,7 @@ if(window_systems AND EMSCRIPTEN)  # the same for a browser: build/web/, served 
     system_list_file(list web ${window_systems})
     add_executable(web core/frontend/web/web_main.c core/frontend/pixel_grid.c core/frontend/headless_main.c core/frontend/settings.c ${list})
     target_include_directories(web PRIVATE core/frontend)
-    set_target_properties(web PROPERTIES SEVERAL_SYSTEMS ON OUTPUT_NAME retrocast SUFFIX .js
+    set_target_properties(web PROPERTIES SEVERAL_SYSTEMS ON OUTPUT_NAME retrocast$<$<BOOL:${WEB_THREADS}>:-threads> SUFFIX .js
         RUNTIME_OUTPUT_DIRECTORY $<1:${CMAKE_BINARY_DIR}/web>)
     target_link_libraries(web PRIVATE core)
     foreach(sys IN LISTS window_systems)
@@ -380,6 +384,24 @@ if(window_systems AND EMSCRIPTEN)  # the same for a browser: build/web/, served 
     target_link_options(web PRIVATE --no-entry -sNODERAWFS=0 -sMODULARIZE=1 -sEXPORT_NAME=retrocast -sENVIRONMENT=web,node
         -sINITIAL_MEMORY=64MB -sALLOW_MEMORY_GROWTH=1 -sMAXIMUM_MEMORY=2GB -sSTACK_SIZE=8MB -sFORCE_FILESYSTEM=1
         -sEXPORTED_RUNTIME_METHODS=FS,ccall,HEAPU8,HEAPF32)
+    if(WEB_THREADS)
+        # made before a game opens, as the page cannot wait for one: the two pools' and the scaled pass's
+        # (systems/n64/runtime/pool.c), and two spare while closed ones come back. None left: drawn without
+        target_link_options(web PRIVATE -sENVIRONMENT=web,worker,node -sPTHREAD_POOL_SIZE_STRICT=2
+            "-sPTHREAD_POOL_SIZE=2*Math.max(1,Math.min(8,navigator.hardwareConcurrency>>1))+1")
+    elseif("n64" IN_LIST window_systems)  # a second program with threads, for browsers that allow them (play.js)
+        include(ExternalProject)
+        string(REPLACE ";" "|" systems "${SYSTEMS}")
+        ExternalProject_Add(web_threads SOURCE_DIR ${CMAKE_SOURCE_DIR} BINARY_DIR ${CMAKE_BINARY_DIR}/web-threads
+            LIST_SEPARATOR | EXCLUDE_FROM_ALL ON BUILD_ALWAYS ON INSTALL_COMMAND ""
+            CMAKE_ARGS -DCMAKE_TOOLCHAIN_FILE=${CMAKE_TOOLCHAIN_FILE} -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}
+                -DSYSTEMS=${systems} -DWERROR=${WERROR} -DWEB_THREADS=ON
+            BUILD_COMMAND ${CMAKE_COMMAND} --build <BINARY_DIR> --target web --parallel)
+        add_dependencies(web web_threads)
+        add_custom_command(TARGET web POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            ${CMAKE_BINARY_DIR}/web-threads/web/retrocast-threads.js ${CMAKE_BINARY_DIR}/web-threads/web/retrocast-threads.wasm
+            ${CMAKE_SOURCE_DIR}/core/frontend/web/sw.js ${CMAKE_BINARY_DIR}/web)
+    endif()
     add_custom_command(TARGET web POST_BUILD COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/web/shaders
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
         ${CMAKE_SOURCE_DIR}/core/frontend/web/index.html ${CMAKE_SOURCE_DIR}/core/frontend/web/play.js

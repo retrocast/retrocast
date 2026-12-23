@@ -82,6 +82,12 @@ On `retrocast.github.io` only, it counts visits and the systems played with Goat
 game's name; a copy on another server counts nothing.
 CI, the releases and the site build it with the version in `.github/actions/web-build`.
 
+With the N64 among the systems, the build makes a second program that uses threads (`retrocast-threads.js`). A browser
+allows threads only to a page sent with two headers (`Cross-Origin-Opener-Policy: same-origin` and
+`Cross-Origin-Embedder-Policy: require-corp`). Where the server does not send them, `sw.js`, a service worker, adds them,
+and the page loads itself again once on the first visit (https or `localhost` only). Without them, or with fewer than
+4 processors, it runs the program without threads.
+
 `node core/frontend/web/test.js build-web/web/retrocast.js GAME [BIOS...]` checks a build with one game.
 
 ## How `retrocast` knows the system

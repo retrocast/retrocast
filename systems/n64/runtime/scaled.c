@@ -179,7 +179,8 @@ static scaled_thread *start(n64_scaled *s)
     pthread_cond_init(&t->sent, NULL);
     pthread_cond_init(&t->moved, NULL);
     if (!t->picture || !t->canvas || !t->ring) return stop(t), NULL;
-    t->runs = !pthread_create(&t->thread, NULL, reader, t);
+    t->runs = !(s->gpu && s->gpu->shows) && !pthread_create(  /* the browser's card: on the page's own thread only */
+        &t->thread, NULL, reader, t);
     return t;
 }
 

@@ -25,6 +25,8 @@ let current = {name: '', id: ''};  // the open game's file and system
 let controls = CONTROLS();
 
 const text = (name, types = [], args = []) => M.ccall(name, 'string', types, args);
+/* threads' memory is shared, and pictures and sound are not taken from that: a copy */
+const own = view => view.buffer instanceof ArrayBuffer ? view : view.slice();
 const rows = name => text(name).split('\x1e').slice(0, -1).map(r => r.split('\x1f'));
 
 /* ---- visits and the systems played, on the project's own site only: not a copy on another server, and never a
@@ -384,7 +386,7 @@ function draw() {
   const cols = card ? card.width : M._web_pic_w(), lines = card ? card.height : M._web_pic_h();
   if (picture?.width !== cols || picture.height !== lines) picture = new OffscreenCanvas(cols, lines);
   if (card?.width && M.card.fresh) picture.getContext('2d').drawImage(card, 0, 0), M.card.fresh = false;  // it is gone after this task
-  const pixels = card ? picture : new Uint8ClampedArray(M.HEAPU8.buffer, M._web_picture(), cols * lines * 4);
+  const pixels = card ? picture : own(new Uint8ClampedArray(M.HEAPU8.buffer, M._web_picture(), cols * lines * 4));
   $('screen').hidden = !!shader, $('shaded').hidden = !shader;
   const c = $(shader ? 'shaded' : 'screen'), W = Math.round(c.clientWidth * devicePixelRatio), H = Math.round(c.clientHeight * devicePixelRatio);
   if (!W || !H) return;
@@ -477,7 +479,7 @@ function queueSound(n) {
   const buffer = ctx.createBuffer(channels, n, rate);
   for (let c = 0; c < channels; c++) {
     const at = M._web_samples(c) >> 2;
-    buffer.copyToChannel(M.HEAPF32.subarray(at, at + n), c);
+    buffer.copyToChannel(own(M.HEAPF32.subarray(at, at + n)), c);
   }
   if (queued() < .3) endsAt = Math.ceil((ctx.currentTime + QUEUE / fps) * rate);  // the first, or it ran dry
   const source = ctx.createBufferSource();
@@ -562,12 +564,33 @@ document.addEventListener('visibilitychange', () => {
   } catch (e) { crashed(e); }
 });
 
-$('counted').hidden = !COUNTED;
-count('/play/', 'Play in the browser');
+/* ---- the program: with threads where the browser allows them, which it does for a page sent with two headers; the
+ * site's server does not send them, so sw.js adds them, from the page's second loading on. Else without ---- */
+async function threads() {
+  if (navigator.hardwareConcurrency < 4) return false;
+  if (!crossOriginIsolated) {
+    if (!isSecureContext || !navigator.serviceWorker || sessionStorage.reloaded) return false;  // once: it did not help
+  }
+  if (!(await fetch('retrocast-threads.js', {method: 'HEAD'})).ok) return false;  // a build without them
+  if (crossOriginIsolated) return true;
+  await navigator.serviceWorker.register('sw.js');
+  await navigator.serviceWorker.ready;
+  sessionStorage.reloaded = 1;
+  location.reload();
+  return new Promise(() => {});
+}
+async function program(name) {
+  await new Promise((ok, no) => document.head.append(element('script', '', {src: name, onload: ok, onerror: () => no(new Error(name + ' did not load'))})));
+  return retrocast();
+}
 
 (async () => {
   try {
-    M = await retrocast();
+    const why = e => { console.warn('without threads:', e); };
+    if (await threads().catch(why)) M = await program('retrocast-threads.js').catch(why);
+    $('counted').hidden = !COUNTED;
+    count('/play/', 'Play in the browser');  // here: not a second time for the reload
+    M ??= await program('retrocast.js');
     M.FS.mkdir(DIR.slice(0, -1));
     await openStorage().catch(e => { console.warn(e); $('error').textContent = 'This browser gives no storage: saves last until the page closes.'; });
     const systems = text('web_systems').trim().split('\n').map(l => l.split('\t'));

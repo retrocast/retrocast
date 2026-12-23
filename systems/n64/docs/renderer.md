@@ -110,7 +110,9 @@ display shaders; `gpu/rdp_gpu.c` packs a drawing for it (`gpu/layout.h`) and sta
   own. `shaders.py` makes it (WGSL) from the same source with Tint. `gpu/rdp_web.c` packs as
   `rdp_gpu.c` does, and `gpu/rdp_web.js` sends it. The picture stays on the card: the page
   draws from its canvas. The card is asked for when the first N64 game that wants it opens, which
-  then opens again. A browser without WebGPU: the C pass, up to 2x, without threads.
+  then opens again. A browser without WebGPU: the C pass, up to 2x. The page's
+  threads (see [building](../../../docs/building.md#for-a-browser)) draw the machine's primitives and the C pass; the
+  card belongs to the page's own thread, so its messages are run there.
 
 **Known limit of the pass:** 2D pictures made of triangles can show a thin seam
 (Off Road Challenge's dashboard).
@@ -146,8 +148,9 @@ So a graphics card of its own has room to spare at 4x, but for one field of the 
 and the Radeon in the processor is for 2x: at 4x 56 fields of Majora's Mask came late.
 
 In the browser, on the RTX, 2x and 4x cost nothing that could be told from 1x: GoldenEye
-and Majora's Mask take 12 to 14 ms a field with all three, the machine's own work on the
-page's one thread. The C pass at 2x takes over 20 ms in 6 of 14 games.
+and Majora's Mask take 12 to 14 ms a field with all three, the machine's own work on
+one thread. The C pass at 2x takes over 20 ms in 6 of 14 games. With the page's threads the
+machine takes 1.3 to 2.9 times less ([log](verification-log.md)).
 
 Not known yet: Metal, Intel's GPUs and a card in the middle.
 
