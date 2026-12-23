@@ -13,78 +13,6 @@
 enum { FLOAT_V = 1, FLOAT_Z = 4, FLOAT_O = 8, FLOAT_U = 16, FLOAT_I = 32 };  /* as x86's MXCSR */
 enum { OP_ADD, OP_SUB, OP_MUL, OP_DIV, OP_SQRT, OP_NEG };
 
-#ifndef __EMSCRIPTEN__
-/* -- by the host ------------------------------------------------------------- */
-
-/* Around one operation: the rounding mode set and the flags cleared, then the
- * flags read and the mode put back. x86-64 has both in one register; fenv.h's
- * functions are several times slower there. */
-#ifdef __x86_64__
-#include <xmmintrin.h>
-static inline void host_begin(unsigned mode)
-{
-    static const unsigned round[4] = {0x0000, 0x6000, 0x4000, 0x2000};
-    _mm_setcsr(0x1f80 | round[mode]);
-}
-
-static inline int host_end(void)
-{
-    unsigned f = _mm_getcsr();
-    _mm_setcsr(0x1f80);
-    return f & 0x3d;
-}
-#else
-#include <fenv.h>
-static inline void host_begin(unsigned mode)
-{
-    static const int round[4] = {FE_TONEAREST, FE_TOWARDZERO, FE_UPWARD, FE_DOWNWARD};
-    fesetround(round[mode]);
-    feclearexcept(FE_ALL_EXCEPT);
-}
-
-static inline int host_end(void)
-{
-    int f = fetestexcept(FE_DIVBYZERO | FE_INEXACT | FE_UNDERFLOW | FE_OVERFLOW | FE_INVALID);
-    fesetround(FE_TONEAREST);
-    return (f & FE_INVALID ? FLOAT_V : 0) | (f & FE_DIVBYZERO ? FLOAT_Z : 0) | (f & FE_OVERFLOW ? FLOAT_O : 0) |
-           (f & FE_UNDERFLOW ? FLOAT_U : 0) | (f & FE_INEXACT ? FLOAT_I : 0);
-}
-#endif
-
-/* The volatile copies keep the compiler from moving the operation past the mode changes. */
-#define HOST_OP(name, type, root) \
-static inline int name(unsigned mode, unsigned op, type a, type b, type *out) \
-{ \
-    host_begin(mode); \
-    volatile type x = a, y = b, r; \
-    switch (op) { \
-    case OP_ADD: r = x + y; break; \
-    case OP_SUB: r = x - y; break; \
-    case OP_MUL: r = x * y; break; \
-    case OP_DIV: r = x / y; break; \
-    case OP_SQRT: r = root(x); break; \
-    default: r = -x; break; \
-    } \
-    *out = r; \
-    return host_end(); \
-}
-HOST_OP(host_op32, float, sqrtf)
-HOST_OP(host_op64, double, sqrt)
-
-#define HOST_CONVERT(name, from, to) \
-static inline int name(unsigned mode, from a, to *out) \
-{ \
-    host_begin(mode); \
-    volatile from x = a; \
-    volatile to r = (to)x; \
-    *out = r; \
-    return host_end(); \
-}
-HOST_CONVERT(host_to32, double, float)
-HOST_CONVERT(host_int_to32, int64_t, float)
-HOST_CONVERT(host_int_to64, int64_t, double)
-#endif
-
 /* -- in software ------------------------------------------------------------- */
 
 typedef unsigned __int128 soft_bits;
@@ -254,7 +182,83 @@ static inline int soft_int_to32(unsigned mode, int64_t a, float *out)
     return flags;
 }
 
-#ifdef __EMSCRIPTEN__
+#ifndef __EMSCRIPTEN__
+/* -- by the host ------------------------------------------------------------- */
+
+/* Around one operation: the rounding mode set and the flags cleared, then the
+ * flags read and the mode put back. x86-64 has both in one register; fenv.h's
+ * functions are several times slower there. */
+#ifdef __x86_64__
+#include <xmmintrin.h>
+static inline void host_begin(unsigned mode)
+{
+    static const unsigned round[4] = {0x0000, 0x6000, 0x4000, 0x2000};
+    _mm_setcsr(0x1f80 | round[mode]);
+}
+
+static inline int host_end(void)
+{
+    unsigned f = _mm_getcsr();
+    _mm_setcsr(0x1f80);
+    return f & 0x3d;
+}
+#define EARLY(flags, r, min) false
+#else
+#include <fenv.h>
+static inline void host_begin(unsigned mode)
+{
+    static const int round[4] = {FE_TONEAREST, FE_TOWARDZERO, FE_UPWARD, FE_DOWNWARD};
+    fesetround(round[mode]);
+    feclearexcept(FE_ALL_EXCEPT);
+}
+
+static inline int host_end(void)
+{
+    int f = fetestexcept(FE_DIVBYZERO | FE_INEXACT | FE_UNDERFLOW | FE_OVERFLOW | FE_INVALID);
+    fesetround(FE_TONEAREST);
+    return (f & FE_INVALID ? FLOAT_V : 0) | (f & FE_DIVBYZERO ? FLOAT_Z : 0) | (f & FE_OVERFLOW ? FLOAT_O : 0) |
+           (f & FE_UNDERFLOW ? FLOAT_U : 0) | (f & FE_INEXACT ? FLOAT_I : 0);
+}
+/* Arm looks for a result too small before it is rounded, x86 and the console after: they
+ * can differ where it became the smallest normal number, and the software tells. */
+#define EARLY(flags, r, min) (((flags) & FLOAT_U) && fabs(r) == (min))
+#endif
+
+/* The volatile copies keep the compiler from moving the operation past the mode changes. */
+#define HOST_OP(name, type, root, soft, min) \
+static inline int name(unsigned mode, unsigned op, type a, type b, type *out) \
+{ \
+    host_begin(mode); \
+    volatile type x = a, y = b, r; \
+    switch (op) { \
+    case OP_ADD: r = x + y; break; \
+    case OP_SUB: r = x - y; break; \
+    case OP_MUL: r = x * y; break; \
+    case OP_DIV: r = x / y; break; \
+    case OP_SQRT: r = root(x); break; \
+    default: r = -x; break; \
+    } \
+    *out = r; \
+    const int flags = host_end(); \
+    return EARLY(flags, r, min) ? soft(mode, op, a, b, out) : flags; \
+}
+HOST_OP(host_op32, float, sqrtf, soft_op32, FLT_MIN)
+HOST_OP(host_op64, double, sqrt, soft_op64, DBL_MIN)
+
+#define HOST_CONVERT(name, from, to, soft, min) \
+static inline int name(unsigned mode, from a, to *out) \
+{ \
+    host_begin(mode); \
+    volatile from x = a; \
+    volatile to r = (to)x; \
+    *out = r; \
+    const int flags = host_end(); \
+    return EARLY(flags, r, min) ? soft(mode, a, out) : flags; \
+}
+HOST_CONVERT(host_to32, double, float, soft_to32, FLT_MIN)
+HOST_CONVERT(host_int_to32, int64_t, float, soft_int_to32, FLT_MIN)
+HOST_CONVERT(host_int_to64, int64_t, double, soft_int_to64, DBL_MIN)
+#else
 #define host_op32 soft_op32
 #define host_op64 soft_op64
 #define host_to32 soft_to32

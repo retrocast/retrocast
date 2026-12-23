@@ -35,6 +35,10 @@ The Nintendo 64 joins the default `SYSTEMS`, CI, the release kit, the browser pa
   `retrocast.exe` grows from 8.8 to 9.7 MB.
 - **The browser page** with every system: `test.js` with a Game Boy game in both programs; in Edge a first and a second visit,
   a forced reload, Kirby 64 at 1x, 2x and 4x, a state, a reset, six restarts, then a Game Boy game.
+- **Arm** (CI's Mac): `vr4300` failed. Arm looks for a result too small before it is rounded, x86 and the console after, so
+  one rounded up to the smallest normal number raised Underflow, without FS an unimplemented operation. There
+  `vr4300_float.h` now asks its software. Clang for Arm under QEMU: the same failure before, 20 million comparisons
+  the same after; x86-64 as before.
 - Not checked: the release archives of the other platforms, the page after the region fix.
 
 ## 2026-12-23 · Threads in the browser page
