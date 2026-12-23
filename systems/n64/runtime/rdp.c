@@ -135,12 +135,10 @@ static void attribute(int32_t out[4], const int32_t v[4], const int32_t dx[4], c
     }
 }
 
-/* Line y of a picture 2^log2 times the console's. A rectangle covers whole
- * pixels of the console: pictures made of strips would show gaps between them. */
+/* Line y of a picture 2^log2 times the console's */
 static void span_setup(const rdp *r, const prim *p, const modes *m, int32_t y, unsigned log2, span *s)
 {
-    const bool whole = log2 && p->rectangle;
-    const int32_t top = (p->yh & ~3) << log2, pixel = 8 << log2;
+    const int32_t top = (p->yh & ~3) << log2;
     int32_t lines = y - (top >> 2), xh = (p->xh << log2) + lines * (p->dxhdy << 2);
     if (p->offset) xh += (3 << log2) * p->dxhdy;
     int32_t xfrac = m->cycle == CYCLE_COPY ? 0 : xh >> 7 & 0xff;
@@ -149,7 +147,7 @@ static void span_setup(const rdp *r, const prim *p, const modes *m, int32_t y, u
     attribute(s->t, p->t, p->tdx, p->tde, p->tdy, lines, xfrac, p->offset, log2);
 
     int32_t lo = r->sxlo << (1 + log2), hi = r->sxhi << (1 + log2);
-    int32_t ylo = max(whole ? p->yh & ~3 : p->yh, r->sylo) << log2, yhi = min(whole ? (p->yl + 3) & ~3 : p->yl, r->syhi) << log2;
+    int32_t ylo = max(p->yh, r->sylo) << log2, yhi = min(p->yl, r->syhi) << log2;
     bool over = true, under = true, any = false;
     s->start = 0xffff;
     s->end = 0;
@@ -163,10 +161,6 @@ static void span_setup(const rdp *r, const prim *p, const modes *m, int32_t y, u
         h = h >> 12 | ((h & 0xfff) != 0);
         l = l >> 12 | ((l & 0xfff) != 0);
         int32_t left = p->flip ? h : l, right = p->flip ? l : h;
-        if (whole) {
-            left &= -pixel;
-            right = (right + pixel - 1) & -pixel;
-        }
         bool invalid = left >> 1 > right >> 1 || sub < ylo || sub >= yhi;
         over &= min(left, right) >= hi;
         under &= max(left, right) < lo;
@@ -178,7 +172,6 @@ static void span_setup(const rdp *r, const prim *p, const modes *m, int32_t y, u
         least_right = min(least_right, s->right[i]);
         any |= !invalid;
     }
-    if (whole && m->cycle >= CYCLE_COPY) s->end |= pixel - 1;    /* they draw the pixel the right edge is in */
     s->full = (most_left + 7) >> 3;
     s->full_end = least_right >> 3;
     s->start >>= 3;
@@ -763,6 +756,9 @@ static void store_color(const rdp_plane *o, const rdp *r, uint32_t a, const int3
 
 /* -- a pixel ------------------------------------------------------------------- */
 
+/* Pixel x, y of a picture 2^log2 times the console's, drawn at ax, ay of the
+ * plane: the same, but for a rectangle in the scaled copy (draw_line_scaled). */
+
 static void fill_pixel(const rdp_plane *o, const rdp *r, int32_t x, int32_t y)
 {
     uint32_t a = color_address(r, x, y, o->log2), at = color_address(r, x >> o->log2, y >> o->log2, 0), v = r->fill;
@@ -778,16 +774,16 @@ static void fill_pixel(const rdp_plane *o, const rdp *r, int32_t x, int32_t y)
     }
 }
 
-static void copy_pixel(const rdp_plane *o, const rdp *r, const prim *p, const modes *m, const span *s, int32_t x, int32_t y)
+static void copy_pixel(const rdp_plane *o, unsigned log2, const rdp *r, const prim *p, const modes *m, const span *s, int32_t x, int32_t ax, int32_t ay)
 {
     static const uint8_t log[4] = {0, 3, 2, 1};                  /* pixels a cycle */
-    int32_t dx = (p->flip ? x - s->start : s->end - x) >> o->log2, per = 1 << log[r->color_size];
+    int32_t dx = (p->flip ? x - s->start : s->end - x) >> log2, per = 1 << log[r->color_size];
     int32_t steps = (dx >> log[r->color_size]) * (p->flip ? 1 : -1), st[2];
     if (r->color_size == 0) steps = p->flip ? dx : -dx;
     bool overflow = false;
     divide_st(m, s->t[S] + (p->tdx[S] & ~0x1f) * steps, s->t[T] + (p->tdx[T] & ~0x1f) * steps,
               s->t[W] + (p->tdx[W] & ~0x1f) * steps, st, &overflow);
-    uint32_t v = sample_copy(r, m, &r->tile[p->tile], st, dx & (per - 1)), a = color_address(r, x, y, o->log2);
+    uint32_t v = sample_copy(r, m, &r->tile[p->tile], st, dx & (per - 1)), a = color_address(r, ax, ay, o->log2);
     if (r->color_size == 2) {
         if (m->alpha_test && !(v & 1)) return;
         if (r->color_fmt == 0) put16(o, a, v, (v & 1) * 3);
@@ -806,12 +802,11 @@ static int32_t shade_at(const prim *p, const span *s, int i, int32_t dx, unsigne
     return clamp9((c * (4 << log2) + sx * (p->cdx[i] >> 14) + sy * (p->cdy[i] >> 14)) >> (4 + log2));
 }
 
-static inline __attribute__((always_inline)) void draw_pixel(const rdp_plane *o, const rdp *r, brush *b, const prim *p, const modes *m, const span *s, const span *next,
-                       int32_t x, int32_t y)
+static inline __attribute__((always_inline)) void draw_pixel(const rdp_plane *o, unsigned log2, const rdp *r, brush *b, const prim *p, const modes *m, const span *s, const span *next,
+                       int32_t x, int32_t y, int32_t ax, int32_t ay)
 {
     unsigned mask = coverage_mask(s, x);
-    const unsigned log2 = o->log2;
-    uint32_t at = color_address(r, x, y, log2), zat = ((r->z_addr & ~1u) << 2 * log2) + ((r->color_width << log2) * (uint32_t)y + (uint32_t)x) * 2;
+    uint32_t at = color_address(r, ax, ay, o->log2), zat = ((r->z_addr & ~1u) << 2 * o->log2) + ((r->color_width << o->log2) * (uint32_t)ay + (uint32_t)ax) * 2;
     uint32_t color = load_color(o, r, at, m->image_read), last_color = b->color;
     b->color = color;
     int32_t shift[2] = {0, min(15 - p->dz_log, 4)}, last_shift[2] = {shift[0], shift[1]};
@@ -1132,22 +1127,27 @@ static struct {
     line line[LINES];
 } queue;
 
-static inline __attribute__((always_inline)) void draw_line_in(const rdp_plane *o, const job *j, brush *b, line *l, int32_t y)
+/* Line y of a picture 2^log2 times the console's; if the plane is larger yet, of each of its pixels the part u, v. */
+static inline __attribute__((always_inline)) void draw_line_in(const rdp_plane *o, unsigned log2, int32_t u, int32_t v, bool chained, const job *j,
+                                                               brush *b, line *l, int32_t y)
 {
     const rdp *r = j->r;
     const prim *p = &j->p;
     const modes *m = &j->m;
     const span *s = &l->s;
     if (!s->valid || s->start > s->end) return;
-    int32_t end = min(s->end, ((int32_t)r->color_width << o->log2) - 1), dir = p->flip ? 1 : -1;
+    int32_t end = min(s->end, ((int32_t)r->color_width << log2) - 1), dir = p->flip ? 1 : -1;
+    const unsigned more = o->log2 - log2;
+    const int32_t ay = (y << more) + v;
     b->x = b->group = INT32_MIN;
     b->written = 0;
     for (int32_t x = p->flip ? s->start : s->end; x >= s->start && x <= s->end; x += dir) {
+        const int32_t ax = x * (1 << more) + u;
         if (x > end) {
-            if (m->cycle == CYCLE_2 && queue.chained) b->color = load_color(o, r, color_address(r, x, y, o->log2), m->image_read);
-        } else if (m->cycle == CYCLE_FILL) fill_pixel(o, r, x, y);
-        else if (m->cycle == CYCLE_COPY) copy_pixel(o, r, p, m, s, x, y);
-        else draw_pixel(o, r, b, p, m, s, &l[1].s, x, y);
+            if (m->cycle == CYCLE_2 && chained) b->color = load_color(o, r, color_address(r, ax, ay, o->log2), m->image_read);
+        } else if (m->cycle == CYCLE_FILL) fill_pixel(o, r, ax, ay);
+        else if (m->cycle == CYCLE_COPY) copy_pixel(o, log2, r, p, m, s, x, ax, ay);
+        else draw_pixel(o, log2, r, b, p, m, s, &l[1].s, x, y, ax, ay);
     }
     l->drew = end >= s->start && m->cycle < CYCLE_COPY;
     l->color = b->color;
@@ -1160,15 +1160,21 @@ static rdp_plane native(N64 *n) { return (rdp_plane){n->rdram, n->hidden, 0xffff
 static void draw_line(N64 *n, const job *j, brush *b, line *l, int32_t y)
 {
     const rdp_plane o = native(n);
-    draw_line_in(&o, j, b, l, y);
+    draw_line_in(&o, 0, 0, 0, queue.chained, j, b, l, y);
 }
 
-static void draw_line_scaled(const N64 *n, const job *j, brush *b, int32_t y)
+/* Rectangles are drawn as the console does, each pixel repeated: they are
+ * pictures of its own size, and between its pixels there is nothing meant to
+ * be seen (the next letter, a skipped row, an edge two tiles share). */
+static void draw_line_scaled(const rdp_plane *o, bool chained, const job *j, brush *b, int32_t y)
 {
     line l[2];
-    span_setup(j->r, &j->p, &j->m, y, n->scaled.plane.log2, &l[0].s);
-    span_setup(j->r, &j->p, &j->m, y + 1, n->scaled.plane.log2, &l[1].s);
-    draw_line_in(&n->scaled.plane, j, b, l, y);
+    const unsigned log2 = j->p.rectangle ? 0 : o->log2, more = o->log2 - log2;
+    const int32_t part = 1 << more, at = y >> more;
+    span_setup(j->r, &j->p, &j->m, at, log2, &l[0].s);
+    span_setup(j->r, &j->p, &j->m, at + 1, log2, &l[1].s);
+    if (log2) draw_line_in(o, log2, 0, 0, chained, j, b, l, y);
+    else for (int32_t u = 0; u < part; ++u) draw_line_in(o, 0, u, y & (part - 1), chained, j, b, l, at);
 }
 
 static uint64_t job_time(const job *j)
@@ -1216,17 +1222,29 @@ static void draw_lane(void *context, unsigned lane)
     }
 }
 
+/* The queue as a message (scaled.h): the jobs and the registers they point to follow. */
+typedef struct drawing { unsigned jobs, lanes; bool chained; _Alignas(64) job job[]; } drawing;
+typedef struct drawing_on { const n64_scaled *s; const drawing *d; } drawing_on;
+
 static void draw_lane_scaled(void *context, unsigned lane)
 {
-    N64 *n = context;
-    const unsigned log2 = n->scaled.plane.log2;
-    const int32_t lanes = (int32_t)queue.lanes;
-    for (unsigned i = 0; i < queue.jobs; ++i) {
-        const job *j = &queue.job[i];
+    const drawing_on *on = context;
+    const drawing *d = on->d;
+    const unsigned log2 = on->s->plane.log2;
+    const int32_t lanes = (int32_t)d->lanes;
+    for (unsigned i = 0; i < d->jobs; ++i) {
+        const job *j = &d->job[i];
         const int32_t first = j->first << log2, last = ((j->last + 1) << log2) - 1;
         brush b = j->b;
-        for (int32_t y = first + ((int32_t)lane - first % lanes + lanes) % lanes; y <= last; y += lanes) draw_line_scaled(n, j, &b, y);
+        for (int32_t y = first + ((int32_t)lane - first % lanes + lanes) % lanes; y <= last; y += lanes)
+            draw_line_scaled(&on->s->plane, d->chained, j, &b, y);
     }
+}
+
+static void draw_scaled(n64_scaled *s, const void *message)
+{
+    drawing_on on = {s, message};
+    pool_run(&scaled_pool, draw_lane_scaled, &on, on.d->lanes);
 }
 
 /* Is the queue's image one to scale (scaled.h)? */
@@ -1236,21 +1254,30 @@ static bool scales(const N64 *n)
     return n->scaled.on && r->color_size >= 2 && r->color_width >= n->scaled.least && queue.color[1] <= N64_RDRAM && queue.z[1] <= N64_RDRAM;
 }
 
-/* Around the drawing of the queue's primitives into RDRAM, if it scales */
-static void before_scaled(N64 *n)
+/* Before the queue's primitives are drawn into RDRAM, if its image scales: the same for the scaled copy */
+static void send_scaled(N64 *n)
 {
     const rdp *r = queue.job[0].r;
     const unsigned size = r->color_size == 3 ? 4 : 2;
     scaled_sync(n, queue.z[0], queue.z[1], r->z_addr & ~1u, r->color_width * 2, 2);
     scaled_sync(n, queue.color[0], queue.color[1], r->color_addr & ~(size - 1), r->color_width * size, size);
+
+    const size_t jobs = sizeof(drawing) + queue.jobs * sizeof(job), bytes = jobs + queue.states * sizeof(rdp);
+    drawing *d = scaled_room(&n->scaled, bytes);
+    rdp *state = (rdp *)((uint8_t *)d + jobs);
+    d->jobs = queue.jobs;
+    d->chained = queue.chained;
+    d->lanes = queue.chained || pool_size(&scaled_pool) == 1 ? 1 : pool_size(&scaled_pool) * 4;
+    memcpy(d->job, queue.job, queue.jobs * sizeof(job));
+    memcpy(state, queue.state, queue.states * sizeof(rdp));
+    for (unsigned i = 0; i < queue.jobs; ++i) d->job[i].r = state + (queue.job[i].r - queue.state);
+    scaled_send(&n->scaled, bytes, draw_scaled);
 }
 
-static void draw_scaled(N64 *n)
+static void sent_scaled(N64 *n)
 {
     scaled_drawn(n, queue.color[0], queue.color[1]);
     scaled_drawn(n, queue.z[0], queue.z[1]);
-    queue.lanes = queue.chained || pool_size() == 1 ? 1 : pool_size() * 4;
-    pool_run(draw_lane_scaled, n, queue.lanes);
 }
 
 static void wrote(N64 *n, const uint32_t range[2])
@@ -1290,11 +1317,11 @@ static void flush(void)
     N64 *n = queue.n;
     if (queue.jobs) {
         const bool scaled = scales(n);
-        if (scaled) before_scaled(n);
+        if (scaled) send_scaled(n);
         /* fewer pixels than that are drawn before the others are awake */
-        queue.lanes = queue.pixels < 2000 || pool_size() == 1 ? 1 : pool_size() * 4;
-        pool_run(draw_lane, n, queue.lanes);
-        if (scaled) draw_scaled(n);
+        queue.lanes = queue.pixels < 2000 || pool_size(&machine_pool) == 1 ? 1 : pool_size(&machine_pool) * 4;
+        pool_run(&machine_pool, draw_lane, n, queue.lanes);
+        if (scaled) sent_scaled(n);
         keep_last(n);
         wrote(n, queue.color);
         wrote(n, queue.z);
@@ -1410,9 +1437,9 @@ static uint32_t draw(N64 *n, prim *p)
         memcpy(b->shift, r->last_shift, sizeof b->shift);
         brush b1 = *b;
         const bool scaled = scales(n);
-        if (scaled) before_scaled(n);
+        if (scaled) send_scaled(n);
         for (int32_t y = first; y <= last; ++y) draw_line(n, j, &b1, &j->lines[y - first], y);
-        if (scaled) draw_scaled(n);
+        if (scaled) sent_scaled(n);
         bytes(b1.color, r->last_mem);
         memcpy(r->last_shift, b1.shift, sizeof b1.shift);
         r->busy = later(r->busy + j->ahead, j->from) + job_time(j) * 3;

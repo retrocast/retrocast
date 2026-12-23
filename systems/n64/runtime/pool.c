@@ -3,9 +3,12 @@
 
 #if defined __EMSCRIPTEN__ && !defined __EMSCRIPTEN_PTHREADS__
 
-unsigned pool_size(void) { return 1; }
-void pool_run(void (*fn)(void *, unsigned), void *context, unsigned parts)
+struct pool { char unused; };
+pool machine_pool, scaled_pool;
+unsigned pool_size(pool *p) { (void)p; return 1; }
+void pool_run(pool *p, void (*fn)(void *, unsigned), void *context, unsigned parts)
 {
+    (void)p;
     for (unsigned i = 0; i < parts; ++i) fn(context, i);
 }
 
@@ -21,42 +24,46 @@ void pool_run(void (*fn)(void *, unsigned), void *context, unsigned parts)
 
 enum { MOST = 8 };
 
-static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
-static pthread_cond_t work = PTHREAD_COND_INITIALIZER, done = PTHREAD_COND_INITIALIZER;
-static pthread_once_t once = PTHREAD_ONCE_INIT;
-static unsigned threads = 1;
-static unsigned long job;                       /* under the lock, with the next five */
-static unsigned running;                        /* threads still in the job */
-static void (*job_fn)(void *, unsigned);
-static void *job_context;
-static unsigned job_parts;
-static atomic_uint next_part;
+struct pool {
+    pthread_mutex_t lock;
+    pthread_cond_t work, done;
+    /* under the lock */
+    unsigned threads;                           /* 0: not started */
+    unsigned long job;
+    unsigned running;                           /* threads still in the job */
+    void (*fn)(void *, unsigned);
+    void *context;
+    unsigned parts;
+    atomic_uint next_part;
+};
+pool machine_pool = {.lock = PTHREAD_MUTEX_INITIALIZER, .work = PTHREAD_COND_INITIALIZER, .done = PTHREAD_COND_INITIALIZER};
+pool scaled_pool = {.lock = PTHREAD_MUTEX_INITIALIZER, .work = PTHREAD_COND_INITIALIZER, .done = PTHREAD_COND_INITIALIZER};
 
-static void take(void (*fn)(void *, unsigned), void *context, unsigned parts)
+static void take(pool *p, void (*fn)(void *, unsigned), void *context, unsigned parts)
 {
-    for (unsigned i; (i = atomic_fetch_add(&next_part, 1)) < parts;) fn(context, i);
+    for (unsigned i; (i = atomic_fetch_add(&p->next_part, 1)) < parts;) fn(context, i);
 }
 
-static void *worker(void *unused)
+static void *worker(void *of)
 {
-    (void)unused;
+    pool *p = of;
     unsigned long seen = 0;
-    pthread_mutex_lock(&lock);
+    pthread_mutex_lock(&p->lock);
     for (;;) {
-        while (job == seen) pthread_cond_wait(&work, &lock);
-        seen = job;
-        void (*fn)(void *, unsigned) = job_fn;
-        void *context = job_context;
-        unsigned parts = job_parts;
-        pthread_mutex_unlock(&lock);
-        take(fn, context, parts);
-        pthread_mutex_lock(&lock);
-        if (!--running) pthread_cond_signal(&done);
+        while (p->job == seen) pthread_cond_wait(&p->work, &p->lock);
+        seen = p->job;
+        void (*fn)(void *, unsigned) = p->fn;
+        void *context = p->context;
+        unsigned parts = p->parts;
+        pthread_mutex_unlock(&p->lock);
+        take(p, fn, context, parts);
+        pthread_mutex_lock(&p->lock);
+        if (!--p->running) pthread_cond_signal(&p->done);
     }
     return NULL;
 }
 
-static void start(void)
+static void start(pool *p)
 {
 #ifdef _WIN32
     SYSTEM_INFO info;
@@ -67,39 +74,44 @@ static void start(void)
 #endif
     long want = processors / 2;                 /* often two to a core; the rest for the window and the sound */
     if (want > MOST) want = MOST;
-    while ((long)threads < want) {
+    p->threads = 1;
+    while ((long)p->threads < want) {
         pthread_t t;
-        if (pthread_create(&t, NULL, worker, NULL)) break;
+        if (pthread_create(&t, NULL, worker, p)) break;
         pthread_detach(t);
-        ++threads;
+        ++p->threads;
     }
 }
 
-unsigned pool_size(void)
+unsigned pool_size(pool *p)
 {
-    pthread_once(&once, start);
+    pthread_mutex_lock(&p->lock);
+    if (!p->threads) start(p);
+    const unsigned threads = p->threads;
+    pthread_mutex_unlock(&p->lock);
     return threads;
 }
 
-void pool_run(void (*fn)(void *, unsigned), void *context, unsigned parts)
+void pool_run(pool *p, void (*fn)(void *, unsigned), void *context, unsigned parts)
 {
-    if (pool_size() == 1 || parts < 2) {
+    const unsigned threads = pool_size(p);
+    if (threads == 1 || parts < 2) {
         for (unsigned i = 0; i < parts; ++i) fn(context, i);
         return;
     }
-    pthread_mutex_lock(&lock);
-    job_fn = fn;
-    job_context = context;
-    job_parts = parts;
-    atomic_store(&next_part, 0);
-    running = threads - 1;
-    ++job;
-    pthread_cond_broadcast(&work);
-    pthread_mutex_unlock(&lock);
-    take(fn, context, parts);
-    pthread_mutex_lock(&lock);
-    while (running) pthread_cond_wait(&done, &lock);
-    pthread_mutex_unlock(&lock);
+    pthread_mutex_lock(&p->lock);
+    p->fn = fn;
+    p->context = context;
+    p->parts = parts;
+    atomic_store(&p->next_part, 0);
+    p->running = threads - 1;
+    ++p->job;
+    pthread_cond_broadcast(&p->work);
+    pthread_mutex_unlock(&p->lock);
+    take(p, fn, context, parts);
+    pthread_mutex_lock(&p->lock);
+    while (p->running) pthread_cond_wait(&p->done, &p->lock);
+    pthread_mutex_unlock(&p->lock);
 }
 
 #endif

@@ -2,6 +2,40 @@
 
 Newest first.
 
+## 2026-12-23 · The scaled picture on its own thread, and the library at 2x
+
+`scaled.c`, `pool.c`: what the scaled pass needs is sent to a thread of its own.
+`rdp.c`: rectangles are drawn as the console does, each pixel repeated.
+
+- **The library at 2x:** 301 USA games, 1,500 fields of scripted play, 20 fields of
+  each halved and compared with 1x: the mean, the worst column and the worst row.
+  The pictures that stood out (37, then 41 after the fix) were looked at.
+  - Faults found, all in rectangles, now gone: WCW Nitro (speckles), GT 64 (a grid),
+    Road Rash 64 (marks between letters), Aero Fighters Assault (remains of text),
+    Magical Tetris and Chameleon Twist 2 (a line at the edge). The mean
+    difference over the library fell by a quarter.
+  - Left: a thin seam in Off Road Challenge's dashboard, which is made of triangles.
+  - BattleTanx shows no picture, at 1x either. No game crashed.
+- **The thread changes no pixel:** Tarzan, 17 fields, the same bytes at 1x and 2x
+  as without it, and the same hashes in `n64_tests`.
+- **The game is the same:** 19 games' states and sound with the pass off, at 1x and at
+  2x; at 1x the pass gives RDRAM again (134 million comparisons, no difference).
+  Five recompiled games in lockstep with the interpreter, at 1x and 2x.
+- **Time** as the window sees it, at 60 fields a second, 300 fields, ms:
+
+| | 1x mean, worst | 2x before: late | 2x now: mean, worst, late |
+|---|---|---|---|
+| GoldenEye | 5.6, 10.6 | 150 | 7.5, 18.5, 1 to 4 (three runs) |
+| Majora's Mask | 5.8, 6.8 | 295 | 10.7, 11.6, 0 |
+| Perfect Dark | 8.1, 13.5 | 47 | 8.4, 14.4, 0 |
+| Smash Bros. | 3.7, 4.7 | 0 | 6.3, 8.9, 0 |
+
+- Held to 4 processors, 2x is too much for GoldenEye (151 of 300 late), Majora's Mask
+  (298) and Perfect Dark (47); Smash Bros. has none.
+- Linux, whole games at 2x: TSan, and ASan with UBSan, on GoldenEye, Mystical Ninja
+  and Kirby 64: no reports, the same states. GCC and Clang with warnings as errors.
+  CTest 10 of 10; the Python tests pass. The window at 2x: Tarzan and a PAL game.
+
 ## 2026-12-23 · Tarzan at twice the resolution
 
 Reported by a player: vertical lines, and the picture in play moved sideways and

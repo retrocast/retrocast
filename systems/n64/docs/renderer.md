@@ -1,7 +1,8 @@
 # Higher resolutions: the design
 
-Status: step 1, the scaled pass in C, is in the program (`runtime/scaled.c`,
-`rdp.c`, `vi.c`) as the setting `resolution`. The GPU's part is proposed.
+Status: steps 1 and 2, the scaled pass in C on a thread of its own, are in the
+program (`runtime/scaled.c`, `rdp.c`, `vi.c`) as the setting `resolution`. The
+GPU's part is proposed.
 
 ## In short
 
@@ -34,7 +35,7 @@ It would be a second graphics stack beside that, with nothing for the web build.
 |---|---|
 | Memory | scaled RDRAM of `S * S * 8` MB and its ninth bits. An image at address `a`, `w` wide, lies at `a * S * S`, `S * w` wide: the address arithmetic of now, with other numbers |
 | Edges, colours, depth, texture coordinates | ParaLLEl-RDP's: the console's value at each console pixel, the slopes divided by `S` between them, so errors do not add up along a line |
-| Rectangles | they cover whole console pixels. Pictures made of strips end inside a pixel; finer lines show gaps there (Kirby 64, Paper Mario). In copy and fill mode the pixel of the right edge is drawn too, whole (Tarzan) |
+| Rectangles | drawn as the console does, each pixel repeated (an option of ParaLLEl-RDP too). They are pictures of the console's own size, and between its pixels lies what is not meant to be seen: the next letter (Road Rash 64), a skipped row (WCW Nitro), an edge two tiles share (GT 64), a gap between strips (Tarzan, Kirby 64) |
 | LOD | from a console pixel's step, so textures keep the level the game meant |
 | Copy mode | each pixel repeated |
 | Textures | from the console's own TMEM. One made from a drawn picture is therefore not scaled |
@@ -45,6 +46,13 @@ of RDRAM as the RDP left it is compared with RDRAM before each pass and before
 the picture is shown. A pixel that differs is copied to its `S * S`. This took
 0.0 to 0.7 ms a field, and needs no notice from anyone: a save state holds
 nothing new.
+
+**On its own thread.** The machine's thread sends messages through a ring of 32 MB,
+read in order: the pixels that differ, a queue of primitives with their registers
+(before it draws them itself), a picture to show. Nothing the thread reads is
+changed later, so its picture is the same however late it runs. The machine waits
+only when a second picture is still due. The window waits for the picture until
+10 ms into the field, then shows the one before.
 
 **Shown** by `vi.c`'s filters, reading the scaled image with the steps divided by `S`:
 twice the dots and lines of the VI's picture at 2x, 1280 x 480 (576 for PAL).
@@ -87,6 +95,9 @@ shaders (it needs a compute profile there).
   (`SDL_GetGPURendererDevice`) and draws the texture. The display shaders follow as now.
 - **Without a GPU renderer** (another SDL driver, the web page): the C pass, up to 2x.
 
+**Known limit of the pass:** 2D pictures made of triangles can show a thin seam
+(Off Road Challenge's dashboard).
+
 Not known yet: how fast it is, and whether one large shader compiles acceptably on
 all three back ends. Step 3 answers both with one mode before the rest is written.
 
@@ -95,7 +106,7 @@ all three back ends. Step 3 answers both with one mode before the rest is writte
 | # | What | Done when |
 |---|---|---|
 | 1 | The scaled pass in C, with the setting and the VI | 1x is unchanged byte for byte in 19 games; RDRAM, sound and states are the same at 2x; `n64_tests` draws its lists at 2x and 4x and keeps their hashes; the games by eye |
-| 2 | The pass on its own thread, if fields run late | the worst field of 2x under 10 ms on 4 threads |
+| 2 | The pass on its own thread, if fields run late | done: on the desktop above 1 to 4 late fields of 300 in GoldenEye, none in three other games ([log](verification-log.md)). The first aim, under 10 ms on 4 threads, is out of reach: the pass alone is more work than that |
 | 3 | One mode on the GPU: one-cycle shaded and textured triangles with depth | the C pass's bytes at 1x, 2x and 4x on Direct3D 12 and Vulkan (Metal in CI). **Stop here** if 4x takes over 5 ms on a middling GPU |
 | 4 | The rest of the modes, then the window | the 64 random lists and 19 games the same as in C |
 

@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #include "file.h"
 #include "n64.h"
@@ -132,13 +133,18 @@ static void pad_of(int p, uint16_t in, const int8_t stick[2]) {
 }
 
 static int sys_frame(const InputFrame *in, uint32_t *rgb, float *samples, int max) {
+    struct timespec until;  /* a late scaled picture shows a field later: the game does not wait for it */
+    timespec_get(&until, TIME_UTC);
+    until.tv_nsec += 10000000;  /* of the 16.7 or 20 ms a field has; Windows may wait 5 more */
+    if (until.tv_nsec >= 1000000000) until.tv_nsec -= 1000000000, until.tv_sec++;
     for (int p = 0; p < 4; p++) pad_of(p, in->pad[p], in->stick[p]);
     n64_run_frame(&n64);
-    const bool scaled = n64.scaled.on;
     const size_t shown = 640u * (n64.pal ? 288 : 240) << 2 * n64.scaled.plane.log2;  /* as opened */
-    const size_t drawn = scaled ? (size_t)n64.scaled.width * n64.scaled.height : (size_t)n64.width * n64.height;
+    const size_t drawn = (size_t)n64.width * n64.height;
     memset(rgb, 0, shown * sizeof *rgb);  /* a game of one region may set the VI up as the other's */
-    memcpy(rgb, scaled ? n64.scaled.picture : n64.picture, (drawn < shown ? drawn : shown) * sizeof *rgb);
+    unsigned width, height;
+    if (n64.scaled.on) n64_scaled_picture(&n64, rgb, shown, &width, &height, &until);
+    else memcpy(rgb, n64.picture, (drawn < shown ? drawn : shown) * sizeof *rgb);
     size_t take = n64.sound_length / 2 < (size_t)max ? n64.sound_length : (size_t)max * 2;
     for (size_t i = 0; i < take; i++) samples[i] = n64.sound[i] / 32768.0f;
     n64.sound_length -= take;

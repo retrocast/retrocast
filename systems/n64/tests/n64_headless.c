@@ -112,8 +112,10 @@ int main(int argc, char **argv)
         found = until && n.text && strstr(n.text, until);
     }
     if (text && n.text) fputs(n.text, stdout);
-    const int width = (int)(scale ? n.scaled.width : n.width), height = (int)(scale ? n.scaled.height : n.height);
-    if (ppm && width && capture_ppm(ppm, scale ? n.scaled.picture : n.picture, width, height, width)) {
+    static uint32_t scaled[640 * 288 * 4 * 4];
+    unsigned width = n.width, height = n.height;
+    if (scale) n64_scaled_picture(&n, scaled, sizeof scaled / sizeof *scaled, &width, &height, NULL);
+    if (ppm && width && capture_ppm(ppm, scale ? scaled : n.picture, (int)width, (int)height, (int)width)) {
         fprintf(stderr, "n64_headless: cannot write %s\n", ppm);
         n64_free(&n);
         return 2;

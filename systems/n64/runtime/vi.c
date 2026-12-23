@@ -36,8 +36,8 @@ static int max(int a, int b) { return a > b ? a : b; }
 
 /* The image the VI reads, in RDRAM or its scaled copy (scaled.h) */
 typedef struct source {
-    const N64 *n;
     rdp_plane from;
+    uint32_t control;
     int64_t line;                                                /* the address of its first line's pixel 0, in RDRAM */
     int32_t row, step, left;                                     /* bytes from a line to the next in the image and as the VI steps; the picture's first pixel */
     unsigned size;
@@ -91,7 +91,7 @@ static uint8_t smooth(const pixel *p, const pixel *const near[], int count, int 
  * repeats: whether this field has such lines. */
 static void filter(const source *s, int y, int count, bool broken, bool repeats, pixel *out)
 {
-    uint32_t control = s->n->vi[VI_CONTROL];
+    uint32_t control = s->control;
     bool aa = (control >> 8 & 3) < 2, divot = control >> 4 & 1, dither = control >> 16 & 1;
     static _Thread_local pixel line[4][LINE + 6];
     pixel *up = line[0] + 3, *mid = line[1] + 3, *down = line[2] + 3, *done = line[3] + 3;
@@ -138,7 +138,7 @@ static unsigned root(unsigned v)
 
 typedef struct scan {
     source from;
-    uint32_t control;
+    uint32_t field;                                              /* its number: the noise */
     int width, count, lines, xs, xadd, ys, yadd, hstart, first, last;
     uint32_t *out;
 } scan;
@@ -149,7 +149,7 @@ static uint8_t gamma[256 << 6];                                  /* by a channel
 static void scan_band(void *context, unsigned band)
 {
     const scan *s = context;
-    const uint32_t control = s->control;
+    const uint32_t control = s->from.control;
     const int count = s->count, yadd = s->yadd;
     const bool scale = (control >> 8 & 3) < 3, repeats = yadd < 1024;
     static _Thread_local pixel kept[3][LINE];                    /* lines filtered, by number * 2 + broken */
@@ -168,7 +168,7 @@ static void scan_band(void *context, unsigned band)
             row[k] = kept[slot];
             slot = (slot + 1) % 3;
         }
-        uint32_t *out = s->out + y * s->width, noise = ((s->from.n->frames + 1) * 2654435761u ^ (uint32_t)y * 2246822519u) | 1;
+        uint32_t *out = s->out + y * s->width, noise = ((s->field + 1) * 2654435761u ^ (uint32_t)y * 2246822519u) | 1;
         for (int x = s->first; x < s->last; ++x) {
             int ax = (x - s->hstart) * s->xadd + s->xs, px = min(ax >> 10, count - 2), fx = ax >> 5 & 31;
             uint32_t rgb = 0;
@@ -191,10 +191,31 @@ static void scan_band(void *context, unsigned band)
     }
 }
 
-static void show(scan *c)
+static void show(pool *p, scan *c)
 {
     c->count = min(((c->xs + (c->last - c->hstart) * c->xadd) >> 10) + 2, LINE);
-    pool_run(scan_band, c, (unsigned)(c->lines + BAND - 1) / BAND);
+    pool_run(p, scan_band, c, (unsigned)(c->lines + BAND - 1) / BAND);
+}
+
+/* A picture as a message (scaled.h) */
+typedef struct showing { scan c; int start, height; } showing;       /* the scan with no lines: a blank one */
+
+static void show_scaled(n64_scaled *s, const void *message)
+{
+    showing m = *(const showing *)message;
+    const unsigned log2 = s->plane.log2, width = WIDTH << log2, height = (unsigned)m.height << log2;
+    memset(scaled_canvas(s), 0, (size_t)width * height * sizeof(uint32_t));
+    m.c.out = scaled_canvas(s) + (size_t)(m.start << log2) * width;
+    if (m.c.lines) show(&scaled_pool, &m.c);
+    scaled_shown(s, width, height);
+}
+
+static void send_picture(N64 *n, const scan *c, int start, int height)
+{
+    scaled_showing(&n->scaled);
+    showing *m = scaled_room(&n->scaled, sizeof *m);
+    *m = (showing){*c, start, height};
+    scaled_send(&n->scaled, sizeof *m, show_scaled);
 }
 
 void vi_scanout(N64 *n)
@@ -206,11 +227,6 @@ void vi_scanout(N64 *n)
     n->width = WIDTH;
     n->height = (unsigned)height;
     memset(n->picture, 0, (size_t)(WIDTH * height) * sizeof *n->picture);
-    if (n->scaled.on) {
-        n->scaled.width = n->width << n->scaled.plane.log2;
-        n->scaled.height = n->height << n->scaled.plane.log2;
-        memset(n->scaled.picture, 0, (size_t)n->scaled.width * n->scaled.height * sizeof *n->scaled.picture);
-    }
 
     int xs = (int)(n->vi[VI_X_SCALE] >> 16 & 0xfff), xadd = (int)(n->vi[VI_X_SCALE] & 0xfff);
     int ys = (int)(n->vi[VI_Y_SCALE] >> 16 & 0xfff), yadd = (int)(n->vi[VI_Y_SCALE] & 0xfff);
@@ -229,23 +245,26 @@ void vi_scanout(N64 *n)
         first = hstart = 0;
     }
     if (hend > WIDTH) last = hend = WIDTH;
-    if (!(control & 2) || !(n->vi[VI_ORIGIN] & 0xffffff) || first >= last || lines <= 0) return;
+    if (!(control & 2) || !(n->vi[VI_ORIGIN] & 0xffffff) || first >= last || lines <= 0) {
+        if (n->scaled.on) send_picture(n, &(scan){0}, 0, height);
+        return;
+    }
 
     const unsigned size = (control & 3) == 3 ? 4 : 2;
     const int32_t step = (int32_t)(n->vi[VI_WIDTH] & 0xfff) * (int32_t)size;
     const uint32_t origin = n->vi[VI_ORIGIN] & 0xffffff & ~(size - 1);
-    scan c = {{n, {n->rdram, n->hidden, 0xffffff, N64_RDRAM, 0}, origin, step, step, 0, size}, control, WIDTH, 0, lines, xs, xadd, ys, yadd,
+    scan c = {{{n->rdram, n->hidden, 0xffffff, N64_RDRAM, 0}, control, origin, step, step, 0, size}, (uint32_t)n->frames, WIDTH, 0, lines, xs, xadd, ys, yadd,
               hstart, first, last, n->picture + vstart * WIDTH};
-    show(&c);
-    if (!n->scaled.on || !step) return;
+    show(&machine_pool, &c);
+    if (!n->scaled.on) return;
 
     /* the same from the scaled copy: 2^log2 times the dots and lines, at the same steps */
     const unsigned log2 = n->scaled.plane.log2;
     const uint32_t end = origin + (uint32_t)(((ys + lines * yadd) >> 10) + 2) * (uint32_t)step;
     uint32_t base, row;
-    if (!scaled_rows(n, origin + (end - origin) / 2, size, &base, &row) || (uint32_t)step % row) {  /* not drawn by the RDP, or for other rows */
+    if (!scaled_rows(n, origin + (end - origin) / 2, size, &base, &row) || !step || (uint32_t)step % row) {  /* not drawn by the RDP, or for other rows */
         base = origin;
-        row = (uint32_t)step;
+        row = step ? (uint32_t)step : 1024 * size;
     }
     scaled_sync(n, origin, end, base, row, size);
     c.from.from = n->scaled.plane;
@@ -254,6 +273,5 @@ void vi_scanout(N64 *n)
     c.from.line = (int64_t)origin - c.from.left * (int32_t)size;
     c.width <<= log2, c.lines <<= log2, c.hstart <<= log2, c.first <<= log2, c.last <<= log2;
     c.xs <<= log2, c.ys <<= log2;
-    c.out = n->scaled.picture + (vstart << 2 * log2) * WIDTH;
-    show(&c);
+    send_picture(n, &c, vstart, height);
 }

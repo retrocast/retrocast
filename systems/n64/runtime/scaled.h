@@ -1,11 +1,14 @@
 /* The picture at two or four times the console's resolution, for the window
  * alone (docs/renderer.md): the RDP draws each primitive a second time into a
- * scaled copy of RDRAM, and the VI shows that. The machine never reads it. */
+ * scaled copy of RDRAM, and the VI shows that. The machine never reads it, nor
+ * waits for it: a thread of its own draws, from messages sent in order. */
 #ifndef N64_SCALED_H
 #define N64_SCALED_H
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
+#include <time.h>
 
 /* What the RDP draws into and the VI shows: RDRAM, or its scaled copy, in
  * which each byte is 4^log2 bytes and an image keeps its place: at the address
@@ -18,27 +21,37 @@ typedef struct rdp_plane {
 
 typedef struct n64_scaled {
     bool on;
-    rdp_plane plane;
+    rdp_plane plane;                /* what it holds is the thread's */
     unsigned least;                 /* narrower images are not scaled: they are textures in the making */
-    uint8_t *copy;                  /* RDRAM as the plane shows it */
+    uint8_t *copy;                  /* RDRAM as the plane shows it, once the messages are read */
     uint32_t *layout;               /* of every 64 bytes of it: the rows of the image there (scaled.c); 0: none yet */
-    uint32_t *picture;              /* as N64's */
-    unsigned width, height;
+    struct scaled_thread *thread;
 } n64_scaled;
 
 struct N64;
 
-/* 2 or 4: also keep a scaled picture (in n->scaled); 1: the same work at the
- * console's resolution, which must give RDRAM again (the tests); 0: off.
+/* 2 or 4: also keep a scaled picture; 1: the same work at the console's
+ * resolution, which must give RDRAM again (the tests); 0: off.
  * False: out of memory, and off. */
 bool n64_scale(struct N64 *n, unsigned times);
+/* Copy the last field's scaled picture, as N64's, at most `most` pixels of it.
+ * Not finished by `until` (TIME_UTC): the one before. NULL: wait, for all else too. */
+void n64_scaled_picture(struct N64 *n, uint32_t *to, size_t most, unsigned *width, unsigned *height, const struct timespec *until);
 
-/* For rdp.c and vi.c. An image is `row` bytes a line, one of which starts at `base`; `size` bytes a pixel, 2 or 4. */
-/* Before from..to is drawn over or shown: what the plane does not show yet, as RDRAM has it. */
+/* For rdp.c and vi.c, on the machine's thread. An image is `row` bytes a line, one of which starts at `base`; `size` bytes a pixel, 2 or 4. */
+/* Before from..to is drawn over or shown: send what the plane does not show yet, as RDRAM has it. */
 void scaled_sync(struct N64 *n, uint32_t from, uint32_t to, uint32_t base, uint32_t row, unsigned size);
-/* The RDP has drawn there, into RDRAM and into the plane. */
+/* The RDP has drawn there, into RDRAM, and sent the same. */
 void scaled_drawn(struct N64 *n, uint32_t from, uint32_t to);
 /* The rows of the image at an address, if its pixels have this size. */
 bool scaled_rows(const struct N64 *n, uint32_t address, unsigned size, uint32_t *base, uint32_t *row);
+/* A message: room for `size` bytes, aligned to 64; filled, it is sent, `size` then being what was used: run(s, it) on the thread. */
+void *scaled_room(n64_scaled *s, size_t size);
+void scaled_send(n64_scaled *s, size_t size, void (*run)(n64_scaled *s, const void *message));
+/* Before a message that shows a picture: at most one picture may still be due. */
+void scaled_showing(n64_scaled *s);
+/* On the thread: where to draw a picture, and that it is done. */
+uint32_t *scaled_canvas(n64_scaled *s);
+void scaled_shown(n64_scaled *s, unsigned width, unsigned height);
 
 #endif

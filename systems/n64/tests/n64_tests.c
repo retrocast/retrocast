@@ -313,15 +313,18 @@ static int rdp_queue(void)
  * again; at 2 and 4 times it leaves them alone, and its own keep their hashes. */
 static int rdp_scaled(const N64 *plain)
 {
-    static const uint32_t known[3][2] = {{0x2af7e285, 0x2ca5a17c}, {0xbadd2121, 0xb604865a}, {0x08abaff8, 0x49b46e2c}};
+    static const uint32_t known[3][2] = {{0x2af7e285, 0x2ca5a17c}, {0xc6fafe62, 0xf4e75140}, {0xf180c7e0, 0x0a492871}};
     static N64 n;
     for (unsigned log2 = 0; log2 < 3; ++log2) {
         times = 1u << log2;
         if (rdp_lists(&n, 5, false)) return 1;
         const n64_scaled *s = &n.scaled;
+        static uint32_t picture[640 * 288 * 4 * 4];
+        unsigned width, height;
+        n64_scaled_picture(&n, picture, sizeof picture / sizeof *picture, &width, &height, NULL);
         CHECK(!memcmp(n.rdram, plain->rdram, N64_RDRAM) && !memcmp(n.hidden, plain->hidden, N64_RDRAM / 2));
         CHECK(!memcmp(n.picture, plain->picture, n.width * n.height * sizeof *n.picture));
-        CHECK(s->width == n.width << log2 && s->height == n.height << log2);
+        CHECK(width == n.width << log2 && height == n.height << log2);
         if (!log2) {
             unsigned drawn = 0;
             for (uint32_t a = FRAMEBUFFERS; a < FRAMEBUFFERS + LISTS * 0x4000; a += 64) {
@@ -331,20 +334,26 @@ static int rdp_scaled(const N64 *plain)
                     return printf("FAIL: the scaled pass at 1x: %06x\n", (unsigned)a), 1;
             }
             CHECK(drawn > LISTS * 64);
-            CHECK(!memcmp(s->picture, n.picture, n.width * n.height * sizeof *n.picture));
+            CHECK(!memcmp(picture, n.picture, n.width * n.height * sizeof *n.picture));
         }
         CHECK(!s->layout[0]);                                    /* nothing was drawn at address 0 */
         const uint32_t drawn = hash(s->plane.ram + (FRAMEBUFFERS << 2 * log2), (LISTS * 0x4000) << 2 * log2);
         uint32_t shown = 2166136261u;
-        for (unsigned i = 0; i < s->width * s->height; ++i) shown = (shown ^ s->picture[i]) * 16777619u;
+        for (unsigned i = 0; i < width * height; ++i) shown = (shown ^ picture[i]) * 16777619u;
         if (drawn != known[log2][0] || shown != known[log2][1])
             return printf("FAIL: at %u times: drew %08x, showed %08x\n", times, (unsigned)drawn, (unsigned)shown), 1;
 
         /* what the CPU writes shows: a white picture */
         memset(n.rdram + FRAMEBUFFERS, 0xff, 320 * 2 * 242);
+        for (unsigned i = 0; i < 5; ++i) vi_scanout(&n);         /* more pictures than may wait */
+        n64_scaled_picture(&n, picture, sizeof picture / sizeof *picture, &width, &height, NULL);
+        const unsigned middle = (height / 2) * width + width / 2;
+        CHECK((picture[middle] & 0xf8f8f8) == 0xf8f8f8 && (picture[middle + width + 1] & 0xf8f8f8) == 0xf8f8f8);
+        /* not waited for: that picture or the one before, here the same */
+        const struct timespec past = {0};
         vi_scanout(&n);
-        const unsigned middle = (s->height / 2) * s->width + s->width / 2;
-        CHECK((s->picture[middle] & 0xf8f8f8) == 0xf8f8f8 && (s->picture[middle + s->width + 1] & 0xf8f8f8) == 0xf8f8f8);
+        n64_scaled_picture(&n, picture, sizeof picture / sizeof *picture, &width, &height, &past);
+        CHECK(width == n.width << log2 && (picture[middle] & 0xf8f8f8) == 0xf8f8f8);
         n64_free(&n);
     }
     times = 0;
@@ -397,29 +406,38 @@ static int rdp_times(void)
     return 0;
 }
 
-/* A picture of strips, in each mode: the scaled ones leave no gap between them. */
+/* A picture of strips with edges inside pixels, blended, in each mode: at
+ * twice the resolution the same, each pixel four times. */
 static int rdp_strips(void)
 {
     static N64 n;
     n.rdram = calloc(1, N64_RDRAM);
     n.hidden = calloc(1, N64_RDRAM / 2);
     CHECK(n.rdram && n.hidden && n64_scale(&n, 2));
-    memset(n.rdp.tmem, 0xff, sizeof n.rdp.tmem);
+    for (unsigned i = 0; i < sizeof n.rdp.tmem; ++i) n.rdp.tmem[i] = (uint8_t)rnd(256);
     n.cpu.cycles = 1000;
     for (uint32_t cycle = 0; cycle < 4; ++cycle) {
         const uint32_t edge = cycle < 2 ? 0 : 4;                 /* copy and fill draw the pixel of the right edge */
-        const uint32_t set[] = {0xff10013f, 0x200000, 0xed000000, 0x5003c0, 0xef000000 | cycle << 20, 0x4000, 0xf5100000, 0,
-                                0xf7000000, 0xffffffff, 0xfa000000, 0xffffffff, 0xfcffffff, cycle < 2 ? 0xfffdf6fb : 0xffffffff};
-        memset(n.rdram + 0x200000, 0, 320 * 2 * 240);
+        const uint32_t set[] = {0xff10013f, 0x200000, 0xed000000, 0x5003c0, 0xef002c00 | cycle << 20, cycle < 2 ? 0x005041c8 : 0,
+                                0xf5101000, 0x0000c030, 0xf2000000, 0x0007c07c, 0xf7000000, 0x12345678, 0xfcffffff, cycle < 2 ? 0xfffcf279 : 0xffffffff};
+        memset(n.rdram + 0x200000, 0x55, 320 * 2 * 240);
         rdp_list(&n, set, sizeof set / sizeof *set);
         for (uint32_t x = 0; x < 320; x += 16) {
-            const uint32_t strip[] = {0xe4000000 | (x * 4 + 64 - edge) << 12 | (128 - edge), x * 4 << 12, 0, cycle == 2 ? 0x10000400 : 0x4000400};
+            const uint32_t left = x * 4 + (cycle < 2 ? x / 16 % 4 : 0), right = x * 4 + 64 - edge + (cycle < 2 ? (x / 16 + 1) % 4 : 0);
+            const uint32_t strip[] = {0xe4000000 | right << 12 | (129 - edge), left << 12, 0, cycle == 2 ? 0x10000400 : 0x4000800};
             rdp_list(&n, strip, 4);
         }
         rdp_flush(&n);
-        for (uint32_t a = 0; a < 320 * 2 * 32; ++a) CHECK(n.rdram[0x200000 + a] >= 0xfe);
-        for (uint32_t a = 0; a < 640 * 2 * 64; ++a)
-            if (n.scaled.plane.ram[0x800000 + a] < 0xfe) return printf("FAIL: a gap at twice the resolution, mode %u, %u, %u\n", (unsigned)cycle, (unsigned)(a / 2 % 640), (unsigned)(a / 1280)), 1;
+        unsigned width, height, drawn = 0;
+        n64_scaled_picture(&n, NULL, 0, &width, &height, NULL);
+        for (uint32_t y = 0; y < 64; ++y) {
+            for (uint32_t x = 0; x < 640; ++x) {
+                const uint8_t *one = n.rdram + 0x200000 + (y / 2 * 320 + x / 2) * 2, *two = n.scaled.plane.ram + 0x800000 + (y * 640 + x) * 2;
+                drawn += one[0] != 0x55 || one[1] != 0x55;
+                if (memcmp(one, two, 2)) return printf("FAIL: a rectangle at twice the resolution, mode %u, %u, %u\n", (unsigned)cycle, (unsigned)x, (unsigned)y), 1;
+            }
+        }
+        CHECK(drawn > 640 * 16);
     }
     n64_scale(&n, 0);
     free(n.rdram);
