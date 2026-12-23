@@ -38,6 +38,7 @@ SYSTEMS = {
     "colecovision": ((".col",), 900, True),  # systems/sg1000's, its own list on the site
     "msx": ((".rom", ".mx1", ".mx2"), 900, True),
     "snes": ((".sfc", ".smc", ".swc", ".fig"), 1200, False),  # through snes_headless, as the bsnes sweep
+    "n64": ((".z64", ".n64", ".v64"), 1500, True),
 }
 # SameBoy's automation (sameboy.github.io/automation): 40 seconds left alone, then
 # 120 seconds of Start and A taps; the first that shows a picture counts.
@@ -176,6 +177,16 @@ SHOWCASE = {
              "Chrono Trigger",
              "ActRaiser",
              "Donkey Kong Country 2 - Diddy's Kong Quest"],
+    "n64": ["Super Mario 64",
+            "Legend of Zelda, The - Ocarina of Time",
+            "Legend of Zelda, The - Majora's Mask",
+            "Mario Kart 64",
+            "Star Fox 64",
+            "GoldenEye 007",
+            "Banjo-Kazooie",
+            "Super Smash Bros.",
+            "Paper Mario",
+            "Kirby 64 - The Crystal Shards"],
     "cps1": ["Street Fighter II': Champion Edition",
              "Final Fight",
              "Street Fighter II': Hyper Fighting",
@@ -602,7 +613,7 @@ def write_compat(system, entries, match=None, reference="", aes=False):
              f"Made {datetime.date.today().isoformat()} by `tools/release/site_data.py`: each game runs {how}"
              + (" on the AES console (no memory card)." if aes else "."),
              "**Automatic**: boots (a picture, the CPU running), partial (runs, blank screen), not yet (fails to load or halts).",
-             ("**Match**: the share of the last frame that agrees with " + reference + "." if match
+             ("**Match**: the share of the picture that agrees with " + reference + "." if match
               else kept_match or "**Match**: no reference sweep yet."),
              "**Status** and **Notes**: from players' reports (the game report issue form); empty until someone reports.", "",
              "| Game | Automatic | Match | Status | Notes |", "|---|---|---|---|---|"]

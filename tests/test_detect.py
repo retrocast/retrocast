@@ -18,7 +18,7 @@ BUILD = os.environ.get("RETROCAST_BUILD", os.path.join(ROOT, "build"))
 EXE = ".exe" if os.name == "nt" else ""
 RUNNER = os.path.join(BUILD, "system_detect" + EXE)
 CMAKE_ID = {"nes": "nes", "gb": "gb", "genesis": "md", "atari2600": "a26", "mastersystem": "sms", "gamegear": "gg", "cps1": "cps1", "pce": "pce", "atari7800": "a78", "atari5200": "a52",
-            "sg1000": "sg", "colecovision": "col", "msx": "msx", "snes": "snes"}
+            "sg1000": "sg", "colecovision": "col", "msx": "msx", "snes": "snes", "n64": "n64"}
 LOGO = bytes.fromhex("ceed6666cc0d000b03730083000c000d0008111f8889000edccc6ee6ddddd999"
                      "bbbb67636e0eecccdddc999fbbb9333e")
 
@@ -196,6 +196,16 @@ SNES_CASES = [
 ]
 
 
+N64_CASES = [(name, bytes.fromhex(word) + bytes(size - 4), want) for name, word, size, want in [
+    ("game.z64", "80371240", 0x1000, "n64"),
+    ("game.v64", "37804012", 0x2000, "n64"),
+    ("game.n64", "40123780", 0x2000, "n64"),
+    ("no_extension", "80371240", 0x100000, "n64"),
+    ("game.z64", "80371241", 0x100001, None),
+    ("short.z64", "80371240", 0x800, None),
+]]
+
+
 @built(RUNNER, "build system_detect first")
 class TestDetect(unittest.TestCase):
     @classmethod
@@ -243,6 +253,15 @@ class TestDetect(unittest.TestCase):
         for i, (name, data, want) in enumerate(SNES_CASES):
             with self.subTest(file=name, want=want):
                 r = subprocess.run([RUNNER, self.write("snes%d" % i, name, data)], capture_output=True, text=True)
+                self.assertEqual((r.returncode, r.stdout.strip()), (1, "") if want is None else (0, want), r.stderr)
+
+    def test_n64(self):  # not in CASES: opt-in, absent from most builds
+        built_ids = subprocess.run([RUNNER, "--systems"], capture_output=True, text=True).stdout.split()
+        if "n64" not in built_ids:
+            self.skipTest("needs SYSTEMS=n64")
+        for i, (name, data, want) in enumerate(N64_CASES):
+            with self.subTest(file=name, want=want):
+                r = subprocess.run([RUNNER, self.write("n64%d" % i, name, data)], capture_output=True, text=True)
                 self.assertEqual((r.returncode, r.stdout.strip()), (1, "") if want is None else (0, want), r.stderr)
 
     def test_cps2_program_chip(self):
@@ -299,7 +318,7 @@ class TestDetect(unittest.TestCase):
     @unittest.skipUnless(shutil.which("cmake"), "no cmake")
     def test_cmake_rules_agree(self):
         script = os.path.join(ROOT, "cmake", "detect_system.cmake")
-        for i, (name, data, want) in enumerate(CASES + SG_MSX_CASES + SNES_CASES):
+        for i, (name, data, want) in enumerate(CASES + SG_MSX_CASES + SNES_CASES + N64_CASES):
             with self.subTest(file=name, want=want):
                 r = subprocess.run(["cmake", "-DFILE=" + self.write(i, name, data), "-P", script],
                                    capture_output=True, text=True)

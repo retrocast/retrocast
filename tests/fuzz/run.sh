@@ -28,6 +28,7 @@ game_for() {
         sg1000) echo "$seeds/games/game.sg" ;;
         colecovision) echo "$seeds/games/game.col" ;;
         msx) echo "$seeds/games/game.rom" ;;
+        n64) echo "$root/tests/roms/n64/dillon/basic.z64" ;;
         snes) echo "$seeds/games/game.sfc" ;;
     esac
 }

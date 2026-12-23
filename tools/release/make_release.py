@@ -218,6 +218,14 @@ def tiny_snes_rom(work):
     return path
 
 
+def n64_rom(work):
+    """One of dillonb's n64-tests, downloaded: a cartridge starts through its own boot code, whose
+    checksum the console knows, so none can be made up here. Returns its path."""
+    sys.path.insert(0, ROOT)
+    from tests.fetch_test_roms import fetch_n64
+    return shutil.copy(os.path.join(fetch_n64(), "basic.z64"), os.path.join(work, "kit_check_n64.z64"))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--name", required=True, help="archive and folder name")
@@ -293,8 +301,9 @@ def main():
     run(os.path.join(recompilers, "neogeorecomp" + EXE), neogeo_code, os.path.join(work, "kit_check_neogeo.c"))
     sg_rom, col_rom, msx_rom, msx_bios = tiny_z80_roms(work)
     snes_rom = tiny_snes_rom(work)
+    n64_test = n64_rom(work)
     cmake_build(kit, kit_build, "-DROMS=" + ";".join((rom, gb_rom, md_rom, atari_rom, sms_rom, gg_rom, pce_rom, a78_rom, a52_rom,
-                                                     sg_rom, col_rom, msx_rom, snes_rom)), "-DMSX_BIOS=" + msx_bios)
+                                                     sg_rom, col_rom, msx_rom, snes_rom, n64_test)), "-DMSX_BIOS=" + msx_bios)
     run(os.path.join(kit_build, "kit_check_headless" + EXE), "--frames", "30")
     retrocast = os.path.join(stage, "retrocast" + EXE)  # the staged program plays each tiny ROM too, headless
     run(retrocast, "--headless", rom, "--frames", "30")
@@ -321,6 +330,8 @@ def main():
     run(retrocast, "--headless", msx_rom, "--frames", "30")
     run(os.path.join(kit_build, "kit_check_snes_headless" + EXE), "--diff", "--frames", "30")
     run(retrocast, "--headless", snes_rom, "--frames", "30")
+    run(os.path.join(kit_build, "kit_check_n64_headless" + EXE), "--diff", "--frames", "30")
+    run(retrocast, "--headless", n64_test, "--frames", "30")
 
     # 5. archive
     os.makedirs(a.out, exist_ok=True)

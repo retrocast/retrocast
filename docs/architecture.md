@@ -26,7 +26,7 @@ retrocast/
     audio/           sound chips used by two systems or more (fm, opn, qsound, pokey, sn76489, ay8910)
     devices/         other chips used by two systems or more (the 93C46 EEPROM, the TMS9918 video chip)
     frontend/        sdl3_main.c headless_main.c settings.c menu.c shaders.c; system.h: a system's interface (System)
-                     web/: the browser page (web_main.c, play.js), no SDL
+                     web/: the browser page (web_main.c, play.js; sw.js: the headers threads need), no SDL
       shaders/<name>/  a display shader: its source, its compiled files, its own test (test.c)
     recomp/          template.c: instruction templates and their PC markers
   cpu/               CPUs, one folder each, shared by every system with that CPU
@@ -225,10 +225,10 @@ that are its own. The frontend does the rest.
 - **Sound**: the system names its rate and channels (`SysInfo`: the NES
   mono, the Game Boy stereo) and returns sample frames, interleaved.
 - **Input**: one set of 16-bit buttons per player for every system (A, B,
-  X, Y, L, R, Select, Start, the directions; 4 bits free), from the
+  X, Y, L, R, Select, Start, the directions, the four C buttons), from the
   keyboard and up to four gamepads; each system reads the ones its pad has,
   and says how many players its game has (`SysInfo.players`). A system
-  that reads analog sticks (the 5200) says so (`SysInfo.analog`).
+  that reads analog sticks (the 5200, the Nintendo 64) says so (`SysInfo.analog`).
 - **Recordings** (`core/input_log.c`): version 2 names the system and keeps
   16 bits per pad; version 3 the same for four pads (a game with more than
   two players); version 4 the sticks too; version 1 (NES, a byte per pad)

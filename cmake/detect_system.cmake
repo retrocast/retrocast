@@ -3,7 +3,7 @@
 # build and retrocast agree (tests/test_detect.py runs both on the same
 # files). detect_system(FILE VAR) sets VAR to nes, gb, genesis, atari2600,
 # mastersystem, gamegear, cps1, cps2, neogeo, pce, atari7800, atari5200,
-# sg1000, colecovision, msx or snes, or stops with a message.
+# sg1000, colecovision, msx, snes or n64, or stops with a message.
 #   cmake -DFILE=game.bin -P cmake/detect_system.cmake   prints it
 # The CPS-1 game table (systems/cps1/runtime/games.c, or GAMES_C): each
 # game's "CRC:size" list in cps1_files_<id>, its ids in cps1_games. A game
@@ -291,6 +291,7 @@ function(detect_system file out)
     set(col 0)
     set(msx 0)
     set(snes 0)
+    set(n64 0)
     cps1_table()  # read every time: a table the rule cannot read stops the build
     # CPS-1: a zip holding every file of a game in the table, by CRC and size
     if(ext STREQUAL ".zip" AND size GREATER_EQUAL 22)
@@ -487,6 +488,10 @@ function(detect_system file out)
     if(size GREATER_EQUAL 2 AND size LESS_EQUAL 32768 AND head MATCHES "^(aa55|55aa)")
         set(col 80)
     endif()
+    # Nintendo 64: the header's first word, in the three byte orders
+    if(size GREATER_EQUAL 4096 AND head MATCHES "^(80371240|37804012|40123780)")
+        set(n64 100)
+    endif()
     # SNES: the header, also after a copier header; in a ZIP the best entry
     if(size GREATER_EQUAL 32768 AND size LESS_EQUAL 4194816 AND NOT head MATCHES "^504b0304")
         snes_score("${file}" snes)
@@ -527,11 +532,12 @@ function(detect_system file out)
     set(exts_sg ".sg;.sc")
     set(exts_col ".col")
     set(exts_msx ".rom;.mx1;.mx2")
+    set(exts_n64 ".z64;.n64;.v64")
     set(exts_snes ".sfc;.smc;.swc;.fig;.zip")
     set(best "")
     set(best_score 0)
     set(tie "")
-    foreach(id nes gb md a26 sms gg cps1 cps2 neogeo pce a78 a52 sg col msx snes)
+    foreach(id nes gb md a26 sms gg cps1 cps2 neogeo pce a78 a52 sg col msx snes n64)
         set(s ${${id}})
         if(s GREATER 0 AND ext IN_LIST exts_${id})
             math(EXPR s "${s} + 20")
@@ -566,6 +572,7 @@ function(detect_system file out)
     set(system_col colecovision)
     set(system_msx msx)
     set(system_snes snes)
+    set(system_n64 n64)
     set(${out} ${system_${best}} PARENT_SCOPE)
 endfunction()
 

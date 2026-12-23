@@ -15,4 +15,6 @@ runs:
         source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
         emcmake cmake -S . -B build-web -DWERROR=ON
         cmake --build build-web --target web --parallel
-        node core/frontend/web/test.js build-web/web/retrocast.js core/frontend/web/demo/tobu.gb
+        for program in build-web/web/retrocast*.js; do  # with the N64, a second one with threads
+          node core/frontend/web/test.js "$program" core/frontend/web/demo/tobu.gb
+        done

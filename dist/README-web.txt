@@ -11,6 +11,9 @@ in this folder, then open http://localhost:8000. Opened as a file
 For other devices, serve it over https: over plain http, Safari (every
 iPhone and iPad) runs it about ten times slower, too slow to play.
 
+On the first visit the page may load itself again once: sw.js then gives it
+threads, where the server does not send the headers for them.
+
 Games stay on the player's device. Saves, states, settings and BIOS files
 are kept in the browser's storage: clearing the site's data deletes them.
 This copy counts and sends nothing (only the project's own site counts visits).

@@ -1,0 +1,879 @@
+# Nintendo 64 verification log
+
+Newest first.
+
+## 2026-12-24 · P8: in the release, and the library beside Mupen64Plus-Next
+
+The Nintendo 64 joins the default `SYSTEMS`, CI, the release kit, the browser page and the site.
+
+- **A ROM without a region letter** in its header (betas, prototypes, homebrew) ran as a PAL console:
+  `strchr` finds the end of its string too. Ten that stayed blank or never set the VI up now show a picture
+  (Doubutsu Banchou, Toon Panic, two betas of Blues Brothers 2000, Hercules...); none of the 60 got worse.
+  New check in `n64_tests`.
+- **The library**, 1,102 ROMs with input (`site_data.py`): 1,065 boot, 24 stay blank and 13 are refused.
+  By game, 512 of 520 boot. The blank ones: betas, prototypes, Wii Virtual Console files, Wide-Boy64 CGB, and one release
+  sold in shops, Wayne Gretzky's 3D Hockey '98 (Europe). Its sound thread builds its first list 0.65 ms before the
+  main thread registers its music; the RSP's microcode then asks for a DMA of length -1, which wipes DMEM.
+  How long a console takes there is not known. The refused: cheat cartridges and the modem (own boot chips), four betas or
+  demos, one Wii file. The LodgeNet files refused on 2026-12-23 load: most likely that run took the small second file
+  in their archives.
+- **Beside Mupen64Plus-Next** (`tools/reference/n64_mupen_sweep.py`; angrylion's renderer, a Controller Pak in both),
+  no input, fields 600 and 1200, each against its closest picture up to 180 fields away: 2,134 pictures of 1,067 ROMs,
+  80.6% of them with 95% of the pixels within 8 levels. The 66 releases below 90%, again with up to 600 fields:
+  then 952 of the 1,067 ROMs have a picture at 95% or more, 1,044 at 75%.
+- **What is left**, some 40 of the lowest by eye: the same scene at another moment or with other random
+  numbers, and noise from the VI's dither on black. Not a fault of the picture in any. Two differences to know:
+  NASCAR 2000 and Virtual Chess 64 are one line higher here; in NASCAR 2000 the framebuffer and the game's table of
+  video modes are the same as there, and Carmageddon 64 with the same VI registers matches. Turok (Europe, Germany,
+  Japan) goes on to its intro here and waits in its Controller Pak menu there; which a console does is not known.
+- Not compared: 15 ROMs at another size or without a picture there (World Driver Championship and Stunt Racer 64, which
+  show theirs here), 9 whose run there took over 4 minutes, one that crashes it.
+- **n64-systemtest** in CI (`tests/n64/test_systemtest.py`): 6 of 4689, 3 of 1616 and 9 of 9 cycle tests fail, each by name.
+- **All 15 systems in one build**: GCC with warnings as errors, CTest 39 of 39 (3 skipped, no data), the Python tests pass. Clang with
+  ASan and UBSan, the Nintendo 64 alone: CTest 11 of 11, its Python tests, no reports.
+- **The release archive** for Windows x64, made here: the kit recompiles dillonb's `basic.z64`, 30 fields in lockstep.
+  `retrocast.exe` grows from 8.8 to 9.7 MB.
+- **The browser page** with every system: `test.js` with a Game Boy game in both programs; in Edge a first and a second visit,
+  a forced reload, Kirby 64 at 1x, 2x and 4x, a state, a reset, six restarts, then a Game Boy game.
+- **Arm** (CI's Mac): `vr4300` failed. Arm looks for a result too small before it is rounded, x86 and the console after, so
+  one rounded up to the smallest normal number raised Underflow, without FS an unimplemented operation. There
+  `vr4300_float.h` now asks its software. Clang for Arm under QEMU: the same failure before, 20 million comparisons
+  the same after; x86-64 as before.
+- Not checked: the release archives of the other platforms, the page after the region fix.
+
+## 2026-12-23 · Threads in the browser page
+
+A second program built with threads (`retrocast-threads.js`), and `core/frontend/web/sw.js`, which adds the two
+headers a browser wants for them. `<meta http-equiv>` cannot set them: tried, the page stays without.
+
+- **The page** on a server that sends no such headers, Edge 159 headless: a first visit loads itself again once and has
+  threads, a second at once. Without: a build that lacks the second program, one whose program is cut short, a forced
+  reload. Kirby 64 at 1x, 2x and 4x, a state, reset, a shader, six restarts, the Game Boy game, Majora's Mask after it.
+  Firefox: both games and 2x in C. A request like the visit counter's, to another server, arrives.
+- **The same pictures and sound** as without threads: 14 games, 600 fields with Start pressed, at 1x. At 2x in C, four
+  games, 400 fields: the sound the same, every picture one of the other's, on time or up to two fields late, as the
+  window shows them when it runs ahead.
+- **Time** in Edge on a 32-thread desktop, no input, ms a field by 300 fields, each game's fastest of 4 or more runs:
+
+| Game, 1x | One thread | Threads |
+|---|---|---|
+| Kirby 64 | 4.4 4.6 11.4 19.7 18.5 | 1.8 1.6 5.4 15.0 12.4 |
+| Majora's Mask | 7.3 10.5 11.6 | 3.8 4.2 5.0 |
+| GoldenEye | 4.5 10.6 12.3 | 2.7 7.1 6.9 |
+
+  With other programs running, about a third of the runs were up to half as slow again or more, with and without threads;
+  all seven threads were counted in nine runs of GoldenEye, slow ones too. The Game Boy, SNES and Genesis run no
+  slower in the program with threads.
+- `core/frontend/web/test.js` passes with both programs in Node; CI runs both once the N64 is in the default `SYSTEMS`.
+- Not checked: GitHub Pages itself, Safari, Chrome, phones, computers with few processors, all systems in one build.
+
+## 2026-12-23 · WebGPU in the browser page
+
+`gpu/rdp_web.c`, `gpu/rdp_web.js`, and WGSL from the same `rdp.hlsl`: the scaled pass on the card in the
+page, for `resolution` 2x and 4x.
+
+- **Pictures:** 14 games, 300 fields, every 25th read back from the page's canvas, against the C pass's
+  natively: the same at 2x and 4x in Edge 159 on an RTX 4080; Kirby 64 at 2x on the Radeon
+  Graphics. Firefox, whose WGSL compiler is another, on four games. Before a game's first picture
+  the page is black and the native program has none.
+- **The page:** a game opened, 4x set and opened again, reset, a state saved and loaded, a display
+  shader, pause, saves flushed, a Game Boy game after it and back; by its own numbers and by eye. A card lost while
+  a game runs: it goes on at the console's resolution, and at 2x in C when opened again.
+- **Time** in Edge, 900 fields alone, ms a field at 1x, 2x and 4x: Majora's Mask 13.9, 11.9 and 12.6;
+  GoldenEye 12.1, 11.7 and 12.3. A scene of Kirby 64's takes 21 to 23 with all: 80% speed. The first use of the card
+  takes 0.9 to 1.5 s, then under 0.15.
+- The native build after the change: `n64_rdp_gpu_test` and two games on the card, 14 games in C at 2x: the same.
+- Not checked: Safari, Chrome, phones, a page with Intel's or Apple's GPUs; SwiftShader gave an adapter and did not finish.
+
+## 2026-12-23 · In the browser page
+
+The page (`core/frontend/web`) builds with the N64. WebAssembly has neither rounding modes nor
+the exceptions' flags, so `cpu/vr4300/vr4300_float.h` works both out in software there.
+
+- **The arithmetic:** 4,000,000 rounds of random and extreme operands in the four rounding modes, each an
+  operation in both widths and three conversions: the results and flags of the x86-64's FPU. New in `vr4300_tests`.
+- **n64-systemtest** in WebAssembly (Node): 6 of 4689 fail, the same as natively, and the timing set the same.
+- **Games:** 14, 600 fields: RDRAM, ninth bits, registers, cycles, sound and picture as natively,
+  and the 2x picture too. The page's own test with three games: saves, states and flushes hold.
+- **Time** in Node on this desktop, one thread: 6 to 12 ms a field in four games, 28 the worst field.
+- A saved state is not read by the other kind of build: the page's pointers are half as wide.
+- The native build: n64-systemtest and CTest as before; GCC and Clang with warnings as errors, ASan and UBSan: no reports.
+
+## 2026-12-23 · The scaled pass on the GPU: every mode, and in the window
+
+All of the scaled thread's work on the card: two cycles, LOD, both texels, noise, YUV,
+copies and fills, what the CPU writes, and the VI's filters. `resolution` takes `4x`.
+
+- **Bytes:** `n64_rdp_gpu_test`, 890 drawings of 1,143 primitives and 20 pictures at each of 1x, 2x and
+  4x: the C pass's on a GeForce RTX 4080 and a Radeon Graphics (Ryzen 9 9950X), each with
+  Direct3D 12 and Vulkan. At 1x 209 primitives are left out: they need the pixel before.
+- **Games:** 19, 600 fields each: every picture, and the image and depths of every
+  drawing in 2 of 100 fields. The same at 4x on the RTX with both APIs and on the Radeon with
+  Direct3D 12, and at 2x on the Radeon with Vulkan. Four of them with a state loaded and a
+  reset on the way.
+- **Fault found by GoldenEye:** one primitive larger than 1280 x 1024 dots was left out at 4x, as the
+  tiles' list was too short. It now holds 4096 x 4096, and the test fills that.
+- **Changed on purpose:** scaled, the first of two blends reads its own pixel
+  ([why](renderer.md)); so the 2x and 4x hashes in `n64_tests` are new. The VI's noise is
+  worked out from field, line and dot, not from the dot before: at 1x too other noise, no more of it.
+- **The machine:** sound of 14 games over 600 fields as before the change; states too, but for that noise
+  in the picture they hold (10 games: one step, or within what the noise makes of one colour under gamma). At 1x, 2x and 4x the same states and sound.
+- **The window:** Kirby 64 at 4x (Direct3D 12), Majora's Mask at 4x (Vulkan) and GoldenEye at 2x, 1,500
+  fields, by eye; without a card 4x becomes 2x with a note. Eight cards opened and closed in a row.
+  A recompiled ROM's window runs 300 fields at 4x.
+- **Time:** [the table](renderer.md).
+- CTest 11 of 11, the Python tests pass; GCC and Clang with warnings as errors, ASan with
+  UBSan and TSan on `n64_tests`: no reports. CI's compile of `frontend.c` lacked the VR4300's folder: added.
+- Not checked: Metal (compiled, not run), Intel's GPUs, Linux's Vulkan drivers.
+
+## 2026-12-23 · The scaled pass on the GPU: one mode
+
+`gpu/rdp.hlsl`, `gpu/rdp_gpu.c`: one-cycle primitives with one texture, shade and
+depth, as a compute shader, against the C pass. The other modes are made this one,
+for both sides, so that their shapes, textures and blending are compared too.
+
+- **Bytes:** the display lists of 8 seeds, 221 drawings of 519 primitives, at 1x, 2x and 4x: the
+  same colours, ninth bits and depths on a GeForce RTX 4080 and a Radeon Graphics
+  (Ryzen 9 9950X), each with Vulkan and Direct3D 12. New: `n64_rdp_gpu` in CTest.
+- **Games:** 14, 1,500 fields of scripted play, 2 of every 250 compared at 4x, 12 games on
+  the Radeon and 2 on the RTX: the same.
+- **Faults found by the second GPU:** AMD's Vulkan driver took the coverage for 0 after a condition
+  that tested it twice (now two conditions); the last 16-bit pixel of RDRAM was read
+  and written one place off.
+- **Time** at 4x: mean 2.8 ms a field on the Radeon and 0.2 on the RTX,
+  at most 8.8 and 0.9 ([table](renderer.md)); about the same without the depth test in most games.
+- **The machine:** states and sound of 14 games over 600 fields at 2x as before the change.
+  CTest 11 of 11, the Python tests pass; GCC and Clang with warnings as errors,
+  ASan with UBSan and TSan on `n64_tests`: no reports.
+- Not checked: Metal (the shader is compiled for it, not run), Intel's GPUs, Linux's Vulkan drivers.
+
+## 2026-12-23 · BattleTanx starts: the time IPL3 takes
+
+BattleTanx (USA) crashed at 0.497 s, before its first picture: `osContInit` sets a
+timer if less than 0.5 s has passed, and the game has not set libultra's timers
+up yet. IPL3 sets Count to 0 and then RDRAM up, which here it skips: 97 ms were
+not counted. `n64.c` counts them; `frontend.c` keeps their silence out of the queue.
+
+- **The time:** IPL3 with ares's model of the RDRAM chips, outside the repository, on this
+  machine's own timing: 98.4 to 99.3 ms to the first DMA with the 6102, 6103, 6105
+  and 6106, 1.3 to 1.5 before; 95 to 105 over chips that need less or more current.
+- BattleTanx: its menus and first level, 3,000 fields with input, by eye. New check of
+  the time in `n64_tests`; CTest 10 of 10; the Python tests pass.
+- **The library:** 470 USA files (betas, prototypes and revisions too), 1,500 fields each:
+  no crash, and every game that showed a picture still does. 39 are refused, mostly
+  LodgeNet's. 14 show no picture, nor before the change: eight prototypes with a
+  black one (Dinosaur Planet, Nuclear Strike 64 of 1999-09-21, South Park Rally (two),
+  Turok 3 (three), WWF No Mercy of 2000-09-11), and six that never set up the VI (Mario Tennis and
+  Ogre Battle 64 for the Wii, GameShark Pro 2.0, betas of Doom 64, Glover and
+  Hercules). Mario Tennis and Glover stop in IPL3's loop for a wrong checksum.
+- n64-systemtest: 6 of 4689 and 9 of 9 cycle tests fail, as before. Five recompiled
+  games, 700 fields in lockstep with the interpreter: no difference.
+- Linux: GCC and Clang with warnings as errors, ASan with UBSan and TSan on `n64_tests`:
+  no reports.
+- Not measured on a console: the 97 ms.
+
+## 2026-12-23 · The scaled picture on its own thread, and the library at 2x
+
+`scaled.c`, `pool.c`: what the scaled pass needs is sent to a thread of its own.
+`rdp.c`: rectangles are drawn as the console does, each pixel repeated.
+
+- **The library at 2x:** 301 USA games, 1,500 fields of scripted play, 20 fields of
+  each halved and compared with 1x: the mean, the worst column and the worst row.
+  The pictures that stood out (37, then 41 after the fix) were looked at.
+  - Faults found, all in rectangles, now gone: WCW Nitro (speckles), GT 64 (a grid),
+    Road Rash 64 (marks between letters), Aero Fighters Assault (remains of text),
+    Magical Tetris and Chameleon Twist 2 (a line at the edge). The mean
+    difference over the library fell by a quarter.
+  - Left: a thin seam in Off Road Challenge's dashboard, which is made of triangles.
+  - BattleTanx shows no picture, at 1x either. No game crashed.
+- **The thread changes no pixel:** Tarzan, 17 fields, the same bytes at 1x and 2x
+  as without it, and the same hashes in `n64_tests`.
+- **The game is the same:** 19 games' states and sound with the pass off, at 1x and at
+  2x; at 1x the pass gives RDRAM again (134 million comparisons, no difference).
+  Five recompiled games in lockstep with the interpreter, at 1x and 2x.
+- **Time** as the window sees it, at 60 fields a second, 300 fields, ms:
+
+| | 1x mean, worst | 2x before: late | 2x now: mean, worst, late |
+|---|---|---|---|
+| GoldenEye | 5.6, 10.6 | 150 | 7.5, 18.5, 1 to 4 (three runs) |
+| Majora's Mask | 5.8, 6.8 | 295 | 10.7, 11.6, 0 |
+| Perfect Dark | 8.1, 13.5 | 47 | 8.4, 14.4, 0 |
+| Smash Bros. | 3.7, 4.7 | 0 | 6.3, 8.9, 0 |
+
+- Held to 4 processors, 2x is too much for GoldenEye (151 of 300 late), Majora's Mask
+  (298) and Perfect Dark (47); Smash Bros. has none.
+- Linux, whole games at 2x: TSan, and ASan with UBSan, on GoldenEye, Mystical Ninja
+  and Kirby 64: no reports, the same states. GCC and Clang with warnings as errors.
+  CTest 10 of 10; the Python tests pass. The window at 2x: Tarzan and a PAL game.
+
+## 2026-12-23 · Tarzan at twice the resolution
+
+Reported by a player: vertical lines, and the picture in play moved sideways and
+wrapped. Only at 2x; both faults were the scaled pass's own (`rdp.c`).
+
+- **Moved picture:** a primitive without depth counted as writing depth from
+  address 0, so a queue with both kinds synced everything below the depth buffer
+  by the depth's rows, the picture included. The mismatches in the first line of
+  RDRAM, left out in the entry below as harmless, were this. Now none is left
+  out: 134 million comparisons at 1x in 19 games, no difference.
+- **Vertical lines:** copy and fill mode draw the pixel their right edge is in; at
+  2x only its first half was drawn.
+- `n64_tests` has a check for each and fails without either fix.
+- Tarzan (USA and Europe), 10 pictures each at 2x, by eye. The 19 games' states and
+  sound are the same as before with the pass off, at 1x and at 2x.
+
+## 2026-12-23 · Twice the resolution
+
+`scaled.c`, `rdp.c`, `vi.c`: with `resolution = 2x` each primitive is drawn a
+second time, into a scaled copy of RDRAM, and the VI shows that.
+
+- **The game is the same.** 19 games, 900 fields, the state and the sound every
+  100: identical to the version before with the pass off, at 1x and at 2x. Five
+  recompiled games, 700 fields in lockstep with the interpreter, at 1x and at 2x:
+  no difference.
+- **The pass is right at 1x.** In the same 19 games it gave RDRAM again in
+  410 million comparisons of 64 bytes, and the VI's picture in every field. Left
+  out: a line that starts before address 0, which the copy does not hold.
+- **At 2x** no reference exists. 15 games' pictures at field 1,100, halved, were
+  0.0 to 5.3 of 255 from the console's on average, and were looked at.
+- **Time,** ms a field, 200 fields of play, 32 threads, 8 of them drawing:
+
+| | before | off | 2x | worst field, off and 2x |
+|---|---|---|---|---|
+| GoldenEye | 5.6 | 5.6 | 12.2 | 10.8, 22.7 |
+| Majora's Mask | 5.8 | 5.8 | 12.6 | 6.8, 14.2 |
+| Perfect Dark | 8.4 | 8.6 | 9.8 | 14.7, 21.1 |
+| Smash Bros. | 3.6 | 3.6 | 7.0 | 4.8, 7.9 |
+| Kirby 64 | 2.0 | 2.0 | 4.0 | 9.9, 11.0 |
+| Mystical Ninja | 5.4 | 5.5 | 9.1 | 8.3, 13.9 |
+
+- A field has 16.7 ms: at 2x single fields of GoldenEye and Perfect Dark are late.
+- The window at 2x: one NTSC and one PAL game, 900 fields each, by eye.
+- CTest 10 of 10; the Python tests pass. Linux: GCC and Clang with warnings as
+  errors; ASan with UBSan, and TSan: no reports (the scaled pass in `n64_tests` only).
+
+## 2026-12-23 · Cache misses in recompiled code
+
+`vr4300_block.h`: a missing line of either cache is filled inside the block,
+where before each miss left for the interpreter. The console's time is the same.
+
+| | Instructions interpreted, before and now | CPU, ms per field | all, ms per field |
+|---|---|---|---|
+| Ocarina of Time | 8.5, 4.2% | 3.2, 2.7 | 7.0, 6.5 |
+| Majora's Mask | 10.7, 5.7% | 2.1, 1.8 | 5.3, 5.0 |
+
+- Those: a session of random input from a state where the player walks about, its
+  own code recompiled; 4,000 fields, and the time over 700 fields, the mean of
+  three runs. Recompiled programs grow by 14%.
+- What Ocarina of Time still interprets: 2.2% for too little time before the next
+  event and delay slots, 1.0% not recompiled, 0.8% misses.
+- Both games in play, two sessions of 2,500 fields each in lockstep with the
+  interpreter, RDRAM and the caches compared: no difference. Star Fox 64, Paper
+  Mario, Turok, GoldenEye and Banjo-Kazooie, 700 fields: no difference; CPU
+  instructions recompiled: 94.3, 96.7, 92.8, 97.1, 96.6% (92.3, 94.8, 90.2,
+  95.9, 93.7% before).
+- n64-systemtest's base set, its CPU code recompiled, 700 fields in lockstep: no
+  difference, 6 of 4689 fail as before.
+- n64_random_tests: 2,988,241 instructions the same. A new function writes a line
+  of its own that the code cache has not and pushes it out to RDRAM. The test
+  fails if any of the checks is taken out: the page's counter, the time of
+  either miss, of writing back, of the rest of the stretch, a stale line.
+- CTest 10 of 10; the Python tests pass. Linux: GCC and Clang with warnings as
+  errors; ASan with UBSan, and TSan: no reports, the same states.
+
+## 2026-12-23 · What matching moved overlays would gain
+
+Measured before building it; not built. A build with the code one playthrough
+ran, then sessions of another: 6,000 fields of random input each from a state
+where the player walks about. "Moved" adds the overlays' code that differs only
+by its address and relocated immediates, at its new address: the most the
+feature could reach.
+
+| Instructions interpreted | another playthrough's code | and the moved | and all of its own |
+|---|---|---|---|
+| Ocarina of Time, two sessions | 12.5, 12.8% | 9.1, 9.3% | 8.5, 8.6% |
+| Majora's Mask, two sessions | 10.8, 10.6% | 10.7, 10.6% | not measured |
+
+- Time, 1,500 fields of Ocarina of Time, two runs each: 10.4 and 11.1 s without
+  the moved code, 10.3 and 10.7 s with it. The feature itself would gain less:
+  its code has to read the immediates at run time.
+- With all code known the rest is data cache misses (Ocarina 2.6%, Majora 2.6%),
+  lines the code cache has not (2.3, 3.2%), and too little time before the next
+  event or a delay slot (2.5, 2.9%).
+- Not checked: later parts of the games, and other games with overlays.
+
+## 2026-12-23 · The RDP's timing
+
+`rdp.c`: a primitive takes what a console was measured to need, by its mode,
+the pixels that pass, the banks its images lie in and the VI beside it. A list
+sent by the RSP starts at the RSP's time, not the CPU's.
+
+- Thar0's RDP-Timing-Tests, their 100 rectangles against the console times
+  published with them: 0.3% off on average, 2.3% at most (the VI on); the VI
+  off, under 2%. The model was fitted to these same numbers.
+- n64_tests: 9 of them kept as a check, and that a list waits for the one
+  before. CTest 10 of 10; the Python tests pass.
+- A list's mean length in 19 games, before and now, fields 700 to 1,500: ms
+  Majora's Mask 8.1, 12.2; Ocarina of Time 10.2, 14.7; Super Mario 64 16.2, 16.6;
+  GoldenEye 14.3, 16.5; Yoshi's Story 5.9, 13.5; Castlevania 10.1, 17.3; Turok
+  19.1, 23.2. Turok shows fewer pictures for it (403, 326), Ocarina of Time too
+  (771, 720), GoldenEye a little (410, 400); the others the same within 1%.
+- Majora's Mask's file select is said to run at 60 pictures a second on a
+  console, with 10.7 to 16 ms of RDP work (wScottSh/ares, issue 11): the same here.
+- 19 games, 1,500 fields with input, beside the build of before, by eye: the
+  same scenes, no drawing faults.
+- Star Fox 64, Paper Mario, Turok, GoldenEye and Banjo-Kazooie recompiled, 700
+  fields in lockstep with the interpreter: no difference. n64-systemtest: 6, 3
+  and 9 fail, as before.
+- Four games go on from a save state as if they had not stopped. Linux: GCC and
+  Clang with warnings as errors; ASan with UBSan, and TSan: no reports, the same
+  states. The host's time per field is unchanged in five games.
+- No console's times are published for triangles, short spans, fill, copy,
+  texture loads and 32-bit images: assumed from the rectangles' and cen64's.
+
+## 2026-12-23 · The RSP's and the cartridge's timing
+
+`rsp_time.c`: a scalar and a vector instruction go in one cycle where they
+can; loaded and vector registers, stores after loads and taken branches make
+the next instruction wait, by ares's rules. The interpreter and recompiled
+code share it. A PI DMA takes what the cartridge's header asks for (1 MB: 0.20 s,
+0.11 s before), the CPU waits 20 cycles for an RCP register and 250 for a
+word of the cartridge (0 and 125 before). Save states of before are refused
+(version 4).
+
+- The 6105's IPL3 has the RSP count while the first 1 MB is loaded, not while it
+  is summed, as this log had it. The count was given; now it comes out at
+  0x4dc9b, a console between 0x4c000 and 0x4ffff. The loop takes 7 cycles in
+  the new timing, 4 before.
+- n64-systemtest's timing set: 3 of 1616 fail, all loads with the VI on; the
+  RSP's SLL passes. All 9 of the cycle set fail. Base: 6 of 4689, as before.
+- n64_tests: new checks of the cycles of 12 instruction sequences and of a
+  branch to an even and an odd word, of 4 DMA times, and of the pipeline kept in
+  a save state. CTest 10 of 10; the Python tests pass.
+- n64_random_tests: 2,759,117 instructions the same as the interpreter, the
+  RSP's clock and pipeline compared too.
+- Star Fox 64, Paper Mario, Turok, GoldenEye and Banjo-Kazooie recompiled, 700
+  fields in lockstep with the interpreter: no difference. CPU instructions
+  recompiled: 92.3, 94.8, 90.1, 95.9, 93.7%.
+- 19 games, 1,500 fields with input, beside the build of before, by eye: no
+  drawing faults. The scripted buttons meet some games at another moment
+  (Ocarina of Time is at its first text, Kirby 64, Majora's Mask, F-Zero X, Mario
+  Kart 64 and Wave Race 64 some fields apart).
+- GoldenEye, Mystical Ninja, Paper Mario and Perfect Dark go on from a save
+  state for 350 fields as if they had not stopped.
+- Linux: GCC and Clang with warnings as errors; ASan with UBSan, and TSan, on
+  n64_tests, n64_random_tests and two games: no reports, the same states.
+- ms a field, before and now: interpreted, GoldenEye 8.4, 8.1; Paper Mario
+  1.8, 1.8; Banjo-Kazooie 7.6, 7.7 to 9.0; Turok 7.5, 8.4; Star Fox 64 7.2,
+  7.8; recompiled, 3.5, 3.3; 1.6, 1.6; 7.3, 7.5; 5.5, 6.0; 5.2, 5.7.
+- Not measured on a console by any test here: the RSP's rules beyond SLL and
+  IPL3's loop, the times of a register and a cartridge read.
+
+## 2026-12-23 · The VR4300's pipeline timing
+
+`cpu/vr4300/`: an instruction that names what the last one loaded, or the
+FPU's last result, waits a cycle; the FPU's times by operand; an exception
+takes 3 or 4 cycles more, a COP0 write 2, ERET 2, a likely branch's skipped
+slot 1. Count's interrupt shows a cycle later, and Random counts as the test
+has it. Save states of before are refused (version 3).
+
+- n64-systemtest's timing set: 4 of 1616 fail, 912 before: 3 loads with the VI
+  on (42 cycles, a console 43.25; 33 and 36) and the RSP's SLL. All 9 of the
+  cycle set still fail: 7 change code the pipeline has fetched, 2 leave the
+  next instruction's coprocessor number in Cause. Base: 6 of 4689, as before.
+- vr4300_tests: 9 of 9, with a new check of 13 pairs of instructions.
+  dillonb's n64-tests: 26 of 26. The Python tests pass.
+- Star Fox 64, Paper Mario, Turok, GoldenEye and Banjo-Kazooie recompiled, 700
+  fields in lockstep with the interpreter. At first all five differed: a load
+  before an instruction left to the interpreter waited twice. n64_random_tests
+  had missed it; it now uses loaded values at once, fails without the fix, and
+  with it runs 2,759,117 instructions the same. The five: no difference; CPU
+  instructions recompiled 92.6, 94.9, 90.6, 96.1, 93.8%.
+- n64_random_tests got into an endless loop of two overlays' lines, so it now
+  drops the code cache now and then.
+- 19 games, 1,500 fields with input, beside the build of before: the same
+  scenes, by eye; F-Zero X lines up other opponents, Perfect Dark's name entry
+  is a letter behind.
+- GoldenEye, Mystical Ninja, Paper Mario and Perfect Dark go on from a save
+  state for 350 fields as if they had not stopped.
+- Linux: GCC and Clang with warnings as errors; ASan with UBSan, and TSan, on
+  n64_tests, n64_random_tests and two games: no reports, the same states.
+- ms a field, before and now: interpreted, Majora's Mask 7.5, 7.6; Ocarina of
+  Time 6.8, 6.9; Banjo-Kazooie 9.7, 9.4; Turok 9.2, 9.4; GoldenEye 13.0, 13.5;
+  recompiled, Banjo-Kazooie 7.2, 7.5; GoldenEye 7.4, 7.4; Paper Mario 2.4,
+  2.4; Star Fox 64 4.1, 4.3; Turok 7.9, 7.9.
+- IPL3 of the 6105 leaves the RSP's count at 0x6aa95, one more than before: the
+  CPU's stalls are not what is missing, and the count stays given.
+- Not measured on a console by any test, so assumed: an interrupt's time (as
+  other exceptions), LWC1 and LDC1 before the FPU (as the CPU's loads), and
+  MUL being quick when either operand is a power of two. An uncached write
+  still takes no time once the write buffer is full.
+
+## 2026-12-23 · The Expansion Pak is found
+
+`n64.c`: the boot leaves the RAM's size where IPL3 does (0x318, or 0x3f0 with
+the 6105). IPL3 skips that part, as RDRAM is set up already, and games read 0.
+
+- Perfect Dark's first screen: "N64 Expansion Pak detected", not detected
+  before. The other 18 games draw as before at field 900, by eye.
+- n64-systemtest (base): 6 of 4689 fail, as before.
+
+## 2026-12-23 · The VR4300's caches
+
+`cpu/vr4300/`: every cached access goes through a code cache of 16 KB and a
+written-back data cache of 8 KB; a miss takes 48 or 41 cycles, a line written
+back 40, a read of uncached RDRAM 32. Save states of before are refused
+(version 2).
+
+- n64-systemtest (base): 6 of 4689 tests fail, 52 before; all 46 of the
+  caches pass. Its timing set: 912 of 1616 fail, 944 before; a miss and an
+  uncached load are within a console's range with the VI off, and all 12 times
+  of the CACHE operations are right.
+- dillonb's n64-tests: 26 of 26. vr4300_tests: 8 of 8, with a new check of
+  stale data and stale code.
+- n64_random_tests, now with the CACHE operations and overlays that are not
+  always written back: 2,446,242 instructions, the same as the interpreter.
+- 19 games, 900 fields with input: each draws its scenes as before, by eye,
+  now at other fields. The states of before no longer compare.
+- Star Fox 64, Paper Mario, Turok, GoldenEye and Banjo-Kazooie recompiled,
+  700 fields in lockstep with the interpreter, both caches compared too: no
+  difference. CPU instructions recompiled: 92.6, 94.9, 90.7, 96.0, 93.8%.
+- GoldenEye, Mystical Ninja, Paper Mario and Perfect Dark go on from a save
+  state for 350 fields as if they had not stopped.
+- Linux: GCC and Clang with warnings as errors; ASan with UBSan, and TSan, on
+  n64_tests, n64_random_tests and two games: no reports, the same states.
+- ms a field, before and now: interpreted, Majora's Mask 6.8, 7.5; Ocarina of
+  Time 6.7, 6.6; Banjo-Kazooie 9.0, 9.7; Turok 7.6, 9.3; GoldenEye 13.2, 11.4;
+  recompiled, Banjo-Kazooie 4.7, 5.4; GoldenEye 5.3, 5.3; Paper Mario 1.5,
+  1.7; Star Fox 64 1.5, 3.1; Turok 4.3, 5.9 (the last two at other scenes).
+- IPL3 of the 6105 leaves the RSP's count at 0x6aa94, a console between
+  0x4c000 and 0x4ffff: the count stays given.
+- Not checked: an uncached write's time (none is taken), and a cached access
+  outside RDRAM, which hangs a console and here goes to the bus.
+
+## 2026-12-23 · The RSP's microcode recompiled
+
+`runtime/rsp_code.c`, `recomp/rsp_recomp.c` (new): microcode is traced and
+recompiled with the CPU's code, with the interpreter's instruction bodies.
+
+- n64_random_tests: random microcode (a main loop, three overlays, COP0 in
+  delay slots, halts) with the random CPU code: 42,675 slices, 6,307,869
+  instructions, the same as the interpreter; 2.9% of the RSP's were
+  interpreted. With a wrong link address generated on purpose, the first task
+  differs.
+- Star Fox 64, Paper Mario, Turok, GoldenEye and Banjo-Kazooie, traced and
+  recompiled, 700 fields with input in lockstep with the interpreter: no
+  difference. RSP instructions recompiled: 92.6, 94.3, 94.5, 93.6, 94.9%.
+- The interpreter is unchanged: 19 games, 900 fields, the same states and
+  sound; n64-systemtest (base): 52 of 4689 tests fail, as before.
+- Linux: GCC with warnings as errors, and Clang with ASan and UBSan: n64_tests
+  and n64_random_tests pass. GoldenEye and Mystical Ninja in the interpreter,
+  under GCC (900 fields), ASan and UBSan (300) and TSan (200): the same
+  states, no reports.
+- ms a field, interpreted and recompiled, whole and (RSP): Banjo-Kazooie 6.8,
+  4.7 (2.5, 1.2); GoldenEye 9.1, 5.1 (1.6, 0.8); Paper Mario 2.2, 1.5 (0.3,
+  0.2); Star Fox 64 2.6, 1.5 (0.8, 0.4); Turok 6.1, 4.3 (2.6, 1.6).
+- Not checked: recompiled games on Linux or under the sanitizers, Arm64, and
+  the window with a recompiled game.
+
+## 2026-12-22 · The RSP's vector unit, eight lanes at once
+
+`runtime/rsp_ops.h` (new, from `rsp.c`): each vector instruction works on
+the whole register in the compiler's vector types; aligned loads and stores
+move a register at once.
+
+- 20 million random instructions (COP2, LWC2, SWC2 and the scalar unit, on
+  random and edge values): registers, accumulator, flags and DMEM the same as
+  the version that went lane by lane. With one comparison of VCH changed on
+  purpose, 5343 differ. A smaller run is now in n64_tests, by its hash.
+- 19 games, 900 fields with input: the same states and sound, byte for byte.
+- n64-systemtest (base): 52 of 4689 tests fail, as before.
+- ms a field for the RSP, interpreted, before and now: Turok 5.7, 2.6;
+  Perfect Dark 5.2, 2.5; Banjo-Kazooie 4.1, 2.2; Ocarina of Time 3.0, 1.3;
+  Majora's Mask 2.9, 1.3; GoldenEye 2.6, 1.5; Super Mario 64 2.6, 1.2;
+  Paper Mario 0.5, 0.3.
+- Not checked: NEON, and the plain code for a CPU with neither.
+
+## 2026-12-22 · Mapped memory, faster
+
+`cpu/vr4300/vr4300.c`: the pages the TLB translated lately are kept, so
+code and data in mapped memory (GoldenEye, Perfect Dark) do not search its
+32 entries for every access.
+
+- 19 games, 900 fields with input: the state after every 100 fields and all
+  of the sound are the same bytes as without it.
+- n64-systemtest (base): 52 of 4689 tests fail, as before; the random code
+  with a moving TLB, and recompiled Star Fox 64 and Paper Mario over 1000
+  fields: no difference. New check: a TLBWI, another ASID and a page that is
+  not writable each end what was kept.
+- ms a field for the CPU and the rest, interpreted: GoldenEye 7.0, now 4.4;
+  Perfect Dark 7.0, now 5.0. The whole field over eight games: 2.7 to
+  11.8 ms (GoldenEye 10.5; it took 43.5 before this day's changes).
+- Not checked: Linux and macOS for this change.
+
+## 2026-12-22 · The VI's filters on several threads
+
+`runtime/vi.c`: bands of 16 lines, on the RDP's threads. The gamma dither's
+noise now starts again at each line, so its dots differ from before.
+
+- 19 games, 700 fields with input: every picture is the same as the ones
+  of the loop without threads (with the same change of noise); 16 of the
+  games use the gamma dither.
+- n64_tests' picture still has angrylion's hash. ThreadSanitizer,
+  AddressSanitizer and UBSan over three games on Linux: nothing.
+- ms a field: 1.6 to 3.3 before, 0.4 to 0.7 with 8 threads.
+- Not checked: macOS, Arm64.
+
+## 2026-12-22 · The RDP on several threads
+
+`runtime/rdp.c` (a faster pixel path; primitives wait in a queue until their
+pixels can be seen, then threads draw them by line), `runtime/pool.c`.
+
+- 19 games, 900 fields with input: the state after every 100 fields and all
+  of the sound are the same bytes as before both changes, on Windows
+  (MinGW GCC); three of them the same bytes on Linux (GCC).
+- The random display lists still give angrylion's hashes. New check: lists
+  that load textures from where they have just drawn give the same RDRAM,
+  hidden bits, TMEM and last pixel whether queued or drawn one by one; it
+  fails when a load does not draw the queue first.
+- ThreadSanitizer (200 fields), AddressSanitizer and UBSan (300) over
+  GoldenEye, Mystical Ninja and Banjo-Kazooie on Linux: nothing.
+- Recompiled Star Fox 64 and Paper Mario, `--play --diff`, 1000 fields: no
+  difference.
+- ms a field for the RDP, 400 fields with input from field 600 (32 logical
+  processors, four games at once): before, with the faster pixels, with 8
+  threads: GoldenEye 21.3, 15.0, 3.0; Majora's Mask 15.1, 10.2, 2.2;
+  Ocarina of Time 12.8, 10.1, 2.1; Banjo-Kazooie 9.4, 7.3, 1.1; Turok 9.0,
+  5.4, 1.5; Perfect Dark 6.5, 4.8, 1.0; Super Mario 64 5.0, 3.5, 0.5; Paper
+  Mario 4.1, 2.9, 0.7. One thread is as fast with the queue as without it.
+- The whole field then, interpreted: 4.3 to 14.9 ms; 16.7 is full speed.
+- A primitive whose first blend reads the last pixel's memory cannot be split
+  and is drawn alone: 0.14% of Perfect Dark's, 0.01% of Majora's Mask's,
+  none in the other 17 games.
+- Not checked: macOS, Arm64, a slower computer, the web build (one thread
+  there).
+
+## 2026-12-22 · Idle loops
+
+`idle()` in `cpu/vr4300/vr4300.c` knew only "b self; nop" in kseg0. Paper
+Mario waits in "j self" (71% of its instructions), GoldenEye and Perfect
+Dark in "b self" in memory mapped by the TLB (80 to 83%).
+
+- 19 games, 900 fields with input, interpreted: the state after every 100
+  fields and all of the sound are the same as before, byte for byte.
+- Seconds for those 900 fields (20 at once), before and after: Paper Mario
+  18.0, 8.2; Perfect Dark 29.8, 14.4; GoldenEye 35.4, 21.4; the others gain
+  little or nothing.
+- Recompiled Paper Mario and Star Fox 64, `--play --diff`, 1000 fields: no
+  difference; 97.0 and 92.6% of the instructions recompiled.
+- n64-systemtest (base): 52 of 4689 tests fail, as before. CTest 10 of 10,
+  with a new check that a skipped loop ends as a stepped one.
+- Not checked: Linux, macOS; a recompiled GoldenEye or Perfect Dark.
+
+## 2026-12-22 · P7: the build contract
+
+`systems/n64/CMakeLists.txt` (`n64_recompile`), `recomp/main.c` (the ROM,
+`.incbin`), `frontend.c` (the ROM inside, `NAME.misses`), `n64_headless`
+(no ROM given, `--coverage`).
+
+- `-DROMS` with Star Fox 64, Yoshi's Story, Mario Kart 64 and Ocarina of
+  Time, brackets, a comma and an apostrophe in their names: traced for
+  6000 fields each, recompiled and linked in 2 min 12 s (16 jobs).
+  `NAME_headless --play --diff`, 1000 fields: no difference; 92.6, 93.1,
+  96.1 and 95.8% of the instructions recompiled.
+- `AUTO_HINTS=OFF`, `EMBED_ROM=OFF`, Star Fox 64: 0% recompiled; 900 fields
+  in the window from a recording wrote `star_fox_64.misses`; built again,
+  92.6% and no difference over the same fields; a second session found
+  nothing new and left the file as it was.
+- The window with the ROM inside: Mario Kart 64's program alone in a folder
+  ran, and wrote its save, settings and misses there. A `NAME.misses` that
+  is no trace is left as it is, with a message.
+- `--coverage` first counted the skipped rounds of idle loops as recompiled
+  (89% with no recompiled code); they are now in neither number.
+- `n64recomp`: a file name with quotes, a backslash, `$`, `%` and an accent
+  (Linux): the ROM is in the object, byte for byte. A file that is not a ROM
+  and a missing one are refused.
+- `tests/n64/test_recomp.py` on Windows (GCC); the same lockstep and the
+  CTests on Linux with GCC and Clang, warnings as errors.
+- ms a field, 800 fields with input, interpreted and recompiled: Star Fox 64
+  5.9, 5.3; Yoshi's Story 4.6, 4.2; Mario Kart 64 6.2, 5.2; Ocarina of Time
+  13.1, 12.4. The RSP and the RDP are most of it.
+- Not checked: macOS and Arm64 (their sections for `.incbin` are written but
+  not built), a 64 MB game, the release kit (P8).
+
+## 2026-12-22 · P6: save states
+
+`runtime/state.c`; `n64_run_frame` (n64.c) got a limit.
+
+- A state after 700 fields with input, then 300 more: loaded in the same
+  machine 30 fields on, and in another one, against a machine that never
+  stopped. All 19 games of P5 end with the same machine (every byte of the
+  next state, so RDRAM, registers and picture) and the same sound; again
+  with the state after 450 fields. Star Fox 64, Ocarina of Time and Super
+  Mario 64 the same with recompiled code.
+- `tests/state_hashes.py`, with dillonb's `basic.z64`: MinGW's and Linux
+  GCC's builds save the same bytes. The game is in `fuzz/run.sh` too.
+- Values changed at random in the registers of eight games, and what the
+  checks accept run a field or two under ASan and UBSan. It found a sound
+  buffer at an odd address (a read past RDRAM) and a line of the VI years
+  away (a hang), both now refused; then 37,641 tries, 29,076 accepted, none
+  bad. `fuzz_state_n64` (Clang): about 1,300 runs, nothing found; a 13 MB
+  state makes it slow.
+- Found on the way: a VI whose picture starts past its last line never ended
+  `n64_run_frame`, which would hang the window. A field now takes two
+  fields' time at most; none of 1000 fields of each of the 19 games
+  reaches it.
+- `n64_tests`: there and back; six altered states and another game's
+  refused, the machine unchanged. n64-systemtest: 52 failures, as before.
+- The window: Ocarina of Time, F2 wrote its state and F4 kept it running;
+  the file loads in `retrocast --headless`. Saving or loading takes about
+  30 ms, the file is 13 MB (RDRAM and its ninth bits, not packed).
+- Not checked: Arm64 and big or 32-bit machines, the web page.
+
+## 2026-12-22 · P5: the window
+
+`systems/n64/frontend.c`, `runtime/save.c`, `runtime/detect.c`; the pads
+and the EEPROM in `pif.c`, the save chips' bus, the 48 kHz sound and the
+reset in `n64.c`; the C buttons in the shared frontend (`PAD_C_*`).
+
+- `n64_tests`: which chip a game has (12 headers), EEPROM (its block
+  numbers wrap, busy for 6 ms), SRAM and its banks, both kinds of FlashRAM
+  (ID, program, erase, status), the Controller Pak's two CRCs, a ramp
+  through the AI at 24 kHz read back at 48 kHz.
+- `retrocast --headless --play`, 1500 fields each: Star Fox 64, Super Mario
+  64, Banjo-Kazooie, Yoshi's Story (past the halt of P4) and Ocarina of
+  Time (4000). In the same way without the frontend: Super Mario 64 (PAL),
+  Mario Kart 64, Wave Race 64, GoldenEye 007, Kirby 64, Perfect Dark
+  (EEPROM), F-Zero X, Super Smash Bros. (SRAM), Majora's Mask, Pokemon Snap
+  (the first FlashRAM), Paper Mario (the later one), Castlevania, Turok,
+  Mystical Ninja (the pak). All reach their menus or play, with sound.
+- Two faults found on the way. An EEPROM's answer left its first byte as it
+  was: Super Mario 64 stayed black. Ocarina of Time wrote over its own code
+  after some hundreds of fields: its RSP boot code does so on purpose, about
+  once in 128 tasks, when registers the 6105's IPL3 leaves are not a
+  console's. They need IPL2's words in IMEM, now there, and how long the
+  CPU's checksum took, now given (`n64_rsp_break`): it ends too soon with no
+  cache misses timed. The game now takes its good path (the word at 0x60b0).
+- The window, with a recording: Majora's Mask made a file, and showed it
+  when opened again; Mystical Ninja wrote its note in the pak without
+  repairing the format; Ocarina of Time and Castlevania wrote theirs.
+- A reset (Star Fox 64, Ocarina of Time, recompiled): 400 fields after it
+  as 400 from power-on, in RDRAM, registers, cycles, picture and sound.
+- Recompiled against interpreted (`--diff`), 800 fields: Star Fox 64, Super
+  Mario 64, Ocarina of Time and Yoshi's Story the same. n64-systemtest: 52
+  failures, as before. ASan and UBSan clean on `n64_tests` and 300 fields
+  of four games.
+- The interpreter in `n64_headless`, 600 fields, ms a field (16.7 is full
+  speed): Star Fox 64 3.7, Super Mario 64 8.2, Ocarina of Time 9.0,
+  Banjo-Kazooie 15.8.
+- 13 systems built with it: their CTests, the shared Python tests and the
+  Atari 2600's and 5200's pass (the other two that read sticks).
+- Not checked: a real gamepad, the sound by ear, the web page in a browser,
+  Dezaemon 3D's banks in the game, Arm64, the rest of the library.
+
+## 2026-12-22 · P4: the recompiler
+
+`cpu/vr4300/`: traces (`vr4300_regions.c`), the emitter (`vr4300_recomp.c`,
+`vr4300_block.h`), matching by words at run time (`vr4300_code.c`);
+`systems/n64/recomp/main.c`. The interpreter's side changed with it: RDRAM
+read directly, Count, Compare and Random worked out when needed, "b self"
+idle loops skipped to the next event, the RSP in slices of 128 cycles, the
+FPU's rounding and flags through MXCSR on x86-64.
+
+- The new interpreter against P3's, five games, 600 fields: before the
+  RSP's slices, registers, RDRAM, SP memory and cycles the same every 50
+  fields. With them the RSP's DMA counts from its own clock, so states
+  move by some cycles; of 24 pictures (four games, every 100 fields) 23
+  are the same, the other (Ocarina of Time, field 600) differs in 1583 of
+  460800 bytes, all in one spot of 78 by 17 pixels; its cause was not
+  looked for.
+- Recompiled against interpreted (`--diff`, after every field: CPU, RSP,
+  SP memory, the RCP's registers and events, RDRAM), 1500 fields with
+  scripted input: Star Fox 64, Super Mario 64, Ocarina of Time and
+  Banjo-Kazooie the same; Yoshi's Story over 600 (it halts, P5). Traced
+  for 600 fields; interpreted of all instructions, skipped idle loops
+  included: 0.7 %, 0.8 %, 1.2 % and 2.4 %.
+- n64-systemtest's base set, recompiled in lockstep: the same, 52
+  failures, as in P3. dillonb's 26 ROMs pass.
+- `n64_random_tests`: random code, 42315 slices the same. Eight bugs
+  planted one at a time (cycles not given back, a wrong EPC in a delay
+  slot, words not compared, stores not counted, stores into the own page,
+  a stale mapping, ...) all make it fail.
+- ASan and UBSan (GCC, WSL): the random code, Star Fox 64 for 120 fields
+  with `--diff --misses`, six broken trace files: no reports.
+- Speed, 600 fields (10 s) on one core, MinGW GCC 16.2, no input:
+
+  | Game | P3 | Interpreter now | Recompiled |
+  |---|---|---|---|
+  | Star Fox 64 | 9.4 s | 2.2 s | 1.9 s |
+  | Ocarina of Time | 12.8 s | 5.3 s | 4.7 s |
+  | Super Mario 64 | 15.8 s | 6.8 s | 5.8 s |
+  | Banjo-Kazooie | 19.8 s | 9.4 s | 8.8 s |
+
+  Recompiled code itself is 0.1 to 0.4 s of it (gprof); the rest is the
+  RSP, the RDP and the VI's filters.
+- Not checked: a game with TLB-mapped code (only the random test has it),
+  Arm64, PAL, a sweep of the library.
+
+## 2026-12-22 · P3, part 3: the RDP and the VI's filters
+
+`systems/n64/runtime/rdp.c`: every RDP command drawn on the CPU (spans and
+coverage, perspective, LOD, the texture unit, the combiner, noise and
+dither, depth, the blender, copy and fill, the loads), and
+`vi.c`: the VI's anti-aliasing, divot and dither filters, scaling, gamma
+and its dither. Adapted from ParaLLEl-RDP's shaders. The reference is
+Mupen64Plus-Next with angrylion's renderer: each side runs the same ROM,
+which feeds the RDP and stops, and the memory they leave is compared.
+
+- Real frames: the display lists of 27 frames (Banjo-Kazooie, Ocarina of
+  Time, Star Fox 64, Super Mario 64 and Yoshi's Story, fields 90 to 1700)
+  drawn again on both, 7 MB of RDRAM compared: 24 are the same in every
+  byte. The other three (Ocarina of Time 800 and 1700, Star Fox 64 800) use
+  random noise as dither; with twelve other seeds, all but 5 of their
+  64452 differing pixels change with the noise, and its spread matches on
+  every channel of Star Fox 64's.
+- Random lists, one primitive each in random modes (noise left out):
+
+  | Mode | Lists | Differ | By more than a pixel |
+  |---|---|---|---|
+  | 1 cycle | 8704 | 5 | 4 |
+  | 2 cycles | 9984 | 64 | 22 |
+  | 2 cycles, alpha compare | 3840 | 70 | 50 |
+  | Copy | 2217 | 9 | 9 |
+  | Copy from a YUV texture | 343 | 321 | 320 |
+
+  Known misses: texel 1's alpha in the alpha compare at a line's last
+  pixel, texel 1 with mipmaps in one cycle, a primitive's first pixel with
+  anti-aliasing and depth compare, and copying YUV.
+- Beyond the shaders, from comparing outputs: in two cycles the alpha
+  compare and the last blend's shade alpha belong to the next pixel, and
+  the first blend sees the last pixel's memory and depth slopes.
+- The VI: three frames in 18 modes each (the filters, gamma, scaling,
+  windows): the same in every pixel where no noise is asked for; gamma
+  dither's spread matches. This found the VI's control register dropping
+  its dither filter bit.
+- n64-systemtest's base set: 4637 of 4689 pass (4630 before), no RDP test
+  fails. Left: 46 the caches, 5 MI's repeat mode, 1 RDRAM register.
+- 600 fields of the five games: all but Yoshi's Story reach their
+  pictures. It halts by itself near field 280: its `osEepromProbe` finds
+  no 16 Kbit EEPROM (P5). With one faked in a scratch copy it draws its
+  title and its story.
+- `n64_tests`: 64 random lists of three primitives, 1 and 2 cycles and
+  copy; the hashes are those of angrylion's own framebuffers and picture.
+  All 9 CTests pass with MinGW GCC 16.2 and `-DWERROR=ON`; GCC in WSL
+  with ASan and UBSan: `n64_tests`, the five games (100 fields each) and
+  180 lists of random words, without reports.
+- Speed, interpreters and renderer on one core, 600 fields (10 s): Yoshi's
+  Story 7.0 s, Star Fox 64 9.4 s, Ocarina of Time 12.8 s, Super Mario 64
+  15.6 s, Banjo-Kazooie 19.5 s.
+- Not checked: PAL, a sweep of the library, the RDP's timing.
+
+## 2026-12-22 · P3, part 2: the RSP
+
+`systems/n64/runtime/rsp.c`: the scalar unit with its delay slots, the
+vector unit (multiplies and the 48-bit accumulator, compares and clips,
+the reciprocals and roots from computed tables, every load and store), and
+BREAK. It runs beside the CPU, instruction by instruction, at 62.5 MHz.
+The SP's DMA now takes time (8 bytes a cycle, row by row) and queues a
+second transfer, as the busy and full flags show.
+
+- n64-systemtest's base set: 4630 of 4689 pass (4334 before). No RSP or SP
+  test fails. The 59 failures: 46 the caches, 7 the RDP (tests the suite
+  could not reach before now run), 5 MI's repeat mode, 1 RDRAM register.
+- Super Mario 64, Star Fox 64, Banjo-Kazooie, Ocarina of Time and Yoshi's
+  Story, USA, 600 fields each: every one runs its tasks to BREAK.
+  Banjo-Kazooie's sound comes out of its own microcode (395461 of 406272
+  samples nonzero; not listened to or compared). None gets past waiting
+  for the RDP.
+- `n64_tests`: a small RSP program (vector add and multiply, a
+  reciprocal, a delay slot, a load across DMEM's end, BREAK). All 9 CTests
+  pass with MinGW GCC 16.2 and `-DWERROR=ON`; GCC 15 with ASan and UBSan in
+  WSL: n64-systemtest and the five games (200 fields each) without reports.
+- Timing not checked: every RSP instruction takes one cycle (roadmap).
+  The suite's timing set has no RSP tests; it fails 946 of 1616 on the
+  CPU's own timing (memory, the FPU, register stalls).
+- Speed, interpreters only: 600 fields in 8 to 9.5 s with the five games
+  run at once, about real time.
+
+## 2026-12-22 · P3, part 1: the machine without the RSP and RDP
+
+`systems/n64/runtime/`: the physical memory map, MI's interrupts, the PI
+(its DMA in ares's blocks, the bus latch, a CPU write in flight), the SI
+and the PIF's RAM with the joybus (one standard pad), the VI's lines,
+interrupt and a plain scanout (no filters yet), the AI's two buffers, RI
+and RDRAM's registers, SP memory and its DMA (the RSP stays halted), and
+the ISViewer port. The boot leaves the console as IPL2 does and runs the
+game's own IPL3; the CIC comes from IPL2's checksum of the boot code.
+
+- Super Mario 64 (6102), Star Fox 64 (6101), Banjo-Kazooie (6103),
+  Ocarina of Time (6105, its challenge through PIF RAM) and Yoshi's Story
+  (6106), USA: each boots through its IPL3 into the game and starts the
+  RSP within 200 fields (`n64_headless ROM --frames 200`).
+- n64-systemtest's base set (`n64_headless n64-systemtest-base.z64
+  --until "Slowest tests"`) runs to its end: 4334 of 4689 pass. The 355
+  failures: 293 RSP, 5 SP and 5 RDP (the RSP and RDP are next), 46 the
+  caches (roadmap), 5 MI's repeat mode and 1 RDRAM register read (IPL3's
+  RDRAM setup, which the boot skips).
+- Fixed in the VR4300 by the machine's tests: EntryLo keeps a 20-bit PFN
+  in the TLB; Random runs through all 64 values when Wired is above 31;
+  LWL/LWR/SWL/SWR faults name the address itself; a narrow store passes
+  the whole register to the bus, which the RCP sees.
+- The CPU runner no longer runs n64-systemtest: the suite needs the
+  machine. `vr4300_tests` and dillonb's 26 ROMs still pass.
+- `n64_tests` (CTest `n64_machine`): byte orders, refusals, the joybus.
+  All 9 CTests pass with MinGW GCC 16.2 and `-DWERROR=ON`; GCC 15 with
+  ASan and UBSan in WSL: n64-systemtest and the five games (60 fields
+  each) without reports.
+- Speed, interpreter only: Super Mario 64 waiting for the RSP runs 1.7
+  times real time on one core.
+
+## 2026-12-22 · P2: the VR4300
+
+`cpu/vr4300/`: MIPS III with 64-bit registers, delay slots and likely
+branches, COP0 (exceptions and their vectors, Count/Compare, Random, the
+32-entry TLB with 32- and 64-bit addressing, the latch unused registers
+read), COP1 (single and double, the integer conversions, the 16
+comparisons, the FR modes, the flags, enables and the unimplemented
+operation) and COP2's latch. The instructions are one inline function of
+the instruction word (`vr4300_ops.h`); the rest is out of line
+(`vr4300.c`).
+
+- `vr4300_tests`: 5 of 5 built-in checks (delay slots and likely
+  branches, an overflow in a delay slot, a TLB refill, the timer
+  interrupt, FPU results and flags).
+- dillonb's n64-tests (`tests/fetch_test_roms.py --n64`, the `latest`
+  release pinned by SHA-256): 26 of 26 ROMs pass, each by its own `r30`.
+  The runner boots them as the boot code leaves the console (1 MB of the
+  cartridge copied to the entry point) on a bare bus with the PI's DMA.
+- n64-systemtest's base set, project64's release `v3.0.0-1d87f63`
+  (run by hand: `vr4300_tests systemtest n64-systemtest-base.z64`, booted
+  as libdragon's IPL3 boots it: the ELF found in the cartridge, its
+  segments copied to RDRAM, the RAM size and the ELF's offset left in
+  DMEM). 771 tests run before it waits for the RSP to halt; 604 pass. The
+  167 failures: 121 need the machine (the cartridge and its DMA, PIF RAM,
+  MI, RDRAM's registers, the RSP and RDP: P3) and 46 the caches (roadmap).
+  No other CPU test fails. Fixed on the way: a branch in a delay slot
+  counts from the outer target and an exception in that slot gives the
+  inner branch as EPC; COP0 functions the VR4300 lacks do nothing (only
+  RFE is reserved); BC1 with a condition above 3 is unimplemented; CACHE
+  checks the word alignment; 32-bit addressing takes the segment from the
+  low half, checks the upper half only above 0x80000000 and matches the
+  TLB on the rest; user mode's reverse endian.
+- The cycle and timing set (`n64-systemtest-base-cycle-timing.z64`): 802
+  run, 1119 failures, as expected before the machine and cycle counts.
+- All three runs built with GCC 15 under AddressSanitizer and UBSan in
+  WSL: the same results, no reports.
+- Windows MinGW GCC 16.2 Release, `-DSYSTEMS=n64 -DWERROR=ON`: all 8
+  CTests pass (`vr4300`, `vr4300_dillon` and the shared ones).
+- The FPU uses the host's IEEE operations in the console's rounding mode
+  and maps the host's flags to the VR4300's rules; the comparisons,
+  conversions to integers and the flush of subnormal results are computed.
+
+## 2026-12-22 · P1: the approach
+
+- Read N64Recomp's documentation and the n64-systemtest and dillonb
+  n64-tests sources: how the recompiler takes symbols, translates
+  instructions, handles delay slots, jump tables, indirect calls and
+  relocatable overlays; how each test ROM reports its result (`r30`; text
+  through the ISViewer port at `0x13FF0020`).
+- No code yet: the decisions are in [approach](approach.md).

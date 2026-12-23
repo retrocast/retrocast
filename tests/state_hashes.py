@@ -39,6 +39,7 @@ def games(seeds):
         ("msx", os.path.join(seeds, "games", "game.rom"), []),
         ("snes", os.path.join(seeds, "games", "game.sfc"), []),
         ("snes", os.path.join(seeds, "games", "sa1.sfc"), []),
+        ("n64", os.path.join(ROMS, "n64", "dillon", "basic.z64"), []),
         ("cps1", os.path.join(seeds, "fuzz_cps1", "ffight.zip"), []),
         ("cps2", os.path.join(seeds, "fuzz_cps2", "ssf2t.zip"), []),
         ("neogeo", os.path.join(seeds, "fuzz_neogeo", "mslug.zip"), []),

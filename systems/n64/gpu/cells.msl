@@ -1,0 +1,73 @@
+#include <metal_stdlib>
+#include <simd/simd.h>
+
+using namespace metal;
+
+struct type_ByteAddressBuffer
+{
+    uint _m0[1];
+};
+
+struct type_RWByteAddressBuffer
+{
+    uint _m0[1];
+};
+
+struct type_Cells
+{
+    uint cells_phase;
+    uint cells_row;
+    uint cells_size;
+    uint cells_count;
+    uint cells_log2;
+    uint cells_unused0;
+    uint cells_unused1;
+    uint cells_unused2;
+};
+
+kernel void cells(constant type_Cells& Cells [[buffer(0)]], device type_ByteAddressBuffer& cells_in [[buffer(1)]], device type_RWByteAddressBuffer& cells_out [[buffer(2)]], uint3 gl_WorkGroupID [[threadgroup_position_in_grid]], uint gl_LocalInvocationIndex [[thread_index_in_threadgroup]])
+{
+    do
+    {
+        if (gl_WorkGroupID.x >= Cells.cells_count)
+        {
+            break;
+        }
+        uint _51 = gl_WorkGroupID.x * 104u;
+        uint _52 = gl_LocalInvocationIndex * 2u;
+        uint _56 = _52 & (Cells.cells_size - 1u);
+        uint _57 = _52 - _56;
+        uint _58 = _51 >> 2u;
+        if (((cells_in._m0[_58 + 1u] >> ((_57 / 2u) & 31u)) & 1u) == 0u)
+        {
+            break;
+        }
+        uint _71 = cells_in._m0[_58] + _57;
+        uint _78 = ((_71 + Cells.cells_row) - Cells.cells_phase) % Cells.cells_row;
+        if (_78 > _71)
+        {
+            break;
+        }
+        uint _91 = cells_in._m0[((_51 + 8u) + (_52 & 4294967292u)) >> 2u] >> ((8u * (_52 & 2u)) & 31u);
+        uint _109 = (((_91 & 255u) << 8u) | ((_91 >> 8u) & 255u)) | (((cells_in._m0[((_51 + 72u) + (gl_LocalInvocationIndex & 4294967292u)) >> 2u] >> ((8u * (gl_LocalInvocationIndex & 3u)) & 31u)) & 3u) << 16u);
+        uint _113 = (2u * Cells.cells_log2) & 31u;
+        uint _114 = 8388608u << _113;
+        uint _115 = Cells.cells_log2 & 31u;
+        uint _116 = 1u << _115;
+        for (uint _118 = 0u; _118 < _116; _118++)
+        {
+            uint _130 = (((_71 - _78) << _113) + ((_118 * Cells.cells_row) << _115)) + (_78 << _115);
+            uint _133;
+            for (uint _132 = _130, _135 = 0u; _135 < _116; _132 = _133, _135++)
+            {
+                _133 = _132 + Cells.cells_size;
+                if (_133 <= _114)
+                {
+                    cells_out._m0[((_132 + _56) * 2u) >> 2u] = _109;
+                }
+            }
+        }
+        break;
+    } while(false);
+}
+

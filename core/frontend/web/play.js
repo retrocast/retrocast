@@ -3,11 +3,12 @@
 const $ = id => document.getElementById(id);
 const DIR = '/games/', INI = 'retrocast.ini';
 /* by PAD_* bit, as sdl3_main.c's defaults: player 1's keys, player 2's and every pad's buttons (the standard layout's
- * indices). A B Select Start Up Down Left Right X Y L R */
+ * indices). A B Select Start Up Down Left Right X Y L R, C up down left right (-1: the right stick only) */
 const CONTROLS = () => [
-  ['KeyX', 'KeyZ', 'ShiftRight', 'Enter', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyS', 'KeyA', 'KeyQ', 'KeyW'],
-  Array(12).fill(''),
-  [1, 0, 8, 9, 12, 13, 14, 15, 3, 2, 4, 5],
+  ['KeyX', 'KeyZ', 'ShiftRight', 'Enter', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyS', 'KeyA', 'KeyQ', 'KeyW',
+    'KeyI', 'KeyK', 'KeyJ', 'KeyL'],
+  Array(16).fill(''),
+  [1, 0, 8, 9, 12, 13, 14, 15, 3, 2, 4, 5, -1, -1, -1, -1],
 ];
 const PAD_NAMES = ['South', 'East', 'West', 'North', 'L1', 'R1', 'L2', 'R2', 'Back', 'Start', 'Left stick', 'Right stick', 'Up', 'Down', 'Left', 'Right'];
 const KEY_F6 = 0x4000003F;
@@ -24,6 +25,8 @@ let current = {name: '', id: ''};  // the open game's file and system
 let controls = CONTROLS();
 
 const text = (name, types = [], args = []) => M.ccall(name, 'string', types, args);
+/* threads' memory is shared, and pictures and sound are not taken from that: a copy */
+const own = view => view.buffer instanceof ArrayBuffer ? view : view.slice();
 const rows = name => text(name).split('\x1e').slice(0, -1).map(r => r.split('\x1f'));
 
 /* ---- visits and the systems played, on the project's own site only: not a copy on another server, and never a
@@ -107,6 +110,7 @@ async function openFiles(files) {
     }
     waiting = null;
     current = {name: game, id: text('web_id')};
+    await withCard();
     count(...game === DEMO ? ['play/demo', 'The free game'] : ['play/' + current.id, current.id], true);
     /* its BIOS or parent sets: there the next time. Other games picked with it are not kept */
     const others = names.filter(n => n !== game && (/\.zip$/i.test(n) ? /\.zip$/i.test(game) : M.FS.stat(DIR + n).size <= 65536));
@@ -132,6 +136,15 @@ function useAsBios(names, why, attempt) {
       M.FS.unlink(DIR + as);
     }
   }
+}
+
+/* A system that can draw with the graphics card (WebGPU) asks for it when a game opens, and has it from the next
+ * time on: so again, once. */
+async function withCard() {
+  if (!M.card?.wanted || !await M.card.prepare()) return;
+  M._web_close();
+  const error = tryOpen(current.name, current.id);
+  if (error) throw new Error(error);
 }
 
 /* ---- the game ---- */
@@ -162,11 +175,17 @@ function stop() {
   showStart();
 }
 /* The open game again from power-on: for the settings it takes only then. */
-function restart() {
-  stop();
-  started = new Date();
-  const error = tryOpen(current.name, current.id);
-  if (error) $('error').textContent = error; else start();
+async function restart() {
+  if (busy) return;
+  busy = true;
+  try {
+    stop();
+    started = new Date();
+    const error = tryOpen(current.name, current.id);
+    if (error) return void ($('error').textContent = error);
+    await withCard();
+    start();
+  } catch (e) { crashed(e); } finally { busy = false; }
 }
 function pause(on) {
   paused = on, last = 0;
@@ -194,11 +213,15 @@ function input() {
   for (const p of [0, 1]) controls[p].forEach((k, bit) => { if (held.has(k)) pad[p] |= 1 << bit; });
   [...navigator.getGamepads()].filter(g => g && g.connected).slice(0, 4).forEach((g, p) => {
     controls[2].forEach((b, bit) => { if (g.buttons[b]?.pressed) pad[p] |= 1 << bit; });
-    const [x = 0, y = 0] = g.axes;
+    const [x = 0, y = 0, cx = 0, cy = 0] = g.axes;
     if (y < -.5) pad[p] |= 1 << 4;
     if (y > .5) pad[p] |= 1 << 5;
     if (x < -.5) pad[p] |= 1 << 6;
     if (x > .5) pad[p] |= 1 << 7;
+    if (cy < -.5) pad[p] |= 1 << 12;
+    if (cy > .5) pad[p] |= 1 << 13;
+    if (cx < -.5) pad[p] |= 1 << 14;
+    if (cx > .5) pad[p] |= 1 << 15;
     const byte = v => Math.abs(v) < .1 ? 0 : Math.round(v * 127) & 255;
     stick[p] = byte(x) | byte(y) << 8;
   });
@@ -311,7 +334,7 @@ function showControls() {
     const bit = 31 - Math.clz32(+mask), tr = document.createElement('tr');
     tr.append(element('th', label, {scope: 'row'}));
     ['player 1 key', 'player 2 key', 'gamepad'].forEach((what, which) => {
-      const now = controls[which][bit], b = element('button', which === 2 ? PAD_NAMES[now] || 'Button ' + now : name(now));
+      const now = controls[which][bit], b = element('button', which === 2 ? now < 0 ? '–' : PAD_NAMES[now] || 'Button ' + now : name(now));
       b.setAttribute('aria-label', `${label}, ${what}: ${b.textContent}`);
       b.onclick = () => {
         if (listening) return;
@@ -358,10 +381,12 @@ function openSettings() { pause(true), showOptions(), showControls(), $('setting
 let picture, enlarged = new OffscreenCanvas(1, 1);
 const screen2d = $('screen').getContext('2d', {alpha: false});
 function draw() {
-  const shader = look.shader !== 'none' && gl.program(look.shader);
-  M._web_draw(shader ? 1 : 0);
-  const cols = M._web_pic_w(), lines = M._web_pic_h();
-  const pixels = new Uint8ClampedArray(M.HEAPU8.buffer, M._web_picture(), cols * lines * 4);
+  const shader = look.shader !== 'none' && gl.program(look.shader), card = M.card?.canvas;  // the graphics card's picture
+  if (!card) M._web_draw(shader ? 1 : 0);
+  const cols = card ? card.width : M._web_pic_w(), lines = card ? card.height : M._web_pic_h();
+  if (picture?.width !== cols || picture.height !== lines) picture = new OffscreenCanvas(cols, lines);
+  if (card?.width && M.card.fresh) picture.getContext('2d').drawImage(card, 0, 0), M.card.fresh = false;  // it is gone after this task
+  const pixels = card ? picture : own(new Uint8ClampedArray(M.HEAPU8.buffer, M._web_picture(), cols * lines * 4));
   $('screen').hidden = !!shader, $('shaded').hidden = !shader;
   const c = $(shader ? 'shaded' : 'screen'), W = Math.round(c.clientWidth * devicePixelRatio), H = Math.round(c.clientHeight * devicePixelRatio);
   if (!W || !H) return;
@@ -372,8 +397,7 @@ function draw() {
   const w = Math.round(M._web_width() * sx), h = Math.round(M._web_lines() * sy);
   const x = Math.floor((W - w) / 2), y = Math.floor((H - h) / 2);
   if (shader) return gl.draw(shader, pixels, cols, lines, x, H - y - h, w, h);
-  if (picture?.width !== cols || picture.height !== lines) picture = new OffscreenCanvas(cols, lines);
-  picture.getContext('2d').putImageData(new ImageData(pixels, cols, lines), 0, 0);
+  if (!card) picture.getContext('2d').putImageData(new ImageData(pixels, cols, lines), 0, 0);
   const ew = cols * Math.ceil(w / cols), eh = lines * Math.ceil(h / lines);
   if (enlarged.width !== ew || enlarged.height !== eh) enlarged.width = ew, enlarged.height = eh;
   const big = enlarged.getContext('2d', {alpha: false});
@@ -431,7 +455,8 @@ void main() { vec2 at = vec2(gl_VertexID & 1, gl_VertexID >> 1); in_var_TEXCOORD
     const g = this.g;
     g.clearColor(0, 0, 0, 1), g.clear(g.COLOR_BUFFER_BIT);
     g.viewport(x, y, w, h), g.useProgram(p);
-    g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, cols, lines, 0, g.RGBA, g.UNSIGNED_BYTE, new Uint8Array(pixels.buffer, pixels.byteOffset, pixels.length));
+    const data = pixels.buffer ? new Uint8Array(pixels.buffer, pixels.byteOffset, pixels.length) : pixels;  // or a canvas
+    g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, cols, lines, 0, g.RGBA, g.UNSIGNED_BYTE, data);
     g.bufferData(g.UNIFORM_BUFFER, new Float32Array([cols, lines, w / cols, h / lines, 0, 0, 1, 1]), g.DYNAMIC_DRAW);  // the shaders' Context
     g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
   },
@@ -454,7 +479,7 @@ function queueSound(n) {
   const buffer = ctx.createBuffer(channels, n, rate);
   for (let c = 0; c < channels; c++) {
     const at = M._web_samples(c) >> 2;
-    buffer.copyToChannel(M.HEAPF32.subarray(at, at + n), c);
+    buffer.copyToChannel(own(M.HEAPF32.subarray(at, at + n)), c);
   }
   if (queued() < .3) endsAt = Math.ceil((ctx.currentTime + QUEUE / fps) * rate);  // the first, or it ran dry
   const source = ctx.createBufferSource();
@@ -539,12 +564,33 @@ document.addEventListener('visibilitychange', () => {
   } catch (e) { crashed(e); }
 });
 
-$('counted').hidden = !COUNTED;
-count('/play/', 'Play in the browser');
+/* ---- the program: with threads where the browser allows them, which it does for a page sent with two headers; the
+ * site's server does not send them, so sw.js adds them, from the page's second loading on. Else without ---- */
+async function threads() {
+  if (navigator.hardwareConcurrency < 4) return false;
+  if (!crossOriginIsolated) {
+    if (!isSecureContext || !navigator.serviceWorker || sessionStorage.reloaded) return false;  // once: it did not help
+  }
+  if (!(await fetch('retrocast-threads.js', {method: 'HEAD'})).ok) return false;  // a build without them
+  if (crossOriginIsolated) return true;
+  await navigator.serviceWorker.register('sw.js');
+  await navigator.serviceWorker.ready;
+  sessionStorage.reloaded = 1;
+  location.reload();
+  return new Promise(() => {});
+}
+async function program(name) {
+  await new Promise((ok, no) => document.head.append(element('script', '', {src: name, onload: ok, onerror: () => no(new Error(name + ' did not load'))})));
+  return retrocast();
+}
 
 (async () => {
   try {
-    M = await retrocast();
+    const why = e => { console.warn('without threads:', e); };
+    if (await threads().catch(why)) M = await program('retrocast-threads.js').catch(why);
+    $('counted').hidden = !COUNTED;
+    count('/play/', 'Play in the browser');  // here: not a second time for the reload
+    M ??= await program('retrocast.js');
     M.FS.mkdir(DIR.slice(0, -1));
     await openStorage().catch(e => { console.warn(e); $('error').textContent = 'This browser gives no storage: saves last until the page closes.'; });
     const systems = text('web_systems').trim().split('\n').map(l => l.split('\t'));

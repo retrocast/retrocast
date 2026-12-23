@@ -38,7 +38,7 @@ int main(int argc, char **argv) {
     menu_key_setting(&BUTTONS[4], name, sizeof name);
     CHECK(!strcmp(name, "key_hash"));
 
-    SDL_Scancode keys[12] = {0};
+    SDL_Scancode keys[PAD_COUNT] = {0};
     keys[0] = SDL_SCANCODE_X, keys[1] = SDL_SCANCODE_Z;  /* PAD_A, PAD_B */
     keys[SDL_MostSignificantBitIndex32(PAD_X)] = SDL_SCANCODE_S;
     Menu m = {.heading = "test", .system_name = "Test", .system = NONE, .ini = path, .buttons = BUTTONS, .keys = keys};
@@ -76,7 +76,7 @@ int main(int argc, char **argv) {
     CHECK(m.line[1] == 2);
 
     /* gamepad buttons by position: Enter, then a pad button; a swap; the guide refused */
-    SDL_GamepadButton pads[12] = {0};
+    SDL_GamepadButton pads[PAD_COUNT] = {0};
     pads[0] = SDL_GAMEPAD_BUTTON_EAST, pads[1] = SDL_GAMEPAD_BUTTON_SOUTH;
     m.pads = pads;
     m.line[1] = 0;
@@ -87,6 +87,11 @@ int main(int argc, char **argv) {
     menu_key(&m, SDLK_RETURN), menu_pad(&m, 0, SDL_GAMEPAD_BUTTON_SOUTH);  /* B's: B gets West */
     CHECK(pads[0] == SDL_GAMEPAD_BUTTON_SOUTH && pads[1] == SDL_GAMEPAD_BUTTON_WEST);
     CHECK(settings_value(path, NULL, NONE, "pad_b", value, sizeof value) && !strcmp(value, "west"));
+    pads[0] = SDL_GAMEPAD_BUTTON_INVALID;  /* A on no button takes B's: B has none */
+    menu_key(&m, SDLK_RETURN), menu_pad(&m, 0, SDL_GAMEPAD_BUTTON_WEST);
+    CHECK(pads[0] == SDL_GAMEPAD_BUTTON_WEST && pads[1] == SDL_GAMEPAD_BUTTON_INVALID);
+    CHECK(settings_value(path, NULL, NONE, "pad_b", value, sizeof value) && !strcmp(value, "none"));
+    pads[0] = SDL_GAMEPAD_BUTTON_SOUTH;
     menu_key(&m, SDLK_RETURN), menu_pad(&m, 0, SDL_GAMEPAD_BUTTON_GUIDE);
     CHECK(pads[0] == SDL_GAMEPAD_BUTTON_SOUTH && strstr(m.status, "system's"));
     menu_pad_setting(&BUTTONS[2], name, sizeof name);
@@ -100,7 +105,7 @@ int main(int argc, char **argv) {
     m.line[1] = 0;
 
     /* players: Left/Right; player 2's own keys (key2_); players 3 and 4 on pads only */
-    SDL_Scancode keys2[12] = {0};
+    SDL_Scancode keys2[PAD_COUNT] = {0};
     m.keys2 = keys2, m.players = 4, m.line[1] = 0, m.status[0] = 0;
     menu_key(&m, SDLK_RIGHT);
     CHECK(m.player == 1);

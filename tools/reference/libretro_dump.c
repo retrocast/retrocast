@@ -6,8 +6,9 @@
  * holds Start on pad 1 for 6 frames from frame F (as genesis_headless --press);
  * --replay FILE plays a retrocast --record file's pads instead;
  * --option KEY=VALUE sets one of the core's options. Use
- * --bench to discard the core's output and use OUT only for system files.
- *   libretro_dump CORE.dll ROM FRAMES(a,b,...) OUT [--bench] [--swap16] [--press F]... [--replay FILE] [--option KEY=VALUE]...
+ * --bench to discard the core's output and use OUT only for system files;
+ * --pictures leaves the RAM out.
+ *   libretro_dump CORE.dll ROM FRAMES(a,b,...) OUT [--bench] [--pictures] [--swap16] [--press F]... [--replay FILE] [--option KEY=VALUE]...
  * Built with gcc by the harness (a .dll on Windows, a .so elsewhere);
  * libretro.h's few definitions are below. */
 #include <stdarg.h>
@@ -139,11 +140,12 @@ static int load_replay(const char *path) {
 }
 
 int main(int argc, char **argv) {
-    if (argc < 5) { fprintf(stderr, "usage: libretro_dump CORE ROM FRAMES OUT [--bench] [--swap16]\n"); return 2; }
-    int swap = 0, bench = 0;
+    if (argc < 5) { fprintf(stderr, "usage: libretro_dump CORE ROM FRAMES OUT [--bench] [--pictures] [--swap16]\n"); return 2; }
+    int swap = 0, bench = 0, pictures = 0;
     for (int i = 5; i < argc; i++)
         if (!strcmp(argv[i], "--swap16")) swap = 1;
         else if (!strcmp(argv[i], "--bench")) bench = 1;
+        else if (!strcmp(argv[i], "--pictures")) pictures = 1;
         else if (!strcmp(argv[i], "--press") && i + 1 < argc && npress < 64) press[npress++] = strtol(argv[++i], NULL, 10);
         else if (!strcmp(argv[i], "--option") && i + 1 < argc && noption < 16) option[noption++] = argv[++i];
         else if (!strcmp(argv[i], "--replay") && i + 1 < argc && load_replay(argv[++i])) return 2;
@@ -191,13 +193,15 @@ int main(int argc, char **argv) {
         for (char *p = argv[3]; *p; p++)
             if ((p == argv[3] || p[-1] == ',') && strtol(p, NULL, 10) == n) hit = 1;
         if (!hit) continue;
-        size_t rs = retro_get_memory_size(MEMORY_SYSTEM_RAM);
-        uint8_t *ram = retro_get_memory_data(MEMORY_SYSTEM_RAM);
-        snprintf(path, sizeof path, "%s/%05ld.ram", argv[4], n);
-        FILE *o = fopen(path, "wb");
-        if (!o) { perror(path); return 2; }
-        for (size_t i = 0; ram && i < rs; i++) fputc(ram[swap ? i ^ 1 : i], o);
-        fclose(o);
+        FILE *o;
+        if (!pictures) {
+            size_t rs = retro_get_memory_size(MEMORY_SYSTEM_RAM);
+            uint8_t *ram = retro_get_memory_data(MEMORY_SYSTEM_RAM);
+            snprintf(path, sizeof path, "%s/%05ld.ram", argv[4], n);
+            if (!(o = fopen(path, "wb"))) { perror(path); return 2; }
+            for (size_t i = 0; ram && i < rs; i++) fputc(ram[swap ? i ^ 1 : i], o);
+            fclose(o);
+        }
         snprintf(path, sizeof path, "%s/%05ld.ppm", argv[4], n);
         if (!(o = fopen(path, "wb"))) { perror(path); return 2; }
         fprintf(o, "P6\n%u %u\n255\n", fw, fh);

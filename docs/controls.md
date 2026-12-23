@@ -10,6 +10,7 @@ The same in every window program: `retrocast` and recompiled games.
 | X, Z | A, B |
 | S, A | X, Y |
 | Q, W | L, R |
+| I, K, J, L | C up, down, left, right (Nintendo 64) |
 | Enter, Right Shift | Start, Select |
 
 | Key | Does |
@@ -30,6 +31,7 @@ time. Players 3 and 4 play where the game has them (CPS-1, CPS-2, PC Engine, Ata
 | Pad | Is |
 |---|---|
 | D-pad or left stick | directions |
+| Right stick | the C buttons (Nintendo 64) |
 | East, South | A, B |
 | North, West | X, Y |
 | Shoulders | L, R |
@@ -52,6 +54,7 @@ time. Players 3 and 4 play where the game has them (CPS-1, CPS-2, PC Engine, Ata
 | Atari 7800 | 1 on B, 2 on A, Reset on Start, Select on Select, Pause on X or Y |
 | Atari 5200 | upper fire on A, lower on B, Start, Pause on Select, * and # on L and R, Reset on X or Y, digits on the keyboard |
 | CPS-1, CPS-2 | buttons 1-3 on B, A, X, 4-6 on Y, L, R; coin on Select; Start |
+| Nintendo 64 | A on B, B on Y, Z on L, L on Select, R, Start; the arrows and the D-pad move its stick, or its D-pad (`arrows`) |
 | Neo Geo | A on B, B on A, C on X, D on Y; coin on Select; Start |
 
 ## The menu
@@ -133,7 +136,7 @@ through a shader.
 
 Controls are saved as `key_<button> = <key>`, `key2_<button>` (player 2),
 `pad_<button> = south` (or `east`, `leftshoulder`, `lefttrigger`, `back`,
-`dpup`, ...) and `playerN = <pad GUID>`, in lower case with `_` for spaces
+`dpup`, ..., `none`) and `playerN = <pad GUID>`, in lower case with `_` for spaces
 (`key_button_1 = Z`). Each system's own settings are in its README; a few,
 like the Neo Geo's `bios`, can only be set in the file.
 

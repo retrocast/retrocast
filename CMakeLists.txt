@@ -22,6 +22,10 @@ endif()
 if(EMSCRIPTEN)  # the web page (core/frontend/web); the 68000 calls setjmp for every instruction: much slower without this
     add_compile_options(-sSUPPORT_LONGJMP=wasm)
     add_link_options(-sSUPPORT_LONGJMP=wasm -sNODERAWFS=1)  # the code generators run in Node, on the disk's files
+    if(WEB_THREADS)  # set by the web target below, for its second program
+        add_compile_options(-pthread)
+        add_link_options(-pthread -Wno-pthreads-mem-growth)
+    endif()
 endif()
 
 set(GEN_DIR ${CMAKE_BINARY_DIR}/gen)
@@ -264,7 +268,7 @@ if(WERROR)
 endif()
 
 # The systems to build (CI builds the ones a change touches).
-set(SYSTEMS "nes;gb;genesis;atari2600;mastersystem;cps1;cps2;neogeo;pce;atari7800;atari5200;sg1000;msx;snes" CACHE STRING "Systems to build (semicolon-separated): nes, gb, genesis, atari2600, mastersystem (with the Game Gear), cps1, cps2, neogeo, pce, atari7800, atari5200, sg1000 (with the ColecoVision), msx, snes")
+set(SYSTEMS "nes;gb;genesis;atari2600;mastersystem;cps1;cps2;neogeo;pce;atari7800;atari5200;sg1000;msx;snes;n64" CACHE STRING "Systems to build (semicolon-separated): nes, gb, genesis, atari2600, mastersystem (with the Game Gear), cps1, cps2, neogeo, pce, atari7800, atari5200, sg1000 (with the ColecoVision), msx, snes, n64")
 # The CPUs they use (cpu/): added once each, before the systems.
 set(CPU_nes 6502)
 set(CPU_gb sm83)
@@ -280,9 +284,10 @@ set(CPU_pce huc6280)
 set(CPU_sg1000 z80)
 set(CPU_msx z80)
 set(CPU_snes "65816;spc700")
+set(CPU_n64 vr4300)
 set(cpus "")
 foreach(sys IN LISTS SYSTEMS)
-    if(NOT sys MATCHES "^(nes|gb|genesis|atari2600|atari7800|atari5200|mastersystem|cps1|cps2|neogeo|pce|sg1000|msx|snes)$")
+    if(NOT sys MATCHES "^(nes|gb|genesis|atari2600|atari7800|atari5200|mastersystem|cps1|cps2|neogeo|pce|sg1000|msx|snes|n64)$")
         message(FATAL_ERROR "SYSTEMS: unknown system ${sys}")
     endif()
     list(APPEND cpus ${CPU_${sys}})
@@ -325,6 +330,7 @@ if(TESTS)
     set(DETECTOR_sg1000 sg_detector sg_detect)
     set(DETECTOR_msx msx_detector msx_detect)
     set(DETECTOR_snes snes_detector snes_detect)
+    set(DETECTOR_n64 n64_detector n64core)
     set(text "#include \"detect.h\"\n")
     set(items "")
     set(libs "")
@@ -374,7 +380,7 @@ if(window_systems AND EMSCRIPTEN)  # the same for a browser: build/web/, served 
     system_list_file(list web ${window_systems})
     add_executable(web core/frontend/web/web_main.c core/frontend/pixel_grid.c core/frontend/headless_main.c core/frontend/settings.c ${list})
     target_include_directories(web PRIVATE core/frontend)
-    set_target_properties(web PROPERTIES SEVERAL_SYSTEMS ON OUTPUT_NAME retrocast SUFFIX .js
+    set_target_properties(web PROPERTIES SEVERAL_SYSTEMS ON OUTPUT_NAME retrocast$<$<BOOL:${WEB_THREADS}>:-threads> SUFFIX .js
         RUNTIME_OUTPUT_DIRECTORY $<1:${CMAKE_BINARY_DIR}/web>)
     target_link_libraries(web PRIVATE core)
     foreach(sys IN LISTS window_systems)
@@ -383,6 +389,24 @@ if(window_systems AND EMSCRIPTEN)  # the same for a browser: build/web/, served 
     target_link_options(web PRIVATE --no-entry -sNODERAWFS=0 -sMODULARIZE=1 -sEXPORT_NAME=retrocast -sENVIRONMENT=web,node
         -sINITIAL_MEMORY=64MB -sALLOW_MEMORY_GROWTH=1 -sMAXIMUM_MEMORY=2GB -sSTACK_SIZE=8MB -sFORCE_FILESYSTEM=1
         -sEXPORTED_RUNTIME_METHODS=FS,ccall,HEAPU8,HEAPF32)
+    if(WEB_THREADS)
+        # made before a game opens, as the page cannot wait for one: the two pools' and the scaled pass's
+        # (systems/n64/runtime/pool.c), and two spare while closed ones come back. None left: drawn without
+        target_link_options(web PRIVATE -sENVIRONMENT=web,worker,node -sPTHREAD_POOL_SIZE_STRICT=2
+            "-sPTHREAD_POOL_SIZE=2*Math.max(1,Math.min(8,navigator.hardwareConcurrency>>1))+1")
+    elseif("n64" IN_LIST window_systems)  # a second program with threads, for browsers that allow them (play.js)
+        include(ExternalProject)
+        string(REPLACE ";" "|" systems "${SYSTEMS}")
+        ExternalProject_Add(web_threads SOURCE_DIR ${CMAKE_SOURCE_DIR} BINARY_DIR ${CMAKE_BINARY_DIR}/web-threads
+            LIST_SEPARATOR | EXCLUDE_FROM_ALL ON BUILD_ALWAYS ON INSTALL_COMMAND ""
+            CMAKE_ARGS -DCMAKE_TOOLCHAIN_FILE=${CMAKE_TOOLCHAIN_FILE} -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}
+                -DSYSTEMS=${systems} -DWERROR=${WERROR} -DWEB_THREADS=ON
+            BUILD_COMMAND ${CMAKE_COMMAND} --build <BINARY_DIR> --target web --parallel)
+        add_dependencies(web web_threads)
+        add_custom_command(TARGET web POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            ${CMAKE_BINARY_DIR}/web-threads/web/retrocast-threads.js ${CMAKE_BINARY_DIR}/web-threads/web/retrocast-threads.wasm
+            ${CMAKE_SOURCE_DIR}/core/frontend/web/sw.js ${CMAKE_BINARY_DIR}/web)
+    endif()
     add_custom_command(TARGET web POST_BUILD COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/web/shaders
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
         ${CMAKE_SOURCE_DIR}/core/frontend/web/index.html ${CMAKE_SOURCE_DIR}/core/frontend/web/play.js
@@ -393,6 +417,13 @@ if(window_systems AND EMSCRIPTEN)  # the same for a browser: build/web/, served 
         get_filename_component(dir ${glsl} DIRECTORY)
         get_filename_component(name ${dir} NAME)
         add_custom_command(TARGET web POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different ${glsl} ${CMAKE_BINARY_DIR}/web/shaders/${name}.glsl)
+    endforeach()
+    foreach(sys IN LISTS window_systems)  # the shaders a system draws with itself
+        get_property(own GLOBAL PROPERTY ${sys}_web_shaders)
+        if(own)
+            add_custom_command(TARGET web POST_BUILD COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/web/shaders/${sys}
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different ${own} ${CMAKE_BINARY_DIR}/web/shaders/${sys})
+        endif()
     endforeach()
 endif()
 
@@ -486,6 +517,8 @@ foreach(rom IN LISTS ROMS)
         msx_recompile(${name} "${rom}")
     elseif(sys STREQUAL "snes")
         snes_recompile(${name} "${rom}")
+    elseif(sys STREQUAL "n64")
+        n64_recompile(${name} "${rom}")
     else()
         nes_recompile(${name} "${rom}" ${NES_DIR}/games/${name}.toml)
         list(APPEND game_names ${name})

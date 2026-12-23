@@ -2,7 +2,7 @@
 # system's own folders and its CPU's (cpu/<cpu>/) select it, shared code
 # selects every system, docs none) in one job per compiler (GCC, Clang on macOS, Clang with
 # ASan and UBSan, MinGW-w64 GCC as in the Windows release), warnings as errors. Test data (public test ROMs, nestest,
-# SingleStepTests 2A03, sm83, z80, m68000, huc6280, 65816 and spc700, Acid5200) is fetched once
+# SingleStepTests 2A03, sm83, z80, m68000, huc6280, 65816 and spc700, Acid5200, n64-tests) is fetched once
 # per version of tests/fetch_test_roms.py and kept in the Actions cache; it is never committed. No game ROMs: the tests of recompiled
 # games skip. The required check is ci-ok, which sums up the rest.
 name: ci
@@ -47,7 +47,7 @@ jobs:
             d=$(dirname "$f")
             gcc -std=c11 -O2 -Wall -Wextra -Werror -c -o /dev/null -DAPP_NAME='"check"' \
               -Icore -Icore/frontend -Icore/audio -Icore/devices \
-              -Icpu/m68k -Icpu/z80 -Icpu/6502 -Icpu/sm83 -Icpu/huc6280 -Icpu/65816 -Icpu/spc700 -I"$d/runtime" -I"$d" -Isystems/atari2600/runtime "$f"
+              -Icpu/m68k -Icpu/z80 -Icpu/6502 -Icpu/sm83 -Icpu/huc6280 -Icpu/65816 -Icpu/spc700 -Icpu/vr4300 -I"$d/runtime" -I"$d" -Isystems/atari2600/runtime "$f"
           done
 
   data:
@@ -70,7 +70,7 @@ jobs:
           key: ${{ steps.key.outputs.key }}
           enableCrossOsArchive: true
       - name: Fetch test data (verified, or downloaded on a cache miss)
-        run: python tests/fetch_test_roms.py --sst --sst-sm83 --sst-z80 --sst-m68k --sst-huc6280 --sst-snes
+        run: python tests/fetch_test_roms.py --sst --sst-sm83 --sst-z80 --sst-m68k --sst-huc6280 --sst-snes --n64
 
   # One job per compiler: one build of every selected system, then each
   # system's tests in a group of the log (a failure is named at the end).
@@ -212,19 +212,29 @@ jobs:
           RETROCAST_STRICT: "1"
         run: python -m unittest tests.test_detect tests.test_zip tests.test_headless -v
 
-  # The committed display shaders are what the locked compilers make of their sources.
+  # The committed shaders are what the locked compilers make of their sources.
   shaders:
     needs: changes
     if: needs.changes.outputs.shaders == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - id: tools
+        uses: actions/cache@v6
+        with:
+          path: |
+            .tools
+            !.tools/*-src
+          key: shader-tools-${{ hashFiles('tools/gen/shaders.py') }}
       - name: Get the compilers
-        run: python tools/gen/shaders.py --get-tools
+        if: steps.tools.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update && sudo apt-get install -y ninja-build
+          python tools/gen/shaders.py --get-tools
       - name: Recompile and compare
         run: |
           python tools/gen/shaders.py
-          git diff --exit-code --stat -- core/frontend/shaders
+          git diff --exit-code --stat -- core/frontend/shaders systems/n64/gpu
 
   # The browser page: every system with Emscripten, warnings as errors, its free game played in Node.
   web:

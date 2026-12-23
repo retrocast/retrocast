@@ -1,0 +1,145 @@
+#include <metal_stdlib>
+#include <simd/simd.h>
+
+using namespace metal;
+
+struct type_ByteAddressBuffer
+{
+    uint _m0[1];
+};
+
+struct type_RWByteAddressBuffer
+{
+    uint _m0[1];
+};
+
+struct type_Vi
+{
+    uint vi_control;
+    uint vi_size;
+    int vi_row;
+    int vi_step;
+    int vi_left;
+    int vi_line;
+    uint vi_log2;
+    uint vi_field;
+    int vi_xs;
+    int vi_xadd;
+    int vi_ys;
+    int vi_yadd;
+    int vi_hstart;
+    int vi_first;
+    int vi_last;
+    int vi_count;
+    int vi_lines;
+    int vi_start;
+    uint vi_width;
+    uint vi_height;
+    uint vi_repeats;
+    uint vi_unused0;
+    uint vi_unused1;
+    uint vi_unused2;
+};
+
+kernel void scan(constant type_Vi& Vi [[buffer(0)]], device type_ByteAddressBuffer& vi_list [[buffer(1)]], device type_ByteAddressBuffer& filtered_in [[buffer(2)]], device type_ByteAddressBuffer& vi_tables [[buffer(3)]], device type_RWByteAddressBuffer& picture [[buffer(4)]], uint3 gl_GlobalInvocationID [[thread_position_in_grid]])
+{
+    do
+    {
+        bool _93;
+        if (gl_GlobalInvocationID.x < Vi.vi_width)
+        {
+            _93 = gl_GlobalInvocationID.y >= Vi.vi_height;
+        }
+        else
+        {
+            _93 = true;
+        }
+        if (_93)
+        {
+            break;
+        }
+        int _96 = int(gl_GlobalInvocationID.x);
+        int _101 = int(gl_GlobalInvocationID.y) - Vi.vi_start;
+        bool _108;
+        if (_101 >= 0)
+        {
+            _108 = _101 < Vi.vi_lines;
+        }
+        else
+        {
+            _108 = false;
+        }
+        bool _114;
+        if (_108)
+        {
+            _114 = _96 >= Vi.vi_first;
+        }
+        else
+        {
+            _114 = false;
+        }
+        bool _120;
+        if (_114)
+        {
+            _120 = _96 < Vi.vi_last;
+        }
+        else
+        {
+            _120 = false;
+        }
+        uint _309;
+        if (_120)
+        {
+            uint _125 = uint(_101 * 4) >> 2u;
+            int _146 = ((_96 - Vi.vi_hstart) * Vi.vi_xadd) + Vi.vi_xs;
+            int _151 = min((_146 >> 10), (Vi.vi_count - 2));
+            uint _154 = uint(Vi.vi_count);
+            uint _155 = (vi_list._m0[_125] >> 16u) * _154;
+            uint _156 = uint(_151);
+            uint _159 = ((_155 + _156) * 4u) >> 2u;
+            int3 _78 = int3(int(filtered_in._m0[_159] >> 16u), int(filtered_in._m0[_159] >> 8u), int(filtered_in._m0[_159])) & int3(255);
+            if (((Vi.vi_control >> 8u) & 3u) < 3u)
+            {
+                uint _177 = (vi_list._m0[_125] & 65535u) * _154;
+                uint _180 = ((_177 + _156) * 4u) >> 2u;
+                int3 _191 = int3((((_101 * Vi.vi_yadd) + Vi.vi_ys) >> 5) & 31);
+                int3 _196 = (_78 + (((((int3(int(filtered_in._m0[_180] >> 16u), int(filtered_in._m0[_180] >> 8u), int(filtered_in._m0[_180])) & int3(255)) - _78) * _191) + int3(16)) >> int3(5))) & int3(255);
+                uint _198 = uint(_151 + 1);
+                uint _201 = ((_155 + _198) * 4u) >> 2u;
+                int3 _210 = int3(int(filtered_in._m0[_201] >> 16u), int(filtered_in._m0[_201] >> 8u), int(filtered_in._m0[_201])) & int3(255);
+                uint _213 = ((_177 + _198) * 4u) >> 2u;
+                _78 = (_196 + ((((((_210 + (((((int3(int(filtered_in._m0[_213] >> 16u), int(filtered_in._m0[_213] >> 8u), int(filtered_in._m0[_213])) & int3(255)) - _210) * _191) + int3(16)) >> int3(5))) & int3(255)) - _196) * int3((_146 >> 5) & 31)) + int3(16)) >> int3(5))) & int3(255);
+            }
+            int3 _79 = int3(0);
+            if ((Vi.vi_control & 4u) != 0u)
+            {
+                uint _248 = (((Vi.vi_field + 1u) * 2654435761u) ^ (uint(_101) * 2246822519u)) + (gl_GlobalInvocationID.x * 3266489917u);
+                uint _251 = (_248 ^ (_248 >> 15u)) * 2246822519u;
+                uint _254 = (_251 ^ (_251 >> 13u)) * 3266489917u;
+                _79 = int3(int(_254 >> 26u), int((_254 >> 20u) & 63u), int((_254 >> 14u) & 63u));
+            }
+            if ((Vi.vi_control & 8u) != 0u)
+            {
+                for (uint _270 = 0u; _270 < 3u; )
+                {
+                    uint _281 = uint((_78[_270] << 6) | _79[_270]);
+                    _78[_270] = int((vi_tables._m0[(33028u + (_281 & 4294967292u)) >> 2u] >> ((8u * (_281 & 3u)) & 31u)) & 255u);
+                    _270++;
+                    continue;
+                }
+            }
+            else
+            {
+                _78 = min((_78 + (_79 & int3(1))), int3(255));
+            }
+            _309 = uint(((_78.x << 16) | (_78.y << 8)) | _78.z);
+        }
+        else
+        {
+            _309 = 0u;
+        }
+        picture._m0[(((gl_GlobalInvocationID.y * Vi.vi_width) + gl_GlobalInvocationID.x) * 4u) >> 2u] = _309;
+        break;
+    } while(false);
+}
+

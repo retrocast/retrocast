@@ -182,7 +182,7 @@ bool menu_pad_held(SDL_Gamepad *g, SDL_GamepadButton b) {
         return SDL_GetGamepadAxis(g, b == MENU_LEFT_TRIGGER ? SDL_GAMEPAD_AXIS_LEFT_TRIGGER : SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > MENU_TRIGGER_HELD;
     return SDL_GetGamepadButton(g, b);
 }
-const char *menu_pad_name(SDL_GamepadButton b) { return b >= 0 && b < (int)SDL_arraysize(PAD_NAMES) ? PAD_NAMES[b] : NULL; }
+const char *menu_pad_name(SDL_GamepadButton b) { return b == SDL_GAMEPAD_BUTTON_INVALID ? "none" : b >= 0 && b < (int)SDL_arraysize(PAD_NAMES) ? PAD_NAMES[b] : NULL; }
 SDL_GamepadButton menu_pad_from_name(const char *name) {
     for (int i = 0; i < (int)SDL_arraysize(PAD_NAMES); i++)
         if (PAD_NAMES[i] && !SDL_strcasecmp(name, PAD_NAMES[i])) return (SDL_GamepadButton)i;
@@ -728,7 +728,7 @@ void menu_draw(Menu *m, SDL_Renderer *ren) {
         SDL_FPoint from = {-1, -1}, to = {-1, -1};
         draw_pad(m, ren, m->pad, top, m->buttons[*line].bit, lit, console_label, 1, &from);
         if (m->pads) {
-            draw_pad(m, ren, GAMEPAD, under, 1u << *pad_of(m, *line), pad_lit, gamepad_label, 0, &to);
+            draw_pad(m, ren, GAMEPAD, under, *pad_of(m, *line) < 0 ? 0 : 1u << *pad_of(m, *line), pad_lit, gamepad_label, 0, &to);
             if (from.x >= 0 && to.x >= 0) {
                 SDL_SetRenderDrawColor(ren, 255, 210, 80, 220);
                 for (float d = -1; d <= 1; d++) SDL_RenderLine(ren, from.x + d, from.y, to.x + d, to.y);
