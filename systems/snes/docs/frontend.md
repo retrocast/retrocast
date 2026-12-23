@@ -1,7 +1,7 @@
 # SNES frontend
 
-Build an opt-in Retrocast with `-DSYSTEMS=snes`. Add `snes` to the
-semicolon-separated `SYSTEMS` list to build it alongside other systems.
+`retrocast` includes the SNES by default. `-DSYSTEMS=snes` builds it
+alone, which is quicker.
 
 ```sh
 cmake -S . -B build-snes -DSYSTEMS=snes -DTESTS=ON

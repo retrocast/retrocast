@@ -243,6 +243,11 @@ add_compile_options($<$<C_COMPILER_ID:MSVC>:/bigobj>)
 if(MINGW)
     add_link_options(-static)
 endif()
+# No table of function names in a Release program: 17% of retrocast.exe. The
+# sanitizers print those names, and a profiler can use -DCMAKE_BUILD_TYPE=RelWithDebInfo.
+if((MINGW OR CMAKE_SYSTEM_NAME STREQUAL "Linux") AND NOT SANITIZE)
+    add_link_options($<$<CONFIG:Release>:-s>)
+endif()
 
 # The RECOMP_PARTS (core/recomp/template.h) files a recompiler writes beside
 # SOURCE (NAME.c or NAME.inc: NAME_00.c ...), into out. A recompiler

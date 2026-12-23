@@ -6,7 +6,7 @@ In order of importance: the first item is the next one to do.
 
 | # | What | Why it matters |
 |---|---|---|
-| 1 | RAM drift from A7800: 40 of 123 games differ in more than 10 bytes at frame 600, 71 more in 1-10; our frames sit up to 7 from A7800's | most pictures still match, but a difference in timing or start state shows; find each one's first differing frame (`tools/reference/a7800.py`) |
+| 1 | RAM drift from A7800: at frame 600 the RAM is identical in only 18 of 238 games | most pictures still match, but a difference in timing or start state shows; find each one's first differing frame (`tools/reference/a7800.py`) |
 | 2 | Compare with input | the sweep runs without input, past the BIOS into each title or demo |
 | 3 | Light gun | Alien Brigade, Barnyard Blaster, Meltdown can't be played |
 | 4 | Banked RAM, banksets and the other v4-header boards; the YM2151 at $460; the XM expansion | homebrew: Attack of the PETSCII Robots (banksets), 1942 and Pac-Man Collection 40th Anniversary (YM2151) don't load; Donkey Kong XM halts, and Plutos XM and Sirius XM stay blank |

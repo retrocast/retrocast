@@ -122,5 +122,3 @@ How the list was made (the date, the reference, the frames run).
   game report issue form; empty until someone reports. A rerun of
   `site_data.py` keeps them, and Match too unless a new sweep is given.
 - The site reads this file: it is the one source for a system's list.
-
-Arcade systems whose list is by set (CPS-2, Neo Geo) keep their own columns.

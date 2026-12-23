@@ -61,7 +61,6 @@ every block and frame. Recompiled games run no faster than the interpreter
 
 - Light gun games (Alien Brigade, Barnyard Blaster, Meltdown) can't be played.
 - The high score cartridge isn't there.
-- Food Fight (Europe) runs its title screen out of step with A7800.
 
 The [roadmap](docs/roadmap.md) lists everything left, in order.
 

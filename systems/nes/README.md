@@ -11,9 +11,9 @@ tests. `nesrecomp` turns one into a native program
 |---|---|---|
 | CPU (2A03) | ✅ works | matches nestest and SingleStepTests, every opcode, cycle by cycle |
 | Picture (PPU) | ✅ works | passes the test ROMs in the [log](docs/verification-log.md) |
-| Sound (APU) | ✅ works | two DMA test ROMs open |
+| Sound (APU) | ✅ works | one DMA test ROM open (`double_2007_read`) |
 | Expansion sound | ✅ works | VRC6, VRC7, Sunsoft 5B, Namco 163, MMC5, FDS |
-| Cartridges | 🟡 partial | 74 mappers: 99.7% of licensed games load ([compatibility](docs/compatibility.md)) |
+| Cartridges | 🟡 partial | 77 mappers: every licensed game but one loads ([compatibility](docs/compatibility.md)) |
 | Famicom Disk System | ✅ works | needs the FDS BIOS; disk sides swap by themselves |
 | TV standards | ✅ works | NTSC, PAL, Dendy |
 | Saves | ✅ works | battery saves (`ROM.sav`), save states F2, F4 |
