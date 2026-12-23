@@ -178,6 +178,7 @@ static void span_setup(const rdp *r, const prim *p, const modes *m, int32_t y, u
         least_right = min(least_right, s->right[i]);
         any |= !invalid;
     }
+    if (whole && m->cycle >= CYCLE_COPY) s->end |= pixel - 1;    /* they draw the pixel the right edge is in */
     s->full = (most_left + 7) >> 3;
     s->full_end = least_right >> 3;
     s->start >>= 3;
@@ -1240,8 +1241,8 @@ static void before_scaled(N64 *n)
 {
     const rdp *r = queue.job[0].r;
     const unsigned size = r->color_size == 3 ? 4 : 2;
-    scaled_sync(n, queue.color[0], queue.color[1], r->color_addr & ~(size - 1), r->color_width * size, size);
     scaled_sync(n, queue.z[0], queue.z[1], r->z_addr & ~1u, r->color_width * 2, 2);
+    scaled_sync(n, queue.color[0], queue.color[1], r->color_addr & ~(size - 1), r->color_width * size, size);
 }
 
 static void draw_scaled(N64 *n)
@@ -1320,6 +1321,7 @@ void rdp_flush(N64 *n)
 static bool overlap(const uint32_t a[2], const uint32_t b[2]) { return a[0] < b[1] && b[0] < a[1]; }
 static void join(uint32_t range[2], const uint32_t more[2])
 {
+    if (more[0] >= more[1]) return;                              /* nothing: not from address 0 */
     range[0] = range[0] < more[0] ? range[0] : more[0];
     range[1] = range[1] > more[1] ? range[1] : more[1];
 }

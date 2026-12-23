@@ -313,7 +313,7 @@ static int rdp_queue(void)
  * again; at 2 and 4 times it leaves them alone, and its own keep their hashes. */
 static int rdp_scaled(const N64 *plain)
 {
-    static const uint32_t known[3][2] = {{0x84828a29, 0x2ca5a17c}, {0x4d3ba725, 0xcc2a8d49}, {0x0b7c7da1, 0x85097e1f}};
+    static const uint32_t known[3][2] = {{0x2af7e285, 0x2ca5a17c}, {0xbadd2121, 0xb604865a}, {0x08abaff8, 0x49b46e2c}};
     static N64 n;
     for (unsigned log2 = 0; log2 < 3; ++log2) {
         times = 1u << log2;
@@ -325,7 +325,7 @@ static int rdp_scaled(const N64 *plain)
         if (!log2) {
             unsigned drawn = 0;
             for (uint32_t a = FRAMEBUFFERS; a < FRAMEBUFFERS + LISTS * 0x4000; a += 64) {
-                if (!s->layout[a / 64]) continue;
+                if (!s->layout[a / 64] || memcmp(s->copy + a, n.rdram + a, 64)) continue;  /* not drawn, or since drawn over unscaled */
                 ++drawn;
                 if (memcmp(s->plane.ram + a, n.rdram + a, 64) || memcmp(s->plane.hidden + a / 2, n.hidden + a / 2, 32))
                     return printf("FAIL: the scaled pass at 1x: %06x\n", (unsigned)a), 1;
@@ -333,6 +333,7 @@ static int rdp_scaled(const N64 *plain)
             CHECK(drawn > LISTS * 64);
             CHECK(!memcmp(s->picture, n.picture, n.width * n.height * sizeof *n.picture));
         }
+        CHECK(!s->layout[0]);                                    /* nothing was drawn at address 0 */
         const uint32_t drawn = hash(s->plane.ram + (FRAMEBUFFERS << 2 * log2), (LISTS * 0x4000) << 2 * log2);
         uint32_t shown = 2166136261u;
         for (unsigned i = 0; i < s->width * s->height; ++i) shown = (shown ^ s->picture[i]) * 16777619u;
@@ -391,6 +392,36 @@ static int rdp_times(void)
     CHECK(rdp_list(&n, sync, 4) == 102);
     n.cpu.cycles = n.rdp.busy;
     CHECK(rdp_list(&n, sync, 4) == 102 && n.rdp.busy == n.cpu.cycles * 2 + 306);
+    free(n.rdram);
+    free(n.hidden);
+    return 0;
+}
+
+/* A picture of strips, in each mode: the scaled ones leave no gap between them. */
+static int rdp_strips(void)
+{
+    static N64 n;
+    n.rdram = calloc(1, N64_RDRAM);
+    n.hidden = calloc(1, N64_RDRAM / 2);
+    CHECK(n.rdram && n.hidden && n64_scale(&n, 2));
+    memset(n.rdp.tmem, 0xff, sizeof n.rdp.tmem);
+    n.cpu.cycles = 1000;
+    for (uint32_t cycle = 0; cycle < 4; ++cycle) {
+        const uint32_t edge = cycle < 2 ? 0 : 4;                 /* copy and fill draw the pixel of the right edge */
+        const uint32_t set[] = {0xff10013f, 0x200000, 0xed000000, 0x5003c0, 0xef000000 | cycle << 20, 0x4000, 0xf5100000, 0,
+                                0xf7000000, 0xffffffff, 0xfa000000, 0xffffffff, 0xfcffffff, cycle < 2 ? 0xfffdf6fb : 0xffffffff};
+        memset(n.rdram + 0x200000, 0, 320 * 2 * 240);
+        rdp_list(&n, set, sizeof set / sizeof *set);
+        for (uint32_t x = 0; x < 320; x += 16) {
+            const uint32_t strip[] = {0xe4000000 | (x * 4 + 64 - edge) << 12 | (128 - edge), x * 4 << 12, 0, cycle == 2 ? 0x10000400 : 0x4000400};
+            rdp_list(&n, strip, 4);
+        }
+        rdp_flush(&n);
+        for (uint32_t a = 0; a < 320 * 2 * 32; ++a) CHECK(n.rdram[0x200000 + a] >= 0xfe);
+        for (uint32_t a = 0; a < 640 * 2 * 64; ++a)
+            if (n.scaled.plane.ram[0x800000 + a] < 0xfe) return printf("FAIL: a gap at twice the resolution, mode %u, %u, %u\n", (unsigned)cycle, (unsigned)(a / 2 % 640), (unsigned)(a / 1280)), 1;
+    }
+    n64_scale(&n, 0);
     free(n.rdram);
     free(n.hidden);
     return 0;
@@ -616,7 +647,7 @@ int main(void)
 
     if (saves(&n, rom) || cartridge_time(&n) || sound(&n)) return 1;
     memset(&n, 0, sizeof n);
-    if (rsp_small(&n) || rsp_times(&n) || rsp_random(&n) || rdp_lists(&n, 5, false) || rdp_scaled(&n) || rdp_queue() || rdp_times()) return 1;
+    if (rsp_small(&n) || rsp_times(&n) || rsp_random(&n) || rdp_lists(&n, 5, false) || rdp_scaled(&n) || rdp_queue() || rdp_times() || rdp_strips()) return 1;
     uint32_t drawn = hash(n.rdram + FRAMEBUFFERS, LISTS * 0x4000), shown = 2166136261u;
     for (unsigned i = 0; i < n.width * n.height; ++i) shown = (shown ^ n.picture[i]) * 16777619u;
     if (drawn != 0x84828a29 || shown != 0x2ca5a17c) {

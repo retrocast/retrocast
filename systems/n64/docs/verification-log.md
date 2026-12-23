@@ -2,6 +2,22 @@
 
 Newest first.
 
+## 2026-12-23 · Tarzan at twice the resolution
+
+Reported by a player: vertical lines, and the picture in play moved sideways and
+wrapped. Only at 2x; both faults were the scaled pass's own (`rdp.c`).
+
+- **Moved picture:** a primitive without depth counted as writing depth from
+  address 0, so a queue with both kinds synced everything below the depth buffer
+  by the depth's rows, the picture included. The mismatches in the first line of
+  RDRAM, left out in the entry below as harmless, were this. Now none is left
+  out: 134 million comparisons at 1x in 19 games, no difference.
+- **Vertical lines:** copy and fill mode draw the pixel their right edge is in; at
+  2x only its first half was drawn.
+- `n64_tests` has a check for each and fails without either fix.
+- Tarzan (USA and Europe), 10 pictures each at 2x, by eye. The 19 games' states and
+  sound are the same as before with the pass off, at 1x and at 2x.
+
 ## 2026-12-23 · Twice the resolution
 
 `scaled.c`, `rdp.c`, `vi.c`: with `resolution = 2x` each primitive is drawn a

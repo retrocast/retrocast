@@ -34,7 +34,7 @@ It would be a second graphics stack beside that, with nothing for the web build.
 |---|---|
 | Memory | scaled RDRAM of `S * S * 8` MB and its ninth bits. An image at address `a`, `w` wide, lies at `a * S * S`, `S * w` wide: the address arithmetic of now, with other numbers |
 | Edges, colours, depth, texture coordinates | ParaLLEl-RDP's: the console's value at each console pixel, the slopes divided by `S` between them, so errors do not add up along a line |
-| Rectangles | they cover whole console pixels. Pictures made of strips end inside a pixel; finer lines show gaps there (Kirby 64, Paper Mario) |
+| Rectangles | they cover whole console pixels. Pictures made of strips end inside a pixel; finer lines show gaps there (Kirby 64, Paper Mario). In copy and fill mode the pixel of the right edge is drawn too, whole (Tarzan) |
 | LOD | from a console pixel's step, so textures keep the level the game meant |
 | Copy mode | each pixel repeated |
 | Textures | from the console's own TMEM. One made from a drawn picture is therefore not scaled |
