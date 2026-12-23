@@ -14,14 +14,14 @@ In order of importance: the first item is the next one to do.
 | 6 | Audio compared with bsnes sample by sample, DSP-1 timing against a cartridge | not checked |
 | 7 | ST018 (P5): an ARM CPU | one game, Morita Shogi 2 |
 | 8 | The SA-1's code recompiled, and its cycles interleaved with the S-CPU's inside an instruction | speed and exact timing; it is interpreted, whole instructions at a time |
-| 9 | The speed the exact timing cost back (about 15% since #340) | slow devices, the web build and fast-forward |
-| 10 | Joushou Mahjong Tenpai's sound program, 16 cycles behind bsnes at frame 316 | one game; the cause is not known |
-| 11 | A DMA's first cycle after the CPU's next one, as on the console, not before it | exact order inside an instruction; the total time is already right. Needs a 65816 core that can pause in an instruction |
+| 9 | Joushou Mahjong Tenpai's sound program, 16 cycles behind bsnes at frame 316 | one game; the cause is not known |
+| 10 | A DMA's first cycle after the CPU's next one, as on the console, not before it | exact order inside an instruction; the total time is already right. Needs a 65816 core that can pause in an instruction |
 
 ## Done
 
 | Milestone | Content | Exit test |
 |---|---|---|
+| Speed after the exact timing | the sound CPU caught up at port accesses and line ends, idle cycles run up to the next event, cheaper opcode and ROM lookups, SA-1 polling loops and timers | the speed from before the timing work again; every frame's picture, sound and memory the same over the whole library |
 | Timing against bsnes | the sound CPU at 32,040 Hz with each port change on its own cycle; register reads four clocks before the cycle's end; reset, DMA and HDMA on bsnes's clocks; NMI and IRQ four clocks after their flags | every register access of seven games traced against bsnes for 620 frames (six identical); the library sweep; the SA-1 Speed Test's DMA rows |
 | P5 · SA-1 | the second 65816 with its memory map, bus conflicts, DMA, both character conversions, timers, interrupts and arithmetic (`runtime/sa1.c`); HDMA enabled in mid-frame and the automatic pad read's clock, which its games showed wrong | `snes_machine_tests`; the 51 cartridges against bsnes; the SA-1 Speed Test's figures; eight games in lockstep |
 | Contra III header | The US title's final letter overwrites the mapper byte. The runtime and CMake recognize the ROM-only LoROM header by content. | Four dumps booted and compared with bsnes. The retail ZIP built and ran in lockstep. |

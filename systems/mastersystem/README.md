@@ -13,7 +13,7 @@ turns one into a native program ([recompiling](../../docs/recompiling.md)).
 | Picture (VDP) | 🟡 partial | mode 4 at 192 and 224 lines, palette changes between lines, TMS9918 Graphics I and II; no text or multicolour modes, no 240-line mode |
 | Sound (PSG) | 🟡 partial | 44,100 Hz; no FM sound unit |
 | Game Gear | 🟡 partial | 160x144 LCD, 12-bit palette; stereo (port $06) |
-| Games | 🟡 partial | of every 5th No-Intro game, 124 of 137 reach a title screen or play |
+| Games | 🟡 partial | 484 of 498 Master System and 411 of 425 Game Gear titles boot ([Master System](docs/compatibility.md), [Game Gear](docs/compatibility-gg.md)) |
 | Save states | ✅ works | F2, F4; cartridge RAM in `game.sms.sav` |
 | Recompiler | ✅ works | 10 games match the interpreter for 3,000 frames |
 

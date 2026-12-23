@@ -9,7 +9,7 @@ The Game Boy and Game Boy Color parts. What every system shares
 |------|-------|
 | `cpu/sm83/` | the SM83, shared with other systems: the templates (`sm83.c`, C per opcode from the opcode's bit fields), the interpreter (`sm83_cpu.c`), its switch generator, the SingleStepTests runner (`sm83_tests.c`); see [cpu/README.md](../../../cpu/README.md) |
 | `systems/gb/recomp/` | `gbrecomp`: `recomp.c` (regions, blocks, emitter), `main.c` |
-| `systems/gb/runtime/` | `gb.c` (bus, timer, serial, joypad, OAM DMA, HDMA, dispatch, states), `ppu.c`, `apu.c`, `cart.c` (MBC1/2/3/5, the MBC3 clock), `recomp_rt.h` |
+| `systems/gb/runtime/` | `gb.c` (bus, timer, serial, joypad, OAM DMA, HDMA, dispatch, states), `ppu.c`, `apu.c`, `cart.c` (every cartridge board, the MBC3 clock), `recomp_rt.h` |
 | `systems/gb/frontend.c` | the Game Boy behind `core/frontend/system.h`: battery saves with the clock, the DMG palette setting |
 | `systems/gb/tests/` | `gb_headless.c` (test ROMs, traces, `--diff`) |
 
@@ -37,7 +37,7 @@ transitions, coincidence edges, and writes to its source registers. After the LC
 
 ## Models
 A game whose header asks for the Color ($0143 bit 7) runs in CGB mode, any
-other as on the original Game Boy; `model` (`gb.ini`, `gb_headless
+other as on the original Game Boy; `model` (`[gb]` in `retrocast.ini`, `gb_headless
 --model`) forces one. A Game Boy game on a Color runs in compatibility mode
 (`Gb.compat`, set with `cgb`): DMG rules in the PPU (the map attributes, VRAM
 bank 1 and OAM-order priority are off), but the colour comes from palette

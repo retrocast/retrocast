@@ -14,8 +14,26 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
 [PC Engine](../systems/pce/docs/verification-log.md),
 [Atari 7800](../systems/atari7800/docs/verification-log.md),
 [Atari 5200](../systems/atari5200/docs/verification-log.md),
-[SG-1000](../systems/sg1000/docs/verification-log.md).
+[SG-1000 and ColecoVision](../systems/sg1000/docs/verification-log.md),
+[MSX](../systems/msx/docs/verification-log.md),
+[Super Nintendo](../systems/snes/docs/verification-log.md).
 
+
+## 2026-12-23 · Docs checked against the code before v1.0.0
+
+- Read every page but the logs, `docs/sources.md`, the milestones and the
+  generated lists, and compared their claims with the logs, the compatibility
+  lists and the code. Every link and heading anchor in the Markdown files
+  resolves; every setting is in its system's README.
+- Fixed bugs still listed as open: the SNES speed lost to the timing work,
+  H.E.R.O.'s power bar (Atari 5200), Food Fight (Europe) (Atari 7800), Ecco
+  (Master System), `pbobbl2n` (Neo Geo).
+- Old counts: the NES's mappers (77) and open DMA test ROMs (1), the Master
+  System's and Game Gear's titles, the AES sets off MAME (5), the Atari 7800's
+  RAM drift, the MSX's boot list; two replaced PC Engine sweeps removed.
+- The roadmap's *Before v1* is gone: shaders and the browser page are done,
+  cheats and speed on phones moved to *Later*. The Nintendo 64 is next.
+- Not checked: the numbers again by running the sweeps; outside links.
 
 ## 2026-12-21 · Windows builds with MinGW-w64, not MSVC
 - The interpreters of every system, one game each, built with MSVC (Release: /O2 /Ob2), MSVC /O2 /Ob3 /GL /LTCG, Clang 22 -O3 and GCC 16.2 (WinLibs, MinGW-w64 UCRT) -O3, all for plain x86-64; Ryzen 9 9950X, each run pinned to one core at high priority, median of 5, interleaved. Output byte for byte the same from every build.
