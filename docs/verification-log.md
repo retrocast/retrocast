@@ -19,6 +19,18 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
 [Super Nintendo](../systems/snes/docs/verification-log.md).
 
 
+## 2026-12-23 · Release programs without the table of function names
+
+- `retrocast.exe` grew from 7.67 MB (v1.0.0-rc.1, MSVC) to 10.59 MB (v1.0.0-rc.3, GCC). 1.76 MB of it was the symbol
+  table GCC leaves in a program and MSVC writes to a file of its own; about 0.9 MB is machine code, the rest mostly
+  unwind tables and GCC's runtime, linked in.
+- Release programs on Windows (MinGW) and Linux are now linked with `-s`, recompiled games too; sanitizer builds are
+  not. `retrocast.exe`, GCC 16.2: 10.62 to 8.85 MB, compressed 3.22 to 2.84 MB. In WSL the headless programs come out
+  stripped, and a `SANITIZE` build does not.
+- The same picture and sound before and after, 900 frames of a Game Boy, an SNES and a Genesis game; Tobu Tobu Girl
+  recompiled, `--diff` for 300 frames: no difference. CTest and the Game Boy and Genesis Python tests passed (GCC, Windows).
+- Not checked: Windows Arm64 beyond CI, the other systems' games, the window by eye. macOS programs keep the table.
+
 ## 2026-12-23 · Docs checked against the code before v1.0.0
 
 - Read every page but the logs, `docs/sources.md`, the milestones and the
