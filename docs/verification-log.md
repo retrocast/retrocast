@@ -31,11 +31,11 @@ now keeps more ahead each time it runs dry, up to 8 (133 ms), and makes a frame'
 - **On phones** by a player with Kirby 64: less crackle, at 2x and 4x most of all. An iPhone 16 never ran dry in 200 s
   at up to 21 ms a field, 57 times in a session with fields of over 20 ms; a Redmi at 51 ms a field (32%) keeps running dry: under
   about 55% there is too little sound to make longer.
-- **The picture:** when behind, the page ran up to 4 frames and showed the last. It now runs one between two pictures of
-  the display where frames are slow. In the same test, pictures a second before and after, at the same speed: 17 ms a
-  frame 15 and 58, 19 ms 13 and 52, 24 ms 10 and 41, 50 ms 5 and 20; a fast game 60 and 60.
+- **Tried and taken out:** showing every frame when behind, not the last of up to 4. In Edge four times the pictures at the
+  same speed; on the iPhone 54 a second for 14 at 1x but 90% speed for 95%, down to 52% in a session where drawing took 15 ms a
+  picture. The player found it worse, and no different on the Redmi (18 pictures a second for 5).
 - `core/frontend/web/test.js` checks the longer sound: a tone keeps its pitch and ends, with no jump.
-- Not checked: other browsers on phones, the sound's delay by measurement, the picture's change on a phone or a 30 Hz display.
+- Not checked: other browsers on phones, the sound's delay by measurement.
 
 ## 2026-12-24 · The site on phones
 

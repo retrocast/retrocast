@@ -158,7 +158,7 @@ function start() {
   $('start').hidden = true, $('play').hidden = false;
   sound(rate);
   held.clear();
-  running = true, last = 0, owed = 0, left = 0, ahead = QUEUE, dry = 0, endsAt = 0;
+  running = true, last = 0, owed = 0, ahead = QUEUE, dry = 0, endsAt = 0;
   pause(false);
   document.activeElement.blur();  // Enter is Start, not the button just clicked
 }
@@ -516,7 +516,6 @@ function queueSound(n) {
 /* ---- pacing: the game's rate by the display's clock; a frame more or less when the sound's clock drifts from it,
  * at most every half second: a clock that is plainly wrong must not set the game's speed ---- */
 let last = 0, owed = 0, second = 0, frames = 0, nudged = 0;
-let left = 0, period = 1e3;  // frames due and not run yet; the shortest time between two pictures of the display
 let ticks = 0, emulating = 0, drawing = 0, slowest = 0;  // the stats', over a second
 function tick(now) {
   requestAnimationFrame(tick);
@@ -524,7 +523,6 @@ function tick(now) {
   if (!last) { last = second = now; frames = ticks = emulating = drawing = slowest = 0; return; }
   const due = (now - last) / 1000 * fps;
   ticks++, slowest = Math.max(slowest, now - last);
-  period = Math.min(period, Math.max(now - last, 4));
   last = now;
   let n = 1;
   if (Math.abs(due - 1) > .03) owed += due, n = Math.floor(owed), owed -= n;  // else a display at the game's rate: one each
@@ -533,14 +531,11 @@ function tick(now) {
     if (q > 0 && q < ahead / 2) n++, nudged = now;
     if (q > ahead + 1.5 && n) n--, nudged = now;
   }
-  left = Math.min(left + n, 4);  // too slow a computer: slower, not ever further behind
+  n = Math.min(n, 4);  // too slow a computer: slower, not ever further behind
   try {
     const pads = input();
     const a = performance.now();
-    for (n = 0; left; n++) {  // slow frames one at a time, so that each is seen; a display of 30 Hz needs two
-      if (n && period < 20 && performance.now() - a > period / 2) break;
-      queueSound(M._web_frame(...pads)), left--;
-    }
+    for (let i = 0; i < n; i++) queueSound(M._web_frame(...pads));
     if (!n) return;
     const b = performance.now();
     draw();
