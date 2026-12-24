@@ -2,6 +2,19 @@
 
 Newest first.
 
+## 2026-12-24 · A nightly thread check, and the race it found
+
+`-DSANITIZE=thread` builds with ThreadSanitizer, and `threads.yml` runs the machine's self-checks (20 times) and the
+recompiled test ROM with it every night. A new self-check resets the machine, loads states, changes the scale and closes while
+the scaled thread still draws.
+
+- **Found:** a reset filled the RDP's two tables again while the scaled copy's threads read them, so a pixel of the last
+  picture at 2 or 4 times before a reset could be wrong. The machine never reads that picture. The tables are filled
+  once now.
+- Clang 21 on Linux, 18 runs of `n64_tests` each: the race was reported in 9 before the fix, in none after.
+- The recompiled test ROM in lockstep, now also at twice the resolution: no race.
+- Not checked: the window's own thread (the frontend) and the card's drivers.
+
 ## 2026-12-24 · `--diff` compares the RDP, the picture and the sound too
 
 `n64_headless --diff` left out the RDP's state, RDRAM's ninth bits, the picture, the sound, COP2's latch and

@@ -34,13 +34,18 @@ set(NES_DIR ${CMAKE_SOURCE_DIR}/systems/nes)
 
 # -DSANITIZE=ON (CI's clang-asan job), before the first target: AddressSanitizer and UndefinedBehaviorSanitizer on our code,
 # stopping at the first error (a test then fails with the file and line); GCC and Clang only.
-option(SANITIZE "Build with AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
+# -DSANITIZE=thread (the nightly run, threads.yml): ThreadSanitizer, which cannot be combined with them.
+set(SANITIZE OFF CACHE STRING "ON: AddressSanitizer and UndefinedBehaviorSanitizer; thread: ThreadSanitizer")
 option(FUZZ "With SANITIZE: the fuzz targets in tests/fuzz, with libFuzzer coverage under Clang (the nightly fuzz run)" OFF)
 if(SANITIZE)
     if(MSVC)
         message(FATAL_ERROR "SANITIZE: GCC or Clang (MSVC has no UndefinedBehaviorSanitizer)")
     endif()
-    set(sanitize -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer)
+    if(SANITIZE STREQUAL "thread")
+        set(sanitize -fsanitize=thread -fno-omit-frame-pointer)
+    else()
+        set(sanitize -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer)
+    endif()
     add_compile_options(${sanitize})
     add_link_options(${sanitize})
     if(FUZZ AND TESTS AND CMAKE_C_COMPILER_ID MATCHES "Clang")  # coverage for libFuzzer's fuzz targets (tests/fuzz); makes the tests about 3x slower

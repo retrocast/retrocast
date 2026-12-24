@@ -44,8 +44,8 @@ class TestCiSystems(unittest.TestCase):
         self.assertEqual(systems_for(["README.md", "systems/nes/README.md", "docs/roadmap.md", "dist/README.txt",
                                       "systems/snes/docs/coverage.png"]), [])
 
-    def test_fuzzing_selects_nothing(self):
-        self.assertEqual(systems_for([".github/workflows/fuzz.yml", "tests/fuzz/run.sh", "tests/fuzz/fuzz_open.c"]), [])
+    def test_nightly_runs_select_nothing(self):
+        self.assertEqual(systems_for([".github/workflows/fuzz.yml", ".github/workflows/threads.yml", "tests/fuzz/run.sh", "tests/fuzz/fuzz_open.c"]), [])
         self.assertEqual(systems_for(["tests/fuzz/seeds.py"]), SYSTEMS)  # tests/state_hashes.py, every system's save state, uses it
 
     def test_site_selects_nothing(self):

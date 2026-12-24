@@ -31,6 +31,9 @@ CI has no per-system steps, so don't add one.
   broken files. A file a player could have must never crash: refuse it with a reason.
   `-DFUZZ=ON` adds the fuzz targets (`tests/fuzz/`, libFuzzer with Clang;
   CI runs them nightly): `tests/fuzz/run.sh build 60` mutates `tests/roms` against every loader.
+- **Threads:** `-DSANITIZE=thread` builds with ThreadSanitizer. CI runs the N64's tests with it nightly
+  (`threads.yml`): it is the only system whose core has threads. A race shows in some runs only: repeat a test
+  (`ctest -R n64_machine --repeat until-fail:10`).
 - **Display shaders:** edit `shader.hlsl`, run `python tools/gen/shaders.py`, then
   `ctest -R shaders_gpu` ([CONTRIBUTING.md](CONTRIBUTING.md#display-shaders)).
 - **Reproduce with recordings:** `retrocast game --record f.rcin` and
