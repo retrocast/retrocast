@@ -8,7 +8,7 @@
 A file under a system's folder (systems/nes/, tests/nes/) selects that system, one
 under a CPU's folder (cpu/6502/) the systems using that CPU (CPUS); docs
 (any .md, docs/ and systems/<x>/docs/, dist/, release notes and workflow), the
-nightly fuzzing (fuzz.yml, tests/fuzz/ but its shared seeds.py) and the site (site/, its
+nightly runs (fuzz.yml, threads.yml, tests/fuzz/ but its shared seeds.py) and the site (site/, its
 scripts and tests, run in CI's changes job) select nothing; a reference
 tool (tools/reference/a2600_*) its system; anything
 else (core/, the root CMakeLists.txt, cmake/, shared tests and tools, the CI
@@ -25,7 +25,7 @@ REFERENCE = {"a2600": "atari2600", "a5200": "atari5200", "a7800": "atari7800", "
              "genesis": "genesis", "sms": "mastersystem", "pce": "pce", "coleco": "sg1000", "msx": "msx", "snes": "snes", "n64": "n64"}  # tools/reference/ name prefix -> system
 DOCS = ("docs/", "dist/", ".github/release-notes.md", ".github/workflows/release.yml", "tools/release/make_release.py",
         "site/", "tools/release/site_", "tests/test_site_", ".github/workflows/pages.yml")  # the site: its tests run in the changes job
-FUZZ = (".github/workflows/fuzz.yml", "tests/fuzz/")  # nightly (fuzz.yml), not built here; tests/fuzz/seeds.py is shared
+NIGHTLY = (".github/workflows/fuzz.yml", ".github/workflows/threads.yml", "tests/fuzz/")  # not built here; tests/fuzz/seeds.py is shared
 
 
 def systems_for(files):
@@ -33,7 +33,7 @@ def systems_for(files):
     for f in files:
         if f.endswith(".md") or f.startswith(DOCS) or f in ("LICENSE", ".gitignore"):
             continue
-        if f.startswith(FUZZ) and f != "tests/fuzz/seeds.py":
+        if f.startswith(NIGHTLY) and f != "tests/fuzz/seeds.py":
             continue
         parts = f.split("/")
         if parts[0] == "systems" and len(parts) > 3 and parts[2] == "docs":

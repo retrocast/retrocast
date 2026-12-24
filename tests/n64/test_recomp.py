@@ -24,8 +24,8 @@ def run(*args):
 @built(HEADLESS, "tests/fetch_test_roms.py --n64, then configure and build again")
 class TestRecompiledRom(unittest.TestCase):
     def test_lockstep(self):  # no path: the ROM inside the program
-        for rom in ([], [ROM]):
-            r = run(HEADLESS, *rom, "--frames", "60", "--diff", "--coverage")
+        for args in ([], [ROM], [ROM, "--scale", "2"]):  # scaled: its threads run beside the machine
+            r = run(HEADLESS, *args, "--frames", "60", "--diff", "--coverage")
             self.assertIn("diff: 60 frames, no difference", r.stdout, r.stdout + r.stderr)
             self.assertGreater(float(r.stdout.split("coverage: ")[1].split("%")[0]), 90, r.stdout)
 

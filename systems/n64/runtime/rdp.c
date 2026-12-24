@@ -47,6 +47,7 @@ static int msb(uint32_t v) { return v ? 31 - __builtin_clz(v) : -1; }
 
 void rdp_init(void)
 {
+    if (rcp_base[0]) return;                                     /* a reset: the scaled copy's threads may be reading them */
     for (int32_t i = 0; i <= 64; ++i) rcp_base[i] = ((2 << 20) / (64 + i) + 1) / 2;
     rcp_base[6] = 0x3a83;                                        /* the ROM's one entry off the formula */
     for (unsigned i = 0; i < 0x8000; ++i) {                      /* a non-restoring divider of 8 steps */

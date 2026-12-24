@@ -525,6 +525,34 @@ static int states(N64 *n)
     return 0;
 }
 
+/* The scaled thread draws while the machine is reset, loads states, changes the
+ * scale and closes: the picture sent before is whole (and -DSANITIZE=thread finds no race). */
+static int scaled_busy(void)
+{
+    static N64 n;
+    static uint32_t picture[640 * 288 * 4];
+    unsigned width, height;
+    times = 2;
+    if (rdp_lists(&n, 5, false)) return 1;
+    times = 0;
+    n.rom = calloc(1, 0x1000);
+    CHECK(n.rom);
+    dpc_write(&n, 0, LIST);                                      /* all of it again: the reset comes while that is drawn */
+    dpc_write(&n, 1, (uint32_t)(list - n.rdram));
+    n64_reset(&n);
+    n64_scaled_picture(&n, picture, sizeof picture / sizeof *picture, &width, &height, NULL);
+    uint32_t shown = 2166136261u;
+    for (unsigned i = 0; i < width * height; ++i) shown = (shown ^ picture[i]) * 16777619u;
+    CHECK(shown == 0x90a5cb40);                                  /* rdp_scaled's, at 2 times */
+    vi_scanout(&n);
+    if (states(&n)) return 1;
+    vi_scanout(&n);
+    CHECK(n64_scale(&n, 4));
+    vi_scanout(&n);
+    n64_free(&n);
+    return 0;
+}
+
 int main(void)
 {
     uint8_t z64[8] = {0x80, 0x37, 0x12, 0x40, 1, 2, 3, 4};
@@ -567,7 +595,7 @@ int main(void)
         printf("FAIL: the display lists drew %08x, the VI showed %08x\n", (unsigned)drawn, (unsigned)shown);
         return 1;
     }
-    if (states(&n)) return 1;
+    if (states(&n) || scaled_busy()) return 1;
     n.cpu.pc = 0xffffffff80001000ull;                            /* "b self; nop" under a VI whose picture starts past its last line */
     n.cpu.next = n.cpu.pc + 4;
     n.cpu.cop0[VR4300_STATUS] = 0;

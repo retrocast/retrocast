@@ -1,0 +1,58 @@
+# Nightly data races: the N64's tests under ThreadSanitizer (Clang). It is the
+# only system whose core has threads: the RDP's, the VI's and the scaled
+# picture's. A race opens an issue (or comments on the open one).
+name: Threads
+
+on:
+  schedule:
+    - cron: "47 3 * * *"
+  workflow_dispatch:
+  pull_request:  # a change to this file tries it
+    paths: [.github/workflows/threads.yml]
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  threads:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      TSAN_OPTIONS: halt_on_error=1  # a program with a race fails there, so its test does
+      RETROCAST_STRICT: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - id: key
+        run: echo "key=test-data-${{ hashFiles('tests/fetch_test_roms.py') }}" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v6  # CI's cache of the test data; only read here
+        with:
+          path: tests/roms
+          key: ${{ steps.key.outputs.key }}
+          enableCrossOsArchive: true
+      - name: Fetch test data (verified, or downloaded on a cache miss)
+        run: python tests/fetch_test_roms.py --n64
+      - name: Build
+        run: |
+          sudo apt-get update && sudo apt-get install -y ninja-build
+          cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=clang -DSANITIZE=thread -DTESTS=ON -DFRONTEND=OFF -DSYSTEMS=n64
+          cmake --build build
+      - name: Test
+        id: test
+        run: |
+          set -o pipefail
+          # a race shows in some runs only
+          ctest --test-dir build --output-on-failure --no-tests=error -R n64_machine --repeat until-fail:20 2>&1 | tee threads.log
+          RETROCAST_BUILD=build python -m unittest tests.n64.test_recomp.TestRecompiledRom.test_lockstep -v 2>&1 | tee -a threads.log
+      - name: Report
+        if: failure() && steps.test.outcome == 'failure' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          title="Nightly thread check failed"
+          body="$(grep -E 'SUMMARY|FAIL|Error' threads.log | sort -u | head -20)
+
+          Log: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          open=$(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[0].number')
+          if [ -n "$open" ]; then gh issue comment "$open" --body "$body"; else gh issue create --title "$title" --body "$body"; fi
