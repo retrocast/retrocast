@@ -6,7 +6,7 @@ In order of importance: the first item is the next one to do.
 
 | # | What | Why it matters |
 |---|---|---|
-| 1 | Speed in the browser page: the CPU and the RSP, which run on one thread | with the drawing on threads, Kirby 64's heaviest scene takes 14 of a field's 16.7 ms on a fast desktop: slower computers and phones fall behind |
+| 1 | Speed in the browser page: the CPU and the RSP, which run on one thread | with the drawing on threads, Kirby 64's heaviest scene takes 14 of a field's 16.7 ms on a fast desktop: slower computers and phones fall behind, and the sound crackles, a little on an iPhone 16 at full speed too |
 | 2 | The Rumble Pak, a Controller Pak for players 2 to 4, and the clock chip of one game (Doubutsu no Mori) | rumble in many games; the rest rarely |
 | 3 | Wayne Gretzky's 3D Hockey '98 (Europe): no picture. Its sound thread's first turn comes 0.65 ms before its music is ready | the one release sold in shops that stays blank; how long a console takes there is not known |
 | 4 | The Transfer Pak, the mouse, the VRU and the 64DD | few games each |
