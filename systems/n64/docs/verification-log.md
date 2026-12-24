@@ -2,6 +2,24 @@
 
 Newest first.
 
+## 2026-12-24 · The browser page's speed after the two speed changes
+
+The page built from 9b90a7d (before both) and from 5ee02f8 (after), Edge headless on a 32-thread desktop, 1x, no input,
+1,500 fields, a fresh page each time, the builds in turn, nothing else run beside them. Median of 4 runs, ms a field by
+300 fields:
+
+| Game | One thread, before | after | Threads, before | after |
+|---|---|---|---|---|
+| Kirby 64 | 6.2 6.4 15.9 27.8 25.5 | 4.8 5.2 14.3 24.3 23.1 | 2.5 2.2 7.8 21.4 17.5 | 1.8 1.8 6.4 19.0 15.4 |
+| Majora's Mask | 10.1 14.4 16.1 14.2 15.7 | 8.1 12.7 13.9 12.9 14.3 | 5.6 6.3 7.2 6.2 7.7 | 4.4 5.3 5.9 5.1 6.6 |
+| GoldenEye | 6.0 13.9 14.3 9.6 10.4 | 4.9 12.9 12.8 8.1 9.2 | 3.5 8.4 8.2 4.9 4.7 | 2.8 7.7 8.0 4.8 4.8 |
+
+- 11 to 13% less time on one thread in every pair of runs. With threads 6 to 17% by the medians; one of GoldenEye's four
+  pairs was 8% slower.
+- The desktop ran most of these about 40% slower than the day before. In the fastest of 5 runs, Kirby 64's heaviest
+  scene with threads takes 13.7 ms, before 15.2 (15.0 in the entry on threads).
+- Not checked: Safari, Chrome, Firefox, phones, 2x and 4x.
+
 ## 2026-12-24 · Recompiled VR4300 and RSP
 
 Sampling the main thread of the game-specific builds at db77d39 found 2.0–3.4% of samples

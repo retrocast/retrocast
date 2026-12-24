@@ -16,7 +16,8 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
 [Atari 5200](../systems/atari5200/docs/verification-log.md),
 [SG-1000 and ColecoVision](../systems/sg1000/docs/verification-log.md),
 [MSX](../systems/msx/docs/verification-log.md),
-[Super Nintendo](../systems/snes/docs/verification-log.md).
+[Super Nintendo](../systems/snes/docs/verification-log.md),
+[Nintendo 64](../systems/n64/docs/verification-log.md).
 
 
 ## 2026-12-24 · The window opens Nintendo 64 games
