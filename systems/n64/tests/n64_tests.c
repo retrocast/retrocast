@@ -57,6 +57,18 @@ static int rsp_small(N64 *n)
     CHECK(word(n, 48) == 0x00014000 && word(n, 52) == 0xc0002000);  /* x 0.5, rounded */
     CHECK(n->rsp.r[4] == 0xffffc000 && n->rsp.r[5] == 0x7fff);      /* 1 / 1 */
     CHECK(n->rsp.r[6] == 0x55 && n->rsp.r[7] == 0xabcd0001);
+    /* LDV and SDV at the last full doubleword and wrapping in DMEM. */
+    for (unsigned a = 0xff8; a <= 0xfff; ++a) {
+        microcode(n, (const uint32_t[]){0xc8211c00, 0xe8411c00, 0x0000000d}, 3);
+        n->rsp.r[1] = a;
+        n->rsp.r[2] = 64;
+        for (unsigned i = 0; i < 8; ++i) n->sp_mem[(a + i) & 0xfff] = (uint8_t)(a + i);
+        rsp_set_pc(&n->rsp, 0);
+        n->sp_status = 0;
+        rsp_run(n, n->rsp.clock + 100);
+        for (unsigned i = 0; i < 8; ++i) CHECK(n->sp_mem[64 + i] == (uint8_t)(a + i));
+        CHECK(n->rsp.v[1][4] == ((a & 255) << 8 | ((a + 1) & 255)));
+    }
     return 0;
 }
 
@@ -88,6 +100,17 @@ static int rsp_times(N64 *n)
         rsp_time(n, &t, 0, known[i].count);
         if (t.cycles != known[i].cycles * RSP_CYCLE) printf("sequence %u: %u\n", i, t.cycles / RSP_CYCLE);
         CHECK(t.cycles == known[i].cycles * RSP_CYCLE);
+    }
+    /* Alternate two paths to the same ADDU, and change the preceding
+     * instruction at the same address. Only the LW path needs a stall. */
+    for (unsigned i = 0; i < 6; ++i) {
+        rsp_timed first, second;
+        microcode(n, (const uint32_t[]){i & 1 ? LW : ADDIU, ADDU}, 2);
+        n->rsp.at = 0;
+        rsp_time(n, &first, 0, 1);
+        n->rsp.at = first.out;
+        rsp_time(n, &second, 4, 1);
+        CHECK(first.cycles + second.cycles == (i & 1 ? 4 : 2) * RSP_CYCLE);
     }
     /* A taken branch to an even word, then an odd one: what is there goes alone. */
     for (unsigned odd = 0; odd < 2; ++odd) {

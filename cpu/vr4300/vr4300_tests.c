@@ -287,10 +287,14 @@ static bool test_pipeline(void)
         if (i == 10) cpu.fpr[4] = 0x3f800000;
         for (int k = 0; k < 2; ++k) vr4300_step(&cpu);           /* both lines are there now */
         const uint64_t before = cpu.cycles;
+        cpu.until = before + pairs[i].cycles;
+        vr4300 batch = cpu;
+        vr4300_run(&batch);
         vr4300_step(&cpu);
         if (i < 11) vr4300_step(&cpu);
         if (cpu.cycles - before != pairs[i].cycles) printf("pair %u: %u cycles\n", i, (unsigned)(cpu.cycles - before));
         CHECK(cpu.cycles - before == pairs[i].cycles);
+        CHECK(!memcmp(&batch, &cpu, sizeof cpu));
     }
     return true;
 }

@@ -53,6 +53,44 @@ static bool rom_image(Buf *o, const char *path, bool embed)
     return true;
 }
 
+/* An IMEM overlay may replace part of a traced region while the RSP
+ * continues to run the rest. Match smaller pieces independently. Keep
+ * a branch with its delay slot and let the dispatcher cross a cut. */
+static bool add_microcode(vr4300_regions *out, const vr4300_region *r)
+{
+    for (unsigned i = 0; i < 1024;) {
+        if (!r->known[i]) {
+            ++i;
+            continue;
+        }
+        const unsigned first = i;
+        unsigned end = i + 128;
+        while (i < 1024 && i < end && r->known[i]) {
+            int flow = rsp_flow(r->word[i++]);
+            if (i == end && flow != RSP_PLAIN && flow < RSP_COP0) ++end;
+        }
+        /* Share identical pieces only. Merging overlapping runs would
+         * once more require the whole overlay to match. */
+        const size_t bytes = (i - first) * sizeof *r->word;
+        vr4300_region *part = out->list[0];
+        for (; part; part = part->next) {
+            if (!part->known[first] || (first && part->known[first - 1])) continue;
+            if (!part->known[i - 1] || (i < 1024 && part->known[i])) continue;
+            if (!memcmp(part->word + first, r->word + first, bytes)) break;
+        }
+        if (part) continue;
+        part = calloc(1, sizeof *part);
+        if (!part) return false;
+        part->page = RSP_PAGE;
+        memcpy(part->known + first, r->known + first, (i - first) * sizeof *r->known);
+        memcpy(part->word + first, r->word + first, bytes);
+        part->next = out->list[0];
+        out->list[0] = part;
+        ++out->count;
+    }
+    return true;
+}
+
 int main(int argc, char **argv)
 {
     const char *out = NULL, *rom = NULL;
@@ -90,10 +128,12 @@ int main(int argc, char **argv)
             continue;
         }
         *p = r->next;
-        r->next = microcode.list[0];
-        microcode.list[0] = r;
+        if (!add_microcode(&microcode, r)) {
+            fprintf(stderr, "n64recomp: out of memory\n");
+            return 1;
+        }
+        free(r);
         --set.count;
-        ++microcode.count;
     }
     const char *includes = "#include \"vr4300_block.h\"\n#include \"rsp_block.h\"\n\n";
     long rsp_instructions = 0;

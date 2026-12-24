@@ -1147,9 +1147,8 @@ static void timer_due(vr4300 *c)
 /* "b self; nop" or "j self; nop", a game's idle loop: nothing changes
  * before `until`, so whole rounds of it pass at once. Both words are in the
  * cache already, or the first round waits for the second. */
-static void idle(vr4300 *c, uint32_t w)
+static void idle(vr4300 *c)
 {
-    if (!vr4300_to_itself(w, (uint32_t)c->pc)) return;
     const uint64_t slot = c->pc + 4;
     const unsigned i = c->pc >> 5 & (VR4300_LINES - 1), j = slot >> 5 & (VR4300_LINES - 1);
     if (c->in_delay || reversed(c) || !(slot & 0xfff) || c->cache.itag[i] != c->cache.itag[j] ||
@@ -1161,53 +1160,61 @@ static void idle(vr4300 *c, uint32_t w)
     if (c->code) c->code->skipped += skip;
 }
 
-static inline void issue(vr4300 *c, uint32_t w)
+/* Keep the usual cache hit, issue and advance in the interpreter loop.
+ * Fetches needing translation can take an exception instead. */
+static bool fetch_slow(vr4300 *c, uint32_t *w)
 {
-    if (vr4300_waits(w, c->pending)) vr4300_advance(c, 1);
-    c->pending = (uint8_t)vr4300_leaves(w);
-    vr4300_execute(c, w);
-}
-
-void vr4300_step(vr4300 *c)
-{
-    c->in_delay = c->delay;
-    c->delay = false;
-    c->after = c->next + 4;
-    uint64_t status = c->cop0[R_STATUS];
     uint32_t physical;
     bool cached;
-    if ((status & (ST_IE | ST_EXL | ST_ERL)) == ST_IE && (c->cop0[R_CAUSE] & status & 0xff00)) {
-        vr4300_exception(c, VR4300_EXC_INT, 0);
-    } else if (hit(c, c->pc, 4, c->cache.same, 5, &physical)) {
-        uint32_t w = (uint32_t)vr4300_be_read(c->cache.code[c->pc >> 5 & (VR4300_LINES - 1)] + (physical & 31), 4);
-        idle(c, w);
-        issue(c, w);
-    } else if (c->pc & 3) {
-        address_error(c, c->pc, false);
-    } else if (translate(c, c->pc, false, &physical, &cached)) {
-        uint32_t w;
-        physical = endian(c, physical, 4);
-        if (cached) {
-            w = code_fetch(c, c->pc, physical);
-            if (physical < VR4300_RAM) idle(c, w);
-        } else {
-            if (physical < VR4300_RAM) vr4300_advance(c, UNCACHED);
-            w = (uint32_t)c->bus.read(c->bus.context, physical, 4);
-        }
-        issue(c, w);
+    if (c->pc & 3) return address_error(c, c->pc, false);
+    if (!translate(c, c->pc, false, &physical, &cached)) return false;
+    physical = endian(c, physical, 4);
+    if (cached) {
+        *w = code_fetch(c, c->pc, physical);
+        if (physical < VR4300_RAM && vr4300_to_itself(*w, (uint32_t)c->pc)) idle(c);
+    } else {
+        if (physical < VR4300_RAM) vr4300_advance(c, UNCACHED);
+        *w = (uint32_t)c->bus.read(c->bus.context, physical, 4);
     }
-    ++c->steps;
-    ++c->cycles;
-    if (c->cycles >= c->timer_at) timer_due(c);
-    c->pc = c->next;
-    c->next = c->after;
+    return true;
 }
+
+static void interpret(vr4300 *c, bool single)
+{
+    do {
+        c->in_delay = c->delay;
+        c->delay = false;
+        c->after = c->next + 4;
+        uint64_t status = c->cop0[R_STATUS];
+        uint32_t physical, w;
+        if ((status & (ST_IE | ST_EXL | ST_ERL)) == ST_IE && (c->cop0[R_CAUSE] & status & 0xff00)) {
+            vr4300_exception(c, VR4300_EXC_INT, 0);
+            goto finish;
+        }
+        if (hit(c, c->pc, 4, c->cache.same, 5, &physical)) {
+            w = (uint32_t)vr4300_be_read(c->cache.code[c->pc >> 5 & (VR4300_LINES - 1)] + (physical & 31), 4);
+            if (vr4300_to_itself(w, (uint32_t)c->pc)) idle(c);
+        } else if (!fetch_slow(c, &w)) goto finish;
+
+        if (vr4300_waits(w, c->pending)) vr4300_advance(c, 1);
+        c->pending = (uint8_t)vr4300_leaves(w);
+        vr4300_execute(c, w);
+    finish:
+        ++c->steps;
+        ++c->cycles;
+        if (c->cycles >= c->timer_at) timer_due(c);
+        c->pc = c->next;
+        c->next = c->after;
+    } while (!single && c->cycles < c->until);
+}
+
+void vr4300_step(vr4300 *c) { interpret(c, true); }
 
 void vr4300_run(vr4300 *c)
 {
     if (c->until > c->timer_at) c->until = c->timer_at;
     if (!c->code) {
-        while (c->cycles < c->until) vr4300_step(c);
+        if (c->cycles < c->until) interpret(c, false);
         return;
     }
     while (c->cycles < c->until) {

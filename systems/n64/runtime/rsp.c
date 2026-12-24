@@ -80,11 +80,16 @@ void rsp_run(N64 *n, uint64_t until)
 {
     rsp *s = &n->rsp;
     rsp_code *c = &n->rsp_code;
-    const bool code = c->program || (n->cpu.code && n->cpu.code->record);
+    bool code = c->program || (n->cpu.code && n->cpu.code->record);
     while (!(n->sp_status & 1) && s->clock < until) {
         if (code && !s->turn) {
             rsp_block block = rsp_code_at(n);
-            if (block && (!block(n, until) || s->clock >= until)) continue;
+            if (block) {
+                if (!block(n, until) || s->clock >= until) continue;
+                /* The stretch's last instruction starts outside this slice.
+                 * Retrying at each remaining instruction cannot fit it. */
+                code = false;
+            }
         }
         ++c->interpreted;
         ++c->ran;
