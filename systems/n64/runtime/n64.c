@@ -931,6 +931,7 @@ bool n64_use_code(N64 *n, bool on, bool record)
     if (program || record) n->cpu.code = vr4300_code_new(program, record);
     memset(&n->rsp_code, 0, sizeof n->rsp_code);
     n->rsp_code.program = on ? n64_recomp_rsp : NULL;
+    n->rsp_code.record = n->cpu.code ? n->cpu.code->record : NULL;
     rsp_code_changed(n);
     return n->cpu.code || !(program || record);
 }

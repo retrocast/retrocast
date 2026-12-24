@@ -145,6 +145,12 @@ is known; the player itself stays at low level.
   slice is interpreted. Known limit: overlays that share a function's tail
   become one region that needs the words of all of them, so the shared tail
   is interpreted.
+- **Recompiled in the browser** (`web/`): the page has no C compiler, so it puts the
+  functions together itself, while the game runs. An instruction's code is this
+  program's own compiled function for its kind (`runtime/rsp_kinds.c`), copied out of
+  the page's `.wasm` with the instruction word and the machine's address as constants, and what they
+  decide worked out. The interpreter runs what
+  is new until no more of it has come for half a second; then the browser compiles it all beside the game.
 - **RDP**: a software renderer of the RDP commands, aiming for the same
   pixels as angrylion's renderer and ParaLLEl-RDP (which matches
   angrylion), so reference pictures compare exactly. Higher resolutions, and

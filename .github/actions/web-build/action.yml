@@ -1,7 +1,7 @@
 # The browser page (core/frontend/web) into build-web/web, with the Emscripten version locked here: the same one in
 # CI, the release and the site. Checked with its free game in Node.
 name: web-build
-description: Builds the browser page into build-web/web and plays its free game in Node
+description: Builds the browser page into build-web/web and tests it in Node
 runs:
   using: composite
   steps:
@@ -17,4 +17,8 @@ runs:
         cmake --build build-web --target web --parallel
         for program in build-web/web/retrocast*.js; do  # with the N64, a second one with threads
           node core/frontend/web/test.js "$program" core/frontend/web/demo/tobu.gb
+        done
+        cmake --build build-web --target web_tests --parallel
+        for test in build-web/*_web_test.js; do  # what a system's page side does, against its C
+          node "systems/$(basename "$test" _web_test.js)/web/test.js" "$test"
         done

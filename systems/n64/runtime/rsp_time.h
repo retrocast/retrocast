@@ -33,8 +33,9 @@ enum { RSP_CYCLE = 3 };             /* in half CPU cycles */
 
 /* `count` instructions of IMEM from pc on, entered as n->rsp.at says */
 void rsp_time(const struct N64 *n, rsp_timed *t, uint32_t pc, unsigned count);
-/* Only for static entries in generated code, one per stretch. */
+/* Only for generated code's entries, one per stretch: known by their addresses, so before others may have those, forget. */
 void rsp_time_block(const struct N64 *n, rsp_timed *t, uint32_t pc, unsigned count);
+void rsp_time_forget(void);
 void rsp_time_turned(rsp_timed *t, bool odd);
 
 /* For save states: a state's number is this run's own. 0 is always the empty pipeline. */

@@ -332,38 +332,71 @@ static int rsp_partial_overlay(bool trace)
     return 0;
 }
 
-/* 0: the same all along; 1: not; and into *share, how much the interpreter ran. */
-static int rsp_compare(bool trace, double *share)
+static int rsp_begin(void)
 {
     for (unsigned m = 0; m < 2; ++m) {
         N64 *n = &machine[m];
         if (!(n->rdram = calloc(1, N64_RDRAM)) || !(n->hidden = calloc(1, N64_RDRAM / 2))) return 1;
-        if (!n64_use_code(n, m == 0 && !trace, m == 0 && trace)) return 1;
         rsp_init();
         rsp_set_pc(&n->rsp, 0);
         n->sp_status = 1;
         n->pi_done = n->si_done = n->sp_done = n->dp_done = n->ai_next = UINT64_MAX;
         for (unsigned i = 0; i < 0x1000; ++i) n->sp_mem[i] = (uint8_t)(i * 37 + (i >> 5));
     }
-    for (unsigned t = 0; t < TASKS; ++t) {
-        unsigned overlay = rnd(OVERLAYS), slices = 1 + rnd(200);
-        for (unsigned m = 0; m < 2; ++m) {
-            memcpy(machine[m].sp_mem + 0x1000, microcode[overlay], 0x1000);
-            rsp_code_changed(&machine[m]);
-            machine[m].sp_status &= ~1u;
-        }
-        while (slices--) {
-            uint64_t until = machine[0].rsp.clock + 1 + rnd(rnd(4) ? 256 : 2000);
-            for (unsigned m = 0; m < 2; ++m) rsp_run(&machine[m], until);
-            if (!memcmp(&machine[0].rsp, &machine[1].rsp, sizeof(rsp)) && !memcmp(machine[0].sp_mem, machine[1].sp_mem, 0x2000) &&
-                machine[0].sp_status == machine[1].sp_status) continue;
-            printf("FAIL the RSP, task %u: pc %03x, the interpreter's %03x\n", t, (unsigned)machine[0].rsp.pc, (unsigned)machine[1].rsp.pc);
-            return 1;
-        }
+    return 0;
+}
+
+/* With one of the first `overlays`. 0: the same all along; 1: not. */
+static int rsp_task(unsigned t, unsigned overlays)
+{
+    unsigned overlay = rnd(overlays), slices = 1 + rnd(200);
+    for (unsigned m = 0; m < 2; ++m) {
+        memcpy(machine[m].sp_mem + 0x1000, microcode[overlay], 0x1000);
+        rsp_code_changed(&machine[m]);
+        machine[m].sp_status &= ~1u;
     }
+    while (slices--) {
+        uint64_t until = machine[0].rsp.clock + 1 + rnd(rnd(4) ? 256 : 2000);
+        for (unsigned m = 0; m < 2; ++m) rsp_run(&machine[m], until);
+        if (!memcmp(&machine[0].rsp, &machine[1].rsp, sizeof(rsp)) && !memcmp(machine[0].sp_mem, machine[1].sp_mem, 0x2000) &&
+            machine[0].sp_status == machine[1].sp_status) continue;
+        printf("FAIL the RSP, task %u: pc %03x, the interpreter's %03x\n", t, (unsigned)machine[0].rsp.pc, (unsigned)machine[1].rsp.pc);
+        return 1;
+    }
+    return 0;
+}
+
+/* 0: the same all along; 1: not; and into *share, how much the interpreter ran. */
+static int rsp_compare(bool trace, double *share)
+{
+    if (rsp_begin()) return 1;
+    for (unsigned m = 0; m < 2; ++m) if (!n64_use_code(&machine[m], m == 0 && !trace, m == 0 && trace)) return 1;
+    for (unsigned t = 0; t < TASKS; ++t) if (rsp_task(t, OVERLAYS)) return 1;
     *share = (double)machine[0].rsp_code.interpreted / (double)machine[0].rsp_code.ran;
     return 0;
 }
+
+#ifdef __EMSCRIPTEN__
+/* For web/test.js: the page's compiler (web/rsp_web.c) beside the interpreter. A task is a field; the overlays come one
+ * after the other, so that a module replaces another. */
+#include <emscripten.h>
+#include "rsp_web.h"
+EMSCRIPTEN_KEEPALIVE int web_begin(void)
+{
+    rsp_make();
+    if (rsp_begin()) return 1;
+    rsp_web_open(&machine[0]);
+    return 0;
+}
+EMSCRIPTEN_KEEPALIVE int web_task(unsigned t)
+{
+    const int bad = rsp_task(t, t / 200 < OVERLAYS ? t / 200 + 1 : OVERLAYS);
+    rsp_web_field();
+    return bad;
+}
+EMSCRIPTEN_KEEPALIVE double web_interpreted(void) { return (double)machine[0].rsp_code.interpreted; }
+EMSCRIPTEN_KEEPALIVE double web_ran(void) { return (double)machine[0].rsp_code.ran; }
+#endif
 
 /* Outside RAM there is one register, whose reads count. */
 static uint64_t reads[2];

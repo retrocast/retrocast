@@ -2,6 +2,58 @@
 
 Newest first.
 
+## 2026-12-25 · The RSP's code compiled in the browser
+
+`web/rsp_web.c`, `web/rsp_web.js` (new): the page makes WebAssembly of the microcode a game ran, from the
+interpreter's own compiled functions, one for each kind of instruction (`runtime/rsp_kinds.c`, new). `rsp_shape_of`
+(`runtime/rsp_code.c`) is the analysis `recomp/rsp_recomp.c` had: `n64recomp` wrote the same bytes for Kirby 64
+before and after that move.
+
+Edge headless, 32-thread desktop, 1x, no input, 1,500 fields, a fresh page each time, the builds in turn, nothing
+else run beside them. The first of 2 runs, the other within 0.5 ms; ms a field by
+300 fields; before: the page built the day before:
+
+| Game | One thread, before | after | Threads, before | after |
+|---|---|---|---|---|
+| Kirby 64 | 3.6 4.0 10.5 18.3 17.1 | 3.6 3.9 10.2 14.9 13.9 | 1.5 1.3 4.9 14.5 11.6 | 1.4 1.3 4.4 10.9 8.0 |
+| GoldenEye | 3.8 10.0 9.7 6.2 7.0 | 3.6 8.2 7.6 5.5 6.2 | 2.3 6.9 6.8 3.9 3.8 | 2.3 5.3 4.4 3.1 3.0 |
+| Ocarina of Time | 4.4 8.6 10.8 11.4 12.5 | 4.4 8.1 9.2 10.3 11.2 | 2.1 4.7 6.3 6.1 6.4 | 2.1 4.1 4.8 4.8 5.1 |
+
+Two phones, by a test page that ran Kirby 64's first 1,300 fields by itself, no input, with the compiler off and on in turns, and
+sampled what the main thread was at. Fields 1,000 to 1,300, ms a field:
+
+| Phone | | All | CPU | RSP | Drawing, waiting for it, the RDP's commands |
+|---|---|---|---|---|---|
+| Redmi (model not known), Chrome 159 | off | 55.1 | 9.6 | 31.7 | 13.8 |
+| | on | 39.3 | 10.2 | 15.7 | 13.3 |
+| iPhone 16, Safari 27.2, cool | off | 14.0 | 3.0 | 7.3 | 3.7 |
+| | on | 13.6 | 3.1 | 6.6 | 4.0 |
+
+- The phones ran a build with a slightly different copier than the final one, equally fast on the desktop. The iPhone slows down when
+  warm: 18 ms in the fourth round.
+- **Tried and left out:** holding the RSP's registers in locals through a stretch without a branch. The same time on both phones and the desktop.
+- **Safari ran out of memory** on the test page's fifth loading in one tab, twice. The program reserves 2 GB of addresses each time;
+  whether the page itself can meet that is not known.
+
+- **The same as the interpreter**, in Node: the sound of 900 fields with buttons pressed and a save state each 150,
+  with the compiler off and on, in both programs, 67 ROMs. The last build: all of them again. One of them, a Virtual
+  Console dump of Mario Tennis, had nothing to compile. A state loaded, `web_flush` and three games one after another
+  in one page: the same too.
+- **Found by that**, in Pokémon Snap alone: a cycle's difference after one module had replaced another, as the times of
+  stretches are kept by address and memory is used again. `rsp_time_forget` drops them.
+- **The RSP's regions** are joined only with what IMEM holds at the time. Before, two overlays that share words could
+  join into one that never ran: 73% of Kirby 64's heaviest scene stayed interpreted, now 5%. Traces read from a file are
+  still joined as before, so the desktop's recompiler does not gain from it yet.
+- **Looking code up:** a region is compared with IMEM once after each change. Before, Kirby 64's heaviest scene made 27,500
+  comparisons a field, after 80 changes.
+- **Compiling:** 2 to 18 regions and 2 to 9 modules a game in 2,400 fields (34 ROMs), up to 1 MB each. The page's own
+  thread works on a module for 4 ms at a time between fields, and the browser compiles it beside the game: the first one
+  took 0.2 to 0.5 s on the phones, once 1.9. Above 64 regions (n64-systemtest: 379) nothing more is compiled.
+- `web/test.js`: random microcode with overlays that come and go, beside the interpreter; in CI. It fails without
+  `rsp_time_forget`, and with a wrong cycle for a taken branch.
+- Natively: the C and Python tests of the N64; Pokémon Snap recompiled, 1,500 fields in lockstep with the interpreter.
+- Not checked: Firefox, the final build on a phone, 2x and 4x, longer play, the sanitizers.
+
 ## 2026-12-24 · The arrows as the game needs, and v1.1.0-rc.1 on phones
 
 A player could not choose "No thanks!" at Kirby 64's instructions on a phone: the directions move the stick, and
