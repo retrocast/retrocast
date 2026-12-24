@@ -2,6 +2,24 @@
 
 Newest first.
 
+## 2026-12-24 · The arrows as the game needs, and v1.1.0-rc.1 on phones
+
+A player could not choose "No thanks!" at Kirby 64's instructions on a phone: the directions move the stick, and
+the game reads the D-pad alone. `arrows` has a new default, `auto`: the D-pad for the games in a list, by the header's ID.
+
+- **The list:** 491 titles, one version each, played by the script to 4 moments (1,200 to 4,800 fields), and from each
+  the directions pressed as the stick and as the D-pad, the picture compared with that of no press: 36 answered the
+  D-pad and never the stick. Of these, 11 a second time in play with the pause menu left: 7 answer the D-pad
+  alone there (Dr. Mario 64, Fighters Destiny and its second, F-Cup Maniax, Puyo Puyo Sun, Puyo Puyoon Party, Tetris 64).
+  Virtual Pro Wrestling 64 answers both. Magical Tetris Challenge, The New Tetris and Rugrats never came to
+  play, so they are not listed, nor are the rest,
+  not tried in play: a game may read the D-pad in its menus and the stick in play.
+- **Kirby 64** with nothing set: "No thanks!" can be chosen, and Kirby moves in the first level; with `stick` neither.
+- `tests/n64/test_window.py`: `auto` gives a listed ID's game the D-pad, and others the stick.
+- **The page on retrocast.github.io**, by a player, Kirby 64: an iPhone 16 runs it at 100% at 1x with a little crackle in
+  the sound, 90 to 100% at 2x and 70 to 100% at 4x with more; a Redmi (model not known) at about 40%, not playable.
+- Not checked: the other listed games past their first match or stage, a phone after the change.
+
 ## 2026-12-24 · The browser page's speed after the two speed changes
 
 The page built from 9b90a7d (before both) and from 5ee02f8 (after), Edge headless on a 32-thread desktop, 1x, no input,

@@ -107,7 +107,8 @@ footer{border-top:1px solid var(--line);padding:30px 28px;color:var(--dim);text-
 /* hover preview */
 .vlist{display:none;margin-top:6px;font-size:12px;color:var(--dim)}.vlist.on{display:block}
 footer p{margin:4px 0}
-@media (max-width:720px){.steps{grid-template-columns:1fr}.hero h1{font-size:36px}header nav{display:none}
+@media (max-width:720px){.steps{grid-template-columns:1fr}.hero h1{font-size:36px}.search{flex:1 1 100%;min-width:0}}
+@media (max-width:1040px){header nav{display:none}
   header{gap:10px;padding:10px 14px}.logo{font-size:18px}
   .theme{display:none}.burger{display:inline-flex;align-items:center;justify-content:center;flex:none}
   .dl>.btn{padding:9px 12px;font-size:14px;white-space:nowrap}
@@ -116,7 +117,6 @@ footer p{margin:4px 0}
   header.open nav a:hover,header.open .nav-theme:hover{background:color-mix(in srgb,var(--accent) 14%,transparent)}
   header.open nav a::after{display:none}
   header.open .nav-theme{border-top:1px solid var(--line);border-radius:0 0 8px 8px;margin-top:4px}
-  .search{flex:1 1 100%;min-width:0}
   header .dl .for{display:none}}
 @media (max-width:380px){.logo{font-size:0;gap:0}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}.game,.reveal{opacity:1;transform:none}}

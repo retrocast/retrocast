@@ -50,7 +50,7 @@ new ResizeObserver(() => document.documentElement.style.setProperty("--head", he
 
 /* sections fade in, bars fill */
 const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) {
-  e.target.classList.add("seen"); e.target.querySelectorAll(".bar i").forEach(b => b.style.width = b.dataset.w + "%"); } }), {threshold: .15});
+  e.target.classList.add("seen"); e.target.querySelectorAll(".bar i").forEach(b => b.style.width = b.dataset.w + "%"); } }), {rootMargin: "0px 0px -10%"});  // not a share of the section: on a phone it is taller than the screen many times over
 document.querySelectorAll(".reveal").forEach(r => io.observe(r));
 
 dlButton("dl-top"); dlButton("dl-hero");

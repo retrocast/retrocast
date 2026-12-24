@@ -116,7 +116,8 @@ Space, Return, Esc and Backspace type on the MSX's.
 Super Nintendo: B, A = Z, X (gamepad South, East); Y, X = A, S (West, North);
 L, R = Q, W (shoulders); Start = Enter; Select = Right Shift.
 Nintendo 64: the stick = the arrows (a gamepad's left stick; its D-pad is the
-stick too, or the D-pad with arrows = dpad in [n64]); A, B = Z, A (South,
+stick too; in games such as Kirby 64 the arrows and the D-pad are its D-pad:
+arrows in [n64]); A, B = Z, A (South,
 West); Z, R = Q, W (shoulders); C up, down, left, right = I, K, J, L (right
 stick); Start = Enter; L = Right Shift (Back).
 CPS-1: buttons 1, 2, 3 = Z, X, S (gamepad South, East, North); a coin =
@@ -168,10 +169,8 @@ Code the recompiler cannot find on its own runs in the interpreter. Two
 things recompile more of it:
   - the build plays each game for a while first (scripted, about 6 seconds)
     and recompiles everything that ran; -DAUTO_HINTS=OFF skips this;
-  - your own play (NES, Game Boy, Genesis, Master System,
-    PC Engine, Atari 7800, Atari 5200, SG-1000, ColecoVision, MSX and CPS-1
-    games): the game notes code it had to
-    interpret in build/my_game.misses, and the next
+  - your own play (every system but the Atari 2600 and the Super Nintendo):
+    the game notes code it had to interpret in build/my_game.misses, and the next
     "cmake --build build --config Release" recompiles it.
 
 DO NOT SHARE RECOMPILED PROGRAMS: they contain the game.

@@ -20,6 +20,17 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
 [Nintendo 64](../systems/n64/docs/verification-log.md).
 
 
+## 2026-12-24 · The site on phones
+
+The systems' cards never showed on a phone: they fade in once 15% of their section is on the screen, and there it is
+over 6 screens tall. They now do once its top is a tenth of the screen up. The header's links wrapped or ran off the page
+below 1,040 pixels: the menu button takes over there, 720 before.
+
+- Edge, main's files and these on the same pages: the home page and the Nintendo 64's at every 20 pixels from 320 to 1,400,
+  faults from 740 to 1,020 before and none after; scrolled through at 390x663, 360x560 and 844x390, the section never
+  shown before and shown on all three after.
+- Not checked: a phone itself, Safari.
+
 ## 2026-12-24 · The window opens Nintendo 64 games
 
 The window program looked at the first 16 systems only when it worked out a game's system, and the Nintendo 64 is the

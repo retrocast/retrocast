@@ -54,7 +54,7 @@ time. Players 3 and 4 play where the game has them (CPS-1, CPS-2, PC Engine, Ata
 | Atari 7800 | 1 on B, 2 on A, Reset on Start, Select on Select, Pause on X or Y |
 | Atari 5200 | upper fire on A, lower on B, Start, Pause on Select, * and # on L and R, Reset on X or Y, digits on the keyboard |
 | CPS-1, CPS-2 | buttons 1-3 on B, A, X, 4-6 on Y, L, R; coin on Select; Start |
-| Nintendo 64 | A on B, B on Y, Z on L, L on Select, R, Start; the arrows and the D-pad move its stick, or its D-pad (`arrows`) |
+| Nintendo 64 | A on B, B on Y, Z on L, L on Select, R, Start; the arrows and the D-pad move its stick, or its D-pad in games such as Kirby 64 (`arrows`) |
 | Neo Geo | A on B, B on A, C on X, D on Y; coin on Select; Start |
 
 ## The menu

@@ -33,15 +33,16 @@ computer.
 
 | Pad | Keyboard | Is |
 |---|---|---|
-| Left stick, D-pad | Arrows | the stick (the D-pad with `arrows = dpad`) |
+| Left stick, D-pad | Arrows | the stick; the D-pad in games that need it (`arrows`) |
 | South, West | Z, A | A, B |
 | Left shoulder, right shoulder | Q, W | Z, R |
 | Back, Start | Right Shift, Enter | L, Start |
 | Right stick | I, K, J, L | C up, down, left, right |
 
 - **Settings** (in the menu):
-  - `arrows` (at once): `stick`, or `dpad` for games that play with the D-pad,
-    such as Kirby 64. A gamepad's left stick is always the stick.
+  - `arrows` (at once): `auto`, the D-pad for the games known not to answer the
+    stick, such as Kirby 64, and the stick for the rest; or always `stick` or
+    `dpad`. A gamepad's left stick is always the stick.
   - `resolution` (when the game is opened again): `1x`, the console's, or `2x`
     or `4x`, which draw edges and distant things finer. The game itself, its saves
     and its recordings are the same with all; 2D pictures and text keep the

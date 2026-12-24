@@ -21,10 +21,11 @@
 #endif
 
 static const SettingOption SETTINGS[] = {
-    {"arrows", "Arrows and D-pad", "stick=The stick|dpad=The D-pad", "stick",
-     "What the arrow keys and a gamepad's D-pad move: the Nintendo 64 pad's\n"
-     "stick, which most games play with, or its D-pad (Kirby 64, puzzle and\n"
-     "wrestling games). A gamepad's left stick is always the stick.", 1},
+    {"arrows", "Arrows and D-pad", "auto=As the game needs|stick=The stick|dpad=The D-pad", "auto",
+     "What the arrow keys and a gamepad's or the screen's D-pad move: the\n"
+     "Nintendo 64 pad's stick, which most games play with, or its D-pad. auto\n"
+     "takes the D-pad for the games known not to use the stick, such as\n"
+     "Kirby 64. A gamepad's left stick is always the stick.", 1},
     {"resolution", "Resolution", "1x=The console's|2x=Twice|4x=Four times", "1x",
      "More than the console's draws edges and distant things finer, for the\n"
      "window alone: the game runs the same. The graphics card does it; without\n"
@@ -33,13 +34,17 @@ static const SettingOption SETTINGS[] = {
     {NULL, NULL, NULL, NULL, NULL, 0},
 };
 
-static bool arrows_stick = true;
+/* Games that answer the D-pad and not the stick, by the ID in the header; each tried with both,
+ * in play and not in a menu alone: there some, such as Virtual Pro Wrestling 64, answer the stick too. */
+static const char DPAD_GAMES[] = "NFG NFY NK4 NKA NN6 NPT NPY NT6";
+static char arrows = 'a';   /* the setting's first letter: auto, stick, dpad */
+static bool game_wants_dpad;
 static unsigned times = 1, opened = 1;  /* the console's resolution: for the next sys_open, and since the last */
 
 static int sys_setting(const char *key, const char *val) {
     if (!strcmp(key, "resolution") && (!strcmp(val, "1x") || !strcmp(val, "2x") || !strcmp(val, "4x"))) return times = (unsigned)(val[0] - '0'), 1;
-    if (strcmp(key, "arrows") || (strcmp(val, "stick") && strcmp(val, "dpad"))) return 0;
-    arrows_stick = val[0] == 's';
+    if (strcmp(key, "arrows") || (strcmp(val, "auto") && strcmp(val, "stick") && strcmp(val, "dpad"))) return 0;
+    arrows = val[0];
     return 1;
 }
 
@@ -85,6 +90,8 @@ static int sys_open(const char *path, const Settings *settings, SysInfo *info, c
         path = beside;
     }
     if (bad) return snprintf(err, errlen, "%s: %s", path, msg), 1;
+    const char id[4] = {(char)n64.rom[0x3b], (char)n64.rom[0x3c], (char)n64.rom[0x3d], 0};
+    game_wants_dpad = strlen(id) == 3 && !strchr(id, ' ') && strstr(DPAD_GAMES, id);
     if (snprintf(info->state_path, sizeof info->state_path, "%s.state.png", path) >= (int)sizeof info->state_path) {
         n64_free(&n64);
         return snprintf(err, errlen, "%s: the path is too long", path), 1;
@@ -135,7 +142,7 @@ static void pad_of(int p, uint16_t in, const int8_t stick[2]) {
     int x = stick[0] * 80 / 127, y = -stick[1] * 80 / 127;
     if (!stick[0] && !stick[1]) {  /* off centre, the stick has set the directions' bits too: it wins */
         const int right = !!(in & PAD_RIGHT) - !!(in & PAD_LEFT), up = !!(in & PAD_UP) - !!(in & PAD_DOWN);
-        if (arrows_stick) {
+        if (arrows == 's' || (arrows == 'a' && !game_wants_dpad)) {
             const int far = right && up ? 69 : 80;
             x = right * far, y = up * far;
         } else {
