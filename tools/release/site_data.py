@@ -48,6 +48,7 @@ PLAN_HOW = {"gb": "with Start and A taps (SameBoy's method)",
             "nes": "of scripted play: Start, then pseudo-random buttons (SameBoy's method in seconds)"}
 # The games whose picture the site shows, as a strip on the system page (famous or hard ones);
 # every other game is listed without one. merged_zip drops the unused pictures.
+# With a frame: the picture there, without input (its title screen or intro; pressing buttons lands on menus).
 SHOWCASE = {
     "gb": ["Tetris",
            "Pokemon - Red Version",
@@ -177,16 +178,16 @@ SHOWCASE = {
              "Chrono Trigger",
              "ActRaiser",
              "Donkey Kong Country 2 - Diddy's Kong Quest"],
-    "n64": ["Super Mario 64",
-            "Legend of Zelda, The - Ocarina of Time",
-            "Legend of Zelda, The - Majora's Mask",
-            "Mario Kart 64",
-            "Star Fox 64",
-            "GoldenEye 007",
-            "Banjo-Kazooie",
-            "Super Smash Bros.",
-            "Paper Mario",
-            "Kirby 64 - The Crystal Shards"],
+    "n64": {"Super Mario 64": 600,
+            "Legend of Zelda, The - Ocarina of Time": 2000,
+            "Legend of Zelda, The - Majora's Mask": 800,
+            "Mario Kart 64": 1000,
+            "Star Fox 64": 2600,
+            "GoldenEye 007": 2400,
+            "Banjo-Kazooie": 2200,
+            "Super Smash Bros.": 2800,
+            "Paper Mario": 1600,
+            "Kirby 64 - The Crystal Shards": 1200},
     "cps1": ["Street Fighter II': Champion Edition",
              "Final Fight",
              "Street Fighter II': Hyper Fighting",
@@ -732,6 +733,14 @@ def pictures(system, folders, images, frames=None):
         def one(t):
             out = os.path.join(images, system, image_name(t) + ".webp")
             for gid in cands(t):
+                if isinstance(SHOWCASE[system], dict):
+                    ppm = os.path.join(tmp, image_name(t) + ".ppm")
+                    rom = unpack(system, games[gid], tempfile.mkdtemp(dir=tmp))
+                    subprocess.run(command(system, rom, SHOWCASE[system][t], ppm), capture_output=True, timeout=600)
+                    if os.path.exists(ppm):
+                        thumbnail(ppm, out)
+                        return f"{t}: {gid}"
+                    continue
                 st, ppm, _ = run_one(system, games[gid], frames or SYSTEMS[system][1], tmp)
                 if st == "ok" and ppm:
                     thumbnail(ppm, out)
