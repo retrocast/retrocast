@@ -52,6 +52,8 @@ static void *worker(void *of)
     for (;;) {
         while (p->job == seen) pthread_cond_wait(&p->work, &p->lock);
         seen = p->job;
+        if (!p->parts) continue;                /* the caller finished before we woke */
+        ++p->running;
         void (*fn)(void *, unsigned) = p->fn;
         void *context = p->context;
         unsigned parts = p->parts;
@@ -94,8 +96,7 @@ unsigned pool_size(pool *p)
 
 void pool_run(pool *p, void (*fn)(void *, unsigned), void *context, unsigned parts)
 {
-    const unsigned threads = pool_size(p);
-    if (threads == 1 || parts < 2) {
+    if (parts < 2 || pool_size(p) == 1) {
         for (unsigned i = 0; i < parts; ++i) fn(context, i);
         return;
     }
@@ -104,12 +105,14 @@ void pool_run(pool *p, void (*fn)(void *, unsigned), void *context, unsigned par
     p->context = context;
     p->parts = parts;
     atomic_store(&p->next_part, 0);
-    p->running = threads - 1;
     ++p->job;
     pthread_cond_broadcast(&p->work);
     pthread_mutex_unlock(&p->lock);
     take(p, fn, context, parts);
     pthread_mutex_lock(&p->lock);
+    /* Stop admission under the same lock as the workers take the job.
+     * Only those already using the context need to return it. */
+    p->parts = 0;
     while (p->running) pthread_cond_wait(&p->done, &p->lock);
     pthread_mutex_unlock(&p->lock);
 }

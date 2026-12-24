@@ -22,6 +22,7 @@ typedef struct rdp_gpu {
     SDL_GPUBuffer *ram, *spans, *jobs, *lines, *bins, *states, *tables, *cells, *list, *filtered, *picture;
     SDL_GPUTransferBuffer *upload, *cells_up, *list_up, *picture_down;
     rdp_packer packer;
+    vi_uniforms previous;
 } rdp_gpu;
 
 enum { CELLS_BYTES = CELLS * CELL_WORDS * 4 };
@@ -67,6 +68,7 @@ static bool finish(rdp_gpu *g, SDL_GPUCommandBuffer *c)
 
 static bool put_cells(scaled_gpu *is, const cells *m)
 {
+    ((rdp_gpu *)is)->previous.lines = 0;
     rdp_gpu *g = (rdp_gpu *)is;
     uint8_t *up = SDL_MapGPUTransferBuffer(g->device, g->cells_up, true);
     if (!up) return false;
@@ -113,6 +115,7 @@ static rdp_pack_result draw_part(rdp_gpu *g, const drawing *d, unsigned from, un
 
 static bool draw(scaled_gpu *is, const drawing *d)
 {
+    ((rdp_gpu *)is)->previous.lines = 0;
     bool ok = true;
     for (unsigned from = 0, to; from < d->jobs && ok; from = to)
         for (to = d->jobs; draw_part((rdp_gpu *)is, d, from, to, &ok) == PACK_TOO_MUCH && ok && to > from + 1; to = from + (to - from) / 2) {}
@@ -126,20 +129,26 @@ static bool show(scaled_gpu *is, const showing *m, uint32_t *to)
     rdp_gpu *g = (rdp_gpu *)is;
     const uint32_t size = (640 * (uint32_t)m->height * 4) << 2 * g->log2;
     if (!m->c.lines) return memset(to, 0, size), true;
-    uint32_t *list = SDL_MapGPUTransferBuffer(g->device, g->list_up, true), slots;
-    if (!list) return false;
+    uint32_t slots;
     static uint32_t words[VI_WORDS];                             /* read back while it is made: not in the upload's memory */
     vi_uniforms u;
-    const uint32_t listed = vi_pack(m, g->log2, words, &u, &slots) * 4;
-    memcpy(list, words, listed);
-    SDL_UnmapGPUTransferBuffer(g->device, g->list_up);
+    const uint32_t listed = vi_pack(&g->previous, m, g->log2, words, &u, &slots) * 4;
+    if (listed) {
+        uint32_t *list = SDL_MapGPUTransferBuffer(g->device, g->list_up, true);
+        if (!list) return false;
+        memcpy(list, words, listed);
+        SDL_UnmapGPUTransferBuffer(g->device, g->list_up);
+    }
     SDL_GPUCommandBuffer *c = SDL_AcquireGPUCommandBuffer(g->device);
     if (!c) return false;
-    SDL_GPUCopyPass *copy = SDL_BeginGPUCopyPass(c);
-    copy_up(copy, g->list_up, 0, g->list, 0, listed, true);
-    SDL_EndGPUCopyPass(copy);
+    SDL_GPUCopyPass *copy;
+    if (listed) {
+        copy = SDL_BeginGPUCopyPass(c);
+        copy_up(copy, g->list_up, 0, g->list, 0, listed, true);
+        SDL_EndGPUCopyPass(copy);
+    }
     SDL_PushGPUComputeUniformData(c, 0, &u, sizeof u);
-    run(g, c, RUN_filters, g->filtered, true, READS(g->list, g->ram), ((uint32_t)u.count + 63) / 64, slots);
+    if (slots) run(g, c, RUN_filters, g->filtered, true, READS(g->list, g->ram), ((uint32_t)u.count + 63) / 64, slots);
     run(g, c, RUN_scan, g->picture, true, READS(g->list, g->filtered, g->tables), (u.width + 7) / 8, (u.height + 7) / 8);
     copy = SDL_BeginGPUCopyPass(c);
     SDL_DownloadFromGPUBuffer(copy, &(SDL_GPUBufferRegion){g->picture, 0, size}, &(SDL_GPUTransferBufferLocation){g->picture_down, 0});
@@ -251,7 +260,10 @@ static bool words(rdp_gpu *g, const rdp_plane *p, uint32_t from, uint32_t to, bo
     SDL_GPUCommandBuffer *c = SDL_AcquireGPUCommandBuffer(g->device);
     SDL_GPUCopyPass *pass = SDL_BeginGPUCopyPass(c);
     if (down) SDL_DownloadFromGPUBuffer(pass, &(SDL_GPUBufferRegion){g->ram, from * 2, size}, &(SDL_GPUTransferBufferLocation){t, 0});
-    else copy_up(pass, t, 0, g->ram, from * 2, size, false);
+    else {
+        g->previous.lines = 0;
+        copy_up(pass, t, 0, g->ram, from * 2, size, false);
+    }
     SDL_EndGPUCopyPass(pass);
     const bool ok = finish(g, c) && (w || down);
     const uint32_t *r = ok && down ? SDL_MapGPUTransferBuffer(g->device, t, false) : NULL;

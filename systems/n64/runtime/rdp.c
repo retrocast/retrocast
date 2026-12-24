@@ -1147,14 +1147,23 @@ static void draw_lane(void *context, unsigned lane)
     }
 }
 
-typedef struct drawing_on { const n64_scaled *s; const drawing *d; } drawing_on;
+/* For short batches the caller can finish before the workers wake.
+ * Count pixels at the resolution this pool actually draws. */
+static unsigned draw_lanes(pool *p, unsigned pixels, unsigned log2)
+{
+    if (pixels < (12000u >> (2 * log2))) return 1;
+    const unsigned threads = pool_size(p);
+    return threads == 1 ? 1 : threads * 4;
+}
+
+typedef struct drawing_on { const n64_scaled *s; const drawing *d; unsigned lanes; } drawing_on;
 
 static void draw_lane_scaled(void *context, unsigned lane)
 {
     const drawing_on *on = context;
     const drawing *d = on->d;
     const unsigned log2 = on->s->plane.log2;
-    const int32_t lanes = (int32_t)d->lanes;
+    const int32_t lanes = (int32_t)on->lanes;
     for (unsigned i = 0; i < d->jobs; ++i) {
         const job *j = &d->job[i];
         const int32_t first = j->first << log2, last = ((j->last + 1) << log2) - 1;
@@ -1166,8 +1175,9 @@ static void draw_lane_scaled(void *context, unsigned lane)
 
 void rdp_draw_scaled(n64_scaled *s, const void *message)
 {
-    drawing_on on = {s, message};
-    pool_run(&scaled_pool, draw_lane_scaled, &on, on.d->lanes);
+    const drawing *d = message;
+    drawing_on on = {s, d, d->chained ? 1 : draw_lanes(&scaled_pool, d->pixels, s->plane.log2)};
+    pool_run(&scaled_pool, draw_lane_scaled, &on, on.lanes);
 }
 
 static void draw_scaled(n64_scaled *s, const void *message)
@@ -1196,7 +1206,7 @@ static void send_scaled(N64 *n)
     rdp *state = (rdp *)((uint8_t *)d + jobs);
     d->jobs = queue.jobs;
     d->chained = queue.chained;
-    d->lanes = queue.chained || pool_size(&scaled_pool) == 1 ? 1 : pool_size(&scaled_pool) * 4;
+    d->pixels = queue.pixels;
     memcpy(d->job, queue.job, queue.jobs * sizeof(job));
     memcpy(state, queue.state, queue.states * sizeof(rdp));
     for (unsigned i = 0; i < queue.jobs; ++i) d->job[i].r = state + (queue.job[i].r - queue.state);
@@ -1247,8 +1257,7 @@ static void flush(void)
     if (queue.jobs) {
         const bool scaled = scales(n);
         if (scaled) send_scaled(n);
-        /* fewer pixels than that are drawn before the others are awake */
-        queue.lanes = queue.pixels < 2000 || pool_size(&machine_pool) == 1 ? 1 : pool_size(&machine_pool) * 4;
+        queue.lanes = draw_lanes(&machine_pool, queue.pixels, 0);
         pool_run(&machine_pool, draw_lane, n, queue.lanes);
         if (scaled) sent_scaled(n);
         keep_last(n);

@@ -189,29 +189,36 @@ rdp_pack_result rdp_pack(rdp_packer *g, const drawing *d, unsigned from, unsigne
 }
 
 /* As vi.c's scan_band finds the lines it needs; the same line again keeps its slot */
-uint32_t vi_pack(const showing *m, unsigned log2, uint32_t list[VI_WORDS], vi_uniforms *u, uint32_t *slots)
+uint32_t vi_pack(vi_uniforms *previous, const showing *m, unsigned log2, uint32_t list[VI_WORDS], vi_uniforms *u, uint32_t *slots)
 {
     const scan *c = &m->c;
     const source *from = &c->from;
     const bool repeats = c->yadd < 1024;
     *u = (vi_uniforms){
         .control = from->control, .size = from->size, .row = from->row, .step = from->step, .left = from->left, .line = (int32_t)from->line,
-        .log2 = log2, .field = c->field, .xs = c->xs, .xadd = c->xadd, .ys = c->ys, .yadd = c->yadd, .hstart = c->hstart, .first = c->first, .last = c->last,
+        .log2 = log2, .xs = c->xs, .xadd = c->xadd, .ys = c->ys, .yadd = c->yadd, .hstart = c->hstart, .first = c->first, .last = c->last,
         .count = c->count, .lines = min(c->lines, VI_ROWS), .start = m->start << log2, .width = WIDTH << log2, .height = (uint32_t)m->height << log2, .repeats = repeats,
     };
+    /* Only the final scan uses the field number for noise. Until a RAM
+     * write, the same parameters select the same list and filtered pixels. */
+    const bool reuse = !memcmp(previous, u, sizeof *u);
+    *previous = *u;
+    u->field = c->field;
+    if (reuse) return *slots = 0;
     uint32_t many = 0, *key = list + VI_ROWS;
     for (int y = 0; y < u->lines; ++y) {
         const int at = y * c->yadd + c->ys, line = at >> 10;
         const bool broken = repeats && y && line == (at - c->yadd) >> 10 && line != (at + c->yadd) >> 10;
         const uint32_t want[2] = {(uint32_t)line * 2, (uint32_t)line * 2 + 2 + broken};
         uint32_t slot[2];
-        for (unsigned k = 0; k < 2; ++k) {
+        const bool vertical = (u->control >> 8 & 3) < 3 && (at >> 5 & 31);
+        for (unsigned k = 0; k < (vertical ? 2u : 1u); ++k) {
             uint32_t i = many;
             while (i && many - i < 4 && key[i - 1] != want[k]) --i;
             if (i && many - i < 4) slot[k] = i - 1;
             else key[slot[k] = many++] = want[k];
         }
-        list[y] = slot[0] << 16 | slot[1];
+        list[y] = slot[0] << 16 | (vertical ? slot[1] : slot[0]);
     }
     *slots = many;
     return VI_ROWS + many;
