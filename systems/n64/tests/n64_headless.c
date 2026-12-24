@@ -30,19 +30,24 @@ static void play(N64 *n, long f)
     n->stick[0][1] = f % 400 > 250 ? 70 : 0;
 }
 
-/* The first part of two machines that differs, or NULL. */
+/* The first part of two machines that differs, or NULL. Not looked at: what recompiled code
+ * alone keeps (cpu.written, cache.same), and after, in_delay and branch_pc, set again by every instruction. */
 static const char *difference(const N64 *a, const N64 *b)
 {
 #define SAME(field) if (memcmp(&a->field, &b->field, sizeof a->field)) return #field
     SAME(cpu.r); SAME(cpu.hi); SAME(cpu.lo); SAME(cpu.pc); SAME(cpu.next); SAME(cpu.delay); SAME(cpu.llbit); SAME(cpu.pending);
-    SAME(cpu.cop0); SAME(cpu.latch); SAME(cpu.fpr); SAME(cpu.fcr31); SAME(cpu.tlb);
+    SAME(cpu.cop0); SAME(cpu.latch); SAME(cpu.cop2_latch); SAME(cpu.lines); SAME(cpu.fpr); SAME(cpu.fcr31); SAME(cpu.tlb);
     SAME(cpu.cache.itag); SAME(cpu.cache.dtag); SAME(cpu.cache.dirty); SAME(cpu.cache.code); SAME(cpu.cache.data);
     SAME(cpu.cycles); SAME(cpu.count_offset); SAME(cpu.timer_at); SAME(cpu.steps); SAME(cpu.random_from);
-    SAME(rsp); SAME(sp_mem); SAME(pif_ram); SAME(save); SAME(pak);
+    SAME(rsp); SAME(rdp); SAME(dps); SAME(sp_mem); SAME(pif_ram); SAME(save); SAME(pak);
+    SAME(width); SAME(height); SAME(sound_length);
 #undef SAME
     size_t from = offsetof(N64, mi_mode), to = offsetof(N64, rom);
     if (memcmp((const char *)a + from, (const char *)b + from, to - from)) return "the RCP's registers or events";
-    return memcmp(a->rdram, b->rdram, N64_RDRAM) ? "RDRAM" : NULL;
+    if (memcmp(a->rdram, b->rdram, N64_RDRAM)) return "RDRAM";
+    if (memcmp(a->hidden, b->hidden, N64_RDRAM / 2)) return "RDRAM's ninth bits";
+    if (memcmp(a->picture, b->picture, (size_t)a->width * a->height * sizeof *a->picture)) return "the picture";
+    return a->sound_length && memcmp(a->sound, b->sound, a->sound_length * sizeof *a->sound) ? "the sound" : NULL;
 }
 
 int main(int argc, char **argv)
@@ -107,6 +112,7 @@ int main(int argc, char **argv)
             if (playing) play(&plain, f);
             n64_run_frame(&plain);
             different = difference(&n, &plain);
+            n.sound_length = plain.sound_length = 0;             /* the next field's alone is compared then */
             if (different) printf("field %ld: %s differs (pc %08x, the interpreter's %08x)\n", f, different, (unsigned)n.cpu.pc, (unsigned)plain.cpu.pc);
         }
         found = until && n.text && strstr(n.text, until);

@@ -2,6 +2,18 @@
 
 Newest first.
 
+## 2026-12-24 · `--diff` compares the RDP, the picture and the sound too
+
+`n64_headless --diff` left out the RDP's state, RDRAM's ninth bits, the picture, the sound, COP2's latch and
+the interrupt lines. It compares them now, after every field as before.
+
+- Each new part changed by one bit in one of the machines, in turn: found every time.
+- **Five recompiled games**, 1,500 fields with input: Banjo-Kazooie, Ocarina of Time, Star Fox 64, Super Mario 64 and
+  Yoshi's Story: no difference. 93.0 to 95.8% of the CPU's instructions and 83.0 to 93.2% of the RSP's recompiled.
+- Left out: `after`, `in_delay` and `branch_pc`, which every instruction sets again before it reads them, and what only recompiled
+  code keeps.
+- The site's pictures of ten games, taken without input at a field chosen for each (`site_data.py`), by eye.
+
 ## 2026-12-24 · P8: in the release, and the library beside Mupen64Plus-Next
 
 The Nintendo 64 joins the default `SYSTEMS`, CI, the release kit, the browser page and the site.
