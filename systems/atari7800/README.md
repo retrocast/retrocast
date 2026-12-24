@@ -23,8 +23,8 @@ No BIOS is needed. The 7800's 2600 mode isn't emulated: `retrocast` plays
 ## Playing
 
 ```
-cmake -S . -B build -DSYSTEMS=atari7800
-cmake --build build --config Release
+cmake -S . -B build -G Ninja -DSYSTEMS=atari7800
+cmake --build build
 build/retrocast path/to/game.a78
 ```
 

@@ -19,6 +19,20 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
 [Super Nintendo](../systems/snes/docs/verification-log.md).
 
 
+## 2026-12-24 · The window opens Nintendo 64 games
+
+The window program looked at the first 16 systems only when it worked out a game's system, and the Nintendo 64 is the
+17th: "not a game of a known system". `--headless` has its own copy of that code, with room for 32, so no test saw it.
+Not in v1.0.0, which has no Nintendo 64.
+
+- Both use one limit now, 32. `tests/state_hashes.py`, which CI runs with every compiler, also opens each system's
+  game in the window program, with SDL's `dummy` video driver: it fails on the program from before for the Nintendo
+  64, and passes for all 17 games now. Banjo-Kazooie by hand in a real window on Windows.
+- `WERROR` and `-ffp-contract=off` did not reach `core/`, whose library was defined before them: two GCC warnings
+  there went unnoticed in CI. It is defined after them now, and the warnings are fixed (a path that could be cut short
+  in a very long folder name; an allocation smaller than its type).
+- Checked with GCC 16.2 on Windows, all systems, `WERROR=ON`: the build, CTest and the shared Python tests.
+
 ## 2026-12-23 · Release programs without the table of function names
 
 - `retrocast.exe` grew from 7.67 MB (v1.0.0-rc.1, MSVC) to 10.59 MB (v1.0.0-rc.3, GCC). 1.76 MB of it was the symbol

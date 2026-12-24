@@ -8,7 +8,7 @@
 The games are the test ROMs and tests/fuzz/seeds.py's sets and made-up games,
 so a system is checked once it has one here. Each state is taken at frame 60:
 the same moment on every build, so the same file, padding and pointers
-included (the saves clear them).
+included (the saves clear them). Each game is also opened in the window program.
 """
 import glob
 import hashlib
@@ -66,6 +66,8 @@ def save(build, out):
     with tempfile.TemporaryDirectory() as tmp:
         seeds = os.path.join(tmp, "seeds")
         subprocess.run([sys.executable, os.path.join(ROOT, "tests", "fuzz", "seeds.py"), seeds], check=True)
+        shutil.copy(exe, tmp)
+        open(os.path.join(tmp, "portable.txt"), "w").close()  # its settings there, not in the user's folder
         for system, game, extra in games(seeds):
             if systems and system not in systems:
                 continue
@@ -80,6 +82,11 @@ def save(build, out):
                                capture_output=True, text=True, timeout=600)
             if r.returncode or not os.path.exists(state):
                 sys.exit("%s %s: no state saved\n%s%s" % (system, name, r.stdout, r.stderr))
+            # the window program picks the system itself (sdl3_main.c), not as --headless does: SDL's dummy driver shows it to nobody
+            r = subprocess.run([os.path.join(tmp, os.path.basename(exe)), os.path.join(folder, name), *extra, "--frames", "5"],
+                               capture_output=True, text=True, timeout=600, env={**os.environ, "SDL_VIDEODRIVER": "dummy", "SDL_AUDIODRIVER": "dummy"})
+            if r.returncode:
+                sys.exit("%s %s: not opened in the window\n%s%s" % (system, name, r.stdout, r.stderr))
             lines.append("%s %s %s" % (system, name, hashlib.sha256(chunk(state)).hexdigest()))
     with open(out, "w", newline="\n") as f:
         f.write("".join(line + "\n" for line in lines))

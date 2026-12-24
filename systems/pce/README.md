@@ -23,8 +23,8 @@ interpreted.
 ## Playing
 
 ```
-cmake -S . -B build -DSYSTEMS=pce
-cmake --build build --config Release
+cmake -S . -B build -G Ninja -DSYSTEMS=pce
+cmake --build build
 build/retrocast path/to/game.pce
 ```
 

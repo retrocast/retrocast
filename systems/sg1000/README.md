@@ -28,8 +28,8 @@ retrocast doesn't include it.
 ## Playing
 
 ```
-cmake -S . -B build -DSYSTEMS=sg1000
-cmake --build build --config Release
+cmake -S . -B build -G Ninja -DSYSTEMS=sg1000
+cmake --build build
 build/retrocast path/to/game.sg
 build/sg_headless path/to/game.sg --frames 600 --ppm out.ppm
 ```

@@ -9,8 +9,8 @@ The Python tests need the test programs and the test ROMs' recompiles. A
 plain build leaves them out, so configure with `-DTESTS=ON`:
 
 ```
-cmake -S . -B build -DTESTS=ON
-cmake --build build --config Release
+cmake -S . -B build -G Ninja -DTESTS=ON
+cmake --build build
 python tests/fetch_test_roms.py            # public test ROMs (the tests also fetch them on demand)
 python tests/fetch_test_roms.py --sst      # optional, ~1 GB: per-opcode CPU tests (--sst-sm83: Game Boy)
 python -m unittest discover -s tests -t .  # everything; one system: -s tests/gb

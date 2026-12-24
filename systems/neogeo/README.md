@@ -23,8 +23,8 @@ program ([recompiling](#recompiling)).
 ## Playing
 
 ```
-cmake -S . -B build -DSYSTEMS=neogeo
-cmake --build build --config Release
+cmake -S . -B build -G Ninja -DSYSTEMS=neogeo
+cmake --build build
 build/retrocast path/to/mslug.zip
 ```
 
@@ -111,7 +111,7 @@ Mode** on, then a reset, opens the BIOS's menu: there each game's own settings
 See the [root guide](../../docs/recompiling.md). For the Neo Geo:
 
 ```
-cmake -S . -B build -DROMS=path/to/mslug.zip
+cmake -S . -B build -G Ninja -DROMS=path/to/mslug.zip
 cmake --build build --target mslug mslug_headless
 build/mslug_headless FOLDER mslug 3000 --diff
 ```

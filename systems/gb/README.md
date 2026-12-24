@@ -25,8 +25,8 @@ take most of the time.
 ## Playing
 
 ```
-cmake -S . -B build -DSYSTEMS=gb
-cmake --build build --config Release
+cmake -S . -B build -G Ninja -DSYSTEMS=gb
+cmake --build build
 build/retrocast path/to/game.gb
 ```
 

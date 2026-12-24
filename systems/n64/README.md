@@ -20,8 +20,8 @@ Every game tested: [compatibility](docs/compatibility.md).
 ## Playing
 
 ```
-cmake -S . -B build -DSYSTEMS=n64
-cmake --build build --config Release
+cmake -S . -B build -G Ninja -DSYSTEMS=n64
+cmake --build build
 build/retrocast path/to/game.z64
 ```
 

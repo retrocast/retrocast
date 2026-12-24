@@ -20,8 +20,8 @@ CI has no per-system steps, so don't add one.
 
 ## Working
 
-- **Build:** `cmake -S . -B build -DTESTS=ON -DSYSTEMS=<x>` and
-  `cmake --build build --config Release`. Build only the systems you touch.
+- **Build:** `cmake -S . -B build -G Ninja -DTESTS=ON -DSYSTEMS=<x>` and
+  `cmake --build build`. Build only the systems you touch.
 - **Test:** `RETROCAST_BUILD=build python -m unittest discover -s tests/<x> -t .`,
   and the C tests (`build/<x>_*_tests`). A change to `cpu/` or `core/`
   touches every system that uses it.

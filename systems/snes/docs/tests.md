@@ -34,8 +34,8 @@ The latest totals and reference versions are recorded in the
 ## Running the 65816 tests
 
 ```sh
-cmake -S . -B build -DSYSTEMS=snes -DTESTS=ON
-cmake --build build --config Release
+cmake -S . -B build -G Ninja -DSYSTEMS=snes -DTESTS=ON
+cmake --build build
 ctest --test-dir build -C Release --output-on-failure -R cpu65816
 ```
 
@@ -55,8 +55,8 @@ sequences are covered by standalone tests.
 ## Running the SPC700 and S-DSP tests
 
 ```sh
-cmake -S . -B build -DSYSTEMS=snes -DTESTS=ON
-cmake --build build --config Release
+cmake -S . -B build -G Ninja -DSYSTEMS=snes -DTESTS=ON
+cmake --build build
 ctest --test-dir build -C Release --output-on-failure -R "spc700|snes_apu"
 ```
 

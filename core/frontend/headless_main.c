@@ -51,9 +51,9 @@ const System *system_pick(const char *path, const char *wanted, char *err, size_
     size_t got = data ? fread(data, 1, (size_t)size, f) : 0;
     fclose(f);
     if (!data || got != (size_t)size) return free(data), snprintf(err, errlen, "%s: cannot read", path), NULL;
-    const SystemDetector *dets[32];
-    for (int i = 0; i < n && i < 32; i++) dets[i] = system_list[i]->detector;
-    int k = detect_system(dets, n < 32 ? n : 32, data, (size_t)size, path, err, errlen);
+    const SystemDetector *dets[SYSTEMS_MAX];
+    for (int i = 0; i < n && i < SYSTEMS_MAX; i++) dets[i] = system_list[i]->detector;
+    int k = detect_system(dets, n < SYSTEMS_MAX ? n : SYSTEMS_MAX, data, (size_t)size, path, err, errlen);
     free(data);
     return k < 0 ? NULL : system_list[k];
 }
