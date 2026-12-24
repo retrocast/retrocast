@@ -4,6 +4,18 @@
 'use strict';
 const assert = require('assert'), crypto = require('crypto'), fs = require('fs'), path = require('path');
 const [build, ...files] = process.argv.slice(2);
+/* play.js's longer(): a tone keeps its pitch and its ends, with no jump where the pieces join. */
+const source = fs.readFileSync(path.join(__dirname, 'play.js'), 'utf8').match(/^const JOIN[^]*?^}$/m)[0];
+const longer = new Function(source + '\nreturn longer;')();
+for (const more of [20, 200, 600]) {
+  const tone = [440, 660].map(hz => Float32Array.from({length: 800}, (_, i) => Math.sin(i * 2 * Math.PI * hz / 48000)));
+  const [a, b] = longer(tone, more), step = 2 * Math.PI * 440 / 48000;
+  assert(a.length === b.length && a.length > 800 && a.length <= 800 + Math.max(more, 128) * 2, `${more}: ${a.length} samples`);
+  assert(a[0] === tone[0][0] && a.at(-1) === tone[0][799], 'the ends changed');
+  for (let i = 1; i < a.length; i++) assert(Math.abs(a[i] - a[i - 1]) < step * 1.1, `a jump at ${i}`);
+}
+assert.equal(longer([new Float32Array(100)], 50)[0].length, 100);  // too short to join
+
 (async () => {
   const run = async flush => {
     const M = await require(path.resolve(build))();

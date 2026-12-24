@@ -158,7 +158,7 @@ function start() {
   $('start').hidden = true, $('play').hidden = false;
   sound(rate);
   held.clear();
-  running = true, last = 0, owed = 0;
+  running = true, last = 0, owed = 0, ahead = QUEUE, dry = 0, endsAt = 0;
   pause(false);
   document.activeElement.blur();  // Enter is Start, not the button just clicked
 }
@@ -463,7 +463,8 @@ void main() { vec2 at = vec2(gl_VertexID & 1, gl_VertexID >> 1); in_var_TEXCOORD
 };
 
 /* ---- sound: each frame's samples start where the last ended, at the game's own rate, so nothing is resampled here ---- */
-const QUEUE = 3;  // frames ahead
+const QUEUE = 3, MOST = 8;     // frames ahead: at first, and where it keeps running dry
+let ahead = QUEUE, dry = 0;    // frames ahead now; the times it ran dry
 let endsAt = 0;   // of the queued sound, in samples
 function sound(hz) {
   if (ctx && hz && ctx.sampleRate !== hz) ctx.close().catch(() => {}), ctx = null;
@@ -473,15 +474,38 @@ function sound(hz) {
   }
   ctx?.resume().catch(() => {});  // closed meanwhile: the next one plays
 }
+/* The sound of a frame made about so many samples longer, its pitch kept: a piece is played twice, joined where the
+ * two are most alike. Its first and last samples stay, so it still fits its neighbours. */
+const JOIN = 128;
+function longer(sound, more) {
+  const x = sound[0], n = x.length, at = n - JOIN;
+  let back = 0, most = -Infinity;
+  for (let b = Math.max(JOIN, more >> 1); b <= Math.min(at, Math.max(JOIN, more) * 2); b++) {
+    let same = 0, power = 1e-9;
+    for (let i = 0; i < JOIN; i += 4) same += x[at + i] * x[at - b + i], power += x[at - b + i] ** 2;
+    same /= Math.sqrt(power);
+    if (same > most) most = same, back = b;
+  }
+  return back ? sound.map(from => {
+    const to = new Float32Array(n + back);
+    to.set(from.subarray(0, at));
+    for (let i = 0; i < JOIN; i++) to[at + i] = from[at + i] + (from[at - back + i] - from[at + i]) * i / JOIN;
+    to.set(from.subarray(at - back + JOIN), at + JOIN);
+    return to;
+  }) : sound;
+}
 const queued = () => (endsAt / rate - ctx.currentTime) * fps;  // in frames
 function queueSound(n) {
-  if (!ctx || !n || ctx.state !== 'running' || queued() > 4 * QUEUE) return;  // that many: its clock stands still or lags
-  const buffer = ctx.createBuffer(channels, n, rate);
-  for (let c = 0; c < channels; c++) {
-    const at = M._web_samples(c) >> 2;
-    buffer.copyToChannel(own(M.HEAPF32.subarray(at, at + n)), c);
+  if (!ctx || !n || ctx.state !== 'running' || queued() > 4 * ahead) return;  // that many: its clock stands still or lags
+  let sound = Array.from({length: channels}, (_, c) => own(M.HEAPF32.subarray(M._web_samples(c) >> 2, (M._web_samples(c) >> 2) + n)));
+  if (queued() < .3) {  // the first, or it ran dry: then on at once, and more ahead from now on
+    if (endsAt) dry++, ahead = Math.min(ahead + 1, MOST);
+    endsAt = Math.ceil((ctx.currentTime + (endsAt ? 1 : ahead) / fps) * rate);
   }
-  if (queued() < .3) endsAt = Math.ceil((ctx.currentTime + QUEUE / fps) * rate);  // the first, or it ran dry
+  const short = ahead - 1 - queued();  // too slow a scene or computer: what there is lasts longer
+  if (short > 0) sound = longer(sound, Math.round(n * short / 2)), n = sound[0].length;
+  const buffer = ctx.createBuffer(channels, n, rate);
+  sound.forEach((samples, c) => buffer.copyToChannel(samples, c));
   const source = ctx.createBufferSource();
   source.buffer = buffer;
   source.connect(ctx.destination);
@@ -504,8 +528,8 @@ function tick(now) {
   if (Math.abs(due - 1) > .03) owed += due, n = Math.floor(owed), owed -= n;  // else a display at the game's rate: one each
   if (ctx?.state === 'running' && endsAt && now - nudged > 500) {
     const q = queued();
-    if (q > 0 && q < 1.5) n++, nudged = now;
-    if (q > QUEUE + 1.5 && n) n--, nudged = now;
+    if (q > 0 && q < ahead / 2) n++, nudged = now;
+    if (q > ahead + 1.5 && n) n--, nudged = now;
   }
   n = Math.min(n, 4);  // too slow a computer: slower, not ever further behind
   try {
@@ -524,7 +548,7 @@ function tick(now) {
     $('speed').textContent = Math.round(frames * 1e5 / (now - second) / fps) + '%';
     $('stats').textContent = `${(ticks * 1000 / (now - second)).toFixed(0)} Hz, slowest ${slowest.toFixed(0)} ms\n` +
       `emulation ${(emulating / frames).toFixed(1)} ms a frame, drawing ${(drawing / ticks).toFixed(1)} ms\n` +
-      (ctx ? `sound ${ctx.state}, ${ctx.sampleRate} Hz, ${queued().toFixed(1)} frames ahead` : 'no sound');
+      (ctx ? `sound ${ctx.state}, ${ctx.sampleRate} Hz, ${queued().toFixed(1)} of ${ahead} frames ahead, ran dry ${dry} times` : 'no sound');
     second = now, frames = ticks = emulating = drawing = slowest = 0;
   }
 }
