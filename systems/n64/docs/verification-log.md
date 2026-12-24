@@ -9,8 +9,8 @@ interpreter's own compiled functions, one for each kind of instruction (`runtime
 (`runtime/rsp_code.c`) is the analysis `recomp/rsp_recomp.c` had: `n64recomp` wrote the same bytes for Kirby 64
 before and after that move.
 
-Edge headless, 32-thread desktop, 1x, no input, 1,500 fields, a fresh page each time, the builds in turn, nothing
-else run beside them. The first of 2 runs, the other within 0.5 ms; ms a field by
+Edge headless, 32-thread desktop, 1x, no input, 1,500 fields, a fresh page each time, the builds in turn, three
+stuck test processes kept 3 of its 32 threads busy through both builds' runs. The first of 2 runs, the other within 0.5 ms; ms a field by
 300 fields; before: the page built the day before:
 
 | Game | One thread, before | after | Threads, before | after |
