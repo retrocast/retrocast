@@ -12,8 +12,8 @@ the game reads the D-pad alone. `arrows` has a new default, `auto`: the D-pad fo
   D-pad and never the stick. Of these, 11 a second time in play with the pause menu left: 7 answer the D-pad
   alone there (Dr. Mario 64, Fighters Destiny and its second, F-Cup Maniax, Puyo Puyo Sun, Puyo Puyoon Party, Tetris 64).
   Virtual Pro Wrestling 64 answers both. Magical Tetris Challenge, The New Tetris and Rugrats never came to
-  play, so they are not listed, nor are the 25 not
-  tried in play: a game may read the D-pad in its menus and the stick in play.
+  play, so they are not listed, nor are the rest,
+  not tried in play: a game may read the D-pad in its menus and the stick in play.
 - **Kirby 64** with nothing set: "No thanks!" can be chosen, and Kirby moves in the first level; with `stick` neither.
 - `tests/n64/test_window.py`: `auto` gives a listed ID's game the D-pad, and others the stick.
 - **The page on retrocast.github.io**, by a player, Kirby 64: an iPhone 16 runs it at 100% at 1x with a little crackle in

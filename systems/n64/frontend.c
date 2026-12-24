@@ -35,7 +35,7 @@ static const SettingOption SETTINGS[] = {
 };
 
 /* Games that answer the D-pad and not the stick, by the ID in the header; each tried with both,
- * in play and not in a menu alone: Army Men and wrestling games, say, want the stick there. */
+ * in play and not in a menu alone: there some, such as Virtual Pro Wrestling 64, answer the stick too. */
 static const char DPAD_GAMES[] = "NFG NFY NK4 NKA NN6 NPT NPY NT6";
 static char arrows = 'a';   /* the setting's first letter: auto, stick, dpad */
 static bool game_wants_dpad;
