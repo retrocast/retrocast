@@ -20,6 +20,20 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
 [Nintendo 64](../systems/n64/docs/verification-log.md).
 
 
+## 2026-12-24 · The browser page's sound on slow devices
+
+The page kept 3 frames of sound ahead and, when a scene took longer, was silent for 3 more: the crackle on phones. It
+now keeps more ahead each time it runs dry, up to 8 (133 ms), and makes a frame's sound longer when it is about to, at the same pitch.
+
+- **In Edge**, a Game Boy game with time added to each frame, silences in 5 s before and after: a 60 ms hiccup a second
+  2 and 1, 100 ms 5 and 1, 19 ms a frame (88% speed) 13 and 0, 24 ms (69%) 29 and 0, 28 ms (59%) 36 and 0. At full
+  speed none, and still 3 frames ahead.
+- **On phones** by a player with Kirby 64: less crackle, at 2x and 4x most of all. An iPhone 16 never ran dry in 200 s
+  at up to 21 ms a field, 57 times in a session with fields of over 20 ms; a Redmi at 51 ms a field (32%) keeps running dry: under
+  about 55% there is too little sound to make longer.
+- `core/frontend/web/test.js` checks the longer sound: a tone keeps its pitch and ends, with no jump.
+- Not checked: other browsers on phones, the sound's delay by measurement.
+
 ## 2026-12-24 · The site on phones
 
 The systems' cards never showed on a phone: they fade in once 15% of their section is on the screen, and there it is
