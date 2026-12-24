@@ -849,7 +849,7 @@ int3 filtered(uint slot, int x)
     const uint v = filtered_in.Load((slot * vi_count + x) * 4);
     return int3(v >> 16, v >> 8, v) & 0xff;
 }
-int3 mixed(int3 a, int3 b, int f) { return (a + (((b - a) * f + 16) >> 5)) & 0xff; }
+int3 mixed(int3 a, int3 b, int f) { return (a * (32 - f) + b * f + 16) >> 5; }
 
 [numthreads(8, 8, 1)]
 void scan(uint3 id : SV_DispatchThreadID)
@@ -861,7 +861,14 @@ void scan(uint3 id : SV_DispatchThreadID)
         const uint slots = vi_list.Load(y * 4), up = slots >> 16, low = slots & 0xffff;
         const int fy = (y * vi_yadd + vi_ys) >> 5 & 31, ax = (x - vi_hstart) * vi_xadd + vi_xs, px = min(ax >> 10, vi_count - 2), fx = ax >> 5 & 31;
         int3 c = filtered(up, px);
-        if ((vi_control >> 8 & 3) < 3) c = mixed(mixed(c, filtered(low, px), fy), mixed(filtered(up, px + 1), filtered(low, px + 1), fy), fx);
+        if ((vi_control >> 8 & 3) < 3) {
+            int3 right = filtered(up, px + 1);
+            if (up != low) {                                     // vi_pack aliases the rows at an exact line
+                c = mixed(c, filtered(low, px), fy);
+                right = mixed(right, filtered(low, px + 1), fy);
+            }
+            c = mixed(c, right, fx);
+        }
         int3 random = 0;
         if (vi_control & 4) {
             uint h = ((vi_field + 1) * 2654435761u ^ uint(y) * 2246822519u) + uint(x) * 3266489917u;  // vi.c's noise

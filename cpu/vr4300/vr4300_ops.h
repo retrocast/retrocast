@@ -346,7 +346,7 @@ static inline void vr4300_load_op(vr4300 *c, uint32_t w, unsigned size, bool sig
     if (vr4300_load(c, VR_RS + VR_IMM, size, &v)) VR_RT = vr4300_extend(v, size, sign);
 }
 
-static inline void vr4300_execute(vr4300 *c, uint32_t w)
+static inline __attribute__((always_inline)) void vr4300_execute(vr4300 *c, uint32_t w)
 {
     uint64_t rs = VR_RS;
     switch (w >> 26) {

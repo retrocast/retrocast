@@ -2,6 +2,45 @@
 
 Newest first.
 
+## 2026-12-24 · VR4300 interpreter, RSP timing and VI scan shader
+
+A local sampler of the main thread in the GCC release build found 34–55% of samples in
+`vr4300_step` and `issue` together. Star Fox 64 spent another 33% in `rsp_run`. The interpreter
+now fetches, issues and advances in one loop, still checking interrupts, interlocks and timers
+each instruction. The RSP keeps alternate times keyed by the instruction and incoming pipeline
+state. It uses wide transfers for contiguous LDV and SDV, and signed multiply-high where SSE2
+is already enabled. The VI shader skips the second row where the two slots coincide.
+
+Windows, Ryzen 9 9950X, MinGW GCC 16.2.0 Release against 614f1e5. Native resolution,
+`n64_headless ROM --frames 600 --play`, no game-specific recompile. Medians of three runs per
+build alternating the order, including startup, both restricted to logical processors 16–31
+for this measurement. CPU seconds and cycles are for the whole process.
+
+| USA game | Elapsed s | Speed gain | CPU s | Billion CPU cycles |
+|---|---:|---:|---:|---:|
+| Banjo-Kazooie | 3.308 → 2.791 | 18.5% | 8.062 → 7.375 | 34.004 → 31.684 |
+| Ocarina of Time | 2.072 → 1.761 | 17.7% | 4.172 → 3.672 | 18.506 → 17.157 |
+| Star Fox 64 | 2.404 → 2.062 | 16.6% | 3.859 → 3.516 | 16.487 → 14.897 |
+| Super Mario 64 | 2.413 → 1.998 | 20.8% | 3.766 → 3.688 | 17.378 → 15.466 |
+| Yoshi's Story | 0.656 → 0.527 | 24.5% | 1.188 → 0.812 | 4.870 → 4.295 |
+
+Summing the medians gives 18.8% more fields per second, 9.4% less CPU time and 8.5% fewer
+CPU cycles. With default scheduling the first run of three pairs gave 14–25% more fields per
+second in four games. Banjo-Kazooie varied considerably (3.223 → 4.236 s in that run).
+Five more pairs with default scheduling gave 3.229 → 2.728 s for Banjo-Kazooie (+18.4%).
+
+A local build linked both versions of the CPU and RSP into the headless runner for `--diff`.
+All five games agreed after every field on registers, caches, timing, RDP, RAM including ninth
+bits, picture and sound. At 2x on a Direct3D 12 RTX 4080 the rolling hashes of all 600 GPU
+pictures also matched per game. An isolated 4x scan with gamma and noise, 512 dispatches
+per batch, took about 32 → 26 µs per dispatch with Y step 1024 and about 31 µs on both
+with step 682. The two interpolation formulas agreed on all 2,097,152 input combinations.
+
+`ctest --output-on-failure` passed 11 of 11 including 48 GPU pictures at each of 1x, 2x and 4x,
+the new pipeline and DMEM checks, and dillonb's ROMs. `python -m unittest discover -s tests/n64 -t .`
+passed 3 of 3 with the known n64-systemtest failures unchanged. No measurements of power,
+other GPU backends, browser performance, long gameplay or game-specific recompile speed.
+
 ## 2026-12-24 · Less work for the VI and the drawing threads
 
 The VI keeps three source rows per band, compares all three channels together for dither and skips

@@ -87,6 +87,13 @@ static ALWAYS void lwc2(N64 *n, uint32_t op)
     uint32_t a = s->r[op >> 21 & 31] + (uint32_t)(offset7(op) * scale[kind]);
     switch (kind) {
     case 0: case 1: case 2: case 3:                              /* LBV, LSV, LLV, LDV */
+        if (kind == 3 && !(e & 1) && e <= 8 && (a & 0xfff) <= 0xff8) {
+            u16x8 half = {0};
+            memcpy(&half, n->sp_mem + (a & 0xfff), 8);
+            half = big(half);
+            memcpy(v + e / 2, &half, 8);
+            break;
+        }
         if (!(e & 1) && kind && e + scale[kind] <= 16) {
             for (unsigned i = 0; i < scale[kind]; i += 2) v[(e + i) / 2] = (uint16_t)rsp_load(n, a + i, 2);
             break;
@@ -143,6 +150,13 @@ static ALWAYS void swc2(N64 *n, uint32_t op)
     uint32_t a = s->r[op >> 21 & 31] + (uint32_t)(offset7(op) * scale[kind]), line = a & ~7u;
     switch (kind) {
     case 0: case 1: case 2: case 3:                              /* SBV, SSV, SLV, SDV */
+        if (kind == 3 && !(e & 1) && e <= 8 && (a & 0xfff) <= 0xff8) {
+            u16x8 half = {0};
+            memcpy(&half, v + e / 2, 8);
+            half = big(half);
+            memcpy(n->sp_mem + (a & 0xfff), &half, 8);
+            break;
+        }
         if (!(e & 1) && kind) {
             for (unsigned i = 0; i < scale[kind]; i += 2) rsp_store(n, a + i, v[(e + i) / 2 & 7], 2);
             break;
@@ -204,7 +218,14 @@ static ALWAYS u16x8 high_unsigned(u16x8 a, u16x8 b)
 
 static ALWAYS u16x8 sign(u16x8 a) { return (u16x8)((s16x8)a >> 15); }
 static ALWAYS u16x8 high_mixed(u16x8 a, u16x8 b) { return high_unsigned(a, b) - (sign(a) & b); }  /* a signed */
-static ALWAYS u16x8 high_signed(u16x8 a, u16x8 b) { return high_mixed(a, b) - (sign(b) & a); }
+static ALWAYS u16x8 high_signed(u16x8 a, u16x8 b)
+{
+#if defined __SSE2__
+    return (u16x8)_mm_mulhi_epi16((__m128i)a, (__m128i)b);
+#else
+    return high_mixed(a, b) - (sign(b) & a);
+#endif
+}
 
 /* The accumulator: 48 bits a lane */
 typedef struct acc { u16x8 h, m, l; } acc;
@@ -232,8 +253,7 @@ static inline uint32_t divide(rsp *s, uint16_t lane, bool low, bool root)
     if (in > -32768) data -= mask;
     if (!data) return 0x7fffffff;
     if (in == -32768) return 0xffff0000u;
-    unsigned shift = 0;
-    while (!(data << shift & 0x80000000u)) ++shift;
+    unsigned shift = (unsigned)__builtin_clz(data);
     unsigned index = (data << shift & 0x7fc00000u) >> 22;
     uint32_t bits = root ? rsp_inverse_root[(index & 0x1fe) | (shift & 1)] : rsp_reciprocal[index];
     return ((0x10000 | bits) << 14 >> (root ? (31 - shift) >> 1 : 31 - shift)) ^ mask;
