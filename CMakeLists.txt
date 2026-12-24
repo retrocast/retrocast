@@ -53,14 +53,6 @@ if(SANITIZE)
     endif()
 endif()
 
-# Shared by every system: input recordings and the pad bits (core/).
-add_library(core STATIC core/input_log.c core/detect.c core/zip.c core/romset.c core/capture.c core/file.c core/state_file.c core/devices/eeprom93c46.c core/audio/fm.c core/audio/opn.c core/audio/qsound.c core/audio/pokey.c core/audio/sn76489.c core/audio/ay8910.c core/devices/tms9918.c)
-target_include_directories(core PUBLIC core core/audio core/devices)
-# Instruction templates for the recompilers (build-time tools).
-add_library(recomp_template STATIC core/recomp/template.c)
-target_include_directories(recomp_template PUBLIC core/recomp)
-
-
 # SDL3 frontend (zlib license), linked statically: retrocast, its --headless
 # mode included; -DFRONTEND=OFF builds the systems' libraries and programs only. A prebuilt SDL3 in
 # SDL3_PREFIX (the release kit ships one in sdl3/) is used when present;
@@ -271,6 +263,14 @@ option(WERROR "Treat compiler warnings as errors" OFF)
 if(WERROR)
     add_compile_options($<IF:$<C_COMPILER_ID:MSVC>,/WX,-Werror>)
 endif()
+
+# After the flags above, which only reach the targets that follow.
+# Shared by every system: input recordings and the pad bits (core/).
+add_library(core STATIC core/input_log.c core/detect.c core/zip.c core/romset.c core/capture.c core/file.c core/state_file.c core/devices/eeprom93c46.c core/audio/fm.c core/audio/opn.c core/audio/qsound.c core/audio/pokey.c core/audio/sn76489.c core/audio/ay8910.c core/devices/tms9918.c)
+target_include_directories(core PUBLIC core core/audio core/devices)
+# Instruction templates for the recompilers (build-time tools).
+add_library(recomp_template STATIC core/recomp/template.c)
+target_include_directories(recomp_template PUBLIC core/recomp)
 
 # The systems to build (CI builds the ones a change touches).
 set(SYSTEMS "nes;gb;genesis;atari2600;mastersystem;cps1;cps2;neogeo;pce;atari7800;atari5200;sg1000;msx;snes;n64" CACHE STRING "Systems to build (semicolon-separated): nes, gb, genesis, atari2600, mastersystem (with the Game Gear), cps1, cps2, neogeo, pce, atari7800, atari5200, sg1000 (with the ColecoVision), msx, snes, n64")

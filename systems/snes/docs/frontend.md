@@ -4,8 +4,8 @@
 alone, which is quicker.
 
 ```sh
-cmake -S . -B build-snes -DSYSTEMS=snes -DTESTS=ON
-cmake --build build-snes --config Release
+cmake -S . -B build-snes -G Ninja -DSYSTEMS=snes -DTESTS=ON
+cmake --build build-snes
 build-snes/retrocast game.sfc
 ```
 
@@ -45,8 +45,8 @@ build-snes/retrocast --headless game.sfc --frames 600 --ppm frame.ppm --wav audi
 and builds `NAME`, the window, and `NAME_headless`, named after the file:
 
 ```sh
-cmake -S . -B build-smw -DSYSTEMS=snes -DROMS=/path/to/smw.sfc
-cmake --build build-smw --config Release
+cmake -S . -B build-smw -G Ninja -DSYSTEMS=snes -DROMS=/path/to/smw.sfc
+cmake --build build-smw
 build-smw/smw_headless --diff --frames 1800
 ```
 

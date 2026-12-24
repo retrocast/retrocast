@@ -74,8 +74,8 @@ the arrow keys, X and Z play. All keys, pads and settings:
 To build it yourself:
 
 ```
-cmake -S . -B build
-cmake --build build --config Release
+cmake -S . -B build -G Ninja
+cmake --build build
 ```
 
 Requirements and options: [docs/building.md](docs/building.md). To turn a

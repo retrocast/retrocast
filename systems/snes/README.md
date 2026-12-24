@@ -30,8 +30,8 @@ include.
 ## Playing
 
 ```
-cmake -S . -B build -DSYSTEMS=snes
-cmake --build build --config Release
+cmake -S . -B build -G Ninja -DSYSTEMS=snes
+cmake --build build
 build/retrocast path/to/game.sfc
 build/snes_headless path/to/game.sfc 600 frame600.ppm
 ```

@@ -20,8 +20,8 @@ program ([recompiling](#recompiling)).
 ## Playing
 
 ```
-cmake -S . -B build -DSYSTEMS=atari2600
-cmake --build build --config Release
+cmake -S . -B build -G Ninja -DSYSTEMS=atari2600
+cmake --build build
 build/retrocast path/to/game.a26
 ```
 

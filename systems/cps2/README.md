@@ -18,8 +18,8 @@ into a native program ([recompiling](#recompiling)).
 ## Playing
 
 ```
-cmake -S . -B build -DSYSTEMS=cps2
-cmake --build build --config Release
+cmake -S . -B build -G Ninja -DSYSTEMS=cps2
+cmake --build build
 build/retrocast path/to/ssf2.zip
 ```
 
@@ -70,7 +70,7 @@ inserts a coin, Enter is Start.
 See the [root guide](../../docs/recompiling.md). For the CPS-2:
 
 ```
-cmake -S . -B build -DROMS=path/to/ssf2.zip
+cmake -S . -B build -G Ninja -DROMS=path/to/ssf2.zip
 cmake --build build --target ssf2 ssf2_headless
 build/ssf2_headless --frames 1600 --diff
 ```

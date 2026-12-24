@@ -98,7 +98,7 @@ int input_log_load(const char *path, InputLog *log) {
         }
         log->frames[log->count++] = fr;
     }
-    if (!log->frames && !(log->frames = malloc(1))) goto bad;  /* empty but loaded */
+    if (!log->frames && !(log->frames = malloc(sizeof *log->frames))) goto bad;  /* empty but loaded */
     fclose(f);
     return 0;
 bad:

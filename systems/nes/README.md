@@ -26,8 +26,8 @@ gains little here.
 ## Playing
 
 ```
-cmake -S . -B build -DSYSTEMS=nes
-cmake --build build --config Release
+cmake -S . -B build -G Ninja -DSYSTEMS=nes
+cmake --build build
 build/retrocast path/to/game.nes
 ```
 

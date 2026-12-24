@@ -27,8 +27,8 @@ logo joined to 48 KB). retrocast includes none.
 ## Playing
 
 ```
-cmake -S . -B build -DSYSTEMS=msx
-cmake --build build --config Release
+cmake -S . -B build -G Ninja -DSYSTEMS=msx
+cmake --build build
 build/retrocast path/to/game.rom
 build/msx_headless path/to/game.rom --bios cbios.rom --frames 600 --ppm out.ppm
 ```

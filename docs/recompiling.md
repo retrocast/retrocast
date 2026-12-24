@@ -4,8 +4,8 @@ Recompiling turns a game into a native program. The game's CPU code
 becomes C; the hardware around it is the same runtime the interpreter uses.
 
 ```
-cmake -S . -B build -DROMS="path/to/Game One.nes;path/to/Game Two (E) [!].gb"
-cmake --build build --config Release   # makes build/game_one and build/game_two, each with a _headless twin
+cmake -S . -B build -G Ninja -DROMS="path/to/Game One.nes;path/to/Game Two (E) [!].gb"
+cmake --build build   # makes build/game_one and build/game_two, each with a _headless twin
 build/game_one                         # the ROM is built in: no path needed
 ```
 

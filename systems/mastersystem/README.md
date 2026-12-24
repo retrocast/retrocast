@@ -22,8 +22,8 @@ No BIOS is needed.
 ## Playing
 
 ```
-cmake -S . -B build -DSYSTEMS=mastersystem
-cmake --build build --config Release
+cmake -S . -B build -G Ninja -DSYSTEMS=mastersystem
+cmake --build build
 build/retrocast path/to/game.sms
 ```
 

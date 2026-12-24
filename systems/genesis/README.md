@@ -23,8 +23,8 @@ when allowed, else Japan, else Europe at 50 Hz.
 ## Playing
 
 ```
-cmake -S . -B build -DSYSTEMS=genesis
-cmake --build build --config Release
+cmake -S . -B build -G Ninja -DSYSTEMS=genesis
+cmake --build build
 build/retrocast path/to/game.md
 ```
 

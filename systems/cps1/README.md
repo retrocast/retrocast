@@ -24,8 +24,8 @@ Which sets boot, and how: the [website](https://retrocast.github.io/cps1/).
 ## Playing
 
 ```
-cmake -S . -B build -DSYSTEMS=cps1
-cmake --build build --config Release
+cmake -S . -B build -G Ninja -DSYSTEMS=cps1
+cmake --build build
 build/retrocast path/to/ffight.zip
 ```
 
