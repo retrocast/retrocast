@@ -163,6 +163,11 @@ static inline bool vr4300_add64_overflows(uint64_t a, uint64_t b)
     return (~(a ^ b) & (a ^ sum)) >> 63;
 }
 
+/* The recompiler passes a constant instruction. Keep its one operation
+ * even in large regions where GCC would call the full decoder. */
+#ifdef VR4300_BLOCKS
+__attribute__((always_inline))
+#endif
 static inline void vr4300_special(vr4300 *c, uint32_t w)
 {
     uint64_t rs = VR_RS, rt = VR_RT;

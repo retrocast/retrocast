@@ -166,6 +166,7 @@ static unsigned issue(rsp_pipe *p, uint32_t w)
 enum { STATES = 1 << 17, SLOTS = 2 * STATES };
 static struct {
     struct { uint32_t word; rsp_timed time; } recent[4096];
+    struct { const rsp_timed *block; rsp_timed time; } blocks[4096];
     rsp_pipe state[STATES];
     uint32_t slot[SLOTS];           /* index + 1 */
     uint32_t count, first;          /* a number is first + index, from 1 */
@@ -194,6 +195,7 @@ uint32_t rsp_pipe_number(const rsp_pipe *p)
     if (known->count == STATES) {
         known->first += STATES;
         known->count = 0;
+        memset(known->blocks, 0, sizeof known->blocks);
         memset(known->recent, 0, sizeof known->recent);
         memset(known->slot, 0, sizeof known->slot);
         at = h % SLOTS;
@@ -228,6 +230,29 @@ void rsp_time(const N64 *n, rsp_timed *t, uint32_t pc, unsigned count)
         known->recent[slot].word = word;
         known->recent[slot].time = *t;
     }
+}
+
+/* Each recompiled stretch has its own static timing entry. Its address
+ * identifies the instructions even when another overlay uses the same PC.
+ * Keep alternate incoming states, including the cost of a taken branch. */
+static unsigned block_slot(const rsp_timed *t, uint32_t state)
+{
+    return ((uint32_t)(uintptr_t)t * 2654435761u + state * 2246822519u) >> 20;
+}
+
+void rsp_time_block(const N64 *n, rsp_timed *t, uint32_t pc, unsigned count)
+{
+    if (known && t->in) {
+        const unsigned slot = block_slot(t, n->rsp.at);
+        const unsigned old = block_slot(t, t->in - 1);
+        const bool hit = known->blocks[slot].block == t && known->blocks[slot].time.in == n->rsp.at + 1;
+        const rsp_timed previous = *t;
+        if (hit) *t = known->blocks[slot].time;
+        known->blocks[old].block = t;
+        known->blocks[old].time = previous;
+        if (hit) return;
+    }
+    rsp_time(n, t, pc, count);
 }
 
 void rsp_time_turned(rsp_timed *t, bool odd)

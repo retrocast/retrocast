@@ -2,6 +2,68 @@
 
 Newest first.
 
+## 2026-12-24 · Recompiled VR4300 and RSP
+
+Sampling the main thread of the game-specific builds at db77d39 found 2.0–3.4% of samples
+in `vr4300_special`. Inlining it lets GCC select the operation at compile time. In Super Mario 64,
+`rsp_time` fell from 6.2% to 0.8% of samples after caching alternate pipeline states for
+generated code. In Ocarina of Time, `rsp_run` fell from 14.1% to 4.5%. Matching smaller
+pieces of IMEM keeps unchanged code running through partial overlays. If the last instruction
+of a stretch cannot start in this slice, the interpreter runs the remainder without retrying it.
+
+Windows, Ryzen 9 9950X, MinGW GCC 15.3.0 Release, native resolution. The interpreter and
+old recompiler were built from db77d39. Both recompilers used byte-identical 600-field traces
+(`AUTO_HINTS_FRAMES=600`, `EMBED_ROM=OFF`). Ran `n64_headless` and the game-specific
+headless runners with `ROM --frames 600 --play` on logical processors 16–31. Times include
+startup and are medians of three runs rotating the order of the three builds.
+
+| USA game | Interpreter s | Old s | New s | Speed vs old | Speed vs interpreter | RSP recompiled |
+|---|---:|---:|---:|---:|---:|---:|
+| Banjo-Kazooie | 2.739 | 2.148 | 1.958 | +9.7% | +39.9% | 94.74% → 94.74% |
+| Ocarina of Time | 1.711 | 1.410 | 1.105 | +27.6% | +54.8% | 51.27% → 93.62% |
+| Star Fox 64 | 2.045 | 1.360 | 1.178 | +15.4% | +73.6% | 92.50% → 93.24% |
+| Super Mario 64 | 1.947 | 1.292 | 1.067 | +21.1% | +82.5% | 90.39% → 92.13% |
+| Yoshi's Story | 0.495 | 0.360 | 0.324 | +11.1% | +52.8% | 87.20% → 94.71% |
+
+Summing the medians gives 16.7% more fields per second than the old recompiler and 58.7%
+more than the interpreter. Whole-process cycles (`QueryProcessCycleTime`) totaled 83.224,
+71.944 and 66.715 billion respectively for interpreter, old and new. VR4300 coverage was
+unchanged in every game (94.52–97.01%).
+
+Both recompilers matched the interpreter under `--diff --coverage` after every field in all
+five games. The new build also matched for 1,200 fields per game, twice the trace length,
+including registers, caches, timing, RSP and RDP state, RDRAM and its ninth bits, picture
+and sound. CTest passed 11 of 11 including the new partial overlay check. The N64 Python
+suite passed 3 of 3 with the known n64-systemtest failures unchanged.
+
+GCC 16.2.0 hit internal compiler errors on generated Banjo-Kazooie and Super Mario 64
+files at db77d39, so the comparison above used GCC 15.3.0.
+
+**GCC 16.2.0**, the releases' compiler, both commits of this branch against 614f1e5, on the same desktop with default
+scheduling; seconds, medians of three rotating runs of 600 fields, the same 600-field traces:
+
+| USA game | Interpreter | Recompiled |
+|---|---:|---:|
+| Banjo-Kazooie | 3.24 → 2.71 | 2.24 → 1.95 |
+| Ocarina of Time | 2.05 → 1.72 | 1.51 → 1.16 |
+| Star Fox 64 | 2.34 → 1.99 | 1.41 → 1.17 |
+| Super Mario 64 | 2.34 → 1.92 | does not compile → 1.08 |
+| Yoshi's Story | 0.64 → 0.52 | 0.38 → 0.33 |
+
+- **The compiler's crash:** at 614f1e5 it stops in `vr4300_special` (its `waccess` pass) on one of Super Mario 64's files,
+  now and then without a message. With that function always inlined the file compiled six times of six, and
+  Banjo-Kazooie, Star Fox 64 and Super Mario 64 compiled from traces of 6,000 fields. Its cause in GCC was not looked for.
+- **The library:** 1,098 ROMs in the interpreter, 900 fields with scripted input: picture, sound and saved state the
+  same as 614f1e5's; six are refused by both.
+- **Recompiled:** the five games 1,800 fields beside the interpreter (`--diff`), and the three from 6,000-field traces 3,000: no
+  difference. 93.1 to 95.1% of the CPU's instructions and 92.8 to 94.0% of the RSP's recompiled in those three.
+- **WebGPU** in Edge on the RTX 4080: 660 pictures of the five games at 2x, and of Ocarina of Time at 4x too, the same as
+  614f1e5's page. The committed shaders are what `tools/gen/shaders.py` makes.
+- **The tests:** the new caches without their check of the state, the word or the stretch, LDV past DMEM's end and microcode
+  matched whole each fail one (the stretches' cache once it is small enough for entries to meet).
+
+Not checked here: Arm, the browser's speed, longer play.
+
 ## 2026-12-24 · VR4300 interpreter, RSP timing and VI scan shader
 
 A local sampler of the main thread in the GCC release build found 34–55% of samples in

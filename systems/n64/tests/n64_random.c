@@ -309,6 +309,29 @@ static void rsp_make(void)
     }
 }
 
+/* Trace a straight run, then replace one instruction near its end.
+ * The unchanged prefix should still run recompiled. */
+static int rsp_partial_overlay(bool trace)
+{
+    const uint64_t interpreted = machine[0].rsp_code.interpreted;
+    for (unsigned m = 0; m < 2; ++m) {
+        N64 *n = &machine[m];
+        memset(&n->rsp, 0, sizeof n->rsp);
+        rsp_set_pc(&n->rsp, 0);
+        n->sp_status = 0;
+        for (unsigned i = 0; i < 192; ++i) store(i * 4, itype(0x09, 1, 1, !trace && i == 160 ? 2 : 1));
+        store(192 * 4, 0x0000000d);                              /* break */
+        memcpy(n->sp_mem + 0x1000, image, 193 * 4);
+        rsp_code_changed(n);
+        rsp_run(n, 1000);
+    }
+    if (memcmp(&machine[0].rsp, &machine[1].rsp, sizeof(rsp)) || machine[0].rsp.r[1] != (trace ? 192u : 193u))
+        return printf("FAIL RSP partial overlay result\n"), 1;
+    if (!trace && machine[0].rsp_code.interpreted - interpreted >= 193)
+        return printf("FAIL RSP partial overlay ran entirely in the interpreter\n"), 1;
+    return 0;
+}
+
 /* 0: the same all along; 1: not; and into *share, how much the interpreter ran. */
 static int rsp_compare(bool trace, double *share)
 {
@@ -391,7 +414,7 @@ int main(int argc, char **argv)
     const char *trace = argc == 3 && !strcmp(argv[1], "--trace") ? argv[2] : NULL;
     rsp_make();
     double share;
-    if (rsp_compare(trace != NULL, &share)) return 1;
+    if (rsp_compare(trace != NULL, &share) || rsp_partial_overlay(trace != NULL)) return 1;
     if (!trace && share > 0.5) return printf("FAIL too little of the RSP's code was recompiled: %.1f%% interpreted\n", 100 * share), 1;
     memset(image, 0, 0x1000);
     make();
