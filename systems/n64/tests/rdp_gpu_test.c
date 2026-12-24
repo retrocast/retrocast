@@ -152,11 +152,20 @@ int main(int argc, char **argv)
                 n.vi[VI_CONTROL] = modes[i][0];
                 n.vi[VI_Y_SCALE] = modes[i][1];
                 vi_scanout(&n);
+                ++n.frames;
+                vi_scanout(&n);                                  /* same filtered lines, fresh field noise */
             }
             put2(0x2f300000, 0);                                 /* the largest image, in one primitive */
             put2(0x3f1003ff, FRAMEBUFFERS); put2(0x2d000000, 0xffffff); put2(0x37000000, 0x12345678); put2(0x36ffffff, 0);
             put2(0x29000000, 0);
             dpc_write(&n, 1, (uint32_t)(list - n.rdram));
+            n.vi[VI_WIDTH] = 1024;                               /* that image's rows: the settings now stay as they are */
+            vi_scanout(&n);
+            put2(0x37000000, 0xfedcba98); put2(0x36ffffff, 0); put2(0x29000000, 0);
+            dpc_write(&n, 1, (uint32_t)(list - n.rdram));
+            vi_scanout(&n);                                      /* after a drawing alone: filtered again */
+            memset(n.rdram + FRAMEBUFFERS, 0x5a, 1024 * 2 * 100);
+            vi_scanout(&n);                                      /* and after what the CPU wrote */
             unsigned width, height;
             n64_scaled_picture(&n, NULL, 0, &width, &height, NULL);  /* all is drawn */
             CHECK(!n64_scaled_failed(&n));
@@ -165,7 +174,7 @@ int main(int argc, char **argv)
         }
         printf("%u times: %u drawings, %u primitives (%u left out), %u pictures; %llu of %llu places drawn over\n", times, both.drawings, both.jobs, both.left, both.pictures,
                (unsigned long long)both.changed, (unsigned long long)both.pixels);
-        CHECK(both.jobs > 1000 && both.changed > both.pixels / 8 && both.pictures == 20);
+        CHECK(both.jobs > 1000 && both.changed > both.pixels / 8 && both.pictures == 48);
         failed |= both.failed;
     }
     SDL_DestroyGPUDevice(device);

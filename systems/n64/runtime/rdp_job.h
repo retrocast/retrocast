@@ -94,7 +94,7 @@ typedef struct job {
 enum { JOBS = 1024, STATES = 256, LINES = 16384 };
 
 /* The queue as a message (scaled.h): the jobs and the registers they point to follow. */
-typedef struct drawing { unsigned jobs, lanes; bool chained; _Alignas(64) job job[]; } drawing;
+typedef struct drawing { unsigned jobs, pixels; bool chained; _Alignas(64) job job[]; } drawing;
 /* A message of scaled.h: a drawing, drawn into the plane by the processor. */
 void rdp_draw_scaled(n64_scaled *s, const void *message);
 /* 1/w and the blender's divider */

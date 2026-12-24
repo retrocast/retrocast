@@ -2,6 +2,50 @@
 
 Newest first.
 
+## 2026-12-24 · Less work for the VI and the drawing threads
+
+The VI keeps three source rows per band, compares all three channels together for dither and skips
+unused vertical samples. Small batches stay on the calling thread. Only workers that took the job
+need to finish. The scaled GPU pass reuses filtered lines until RAM or VI settings change, still
+scanning each field with its own noise.
+
+Windows, Clang Release, against 9b90a7d. Median of three alternating runs of
+`n64_headless ROM --frames 600 --play` per build at native resolution, including startup.
+CPU seconds and cycles cover the whole process (GetProcessTimes and QueryProcessCycleTime).
+The last column counts GPU filter dispatches in separate 2x runs on a Direct3D 12 RTX 4080.
+
+| USA game | Elapsed s | CPU s | Billion CPU cycles | GPU filters |
+|---|---:|---:|---:|---:|
+| Banjo-Kazooie | 3.391 → 3.314 | 8.078 → 7.609 | 33.141 → 31.514 | 569 → 231 |
+| Ocarina of Time | 2.163 → 2.082 | 4.078 → 3.719 | 18.866 → 16.946 | 520 → 390 |
+| Star Fox 64 | 2.507 → 2.449 | 3.797 → 3.469 | 17.008 → 15.345 | 507 → 445 |
+| Super Mario 64 | 2.538 → 2.445 | 3.703 → 3.984 | 17.451 → 16.007 | 354 → 310 |
+| Yoshi's Story | 0.678 → 0.647 | 1.328 → 0.969 | 5.576 → 4.703 | 272 → 260 |
+
+A local headless harness waited for each scaled picture. The rolling hash of both pictures and
+sound every field and RDRAM every 60 fields matched the previous build in each game.
+`ctest --output-on-failure` passed 11 of 11, including 48 GPU pictures per scale at 1x, 2x and 4x
+against the C renderer. `python -m unittest discover -s tests/n64 -t .` passed 3 of 3 with
+the same known n64-systemtest failures. `node --check` passed for rdp_web.js.
+
+With GCC 16.2, the releases' compiler, on the same desktop; medians of three alternating runs of 600 fields, elapsed and CPU seconds:
+
+| USA game | Elapsed 1x | CPU 1x | Elapsed 2x | CPU 2x |
+|---|---:|---:|---:|---:|
+| Banjo-Kazooie | 4.83 → 4.55 | 12.83 → 10.67 | 5.51 → 5.19 | 44.88 → 41.91 |
+| Ocarina of Time | 2.79 → 2.64 | 6.50 → 5.42 | 3.44 → 3.16 | 24.84 → 20.23 |
+| Star Fox 64 | 3.40 → 3.27 | 5.61 → 4.92 | 3.61 → 3.39 | 17.38 → 13.47 |
+| Super Mario 64 | 3.35 → 3.26 | 5.50 → 5.28 | 3.45 → 3.33 | 15.56 → 13.48 |
+| Yoshi's Story | 0.97 → 0.89 | 2.05 → 1.48 | 1.23 → 0.99 | 7.52 → 4.92 |
+
+- **The VI's code** beside 9b90a7d's: 16,000 pictures of random memory and settings and 40,000 bands at 2x and 4x: the same.
+- **The five games**, 900 fields: the picture at 1x and 2x, the sound and the saved state are the same.
+- **WebGPU** in Edge on the RTX 4080: 660 pictures of the five games at 2x, and of Star Fox 64 at 4x too, the same as 9b90a7d's page.
+- **Threads:** 12 runs of `n64_tests` under ThreadSanitizer: no race.
+- **The reuse:** without the clearing after a drawing, or after a CPU write, `n64_rdp_gpu_test` fails.
+
+Not checked here were power consumption, overall GPU utilization, longer play, and processors with few cores.
+
 ## 2026-12-24 · A nightly thread check, and the race it found
 
 `-DSANITIZE=thread` builds with ThreadSanitizer, and `threads.yml` runs the machine's self-checks (20 times) and the

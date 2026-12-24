@@ -76,20 +76,50 @@ static uint8_t smooth(const pixel *p, const pixel *const near[], int count, int 
     return (uint8_t)(mid + (((second_lo + second_hi - 2 * mid) * (7 - p->cvg) + 4) >> 3));
 }
 
+/* The three neighbouring rows overlap between filter calls. Tags last
+ * only for this band, so a new field always reads fresh framebuffer data. */
+static pixel *raw_row(const source *s, int y, int count, bool aa, int tags[3])
+{
+    static _Thread_local pixel rows[3][LINE + 6];
+    const int slot = (y + 3) % 3;
+    pixel *row = rows[slot] + 3;
+    if (tags[slot] != y) {
+        fetch(s, y, count, aa, row);
+        tags[slot] = y;
+    }
+    return row;
+}
+
+/* Three five-bit comparisons at once. The bias keeps subtraction within
+ * each byte and sets its high bit only for a strictly greater channel. */
+static uint32_t channels(const pixel *p)
+{
+    uint32_t v;
+    memcpy(&v, p, sizeof v);
+    return (v >> 3) & 0x1f1f1f1fu;
+}
+
+static uint32_t greater(uint32_t a, uint32_t b)
+{
+    return ((a + 0x7f7f7f7fu - b) >> 7) & 0x01010101u;
+}
+
 /* A line through the filters, pixels 0 .. count-1. broken: as the VI reads
  * it when it shows one line twice, the line itself in place of the one below.
  * repeats: whether this field has such lines. */
-static void filter(const source *s, int y, int count, bool broken, bool repeats, pixel *out)
+static void filter(const source *s, int y, int count, bool broken, bool repeats, int tags[3], pixel *out)
 {
     uint32_t control = s->control;
     bool aa = (control >> 8 & 3) < 2, divot = control >> 4 & 1, dither = control >> 16 & 1;
-    static _Thread_local pixel line[4][LINE + 6];
-    pixel *up = line[0] + 3, *mid = line[1] + 3, *down = line[2] + 3, *done = line[3] + 3;
-    fetch(s, y, count, aa, mid);
-    if (aa || dither) {
-        fetch(s, y - 1, count, aa, up);
-        fetch(s, y + 1, count, aa, down);
+    static _Thread_local pixel line[LINE + 6];
+    pixel *done = line + 3;
+    const pixel *mid = raw_row(s, y, count, aa, tags);
+    if (!aa && !dither) {
+        memcpy(out, mid, (size_t)count * sizeof *out);
+        return;
     }
+    const pixel *up = raw_row(s, y - 1, count, aa, tags);
+    const pixel *down = raw_row(s, y + 1, count, aa, tags);
     for (int x = -1; x <= count; ++x) {
         const pixel *p = &mid[x];
         done[x] = *p;
@@ -100,12 +130,19 @@ static void filter(const source *s, int y, int count, bool broken, bool repeats,
         } else if (dither) {
             const pixel *near[7] = {&up[x - 1], &up[x], &up[x + 1], &mid[x - 1], &mid[x + 1],
                                     broken ? &mid[x - 1] : &down[x - 1], broken ? &mid[x + 1] : &down[x + 1]};
-            for (int i = 0; i < 3; ++i) {
-                int c = p->c[i] >> 3, sum = 0;
-                for (int k = 0; k < 7; ++k) sum += max(-1, min(1, (near[k]->c[i] >> 3) - c));
-                if (!broken) sum += max(-1, min(1, (down[x].c[i] >> 3) - c));
-                done[x].c[i] = (uint8_t)((p->c[i] & 0xf8) + sum);
+            const uint32_t c = channels(p);
+            uint32_t sum = 0x08080808u;                           /* each channel can lose at most eight */
+            for (int k = 0; k < 7; ++k) {
+                const uint32_t v = channels(near[k]);
+                sum += greater(v, c) - greater(c, v);
             }
+            if (!broken) {
+                const uint32_t v = channels(&down[x]);
+                sum += greater(v, c) - greater(c, v);
+            }
+            pixel delta;
+            memcpy(&delta, &sum, sizeof sum);
+            for (int i = 0; i < 3; ++i) done[x].c[i] = (uint8_t)((p->c[i] & 0xf8) + delta.c[i] - 8);
         }
     }
     for (int x = 0; x < count; ++x) {
@@ -137,17 +174,19 @@ static void scan_band(void *context, unsigned band)
     const int count = s->count, yadd = s->yadd;
     const bool scale = (control >> 8 & 3) < 3, repeats = yadd < 1024;
     static _Thread_local pixel kept[3][LINE];                    /* lines filtered, by number * 2 + broken */
+    int tags[3] = {-2, -2, -2};
     int key[3] = {-1, -1, -1}, slot = 0;
     for (int y = (int)band * BAND; y < min(s->lines, ((int)band + 1) * BAND); ++y) {
         int at = y * yadd + s->ys, line = at >> 10, fy = at >> 5 & 31;
         bool broken = repeats && y && line == (at - yadd) >> 10 && line != (at + yadd) >> 10;
+        const bool vertical = scale && fy;
         int want[2] = {line * 2, line * 2 + 2 + broken};
         const pixel *row[2] = {NULL, NULL};
-        for (int k = 0; k < (scale ? 2 : 1); ++k) {
+        for (int k = 0; k < (vertical ? 2 : 1); ++k) {
             for (int i = 0; i < 3; ++i) if (key[i] == want[k]) row[k] = kept[i];
             if (row[k]) continue;
             if (row[0] == kept[slot] || (k == 0 && key[slot] == want[1])) slot = (slot + 1) % 3;
-            filter(&s->from, want[k] >> 1, count, want[k] & 1, repeats, kept[slot]);
+            filter(&s->from, want[k] >> 1, count, want[k] & 1, repeats, tags, kept[slot]);
             key[slot] = want[k];
             row[k] = kept[slot];
             slot = (slot + 1) % 3;
@@ -164,7 +203,8 @@ static void scan_band(void *context, unsigned band)
             }
             for (int i = 0; i < 3; ++i) {
                 int c = row[0][px].c[i];
-                if (scale) c = lerp(lerp(c, row[1][px].c[i], fy), lerp(row[0][px + 1].c[i], row[1][px + 1].c[i], fy), fx);
+                if (vertical) c = lerp(lerp(c, row[1][px].c[i], fy), lerp(row[0][px + 1].c[i], row[1][px + 1].c[i], fy), fx);
+                else if (scale) c = lerp(c, row[0][px + 1].c[i], fx);
                 const int random = (int)(noise >> (26 - 6 * i) & 63);
                 if (control & 8) c = gamma[c << 6 | random];
                 else c = min(c + (random & 1), 255);

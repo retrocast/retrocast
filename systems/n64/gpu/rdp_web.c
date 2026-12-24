@@ -12,6 +12,7 @@ typedef struct rdp_web {
     unsigned log2;
     uint8_t *up;
     rdp_packer packer;
+    vi_uniforms previous;
 } rdp_web;
 
 EM_JS(int, card_open, (unsigned log2, const uint32_t *sizes, const uint32_t *tables), { return Module.card.open(log2, sizes, tables); })
@@ -24,6 +25,7 @@ EM_JS(void, card_close, (void), { Module.card.close(); })
 
 static bool put_cells(scaled_gpu *is, const cells *m)
 {
+    ((rdp_web *)is)->previous.lines = 0;
     const cells_uniforms u = {.phase = m->phase, .row = m->row, .size = m->size, .count = m->count, .log2 = ((rdp_web *)is)->log2};
     return card_cells(&u, m->cell, m->count * (uint32_t)sizeof(cell), m->count);
 }
@@ -38,6 +40,7 @@ static rdp_pack_result draw_part(rdp_web *g, const drawing *d, unsigned from, un
 
 static bool draw(scaled_gpu *is, const drawing *d)
 {
+    ((rdp_web *)is)->previous.lines = 0;
     bool ok = true;
     for (unsigned from = 0, to; from < d->jobs && ok; from = to)
         for (to = d->jobs; draw_part((rdp_web *)is, d, from, to, &ok) == PACK_TOO_MUCH && to > from + 1; to = from + (to - from) / 2) {}
@@ -52,7 +55,7 @@ static bool show(scaled_gpu *is, const showing *m, uint32_t *to)
     vi_uniforms u;
     uint32_t slots;
     if (!m->c.lines) return card_show(NULL, NULL, 0, 0, 0, WIDTH << log2, (uint32_t)m->height << log2);
-    const uint32_t listed = vi_pack(m, log2, list, &u, &slots) * 4;
+    const uint32_t listed = vi_pack(&((rdp_web *)is)->previous, m, log2, list, &u, &slots) * 4;
     return card_show(&u, list, listed, ((uint32_t)u.count + 63) / 64, slots, u.width, u.height);
 }
 

@@ -75,10 +75,12 @@ Module.card = (() => {
       card.fresh = true;
       const texture = context.getCurrentTexture();
       if (!uniforms) return submit(c => c.beginRenderPass({colorAttachments: [{view: texture.createView(), loadOp: 'clear', storeOp: 'store'}]}).end());
-      write('show_uniforms', uniforms, UNIFORMS.show), write('list', list, size);
+      write('show_uniforms', uniforms, UNIFORMS.show);
+      if (size) write('list', list, size);
       return submit(c => {
         const p = c.beginComputePass();
-        dispatch(p, 'filters', filters, slots), dispatch(p, 'scan', Math.ceil(width / 8), Math.ceil(height / 8)), p.end();
+        if (slots) dispatch(p, 'filters', filters, slots);
+        dispatch(p, 'scan', Math.ceil(width / 8), Math.ceil(height / 8)), p.end();
         c.copyBufferToTexture({buffer: buffers.picture, bytesPerRow: width * 4}, {texture}, [width, height]);
       });
     },
