@@ -306,35 +306,45 @@ static int card_fails(void)
 static struct {
     bool known[HLE_PIPELINES], image[HLE_IMAGES], bad;
     hle_pipeline pipeline[HLE_PIPELINES];
-    struct { unsigned width, height, missing; } texture[HLE_TEXTURES];  /* missing: its levels still to come */
-    unsigned triangles, levels, sum;
+    struct { unsigned width, height, missing; } texture[HLE_TEXTURES + 1];  /* missing: its levels still to come */
+    unsigned triangles, levels, sum, width, height, filled, over, first;    /* over: pixels that others drew; first: of them */
     hle_vertex corner[3];
 } asked;
 static void ask_pipeline(hle_card *c, unsigned id, const hle_pipeline *p) { (void)c; asked.known[id] = true, asked.pipeline[id] = *p; }
 static void ask_texture(hle_card *c, unsigned id, unsigned level, unsigned levels, const uint8_t *rgba, unsigned width, unsigned height)
 {
     (void)c;
-    asked.bad |= id >= HLE_TEXTURES || !width || width > 1024 || !height || height > 1024 || level >= levels;
+    asked.bad |= id > HLE_TEXTURES || !width || width > 1024 || !height || height > 1024 || level >= levels;
     if (asked.bad) return;
     if (!level) asked.texture[id].width = width, asked.texture[id].height = height, asked.texture[id].missing = levels;
     const unsigned w = asked.texture[id].width >> level, h = asked.texture[id].height >> level;
     asked.bad |= asked.texture[id].missing-- != levels - level || !(w | h) || width != (w ? w : 1) || height != (h ? h : 1);
     asked.levels += level > 0;
     asked.sum += rgba[0] + rgba[width * height * 4 - 1];
+    asked.over = 0;
+    for (unsigned i = width * height; id == HLE_TEXTURES && i--; ) if (rgba[i * 4 + 3]) ++asked.over, asked.first = i;
 }
 static void ask_image(hle_card *c, unsigned id, unsigned width, unsigned height)
 {
     (void)c;
     asked.image[id] = true;
+    asked.width = width, asked.height = height;
     asked.bad |= !width || width > 1024 || height > 1024;
+}
+static void ask_read(hle_card *c, unsigned id, uint8_t *rgba)   /* red goes across, green down */
+{
+    (void)c;
+    asked.bad |= !asked.image[id];
+    for (unsigned i = 0; i < asked.width * asked.height; ++i, rgba += 4) rgba[0] = (uint8_t)(i % asked.width), rgba[1] = (uint8_t)(i / asked.width), rgba[2] = 0;
 }
 static void ask_draw(hle_card *c, const hle_draw *d, unsigned draws, const hle_vertex *v, unsigned vertices)
 {
     (void)c;
     for (; draws; --draws, ++d) {
         asked.bad |= d->image >= HLE_IMAGES || !asked.image[d->image];
+        if (d->kind == HLE_FILL_COLOR) asked.filled = d->first;
         if (d->kind != HLE_TRIANGLES) continue;
-        asked.bad |= d->pipeline >= HLE_PIPELINES || !asked.known[d->pipeline] || d->texture >= HLE_TEXTURES || d->sampling >= 32 ||
+        asked.bad |= d->pipeline >= HLE_PIPELINES || !asked.known[d->pipeline] || d->texture > HLE_TEXTURES || d->sampling >= 32 ||
                      d->texture1 >= HLE_TEXTURES || d->sampling1 >= 32 ||
                      !d->count || d->count % 3 || d->first + d->count > vertices;
         if (asked.bad) return;
@@ -355,7 +365,7 @@ static void store(uint8_t *to, const uint32_t *w, unsigned count)
 static int fast_graphics(void)
 {
     static N64 n;
-    static hle_card card = {ask_pipeline, ask_texture, ask_image, ask_draw, ask_show, ask_picture, ask_close};
+    static hle_card card = {ask_pipeline, ask_texture, ask_image, ask_read, ask_draw, ask_show, ask_picture, ask_close};
     enum { LIST = 0x3000, NAME = 0x1000, MATRIX = 0x2000, VIEW = 0x2100, POINT = 0x2200 };
     /* a whole matrix is 1; a view of 320x240; a triangle over all of it, red, green and blue */
     static const uint32_t matrix[16] = {0x10000, 0, 1, 0, 0, 0x10000, 0, 1}, view[4] = {640 << 16 | 480, 511 << 16, 640 << 16 | 480, 511 << 16};
@@ -378,24 +388,72 @@ static int fast_graphics(void)
     store(n.sp_mem + 0xfc0, (const uint32_t[16]){1, [6] = NAME, [12] = LIST}, 16);
     hle_start(&n);
     const hle_vertex *v = asked.corner;
-    CHECK(asked.triangles == 1 && !asked.bad && !hle_counted(&n).unknown);
+    CHECK(asked.triangles == 1 + 2 && asked.over == 320 * 240 && !asked.bad && !hle_counted(&n).unknown);  /* two: the image starts with RDRAM's picture */
     CHECK(v[0].at[0] == 0 && v[0].at[1] == 240 && v[1].at[0] == 320 && v[1].at[1] == 240 && v[2].at[0] == 160 && v[2].at[1] == 0 && v[2].at[3] == 1);
     CHECK(v[0].shade[0] == 255 && v[1].shade[1] == 255 && v[2].shade[2] == 255 && !v[2].shade[0]);
     CHECK(n.hle_due > n.cpu.cycles && n.dp_done >= n.hle_due);
 
+    /* with a frozen RDP (Banjo-Tooie) the list's end waits for it */
+    const uint64_t lasts = n.dp_done;
+    n.dp_done = n.rdp.busy = 0;
+    dpc_write(&n, 3, 8);
+    hle_start(&n);
+    CHECK(!n.dp_done);
+    n.cpu.cycles = 1000000;
+    dpc_write(&n, 3, 4);
+    CHECK(n.dp_done > 1000000 && n.dp_done <= 1000000 + lasts + 200);  /* the command itself */
+
+    /* the game loads its picture as a texture: RDRAM gets it; the CPU draws a pixel into it: so does the card, once */
+    enum { PICTURE = 0x100000, PIXEL = PICTURE + (100 * 320 + 10) * 2 };
+    static const uint32_t load[] = {0xfd10013f, PICTURE, 0xf5101000, 0x07000000, 0xf4000000, 0x0707c07c, 0xdf000000, 0};
+    store(n.rdram + LIST + 0x1000, load, sizeof load / 4);
+    store(n.sp_mem + 0xff0, (const uint32_t[]){LIST + 0x1000}, 1);
+    hle_start(&n);
+    CHECK(hle_counted(&n).reads == 1 && n.rdram[PIXEL] == 0x0b && n.rdram[PIXEL + 1] == 0x01);
+    CHECK(n.rdram[PICTURE + 240 * 640 - 1] == 0x41 && !n.rdram[PICTURE + 240 * 640 + 1]);  /* its last pixel, and nothing after it */
+    store(n.sp_mem + 0xff0, (const uint32_t[]){LIST}, 1);
+    hle_start(&n);
+    CHECK(hle_counted(&n).painted == 1);
+    n.rdram[PIXEL] = 0xff;
+    vr4300_ram_written(&n.cpu, PIXEL, 1);
+    hle_start(&n);
+    hle_start(&n);
+    CHECK(hle_counted(&n).painted == 2 && asked.over == 1 && asked.first == 100 * 320 + 10);
+
+    /* a list that the CPU itself gives the RDP; one of S2DEX2's sprites, 32x16 texels of half a pixel */
+    static const uint32_t own[] = {0x2f300000, 0, 0x37000000, 0xf801f801, 0x360a00a0, 0};
+    store(n.rdram + LIST + 0x1000, own, sizeof own / 4);
+    dpc_write(&n, 0, LIST + 0x1000);
+    dpc_write(&n, 1, LIST + 0x1000 + sizeof own);
+    CHECK(asked.filled == 0xff0000ff && n.rdp.current == n.rdp.end && !hle_counted(&n).unknown);
+    static const uint32_t object[] = {40 << 16 | 2048, 32 << 21, 80 << 16 | 2048, 16 << 21, 8 << 16, 0x20000};
+    static const uint32_t sprites[] = {0xef000000, 0, 0xfcffffff, 0xfffcf279, 0x01000000, POINT + 0x100, 0xdf000000, 0};
+    memcpy(n.rdram + NAME, "RSP Gfx ucode S2DEX  ", 21);
+    store(n.rdram + POINT + 0x100, object, 6);
+    store(n.rdram + LIST + 0x1000, sprites, sizeof sprites / 4);
+    store(n.sp_mem + 0xff0, (const uint32_t[]){LIST + 0x1000}, 1);
+    hle_start(&n);
+    CHECK(v[0].at[0] == 10 && v[0].at[1] == 20 && v[1].at[0] == 26 && v[2].at[1] == 28 && !asked.bad && !hle_counted(&n).unknown);
+    CHECK(v[0].st[0] == 0 && v[1].st[0] == 1 && v[2].st[1] == 1);
+    memcpy(n.rdram + NAME, "RSP Gfx ucode F3DEX  ", 21);
+    store(n.sp_mem + 0xff0, (const uint32_t[]){LIST}, 1);
+
     /* lists of nonsense, which call each other: they end, and ask for nothing that is not there */
     static const uint8_t commands[] = {1, 1, 1, 2, 3, 4, 5, 5, 6, 6, 7, 7, 9, 10, 0xd5, 0xd7, 0xd7, 0xd8, 0xd9, 0xda, 0xdb, 0xdc, 0xdd, 0xde, 0xe1, 0xe2, 0xe3,
         0xe4, 0xe5, 0xe9, 0xed, 0xef, 0xf0, 0xf1, 0xf2, 0xf2, 0xf3, 0xf4, 0xf5, 0xf5, 0xf6, 0xf7, 0xfa, 0xfb, 0xfc, 0xfc, 0xfd, 0xfe, 0xff};
-    enum { SMALL = 0x4000, ANY = 0x8000, LISTS_AT = 0x100000, OF_LISTS = 16, LONG = 64 };
+    enum { SMALL = 0x4000, ANY = 0x8000, END = 0x100000, LISTS_AT = 0x600000, OF_LISTS = 16, LONG = 64 };  /* no image reaches the lists */
     memcpy(n.rdram + ANY, "RSP Gfx ucode S2DEX       fifo 2.04  ", 37);
     for (unsigned i = SMALL; i < ANY; i += 2) store(n.rdram + i, (const uint32_t[]){(uint32_t)(rnd(7) - 3) << 16}, 1);  /* vertices near the view */
-    for (unsigned i = ANY + 64; i < LISTS_AT; ++i) n.rdram[i] = (uint8_t)rnd(256);
+    for (unsigned i = ANY + 64; i < END; ++i) n.rdram[i] = (uint8_t)rnd(256);
     store(n.rdram, (const uint32_t[]){0xdf000000, 0}, 2);        /* where `half` starts */
-    for (unsigned i = 0; i < 400; ++i) {
+    for (unsigned i = 0; i < 600; ++i) {
+        const uint32_t from = ANY + rnd(END - ANY);              /* the CPU writes there, now and then all of it */
+        for (unsigned k = i % 8 ? 1 : 300; k--; ) vr4300_ram_written(&n.cpu, from, 1 << 16);
+        for (unsigned k = 0; k < 1 << 16; k += 97) n.rdram[from + k] = (uint8_t)rnd(256);
         for (unsigned k = 0; k < OF_LISTS * LONG; ++k) {
             const uint32_t c = commands[rnd(sizeof commands)], some = 1 + rnd(32), a = rnd(32) * 2, b = rnd(32) * 2, d = rnd(32) * 2;
-            const uint32_t to[] = {SMALL + rnd(0x3c00), ANY + rnd(LISTS_AT - ANY), LISTS_AT + rnd(OF_LISTS) * LONG * 8, MATRIX, VIEW, rnd(1 << 16) << 16 | rnd(1 << 16), rnd(2) ? NAME : ANY};
-            uint32_t w[2] = {c << 24 | rnd(1 << 12) << 12 | rnd(1 << 12), to[c == 0xde ? 2 : c == 0xe1 ? 6 : c == 1 ? 0 : c < 16 || c == 0xda || c == 0xdc || c > 0xfc ? rnd(5) : 5]};
+            const uint32_t to[] = {SMALL + rnd(0x3c00), ANY + rnd(END - ANY), LISTS_AT + rnd(OF_LISTS) * LONG * 8, MATRIX, VIEW, rnd(1 << 16) << 16 | rnd(1 << 16), rnd(2) ? NAME : ANY};
+            uint32_t w[2] = {c << 24 | rnd(1 << 12) << 12 | rnd(1 << 12), to[c == 0xde ? 2 : c == 0xff ? 1 : c == 0xe1 ? 6 : c == 1 ? 0 : c < 16 || c == 0xda || c == 0xdc || c > 0xfc ? rnd(5) : 5]};
             if (c == 1) w[0] = c << 24 | some << 12 | (some + rnd(33 - some)) << 1;
             if (c >= 5 && c <= 7) w[0] = c << 24 | a << 16 | b << 8 | d, w[1] = d << 16 | a << 8 | rnd(32) * 2;
             store(n.rdram + LISTS_AT + k * 8, w, 2);
@@ -405,11 +463,11 @@ static int fast_graphics(void)
         store(n.rdram + LISTS_AT + OF_LISTS * LONG * 8, (const uint32_t[]){0xdf000000, 0}, 2);
         store(n.sp_mem + 0xff0, (const uint32_t[]){LISTS_AT}, 1);
         hle_start(&n);
-        n.vi[VI_ORIGIN] = 0x100000 + rnd(640 * 480);
+        n.vi[VI_ORIGIN] = ANY + rnd(END);
         vi_scanout(&n);
     }
     const hle_counts c = hle_counted(&n);
-    CHECK(!asked.bad && c.tasks == 401 && asked.triangles > 100000 && c.textures > 200 && asked.levels > 30);
+    CHECK(!asked.bad && c.tasks == 608 && asked.triangles > 100000 && c.textures > 200 && asked.levels > 30 && c.reads > 50 && c.painted > 50);
     hle_open(&n, NULL, false);
     CHECK(closed == 1 && !n.hle);
     free(n.picture);

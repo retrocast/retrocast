@@ -1724,6 +1724,17 @@ static void run(N64 *n)
     }
 }
 
+bool rdp_stand(N64 *n, uint32_t a)
+{
+    rdp *r = &n->rdp;
+    if (!(r->status & DPC_FREEZE)) return false;
+    r->status &= ~(uint32_t)DPC_XBUS;
+    r->start = r->current = a;
+    r->end = a + 8;
+    r->count = 0;
+    return true;
+}
+
 uint32_t dpc_read(N64 *n, unsigned r)
 {
     rdp *d = &n->rdp;
@@ -1751,6 +1762,10 @@ void dpc_write(N64 *n, unsigned r, uint32_t v)
             d->current = d->start;
             d->status &= ~(uint32_t)DPC_START_VALID;
         }
+        if (n->hle && !n->rsp_running && !(d->status & (DPC_XBUS | DPC_FREEZE)) && !d->count && hle_list(n, d->current, d->end)) {
+            d->status |= DPC_PIPE | DPC_GCLK;
+            d->current = d->end;
+        }
         run(n);
         break;
     case 3:
@@ -1761,6 +1776,7 @@ void dpc_write(N64 *n, unsigned r, uint32_t v)
         if (v & 32) d->status |= DPC_FLUSH;
         if (v & 4) {
             d->status &= ~(uint32_t)DPC_FREEZE;
+            if (n->hle) hle_go_on(n);
             run(n);
         }
         break;

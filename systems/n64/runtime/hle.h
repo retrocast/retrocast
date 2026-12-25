@@ -58,16 +58,17 @@ typedef struct hle_draw {
     float lod[4];                   /* for HLE_LODS: 32nds of a texel in the texture's width and height, the last level, the least distance */
 } hle_draw;
 
-enum { HLE_IMAGES = 8, HLE_TEXTURES = 2048, HLE_PIPELINES = 256 };
+enum { HLE_IMAGES = 8, HLE_TEXTURES = 2048, HLE_PIPELINES = 256 };  /* and texture HLE_TEXTURES: what others drew into an image */
 
 /* A part of an image (in its widths and heights) on a part of the screen (0 to 1 each way): left, top, right, bottom;
- * gamma: with the roots of its colours. 36 bytes, which web/hle_web.js knows. */
-typedef struct hle_view { float from[4], to[4]; uint32_t gamma; } hle_view;
+ * white: how bright its brightest is; gamma: with the roots of its colours. 40 bytes, which web/hle_web.js knows. */
+typedef struct hle_view { float from[4], to[4], white; uint32_t gamma; } hle_view;
 
 typedef struct hle_card {
     void (*pipeline)(struct hle_card *c, unsigned id, const hle_pipeline *p);
     void (*texture)(struct hle_card *c, unsigned id, unsigned level, unsigned levels, const uint8_t *rgba, unsigned width, unsigned height);  /* from level 0 on */
     void (*image)(struct hle_card *c, unsigned id, unsigned width, unsigned height);  /* black; images of one size share a depth buffer */
+    void (*read)(struct hle_card *c, unsigned id, uint8_t *rgba);  /* an image in the console's pixels, its first row first */
     void (*draw)(struct hle_card *c, const hle_draw *d, unsigned draws, const hle_vertex *v, unsigned vertices);
     void (*show)(struct hle_card *c, unsigned image, const hle_view *v);  /* v NULL: black */
     void (*picture)(struct hle_card *c, const uint32_t *rgb, unsigned width, unsigned height);  /* one that the VI made of RDRAM */
@@ -75,7 +76,7 @@ typedef struct hle_card {
 } hle_card;
 
 /* What the tasks held, all together: for measuring */
-typedef struct hle_counts { uint32_t tasks, commands, vertices, triangles, drawn, draws, textures, unknown, last_unknown; } hle_counts;
+typedef struct hle_counts { uint32_t tasks, commands, vertices, triangles, drawn, draws, textures, unknown, last_unknown, painted, reads; } hle_counts;
 
 /* Draw this machine's known tasks on a card, which the next call closes; NULL: as always. beside: the RSP and the RDP do
  * the same work too, and the machine goes by them. False: out of memory; the card is closed. */
@@ -84,6 +85,10 @@ hle_counts hle_counted(const struct N64 *n);
 
 /* The machine's side (n64.c, vi.c), with n->hle. The RSP was started: its task is drawn, and n->hle_due says when it ends. */
 void hle_start(struct N64 *n);
+/* The CPU itself gave the RDP a list. True: it was drawn; false: the RDP has to. */
+bool hle_list(struct N64 *n, uint32_t from, uint32_t end);
+/* The RDP is no longer frozen: it has the time of what was drawn meanwhile before it */
+void hle_go_on(struct N64 *n);
 /* A field's picture (vi_job.h), no lines: a blank one. True: it was the card's. False: hle_picture, when n->picture is it. */
 bool hle_show(struct N64 *n, const struct scan *c, int start, unsigned height);
 void hle_picture(struct N64 *n);

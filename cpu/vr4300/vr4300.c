@@ -263,7 +263,8 @@ void vr4300_ram_written(vr4300 *c, uint32_t from, uint32_t bytes)
 {
     if (!bytes) return;
     const uint32_t last = from + bytes - 1;
-    for (uint32_t page = from >> 12; page <= last >> 12; ++page) ++c->written[page];
+    for (uint32_t page = from >> 12; page <= last >> 12; ++page)
+        c->written[page] += (page < last >> 12 ? (page << 8) + 255 : last >> 4) - (page > from >> 12 ? page << 8 : from >> 4) + 1;
     vr4300_caches *k = &c->cache;
     if (bytes >= 0x1000) {
         for (unsigned i = 0; i < VR4300_LINES; ++i) {
