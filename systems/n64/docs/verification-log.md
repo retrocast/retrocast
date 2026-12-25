@@ -2,6 +2,85 @@
 
 Newest first.
 
+## 2026-12-25 · Fast graphics for the games of Kirby 64's kind
+
+`runtime/hle.c` and `web/` now read every F3DEX2 (F3DLX, F3DZEX and F-Zero X's F3DFLX too, each with `.NoN` and `.Rej`), L3DEX2
+and S2DEX2. `graphics=fast` takes 185 games by their ID.
+
+Sweeps in Edge headless, WebGL 2, 1x, a picture every 120 fields (random buttons: every 300), compared by the mean colours of blocks
+of 8x8 pixels, so that edges count little. A picture is bad when 4% of its blocks are more than 24 of 255 apart, or all 12 on average.
+
+| Sweep | ROMs | Mean difference | Bad pictures |
+|---|---|---|---|
+| Beside the accurate machine, 1,440 fields, buttons by a script: the same moment both ways | 203 titles of the list | 1.4 of 255 | 11 of 2,436, in 7 titles |
+| The same | 15 titles of the list whose CPU draws too, which this way does not show | 9.3 | 32 of 180, in 11 titles |
+| Beside | the other 224 ROMs with an ID on the list: regions, revisions, betas | 1.8 | 50 of 2,688, in 14; 40 of them in versions of the titles whose CPU draws |
+| Alone, as a player has it, 1,800 fields: another moment at times | the 218 titles | 2.5 | 152 of 3,270, in 51 titles |
+| Alone, random buttons, 3,600 fields: often another moment | the 218 titles | 7.7 | 508 of 2,616, in 115 titles |
+
+- **Looked at**, fast and accurate: beside, the 41 titles with 0.5% or more of their blocks far apart; alone, the worst pictures of
+  each title. What is left beside is what is known below, or an animation one picture apart; alone, another menu, camera or random level.
+- **Random buttons**, so that games go other ways than by the script: 220 titles beside, 5,400 fields; 156 of 6,582 pictures were bad,
+  and all of them looked at. And 455 ROMs with an ID on the list alone, 7,200 fields, without a card: no command is left that it does
+  not know. What was wrong, and is right now:
+  - Turok 2, Rage Wars, Turok 3, Armorines and South Park have a microcode of their own under the usual name, with up to 8 lights that
+    shine on what is near them. Space Invaders' fades: a microcode loaded in a list brings its data, but not all of DMEM.
+  - Mario Tennis 64 (Japan) stopped: too many large textures in a task. A rectangle's texture is only as large as what is shown of it
+    now, and a task that is too long ends with its interrupt. Its small pictures of players: a pixel nobody drew is empty as a
+    texture, and a clear of the depth is one for pictures of other sizes in the same place too.
+  - Super Smash Bros.' walls and Rally Challenge 2000's fences (a tile clamped far away that repeats before), Evangelion's sky (a
+    background that starts above the screen), Monopoly's shadows and fades (a mode command for a bit too many; alpha's dither before the
+    test), Taz Express (the chroma key's numbers), the story at the opening of Ocarina of Time.
+  - Beetle and HSV Adventure Racing's menus slide from one picture into the next: such fields are made from RDRAM. Star Wars Racer
+    (Europe) shows more rows than its picture has: black.
+  - Tonic Trouble's CPU draws its transitions into the picture: the lines it wrote back held old pixels beside the new ones.
+  - Duke Nukem - Zero Hour (Europe): the first picture after a change to 451 rows was cut at 288 for three fields. How high a screen
+    is comes from the VI's registers now; of 455 ROMs 19 make images of other sizes by that, and none of them looks worse.
+- **What still differs from a console:** edges are sharper; single dark dots or thin lines where triangles meet; no dither or noise. At
+  1x, rain, stars and sparks thinner than a pixel are bright dashes or dots, not faint lines (Castlevania, Bassmasters 2000, Duck Dodgers,
+  Hercules). A light's halo is missing where the game first reads the depth buffer: the torches of both Zeldas, the sun's flare.
+- **What a game changes after a task has started** is seen too early, as all of it is read at the start. 83 of the 227 titles do that at
+  least once, 15 in more than a fifth of their tasks. It shows as an animation one step apart (King Hill 64, Donkey Kong 64's logo), and
+  in Top Gear Hyper-Bike as a patch of garbage for one picture now and then.
+- **Left out:** Resident Evil 2 and Biohazard 2 (a picture shown in the size of another), Gauntlet Legends (its lists end in a jump
+  to themselves), Hey You, Pikachu! and Conker's Bad Fur Day (microcodes of their own), a test program whose CPU draws into each
+  picture. Mario Tennis too, though its pictures are right: its glows take parts of a picture as textures, up to 110 times a field, and
+  each is read back from the card. In a match that is up to 26 ms a field, where accurate graphics take 14 to 16.
+- **The stall on the iPhone:** each setting of the combiner and the blender had its own shader, made when it first appeared. Now one
+  shader in 4 variants does them all by numbers, made and drawn with while the game opens (72 ms here), and none after. Whether
+  the phone still stalls is not checked yet, nor what the longer shader costs a phone at 4x.
+- **Found late:** the drawing at the opening was refused, as its texture was the picture it drew into. The sweeps ask WebGL for errors
+  since, every 60 fields: none.
+- **Pictures in RDRAM:** what the card drew is put there before the CPU, a DMA, the RSP or the RDP reads or writes it. A build that checks
+  each access found none that came too early in 455 ROMs, 3,600 fields with random buttons; without the CPU's part it finds 595,575 in Tonic
+  Trouble. 224 of the ROMs never look.
+- **Speed of the 30 titles that look most**, Edge, one thread, 1x, 3,600 fields with random buttons: all are faster than accurately, by 1.7
+  (Dr. Mario 64: 7.3 ms a field for 12.1) to 6.2 times (The New Tetris: 2.3 for 14.5). One field can still be long: 46 to 150 ms for
+  the first of a race in Top Gear Hyper-Bike, which draws 27 textures for it.
+- **A page's mark** that only the card has its newest bytes is the lowest bit of its count of writes, which goes by twos. As the highest
+  bit, the seven games counted would have reached it after 13 to 40 hours, with accurate graphics too, and stopped.
+- **No game stops:** 455 ROMs alone, 3,600 fields of random buttons, without a card. Only Gauntlet Legends reaches the limit of a task (262,144); the
+  next has 51,223. Where a game starts no known task for long, it loads, or uses an older microcode there (Nushi Zuri 64). Five of the Wii
+  Virtual Console's versions and a beta show nothing, accurately drawn too.
+- **As the microcode reckons**, by its vertices in DMEM: matrices, lights, reflections, texture coordinates also without perspective,
+  cutting by six planes, F-Zero X's table of highlights. Of the 455 ROMs 381 have vertices to compare in 1,200 fields, 115 million:
+  under 0.1% are different in 304 of them, under 5% in 365. Of the other 16, three of F-Zero X and Space Invaders keep them elsewhere
+  (`.Rej`), and most change them while the RSP runs; the pictures of all 16 were compared as above.
+- **As the RDP blends:** products of 256ths, alpha of 32nds, 5 bits a colour, how far a decal may be from what it lies on. The mean
+  difference went from 8.4 to 2.0 in Battlezone and from 5.3 to 1.1 in Mario Tennis 64.
+- **A task's time** is fitted to 216,000 tasks of 225 titles: within 10% for half of the titles, within 23% for nine of ten.
+- **The accurate way is unchanged:** 40 ROMs, 1,200 fields with input, beside `main`: pictures, sound, RDRAM, hidden bits, cycles and
+  primitives the same in 39; both refuse the other, a GameShark. Natively as fast.
+- **The page**, both programs, at 1x, 2x and 4x: Kirby 64, Ocarina of Time, Super Smash Bros., Donkey Kong 64, Choro Q 64 2, Pokemon
+  Stadium 2 and F-Zero X at full speed; a state saved and loaded, reset, a display shader. Mario Tennis, Gauntlet Legends, Conker's Bad
+  Fur Day and GoldenEye are accurate with the setting on.
+- **Firefox**, headless: 20 of the titles beside the accurate machine, 1,440 fields, no WebGL errors; no picture is more than 0.5 of 255 from Edge's.
+- **A card taken away and given back**, as a phone may do behind another app, by WebGL's extension for that test: Kirby 64 and Dr. Mario 64
+  stand on their last picture and then go on; without WebGL 2 from then on, accurately.
+- `n64_machine`, also with ASan and UBSan; 37 faults put into the code one at a time, each found by it. The other C and Python tests of the
+  N64 and the VR4300 pass, and `web/test.js` of the page and of the RSP.
+- Not checked: phones, later levels than a script or random buttons reach, two to four players.
+
 ## 2026-12-25 · Which graphics microcodes the games use
 
 For what fast graphics could cover: one version of each title, 491. The names were searched for in the ROMs; the 57 titles that show
