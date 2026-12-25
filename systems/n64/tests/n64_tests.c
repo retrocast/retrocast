@@ -2,6 +2,7 @@
  * a broken file gets, a pad read through the PIF's joybus, the save chips
  * and the Controller Pak, the sound, a small RSP program, random RSP instructions, and random display lists drawn by the RDP and shown by the VI, and lists for
  * fast graphics, a known one and broken ones. */
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -364,7 +365,7 @@ static void ask_draw(hle_card *c, const hle_draw *d, unsigned draws, const hle_v
         memcpy(asked.corner, v + d->first, sizeof asked.corner);
         for (unsigned i = 0; i < 3 * d->count; ++i) {
             const float *at = v[d->first + i / 3].at;
-            const int x = (int)(at[i % 3] / at[3] * (i % 3 < 2 ? 16 : 1024) + 0.5f);
+            const int x = (int)fminf(fmaxf(at[i % 3] / at[3] * (i % 3 < 2 ? 16 : 1024) + 0.5f, -1e6f), 1e6f);  /* at the eye: by 0 */
             if (i < 3 || x < asked.low[i % 3]) asked.low[i % 3] = x;
             if (i < 3 || x > asked.high[i % 3]) asked.high[i % 3] = x;
         }
