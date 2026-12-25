@@ -309,7 +309,7 @@ static struct {
     bool known[HLE_PIPELINES], image[HLE_IMAGES], bad;
     hle_pipeline pipeline[HLE_PIPELINES];
     struct { unsigned width, height, missing; } texture[HLE_TEXTURES + 1];  /* missing: its levels still to come */
-    unsigned width[HLE_IMAGES], height[HLE_IMAGES];
+    unsigned width[HLE_IMAGES], height[HLE_IMAGES], made;        /* made: the last one's height */
     unsigned triangles, levels, sum, filled, over, empty, first;     /* over: pixels that others drew; empty, first: of them */
     hle_vertex corner[3];
     hle_draw last;
@@ -336,7 +336,7 @@ static void ask_image(hle_card *c, unsigned id, unsigned width, unsigned height)
 {
     (void)c;
     asked.image[id] = true;
-    asked.width[id] = width, asked.height[id] = height;
+    asked.width[id] = width, asked.made = asked.height[id] = height;
     asked.bad |= !width || width > 1024 || height > 1024;
 }
 static void ask_read(hle_card *c, unsigned id, uint8_t *rgba)   /* red goes across, green down; column 1 is empty */
@@ -677,6 +677,15 @@ static int fast_details(void)
     /* the depth's memory, cleared as 10 rows of 320 pixels, is that of 50 rows of 64 too (Mario Tennis' figures) */
     play(&n, (const uint32_t[]){0xef300000, 0, 0xff10003f, 0x200000, 0xf60fc0fc, 0, 0xfe000000, 0x300000, 0xff10013f, 0x300000, 0xf7000000, 0xfffcfffc, 0xf64fc024, 0}, 14);
     CHECK(asked.cleared[0] == 50 && asked.cleared[1] == 10);
+
+    /* a game clips at 480 rows: of a usual screen no more than PAL's; of one of 449 all, though none was shown yet (Duke Nukem) */
+    uint32_t clips[] = {0xef300000, 0, 0xed000000, 0x500780, 0xff10013f, 0x500000, 0xf64fc77c, 0, 0xed000000, 0x5003c0};
+    n.vi[VI_WIDTH] = 320, n.vi[VI_V_START] = 0x2d0237, n.vi[VI_Y_SCALE] = 0x400;
+    play(&n, clips, 10);
+    CHECK(asked.made == 288);
+    clips[5] = 0x580000, n.vi[VI_Y_SCALE] = 0x20006e5;
+    play(&n, clips, 10);
+    CHECK(asked.made == 457);
 
     /* the CPU reads a picture that only the card has; the next one begins in its last page, and stays there */
     enum { SECOND = FIRST + 320 * 240 * 2, LAST = SECOND - 2, PAGE_BITS = 12 };

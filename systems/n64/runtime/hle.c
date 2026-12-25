@@ -97,7 +97,6 @@ typedef struct hle {
     uint64_t rcp;
 
     bool shown;
-    uint32_t tall;                  /* how far down the VI looked at an image */
     uint32_t time;                  /* counts what `used` is compared with */
     image image[HLE_IMAGES];
     uint8_t owner[UNITS];           /* of each unit of RDRAM: the image drawn there that it has not got, + 1 */
@@ -311,13 +310,21 @@ static void take_back(hle *h, uint32_t from, uint32_t end)
 
 void hle_fetch(const N64 *n, uint32_t from, uint32_t end) { take_back(n->hle, from, end); }
 
-/* The RDP's colour image. Nothing says how high it is: at least 3 to 4 as a screen, or as far as is drawn; but a screen is
- * not higher than a PAL one, or than the VI shows, whatever the scissor says. */
+/* How high a screen so wide can be: as a PAL one; or as the VI shows, and a bit more, as it need not start with the first row */
+static uint32_t screen_rows(const uint32_t *vi, uint32_t width)
+{
+    const uint32_t lines = ((vi[VI_V_START] & 0x3ff) - (vi[VI_V_START] >> 16 & 0x3ff)) >> 1 & 0x1ff;
+    const uint32_t rows = (lines * (vi[VI_Y_SCALE] & 0xfff) >> 10) * (vi[VI_WIDTH] & 0xfff) / width + 8;
+    const uint32_t pal = width * 9 / 10, shown = rows < 576 ? rows : 576;
+    return shown > pal ? shown : pal;
+}
+
+/* The RDP's colour image. Nothing says how high it is: at least 3 to 4 as a screen, or as far as is drawn; but no higher
+ * than a screen can be, whatever the scissor says. */
 static unsigned image_id(hle *h)
 {
     const rdp *r = h->r;
-    const uint32_t width = r->color_width, least_rows = width * 3 / 4;
-    const uint32_t most_rows = width < 256 ? 1024 : width * 9 / 10 > h->tall ? width * 9 / 10 : h->tall;
+    const uint32_t width = r->color_width, least_rows = width * 3 / 4, most_rows = width < 256 ? 1024 : screen_rows(h->n->vi, width);
     const uint32_t columns = (uint32_t)(r->sxhi + 3) >> 2;
     uint32_t rows = (uint32_t)(r->syhi + 3) >> 2;
     if (rows > most_rows) rows = most_rows;
@@ -1613,7 +1620,6 @@ bool hle_show(N64 *n, const scan *c, int start, unsigned height)
     if (x > (float)(m->width / 2)) x -= (float)m->width, ++y;    /* a little before a row, not far into the one above */
     const float across = (float)m->width * 1024, down = (float)m->height * 1024;
     const float rows = (float)c->from.step / (float)size / (float)m->width;  /* of the image, a row of the VI's */
-    h->tall = (uint32_t)(least(y + (float)(c->ys + c->lines * c->yadd) * rows / 1024, 575)) + 1;
     h->card->show(h->card, id, &(hle_view){
         {(x * 1024 + (float)((c->first - c->hstart) * c->xadd + c->xs)) / across, (y * 1024 + (float)c->ys * rows) / down,
          (x * 1024 + (float)((c->last - c->hstart) * c->xadd + c->xs)) / across, (y * 1024 + (float)(c->ys + c->lines * c->yadd) * rows) / down},
