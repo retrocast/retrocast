@@ -526,6 +526,7 @@ static void sp_dma_row(N64 *n)
 {
     sp_dma *d = &n->sp_now;
     if (d->direction == SP_SAVE) rdram_written(n, d->dram, d->length + 8);
+    else if (n->hle) hle_fetch(n, d->dram, d->dram + d->length + 8);
     if (d->direction == SP_LOAD && (d->mem & 0x1000)) rsp_code_changed(n);
     for (uint32_t i = 0; i < d->length + 8; ++i) {
         uint8_t *sp = &n->sp_mem[(d->mem & 0x1000) | ((d->mem + i) & 0xfff)];
@@ -768,7 +769,10 @@ static void rsp_catch_up(N64 *n)
 static uint64_t bus_read(void *context, uint32_t a, unsigned size)
 {
     N64 *n = context;
-    if (a < N64_RDRAM) return get_be(n->rdram + a, size);
+    if (a < N64_RDRAM) {
+        if (n->cpu.written[a >> 12] & VR4300_AWAY) hle_fetch(n, a, a + size);
+        return get_be(n->rdram + a, size);
+    }
     if (a < 0x04900000) {
         if (a < 0x03f00000) return 0;
         vr4300_advance(&n->cpu, 20);                             /* ares's */
@@ -948,13 +952,13 @@ bool n64_use_code(N64 *n, bool on, bool record)
 
 void n64_free(N64 *n)
 {
+    hle_open(n, NULL, false);
     vr4300_code_free(n->cpu.code);
     free(n->rom);
     free(n->rdram);
     free(n->hidden);
     free(n->picture);
     n64_scale(n, 0);
-    hle_open(n, NULL, false);
     free(n->text);
     free(n->sound);
     memset(n, 0, sizeof *n);

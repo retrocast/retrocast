@@ -309,6 +309,7 @@ static struct {
     struct { unsigned width, height, missing; } texture[HLE_TEXTURES + 1];  /* missing: its levels still to come */
     unsigned triangles, levels, sum, width, height, filled, over, first;    /* over: pixels that others drew; first: of them */
     hle_vertex corner[3];
+    int low[3], high[3];                                         /* of the last call's vertices: across and down in 16ths of a pixel, depth in 1024ths */
 } asked;
 static void ask_pipeline(hle_card *c, unsigned id, const hle_pipeline *p) { (void)c; asked.known[id] = true, asked.pipeline[id] = *p; }
 static void ask_texture(hle_card *c, unsigned id, unsigned level, unsigned levels, const uint8_t *rgba, unsigned width, unsigned height)
@@ -351,11 +352,18 @@ static void ask_draw(hle_card *c, const hle_draw *d, unsigned draws, const hle_v
         asked.bad |= asked.texture[d->texture].missing || (asked.pipeline[d->pipeline].second && (asked.texture[d->texture1].missing || !asked.texture[d->texture1].width));
         asked.triangles += d->count / 3;
         memcpy(asked.corner, v + d->first, sizeof asked.corner);
+        for (unsigned i = 0; i < 3 * d->count; ++i) {
+            const float *at = v[d->first + i / 3].at;
+            const int x = (int)(at[i % 3] / at[3] * (i % 3 < 2 ? 16 : 1024) + 0.5f);
+            if (i < 3 || x < asked.low[i % 3]) asked.low[i % 3] = x;
+            if (i < 3 || x > asked.high[i % 3]) asked.high[i % 3] = x;
+        }
     }
 }
 static void ask_show(hle_card *c, unsigned image, const hle_view *v) { (void)c; asked.bad |= v && !asked.image[image]; }
 static void ask_picture(hle_card *c, const uint32_t *rgb, unsigned width, unsigned height) { (void)c, (void)rgb, (void)width, (void)height; }
 static void ask_close(hle_card *c) { (void)c; ++closed; }
+static hle_card asked_card = {ask_pipeline, ask_texture, ask_image, ask_read, ask_draw, ask_show, ask_picture, ask_close};
 
 static void store(uint8_t *to, const uint32_t *w, unsigned count)
 {
@@ -365,7 +373,6 @@ static void store(uint8_t *to, const uint32_t *w, unsigned count)
 static int fast_graphics(void)
 {
     static N64 n;
-    static hle_card card = {ask_pipeline, ask_texture, ask_image, ask_read, ask_draw, ask_show, ask_picture, ask_close};
     enum { LIST = 0x3000, NAME = 0x1000, MATRIX = 0x2000, VIEW = 0x2100, POINT = 0x2200 };
     /* a whole matrix is 1; a view of 320x240; a triangle over all of it, red, green and blue */
     static const uint32_t matrix[16] = {0x10000, 0, 1, 0, 0, 0x10000, 0, 1}, view[4] = {640 << 16 | 480, 511 << 16, 640 << 16 | 480, 511 << 16};
@@ -379,7 +386,7 @@ static int fast_graphics(void)
     n.hidden = calloc(1, N64_RDRAM / 2);
     n.picture = calloc(640 * 288, sizeof *n.picture);
     closed = 0;
-    CHECK(n.rdram && n.hidden && n.picture && hle_open(&n, &card, false));
+    CHECK(n.rdram && n.hidden && n.picture && hle_open(&n, &asked_card, false));
     memcpy(n.rdram + NAME, "RSP Gfx ucode F3DEX       fifo 2.04H ", 37);
     store(n.rdram + MATRIX, matrix, 16);
     store(n.rdram + VIEW, view, 4);
@@ -434,7 +441,7 @@ static int fast_graphics(void)
     store(n.sp_mem + 0xff0, (const uint32_t[]){LIST + 0x1000}, 1);
     hle_start(&n);
     CHECK(v[0].at[0] == 10 && v[0].at[1] == 20 && v[1].at[0] == 26 && v[2].at[1] == 28 && !asked.bad && !hle_counted(&n).unknown);
-    CHECK(v[0].st[0] == 0 && v[1].st[0] == 1 && v[2].st[1] == 1);
+    CHECK(v[0].st[0] < 0.001f && v[1].st[0] - v[0].st[0] == 1 && v[2].st[1] - v[0].st[1] == 1);
     memcpy(n.rdram + NAME, "RSP Gfx ucode F3DEX  ", 21);
     store(n.sp_mem + 0xff0, (const uint32_t[]){LIST}, 1);
 
@@ -471,6 +478,136 @@ static int fast_graphics(void)
     hle_open(&n, NULL, false);
     CHECK(closed == 1 && !n.hle);
     free(n.picture);
+    free(n.rdram);
+    free(n.hidden);
+    return 0;
+}
+
+/* A list for the reader, with a view of 320x240 as its first image */
+enum { WHOLE = 0x2000, WIDE = 0x2100, FIRST = 0x100000 };
+static void play(N64 *n, const uint32_t *list, unsigned count)
+{
+    static const uint32_t start[] = {0xff10013f, FIRST, 0xed000000, 0x5003c0, 0xef080000, 0, 0xfcffffff, 0xfffcf279, 0xf5101000, 0x14050, 0xda380007, WHOLE, 0xda380003, WHOLE, 0xdc080008, WIDE};
+    static const uint32_t end[] = {0xe9000000, 0, 0xdf000000, 0};
+    store(n->rdram + 0x4000, start, sizeof start / 4);
+    store(n->rdram + 0x4000 + sizeof start, list, count);
+    store(n->rdram + 0x4000 + sizeof start + count * 4, end, 4);
+    hle_start(n);
+}
+
+static int fast_details(void)
+{
+    static N64 n;
+    static const uint32_t whole[16] = {0x10000, 0, 1, 0, 0, 0x10000, 0, 1}, wide[4] = {640 << 16 | 480, 511 << 16, 640 << 16 | 480, 511 << 16};
+    n.rdram = calloc(1, N64_RDRAM);
+    n.hidden = calloc(1, N64_RDRAM / 2);
+    closed = 0;
+    memset(&asked, 0, sizeof asked);
+    CHECK(n.rdram && n.hidden && hle_open(&n, &asked_card, false));
+    memcpy(n.rdram + 0x1000, "RSP Gfx ucode F3DEX       fifo 2.08 ", 37);
+    store(n.rdram + WHOLE, whole, 16);
+    store(n.rdram + WIDE, wide, 4);
+    store(n.sp_mem + 0xfc0, (const uint32_t[16]){1, [6] = 0x1000, [12] = 0x4000}, 16);
+
+    /* What the microcode itself made of two games' normals, read from its memory: colours, and texture coordinates */
+    static const struct {
+        uint32_t geometry, scale, matrix[16], lights, light[5][3];
+        uint32_t point[12];
+        uint8_t shade[3][3];
+        int st[3][2];
+    } games[] = {
+        {0x260004, 4032, {0xffff0000, 0, 0, 0, 0xffff0000, 0xffff0000, 0, 1, 0xfe1d0000, 0x00aa0000, 0x200, 0, 0xff550000, 0xfe1d0000}, 2,  /* Roadsters */
+         {{0, 0, 0x81000000}, {0x800000, 0x800000, 0x007f0a00}, {0xffffff00, 0xffffff00, 0xf5379b00}, {0x50505000, 0x50505000, 0x0b2d6500}, {0x30303000, 0x30303000}},
+         {0xff9cff9c, 0, 0, 0x360073ff, 0x64ff9c, 0, 0, 0x5b2c4dff, 0x64, 0, 0, 0xf77c1bff},
+         {{0xcb, 0xcb, 0xcb}, {0xa8, 0xa8, 0xa8}, {0xd1, 0xd1, 0xd1}}, {{1693, 943}, {1868, 1312}, {1010, 1951}}},
+        {0x2e0004, 2048, {0, 0xffff0000, 0xffff0000, 0xffff0000, 1, 0, 0, 1, 0xed5b0000, 0xa01a0000, 0xa01a0000, 0x12a50000}, 1,  /* S.C.A.R.S. */
+         {{0, 0, 0xa6005a00}, {0x800000, 0x800000, 0x007f0080}, {0xffff0000, 0xffff0000, 0x7f00}, {0xffff0000, 0xffff0000}},
+         {0x10000, 0xffff0000, 0, 0x87f7dcff, 0xffff0000, 0xffff0000, 0, 0x86f8deff, 0, 0x10000, 0, 0x89f7d6ff},
+         {{0xff, 0xff}, {0xff, 0xff}, {0xff, 0xff}}, {{931, 430}, {935, 435}, {919, 414}}},
+    };
+    const hle_vertex *v = asked.corner;
+    for (unsigned g = 0; g < 3; ++g) {
+        const unsigned k = g % 2;
+        uint32_t light[5][3];
+        memcpy(light, games[k].light, sizeof light);
+        if (g == 2) light[4][1] = 0;                             /* a colour's second copy is a load's first, third... vertex's (Re-Volt) */
+        uint32_t list[32] = {0xd7000002, games[k].scale << 16 | games[k].scale, 0xd9000000, games[k].geometry, 0xdb020000, games[k].lights * 24};
+        unsigned at = 6;
+        for (unsigned l = 0; l < games[k].lights + 3; ++l) {
+            store(n.rdram + 0x5000 + l * 16, light[l], 3);
+            list[at++] = 0xdc08000a | (l * 3) << 8, list[at++] = 0x5000 + l * 16;
+        }
+        store(n.rdram + 0x5100, games[k].matrix, 16);
+        store(n.rdram + 0x5200, games[k].point, 12);
+        const uint32_t rest[] = {0xda380003, 0x5100, 0x01003006, 0x5200, 0x05000204, 0};
+        memcpy(list + at, rest, sizeof rest);
+        play(&n, list, at + 6);
+        for (unsigned c = 0; c < 3; ++c) {
+            const uint8_t less = g == 2 && c != 1 ? 0x30 : 0;
+            for (unsigned e = 0; e < 3; ++e) CHECK(v[c].shade[e] == games[k].shade[c][e] - less);
+            for (unsigned e = 0; e < 2; ++e) CHECK((int)((v[c].st[e] * 32 - 1.0f / 64) * 32 + 0.5f) == games[k].st[c][e]);
+        }
+    }
+    CHECK(asked.triangles == 3 + 2 && !asked.bad && !hle_counted(&n).unknown);
+
+    /* without perspective the RSP's 1/w scales a texture: a half, but with few bits of w 7/16 (Taz Express) */
+    static const uint32_t flat[12] = {0, 0, 0x20000000, 0xffffffff, 0x10000, 0, 0x20000000, 0xffffffff, 1, 0, 0x20000000, 0xffffffff};
+    store(n.rdram + 0x5200, flat, 12);
+    uint32_t scaled[] = {0xd7000002, 0x80008000, 0xd9000000, 0x200004, 0xe3000c00, 0, 0xdb0e0000, 0xffff, 0x01003006, 0x5200, 0x05000204, 0};
+    for (unsigned i = 0; i < 2; ++i, scaled[7] = 0x10) {
+        play(&n, scaled, 12);
+        CHECK((int)((v[0].st[0] * 32 - 1.0f / 64) * 32 + 0.5f) == (i ? 0x1000 * 7 / 16 : 0x1000 / 2));
+    }
+    /* F-Zero X's: alpha by a table, which counts up here, as a normal is along a direction of 16 bits, or against it */
+    static const uint32_t shiny[12] = {0, 0, 0, 0x007f0000, 0x10000, 0, 0, 0x00007f00, 1, 0, 0, 0x00800000}, up[4] = {0, 0, 0x4000};
+    memcpy(n.rdram + 0x1000, "RSP Gfx ucode F3DFLX.Rej  fifo 2.03F", 37);
+    store(n.rdram + 0x5200, shiny, 12);
+    store(n.rdram + 0x5000, up, 4);
+    for (unsigned i = 0; i < 256; ++i) n.rdram[0x5400 + i] = (uint8_t)i;
+    play(&n, (const uint32_t[]){0xd622c0ff, 0x5400, 0xdc08030a, 0x5000, 0xd9000000, 0x260004, 0xdb020000, 24, 0x01003006, 0x5200, 0x05000204, 0}, 12);
+    CHECK(v[0].shade[3] == 254 && v[1].shade[3] == 128 && v[2].shade[3] == 0 && !hle_counted(&n).unknown);
+    memcpy(n.rdram + 0x1000, "RSP Gfx ucode F3DEX       fifo 2.08 ", 37);
+
+    /* a triangle far beyond a small view: cut off at twice its size, or where the game says; and at its back; .Rej leaves it
+     * out. A rectangle that ends before it starts: nothing */
+    static const uint32_t small[4] = {160 << 16 | 120, 511 << 16, 640 << 16 | 480, 511 << 16};
+    static const uint32_t point[24] = {0xfff0fff0, 0, 0, 0xffffffff, 0x10fff0, 0, 0, 0xffffffff, 0x10, 0, 0, 0xffffffff,
+                                       0xffffffff, 0, 0, 0xff0000ff, 0x1ffff, 0, 0, 0xff0000ff, 1, 0x40000, 0, 0x00ff00ff};
+    store(n.rdram + 0x5200, point, 24);
+    store(n.rdram + 0x5300, small, 4);
+    const uint32_t cuts[] = {0xdc080008, 0x5300, 0xd9000000, 0x200005, 0xdb040004, 1, 0x0100600c, 0x5200, 0x05000204, 0,
+                             0xe4010004, 0x3ec000, 0xe1000000, 0, 0xf1000000, 0x04000400};
+    uint32_t list[16];
+    memcpy(list, cuts, sizeof list);
+    list[5] = 2;
+    play(&n, list, 10);
+    CHECK(asked.low[0] == 80 << 4 && asked.low[1] == 60 << 4 && asked.high[0] == 240 << 4 && asked.high[1] == 180 << 4);
+    play(&n, cuts, 10);
+    CHECK(asked.low[0] == 120 << 4 && asked.low[1] == 90 << 4 && asked.high[0] == 200 << 4 && asked.high[1] == 150 << 4);
+    const unsigned before = asked.triangles;
+    list[8] = 0x0506080a;
+    play(&n, list, 10);                                          /* its top is 4 deep: a quarter of it is left */
+    CHECK(asked.triangles == before + 2 && asked.low[2] == 511 && asked.high[2] == 1022 && asked.low[1] == 135 << 4 && asked.high[1] == 150 << 4);
+    CHECK(v[0].shade[0] == 0xbf && v[0].shade[1] == 0x3f && v[1].shade[0] == 0xff);
+    memcpy(n.rdram + 0x1000, "RSP Gfx ucode F3DLX.Rej   fifo 2.08 ", 37);
+    play(&n, list, 16);
+    CHECK(asked.triangles == before + 2 && !asked.bad);
+    memcpy(n.rdram + 0x1000, "RSP Gfx ucode F3DEX       fifo 2.08 ", 37);
+
+    /* the CPU reads a picture that only the card has; the next one begins in its last page, and stays there */
+    enum { SECOND = FIRST + 320 * 240 * 2, LAST = SECOND - 2, PAGE_BITS = 12 };
+    const uint32_t reads = hle_counted(&n).reads;
+    const uint32_t both[] = {0xef300000, 0, 0xf64fc3bc, 0, 0xff10013f, SECOND, 0xf64fc3bc, 0};
+    play(&n, both, 8);
+    CHECK(n.cpu.written[FIRST >> PAGE_BITS] & n.cpu.written[SECOND >> PAGE_BITS] & VR4300_AWAY && !n.rdram[LAST + 1]);
+    hle_fetch(&n, LAST, LAST + 2);
+    CHECK(hle_counted(&n).reads == reads + 1 && n.rdram[LAST] == 0x3f && n.rdram[LAST + 1] == 0x41);  /* column 319, row 239, as ask_read has them */
+    CHECK(!(n.cpu.written[FIRST >> PAGE_BITS] & VR4300_AWAY) && n.cpu.written[SECOND >> PAGE_BITS] & VR4300_AWAY && !n.rdram[SECOND + 641]);
+    /* so many others that it makes room: RDRAM gets it */
+    for (uint32_t i = 1; i <= HLE_IMAGES; ++i) play(&n, (const uint32_t[]){0xef300000, 0, 0xff10013f, SECOND + i * 0x30000, 0xf64fc3bc, 0}, 6);
+    CHECK(hle_counted(&n).reads >= reads + 2 && n.rdram[SECOND + 641] == 1);
+    CHECK(!n.rdram[SECOND + HLE_IMAGES * 0x30000 + 641] && hle_open(&n, NULL, false) && n.rdram[SECOND + HLE_IMAGES * 0x30000 + 641] == 1);
+    CHECK(closed == 1 && !asked.bad);
     free(n.rdram);
     free(n.hidden);
     return 0;
@@ -786,7 +923,7 @@ int main(void)
 
     if (saves(&n, rom) || cartridge_time(&n) || boot_time(&n, rom) || sound(&n)) return 1;
     memset(&n, 0, sizeof n);
-    if (rsp_small(&n) || rsp_times(&n) || rsp_random(&n) || rdp_lists(&n, 5, false) || rdp_scaled(&n) || rdp_queue() || rdp_times() || rdp_strips() || card_fails() || fast_graphics()) return 1;
+    if (rsp_small(&n) || rsp_times(&n) || rsp_random(&n) || rdp_lists(&n, 5, false) || rdp_scaled(&n) || rdp_queue() || rdp_times() || rdp_strips() || card_fails() || fast_graphics() || fast_details()) return 1;
     uint32_t drawn = hash(n.rdram + FRAMEBUFFERS, LISTS * 0x4000), shown = 2166136261u;
     for (unsigned i = 0; i < n.width * n.height; ++i) shown = (shown ^ n.picture[i]) * 16777619u;
     if (drawn != 0x84828a29 || shown != 0x2ca5a17c) {

@@ -1528,8 +1528,9 @@ static void load_qword(const N64 *n, rdp *r, const rdp_tile *t, uint32_t from, u
 }
 
 /* A texture from what is still to be drawn: draw it. */
-static void before_load(uint32_t from, uint32_t size)
+static void before_load(const N64 *n, uint32_t from, uint32_t size)
 {
+    if (n->hle) hle_fetch(n, from, from + size);
     const uint32_t range[2] = {from, from + size};
     if (queue.jobs && (range[1] > 0x1000000 || overlap(range, queue.color) || overlap(range, queue.z))) flush();
 }
@@ -1551,7 +1552,7 @@ static uint32_t load(const N64 *n, rdp *r, const uint32_t *w)
         uint32_t width = (uint32_t)(t->shi - t->slo + 1) & 0xfff;
         if (!width || width > 2048) return 0;
         uint32_t from = r->tex_addr + (r->tex_width * (uint32_t)t->tlo + (uint32_t)t->slo) * bytes;
-        before_load(from, width * bytes + 8);
+        before_load(n, from, width * bytes + 8);
         for (uint32_t x = 0, k = 0; x < width; x += step, ++k) {
             uint32_t line = k * (uint32_t)t->thi >> 11;
             load_qword(n, r, t, from + x * bytes, t->addr + t->line * line, split ? x / step : x << t->size >> 4, line & 1);
@@ -1560,7 +1561,7 @@ static uint32_t load(const N64 *n, rdp *r, const uint32_t *w)
     }
     uint32_t width = (uint32_t)((t->shi >> 2) - (t->slo >> 2) + 1) & 0xfff, cost = 0;
     uint32_t from = r->tex_addr + (r->tex_width * (uint32_t)(t->tlo >> 2) + (uint32_t)(t->slo >> 2)) * bytes;
-    before_load(from, (r->tex_width * (uint32_t)max((t->thi >> 2) - (t->tlo >> 2), 0) + width + 4) * bytes + 8);
+    before_load(n, from, (r->tex_width * (uint32_t)max((t->thi >> 2) - (t->tlo >> 2), 0) + width + 4) * bytes + 8);
     if (command == 0x30) {                                       /* LOAD_TLUT: each entry in all four banks */
         for (uint32_t x = 0; x < width; ++x) {
             uint32_t a = from + x * bytes;

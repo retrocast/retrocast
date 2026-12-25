@@ -341,6 +341,7 @@ bool vr4300_data_miss(vr4300 *c, uint32_t physical, unsigned more)
     const unsigned i = physical >> 4 & (VR4300_LINES - 1);
     const bool dirty = (c->cache.dtag[i] & VR4300_VALID) && c->cache.dirty[i];
     if (physical >= VR4300_RAM || c->cycles + DATA_MISS + (dirty ? WRITE_BACK : 0) + more > c->until) return false;
+    if (c->written[physical >> 12] & VR4300_AWAY) c->bus.read(c->bus.context, physical, 1);
     data_line(c, physical, physical);
     return true;
 }
@@ -365,6 +366,7 @@ static inline bool hit(const vr4300 *c, uint64_t address, unsigned size, const u
 static uint64_t memory_read(vr4300 *c, uint64_t address, uint32_t physical, bool cached, unsigned size)
 {
     physical = endian(c, physical, size);
+    if (cached && physical < VR4300_RAM && c->written[physical >> 12] & VR4300_AWAY) c->bus.read(c->bus.context, physical, size);
     const uint8_t *line = cached ? data_line(c, address, physical) : NULL;
     if (line) return vr4300_be_read(line + (physical & 15), size);
     if (physical < VR4300_RAM) vr4300_advance(c, UNCACHED);

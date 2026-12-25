@@ -1,7 +1,7 @@
 /* The page's side of hle_web.c: fast graphics (runtime/hle.h) with WebGL 2. The picture is Module.card's canvas, as rdp_web.js's.
  * An image's first row is at GL's bottom, so the console's coordinates are GL's; `show` turns the picture over. */
 Module.hle = (() => {
-  const VERTEX = 44, DRAW = 22, PIPELINE = 34;                   // bytes; words; bytes
+  const VERTEX = 44, DRAW = 22, PIPELINE = 36;                   // bytes; words; bytes
   const PARTS = {at: [4, 0], st: [2, 16], shade: [4, 24], prim: [4, 28], env: [4, 32], fog: [4, 36], more: [4, 40]};  // a vertex's: how many, from which byte
   /* `w`'s vectors: a combiner's step has 27, three for each of its inputs' colour and alpha, and three for a colour made of an alpha */
   const STEP = 27, BLEND = 2 * STEP, FLAGS = BLEND + 6, WEIGHTS = FLAGS + 3;
@@ -42,7 +42,7 @@ out highp float v_k;
 out mediump vec4 v_prim, v_env, v_fog, v_more;
 void main() {
   gl_Position = vec4(at.xy * size - at.w, at.z * 2. - at.w, at.w);
-  v_k = mix(at.w, 1., more.y);
+  v_k = at.w;
   v_st = st, v_shade = shade * v_k, v_prim = prim, v_env = env, v_fog = fog, v_more = more;
 }`;
 
@@ -58,20 +58,21 @@ in highp float v_k;
 in vec4 v_prim, v_env, v_fog, v_more;
 out vec4 color;
 vec4 numbers;                                  // 1, the levels' fraction, the primitive's, noise
+const float LESS = 255. / 256., MOST = 31. / 32.;  // the RDP multiplies by 256ths, and its blender by 32nds, of which 255 are too few
 vec3 rgb(mat4 m, int i) { return (m * w[i]).rgb + v_prim.rgb * w[i + 1].x + v_env.rgb * w[i + 1].y + dot(numbers, w[i + 2]); }
 float alpha(vec4 m, int i) { return dot(m, w[i]) + v_prim.a * w[i + 1].x + v_env.a * w[i + 1].y + dot(numbers, w[i + 2]); }
 vec4 step_of(int i, vec4 c, vec4 texel, vec4 texel1, vec4 shade) {
   mat4 m = mat4(c, texel, texel1, shade);
   vec4 a = vec4(c.a, texel.a, texel1.a, shade.a);
-  return vec4((rgb(m, i) - rgb(m, i + 6)) * (rgb(m, i + 12) + alpha(a, i + 24)) + rgb(m, i + 18),
-              (alpha(a, i + 3) - alpha(a, i + 9)) * alpha(a, i + 15) + alpha(a, i + 21));
+  return vec4((rgb(m, i) - rgb(m, i + 6)) * (rgb(m, i + 12) + alpha(a, i + 24)) * LESS + rgb(m, i + 18),
+              (alpha(a, i + 3) - alpha(a, i + 9)) * alpha(a, i + 15) * LESS + alpha(a, i + 21));
 }
 void main() {
   vec4 shade = v_shade / v_k, texel1 = vec4(0), c = vec4(0), flags = w[${FLAGS}], texel;
   highp float grain = dot(gl_FragCoord.xy, vec2(12.9898, 78.233));
   float noise = flags.w > 0. ? fract(sin(grain) * 43758.5453) : 0.;
-  numbers = vec4(1, 0, v_more.z, noise);
-  highp vec2 at1 = v_st * st1.xy + st1.zw;
+  numbers = vec4(1. / LESS, 0, v_more.y, noise);
+  highp vec2 at = v_st - .5 * v_more.z * (dFdx(v_st) + dFdy(v_st)), at1 = at * st1.xy + st1.zw;  // a corner's (hle_vertex), or its middle's
 #ifdef LOD
   highp vec2 x = abs(dFdx(v_st)) * lod.xy, y = abs(dFdy(v_st)) * lod.xy;
   highp float far = floor(max(max(x.x, x.y), max(y.x, y.y)));    // 32nds of a texel to the next pixel
@@ -82,12 +83,12 @@ void main() {
   numbers.y = far >= 16384. || last && !own ? 1. : near ? own ? max(far, lod.w) / 32. - kind.z : 0. : far / 32. / exp2(level) - 1.;
   if (last) level = lod.z;
   if (kind.x > 0.) {
-    texel = near && kind.y > 0. ? textureLod(picture, v_st, 0.) : textureLod(picture1, at1, level);
+    texel = near && kind.y > 0. ? textureLod(picture, at, 0.) : textureLod(picture1, at1, level);
     texel1 = textureLod(picture1, at1, last || near && kind.z == 0. ? level : level + 1.);
   } else
 #endif
   {
-    texel = textureLod(picture, v_st, 0.);
+    texel = textureLod(picture, at, 0.);
     if (flags.y > 0.) texel1 = textureLod(picture1, at1, 0.);
   }
   if (flags.x > 0.) c = step_of(0, c, texel, texel1, shade);
@@ -98,16 +99,19 @@ void main() {
 #endif
   vec4 o = vec4(c.rgb, 0);                     // and how much of the image's colour
   for (int i = ${BLEND}; i < ${FLAGS}; i += 3) {
-    float a = dot(vec4(c.a, v_fog.a, shade.a, 1), w[i + 2]), b = (1. - a) * w[i].w + w[i + 1].w;
+    float whole = i > ${BLEND} && c.a > .998 ? 1. : c.a * (i > ${BLEND} ? w[${FLAGS + 1}].w : MOST);
+    float a = dot(vec4(whole, v_fog.a * MOST, shade.a * MOST, 1), w[i + 2]), b = (1. - a) * w[i].w + w[i + 1].w;
     o = (o * w[i].x + vec4(v_fog.rgb * w[i].z, w[i].y)) * a + (o * w[i + 1].x + vec4(v_fog.rgb * w[i + 1].z, w[i + 1].y)) * b;
   }
-  color = vec4(o.rgb, 1. - o.a);
+  /* The 32nd of the image that is left behind an opaque pixel: 16 bits cut it off without dithering, but a bright pixel needs it to stay bright */
+  if (o.a < w[${FLAGS + 2}].w) o.a *= min(o.r, min(o.g, o.b));
+  color = vec4(o.rgb * flags.z, 1. - o.a);
 }`;
 
   /* hle_pipeline's bytes as `w`, and what the page itself has to know of them */
   function weights(at) {
     const b = HEAPU8.slice(at, at + PIPELINE), w = new Float32Array(WEIGHTS * 4);
-    const [two, blends, second, test, cut, lod] = b.subarray(24, 30), [k4, k5] = new Int16Array(b.buffer, 30, 2);
+    const [two, blends, second, test, cut, lod, bits, dither] = b.subarray(24, 32), [k4, k5] = new Int16Array(b.buffer, 32, 2);
     let noise = test === 2;
     for (let i = 0; i < 16; ++i) {                               // the inputs a to d: a step's colour, the other's; their alphas
       const x = b[i], step = (i >> 2 & 1) * STEP, from = (step + (i & 3) * 6 + (i >> 3) * 3) * 4;
@@ -121,7 +125,7 @@ void main() {
       if (a !== 3) w[from + 8 + Math.min(a, 3)] = 1;
       if (k !== 3) w[from + (k ? 7 : 3)] = 1;
     }
-    w.set([two, second, 0, noise, test === 1, cut / 8, test === 2, 0, lod & 2, lod & 4, lod & 8 ? 1 : 0], FLAGS * 4);
+    w.set([two, second, bits === 1 ? 255 / 248 : 1, noise, test === 1, cut / 8, test === 2, dither ? 1 : 31 / 32, lod & 2, lod & 4, lod & 8 ? 1 : 0, bits === 2 ? .04 : 0], FLAGS * 4);
     return {w, blends, second, lod, program: programs[(test || cut ? 1 : 0) | (lod ? 2 : 0)]};
   }
 
@@ -156,8 +160,9 @@ void main() {
     if (by.now !== p) by.now = p, gl.uniform4fv(by.w, p.w);
   }
 
-  /* A whole picture into the canvas, made that size: from a texture, the rest as hle_view's; how: 1 gamma, 2 red and blue the other way round */
-  function present(width, height, texture, from, to, white, how) {
+  /* A whole picture into the canvas, made that size: from a texture, the rest as hle_view's; how: its gamma, or 2: red and blue the other way round;
+   * row: how high one is, for the VI reads on into the next one, or starts in the one before */
+  function present(width, height, texture, from, to, white, how, row = 0) {
     if (canvas.width !== width || canvas.height !== height) canvas.width = width, canvas.height = height;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null), now.image = null;
     gl.viewport(0, 0, width, height);
@@ -165,7 +170,7 @@ void main() {
     gl.clearColor(0, 0, 0, 1), gl.clear(gl.COLOR_BUFFER_BIT);
     if (texture) {
       useTexture(texture), useSampler(samplers[2 | 2 << 2 | 16]), useProgram(shows.program);
-      gl.uniform4fv(shows.from, from), gl.uniform4fv(shows.to, to), gl.uniform1f(shows.white, white), gl.uniform1i(shows.how, how);
+      gl.uniform4fv(shows.from, from), gl.uniform4fv(shows.to, to), gl.uniform1f(shows.white, white), gl.uniform1f(shows.row, row), gl.uniform1i(shows.how, how);
       gl.bindVertexArray(null), gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4), gl.bindVertexArray(corners);
     }
     gl.enable(gl.SCISSOR_TEST);
@@ -196,10 +201,11 @@ void main() {
       });
       const show = ['uniform vec4 from, to;\nout highp vec2 st;\nvoid main() {\nvec2 p = vec2(gl_VertexID & 1, gl_VertexID >> 1);\n' +
         'st = mix(from.xy, from.zw, p), p = mix(to.xy, to.zw, p);\ngl_Position = vec4(p.x * 2. - 1., 1. - p.y * 2., 0, 1);\n}',
-        'precision mediump float;\nuniform mediump sampler2D picture;\nuniform float white;\nuniform int how;\nin highp vec2 st;\nout vec4 color;\nvoid main() {\nvec4 c = texture(picture, st) * white;\ncolor = vec4(how == 1 ? sqrt(c.rgb) : how == 2 ? c.bgr : c.rgb, 1);\n}'];
+        'precision mediump float;\nuniform mediump sampler2D picture;\nuniform float white;\nuniform highp float row;\nuniform int how;\nin highp vec2 st;\nout vec4 color;\nvoid main() {\n' +
+        'highp float over = floor(st.x);\nvec4 c = texture(picture, st + vec2(-over, over * row)) * white;\ncolor = vec4(how == 0 ? c.rgb : how == 2 ? c.bgr : sqrt(c.rgb + (how == 3 ? .002 : 0.)), 1);\n}'];
       const made = link([...['', '#define DROPS\n', '#define LOD\n', '#define DROPS\n#define LOD\n'].map(kind => [CORNER, kind + PIXEL]), show]);
       const places = (p, names) => Object.fromEntries([['program', p], ...names.map(n => [n, gl.getUniformLocation(p, n)])]);
-      shows = {...places(made.pop(), ['from', 'to', 'white', 'how']), picture: gl.createTexture()};
+      shows = {...places(made.pop(), ['from', 'to', 'white', 'row', 'how']), picture: gl.createTexture()};
       programs = made.map(p => places(p, ['size', 'w', 'st1', 'lod', 'picture1']));
       gl.enable(gl.SCISSOR_TEST), gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1), gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
@@ -212,8 +218,7 @@ void main() {
       card.image(0, 1, 1);
       for (const program of programs) {
         useProgram(program.program), gl.uniform1i(program.picture1, 1);
-        for (const blends of [0, 1]) useBlend(blends), useDepth(3), gl.drawArrays(gl.TRIANGLES, 0, 3);
-        decal(7, 0, 3), now.depth = null;
+        for (const blends of [0, 1]) useBlend(blends), useDepth(3), gl.drawArrays(gl.TRIANGLES, 0, 3), decal(7, 0, 3), now.depth = null;
       }
       present(canvas.width, canvas.height, blank, [0, 0, 1, 1], [0, 0, 1, 1], 1, 0);
       gl.finish();
@@ -289,7 +294,7 @@ void main() {
       const what = v ? [id, images[id].version, gamma, ...v].join() : 'black';
       if (what === shown) return;                                // the last field's again
       shown = what;
-      present(320 * times, rows * times, v && images[id].texture, v?.slice(0, 4), v?.slice(4, 8), v?.[8], gamma);
+      present(320 * times, rows * times, v && images[id].texture, v?.slice(0, 4), v?.slice(4, 8), v?.[8], gamma, v ? 1 / images[id].height : 0);
       Module.card.fresh = true;
     },
     picture(rgb, width, height) {                                // 0x00RRGGBB

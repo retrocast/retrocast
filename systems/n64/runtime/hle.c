@@ -17,28 +17,32 @@ enum { UNKNOWN, F3DEX2, L3DEX2, S2DEX2, PLAIN_RDP };
 enum { GEO_Z = 1, GEO_SHADE = 4, GEO_CULL_FRONT = 0x200, GEO_CULL_BACK = 0x400, GEO_FOG = 0x10000, GEO_LIGHTING = 0x20000,
        GEO_TEXGEN = 0x40000, GEO_TEXGEN_LINEAR = 0x80000, GEO_SMOOTH = 0x200000 };
 enum { OUT_NEAR = 16 };             /* of a point's `out`: left 1, right 2, below 4, above 8, before 16 and behind 32 the view */
+enum { PLANES = 6 };                /* that a triangle is cut by: see `outside` */
 enum { POINTS = 64, LISTS = 18, MATRICES = 32, LIGHTS = 10 };
 enum { MOST_WORK = 1 << 18 };       /* of a task, in commands: a list may never end */
-enum { PAGE = 4096, PAGES = N64_RDRAM / PAGE, PAGE_LINES = PAGE / 16 };  /* as the CPU counts writes: by lines of 16 bytes */
+enum { PAGE = 4096, PAGE_LINES = PAGE / 16 };   /* as the CPU counts writes: by lines of 16 bytes */
+enum { UNIT = 64, UNITS = N64_RDRAM / UNIT };   /* an image starts at a multiple */
 enum { VERTICES = 3 << 13, DRAWS = 2048, TEXELS = 1 << 20, BUCKETS = 1024 };   /* TEXELS: a tile's most */
 enum { NO_TILE = 8, IMAGE_PAGES = 640 * 576 * 4 / PAGE + 1 };
 static const uint8_t opaque[4] = {0, 4, 0, 3};                   /* a blender's step: all of the pixel, nothing of the image */
 
-typedef struct matrix { float at[4][4]; } matrix;               /* of row vectors */
-typedef struct light { float color[3], from[3], at[3]; } light; /* at: the direction in the model's space, 1 long */
+typedef struct matrix { int32_t at[4][4]; } matrix;             /* of row vectors; 16.16, as the RSP reckons */
+typedef struct light { float color[2][3], at[3]; int16_t from[3]; } light;  /* color: for a load's second, fourth... vertex; for the others. at: the direction in the model's space, 1 long */
 
 typedef struct point {
+    int32_t clip[4];                /* in 16.16; what is seen is from -w to w, the last */
     float at[4];                    /* as hle_vertex's */
-    float x, y;                     /* on the image, in pixels; not if `out` has OUT_NEAR */
+    float x, y;                     /* on the image, in pixels; not behind the eye */
     float s, t;                     /* in 32nds of a texel */
-    uint8_t shade[4], out;
+    uint8_t shade[4], out, cut;     /* cut: a bit for each of PLANES it is outside of */
 } point;
 
 typedef struct image {
     uint32_t addr, width, size, height;     /* size: a pixel's bytes */
-    uint32_t rows, used;                    /* as far down as the scissor lets */
+    uint32_t rows, columns, used;           /* as far down and to the right as the scissor lets */
     uint32_t span[2], fresh[2];             /* the rows drawn to: ever, and since the last `claim` */
-    uint32_t seen[IMAGE_PAGES];             /* the CPU's count of writes to each page, at the last look */
+    uint32_t seen[IMAGE_PAGES];             /* the CPU's count of writes to each page, at the last look, */
+    uint32_t stamp[IMAGE_PAGES];            /* and when it was last drawn to */
 } image;
 typedef struct texture { uint64_t key; uint32_t used; uint16_t next; } texture;  /* next: in its bucket, + 1 */
 
@@ -51,13 +55,17 @@ typedef struct hle {
 
     /* the microcode's */
     int ucode;
-    bool no_near, by_w;             /* what is before the view is drawn too; 0x04 goes by w (F3DZEX) */
+    bool no_near, rejects, by_w;    /* what is before the view is drawn too; no triangle is cut, but left out; 0x04 goes by w (F3DZEX) */
+    bool shines;                    /* F3DFLX, F-Zero X's own: how far a normal is along the second direction makes alpha, by a table */
+    uint8_t shine[256];
     uint32_t segment[16], geometry, half, rect[2];
     uint32_t mode[2];               /* its own copy of the RDP's modes, of which 0xe2 and 0xe3 change a part */
     matrix model[MATRICES], projection, mvp;
     unsigned deep;                  /* the matrix of `model` in use */
     bool mvp_old, lights_old;       /* to be made again */
     float view[6];                  /* the viewport: scales, then its middle */
+    int32_t reach;                  /* triangles are cut off so many times as far from the middle as the view's edges */
+    uint32_t per_w;                 /* each w times this many 65536ths, before the RSP divides by it */
     float fog[2];
     float scale[2];                 /* of the texture coordinates */
     unsigned tile, levels;          /* and how many more tiles hold it smaller */
@@ -83,7 +91,7 @@ typedef struct hle {
     /* the task's time */
     uint32_t sync;                  /* where its SYNC_FULL is; 0: it has none */
     uint64_t held;                  /* what a frozen RDP still has to do for it, in half cycles */
-    uint32_t primitives, triangles, commands, lines, pixels;
+    uint32_t primitives, triangles, loaded, commands, lines, pixels;  /* loaded: vertices */
     uint32_t work;                  /* commands, and what takes longer than one */
     uint64_t rcp;
 
@@ -91,8 +99,7 @@ typedef struct hle {
     uint32_t tall;                  /* how far down the VI looked at an image */
     uint32_t time;                  /* counts what `used` is compared with */
     image image[HLE_IMAGES];
-    uint8_t owner[PAGES];           /* of each page of RDRAM: the image drawn there that it has not got, + 1; */
-    uint32_t stamp[PAGES];          /* and the count of writes to it then */
+    uint8_t owner[UNITS];           /* of each unit of RDRAM: the image drawn there that it has not got, + 1 */
     texture texture[HLE_TEXTURES];
     uint16_t bucket[BUCKETS];
     bool made[HLE_PIPELINES];
@@ -186,17 +193,20 @@ static void paint(hle *h, unsigned id)
     h->split = true;
 }
 
+/* How often a page was written to */
+static uint32_t writes(const hle *h, uint32_t page) { return h->n->cpu.written[page] & ~VR4300_AWAY; }
+
 /* What was written into an image's RDRAM since the last look, by the CPU, a DMA or the RDP itself, is drawn over it. Of a
  * page only what changed; but all of one that was written line by line: a clear, or a picture like the last. */
 static void look(hle *h, unsigned id)
 {
     image *m = &h->image[id];
-    const uint32_t *written = h->n->cpu.written, first = m->addr / PAGE, row = m->width * m->size;
+    const uint32_t first = m->addr / PAGE, row = m->width * m->size;
     const uint32_t size = m->height * row, fits = m->addr < N64_RDRAM ? N64_RDRAM - m->addr : 0;
     const uint32_t end = m->addr + (size < fits ? size : fits);
-    if (h->beside || m->size < 2 || end <= m->addr || (end - 1) / PAGE - first >= IMAGE_PAGES) return;
+    if (h->beside || !m->size || end <= m->addr || (end - 1) / PAGE - first >= IMAGE_PAGES) return;
     bool any = false;
-    for (uint32_t page = first; page * PAGE < end; ++page) any |= written[page] != m->seen[page - first];
+    for (uint32_t page = first; page * PAGE < end; ++page) any |= writes(h, page) != m->seen[page - first];
     if (!any) return;
     flush(h);
     any = false;
@@ -204,7 +214,7 @@ static void look(hle *h, unsigned id)
     memset(to, 0, m->width * m->height * 4);
     for (uint32_t at = m->addr; at < end; ) {
         const uint32_t page = at / PAGE, next = (page + 1) * PAGE < end ? (page + 1) * PAGE : end;
-        const uint32_t times = written[page] - m->seen[page - first];
+        const uint32_t times = writes(h, page) - m->seen[page - first];
         const uint8_t *now = h->n->rdram;
         const bool all = times >= PAGE_LINES;
         if (times && (all || memcmp(now + at, h->ram + at, next - at))) {
@@ -212,14 +222,15 @@ static void look(hle *h, unsigned id)
             for (uint32_t a = at; a + m->size <= next; a += m->size) {
                 if (!all && !memcmp(now + a, h->ram + a, m->size)) continue;
                 uint8_t *pixel = to + (a - m->addr) / m->size * 4;
-                const uint32_t v = be16(now + a);
+                const uint32_t v = be16(now + (a & ~1u));
                 if (m->size == 4) memcpy(pixel, now + a, 3);
+                else if (m->size == 1) memset(pixel, now[a], 3);
                 else for (unsigned i = 0; i < 3; ++i) pixel[i] = (uint8_t)((v >> (11 - 5 * i) & 31) * 33 >> 2);
                 pixel[3] = 255;
             }
             memcpy(h->ram + at, now + at, next - at);
         }
-        m->seen[page - first] = written[page];
+        m->seen[page - first] = writes(h, page);
         at = next;
     }
     if (!any) return;
@@ -228,57 +239,98 @@ static void look(hle *h, unsigned id)
     paint(h, id);
 }
 
-/* The pages that this task drew to are the images' now: RDRAM has not got them */
+/* The end of an image's RDRAM, or of what it knows of it: a list may say more */
+static uint32_t image_end(const image *m, uint32_t rows)
+{
+    const uint32_t end = m->addr + rows * m->width * m->size, known = (m->addr / PAGE + IMAGE_PAGES) * PAGE;
+    return end < known ? end < N64_RDRAM ? end : N64_RDRAM : known < N64_RDRAM ? known : N64_RDRAM;
+}
+
+/* What this task drew is the images' now: RDRAM has not got it */
 static void claim(hle *h)
 {
     for (unsigned id = 0; id < HLE_IMAGES; ++id) {
         image *m = &h->image[id];
-        const uint32_t row = m->width * m->size, end = m->addr + m->fresh[1] * row;
-        if (m->fresh[0] < m->fresh[1])
-            for (uint32_t page = (m->addr + m->fresh[0] * row) / PAGE; page < PAGES && page * PAGE < end; ++page) h->owner[page] = (uint8_t)(id + 1), h->stamp[page] = h->n->cpu.written[page];
+        const uint32_t row = m->width * m->size, used = m->columns < m->width ? m->columns * m->size : row;
+        const uint32_t end = image_end(m, m->fresh[1]);
+        const bool any = used && !h->beside && m->fresh[0] < m->fresh[1];
+        for (uint32_t y = m->fresh[0]; any && y < m->fresh[1] && m->addr + y * row + used <= end; ++y) {
+            const uint32_t first = (m->addr + y * row) / UNIT, last = (m->addr + y * row + used - 1) / UNIT;
+            memset(h->owner + first, (int)id + 1, last - first + 1);
+        }
+        for (uint32_t page = (m->addr + m->fresh[0] * row) / PAGE; any && page * PAGE < end; ++page) {
+            m->stamp[page - m->addr / PAGE] = writes(h, page);
+            h->n->cpu.written[page] |= VR4300_AWAY;
+        }
         m->fresh[0] = m->fresh[1] = 0;
     }
 }
 
-/* RDRAM gets an image's pages, but those that others wrote to since */
+/* Nothing in a page is an image's any more */
+static void release(hle *h, uint32_t page, unsigned id)
+{
+    bool any = false;
+    for (uint32_t unit = page * (PAGE / UNIT); unit < (page + 1) * (PAGE / UNIT); ++unit) {
+        if (h->owner[unit] == id + 1) h->owner[unit] = 0;
+        any |= h->owner[unit] != 0;
+    }
+    if (!any) h->n->cpu.written[page] &= ~VR4300_AWAY;
+}
+
+/* RDRAM gets what an image has for it: not in pages that others wrote to since, as games use old images' memory for other
+ * things */
 static void deliver(hle *h, unsigned id)
 {
     image *m = &h->image[id];
-    const uint32_t row = m->width * m->size, first = m->addr + m->span[0] * row, end = m->addr + m->span[1] * row;
-    ++h->counts.reads;
-    flush(h);
-    h->card->read(h->card, id, h->rgba);
-    for (uint32_t page = first / PAGE; page < PAGES && page * PAGE < end; ++page) {
-        if (h->owner[page] != id + 1) continue;
-        h->owner[page] = 0;
-        if (h->stamp[page] != h->n->cpu.written[page]) continue;
-        const uint32_t from = page * PAGE > first ? page * PAGE : first, to = (page + 1) * PAGE < end ? (page + 1) * PAGE : end;
-        uint8_t *rdram = h->n->rdram;
-        for (uint32_t a = from; a + m->size <= to; a += m->size) {
+    uint8_t *rdram = h->n->rdram;
+    const uint32_t row = m->width * m->size, first = m->addr + m->span[0] * row, end = image_end(m, m->span[1]);
+    bool have = false;
+    for (uint32_t page = first / PAGE; first < end && page * PAGE < end; ++page) {
+        const uint32_t was = writes(h, page), k = page - m->addr / PAGE, last = (page + 1) * PAGE < end ? (page + 1) * PAGE : end;
+        uint32_t to = 0;                                         /* as far as something was put there */
+        for (uint32_t a = page * PAGE > first ? page * PAGE : first; m->stamp[k] == was && a + m->size <= last; a += m->size) {
+            if (h->owner[a / UNIT] != id + 1) continue;
+            if (!have) {
+                have = true;
+                ++h->counts.reads;
+                flush(h);
+                h->card->read(h->card, id, h->rgba);
+            }
             const uint8_t *pixel = h->rgba + (a - m->addr) / m->size * 4;
             const uint32_t v = (uint32_t)(pixel[0] >> 3 << 11 | pixel[1] >> 3 << 6 | pixel[2] >> 3 << 1 | 1);
             if (m->size == 4) memcpy(rdram + a, pixel, 3), rdram[a + 3] = 0xe0;  /* coverage: all of it */
+            else if (m->size == 1) rdram[a] = pixel[0];
             else rdram[a] = (uint8_t)(v >> 8), rdram[a + 1] = (uint8_t)v;
+            memcpy(h->ram + a, rdram + a, m->size);
+            to = a + m->size;
         }
-        memcpy(h->ram + from, rdram + from, to - from);
-        vr4300_ram_written(&h->n->cpu, from, to - from);
-        if (page - m->addr / PAGE < IMAGE_PAGES) m->seen[page - m->addr / PAGE] = h->n->cpu.written[page];
+        if (to) vr4300_ram_written(&h->n->cpu, page * PAGE, to - page * PAGE);
+        for (unsigned i = 0; to && i < HLE_IMAGES; ++i) {        /* nobody else wrote there */
+            const uint32_t at = page - h->image[i].addr / PAGE;
+            if (at < IMAGE_PAGES && h->image[i].stamp[at] == was) h->image[i].stamp[at] = writes(h, page);
+            if (at < IMAGE_PAGES && h->image[i].seen[at] == was) h->image[i].seen[at] = writes(h, page);
+        }
+        release(h, page, id);
     }
 }
 
-/* A game loads what lies there: if it is of an image, RDRAM has to have that first. In a page that others wrote to since,
- * it is not: games use old images' memory for other things. */
+/* Somebody is about to read there: if it is of an image, RDRAM has to have that first */
 static void take_back(hle *h, uint32_t from, uint32_t end)
 {
-    if (h->beside) return;                                       /* the RDP drew it there */
+    bool any = false;
+    for (unsigned id = 0; id < HLE_IMAGES; ++id) any |= from < image_end(&h->image[id], h->image[id].span[1]) && end > h->image[id].addr;
+    if (!any || h->beside) return;                               /* beside: the RDP drew it there */
     claim(h);
-    for (uint32_t page = from / PAGE; page < PAGES && page * PAGE < end; ++page) {
-        if (!h->owner[page] || h->stamp[page] != h->n->cpu.written[page]) continue;
-        const image *m = &h->image[h->owner[page] - 1];
-        const uint32_t row = m->width * m->size;
-        if (m->size > 1 && from < m->addr + m->span[1] * row && end > m->addr + m->span[0] * row) deliver(h, h->owner[page] - 1u);
+    for (uint32_t unit = from / UNIT; unit < UNITS && unit * UNIT < end; ++unit) {
+        const uint32_t page = unit * UNIT / PAGE;
+        const unsigned id = h->owner[unit] - 1u;
+        if (id >= HLE_IMAGES) continue;
+        if (h->image[id].stamp[page - h->image[id].addr / PAGE] == writes(h, page)) deliver(h, id);
+        else release(h, page, id);
     }
 }
+
+void hle_fetch(const N64 *n, uint32_t from, uint32_t end) { take_back(n->hle, from, end); }
 
 /* The RDP's colour image. Nothing says how high it is: at least 3 to 4 as a screen, or as far as is drawn; but a screen is
  * not higher than a PAL one, or than the VI shows, whatever the scissor says. */
@@ -287,6 +339,7 @@ static unsigned image_id(hle *h)
     const rdp *r = h->r;
     const uint32_t width = r->color_width, least_rows = width * 3 / 4;
     const uint32_t most_rows = width < 256 ? 1024 : width * 9 / 10 > h->tall ? width * 9 / 10 : h->tall;
+    const uint32_t columns = (uint32_t)(r->sxhi + 3) >> 2;
     uint32_t rows = (uint32_t)(r->syhi + 3) >> 2;
     if (rows > most_rows) rows = most_rows;
     unsigned id = 0;
@@ -295,6 +348,7 @@ static unsigned image_id(hle *h)
         if (m->width == width && m->addr == r->color_addr && m->size == 1u << r->color_size >> 1) {
             if (rows > m->height) { id = i; break; }             /* higher than it seemed: a new one */
             if (rows > m->rows) m->rows = rows;
+            if (columns > m->columns) m->columns = columns;
             if (m->used != h->time) look(h, i);
             return m->used = h->time, i;
         }
@@ -302,10 +356,11 @@ static unsigned image_id(hle *h)
     }
     flush(h);
     image *m = &h->image[id];
-    *m = (image){.addr = r->color_addr, .width = width, .size = 1u << r->color_size >> 1, .height = rows > least_rows ? rows : least_rows, .rows = rows, .used = h->time};
+    claim(h);
+    if (!h->beside) deliver(h, id);                              /* the one that it replaces: a game may load it still */
+    *m = (image){.addr = r->color_addr, .width = width, .size = 1u << r->color_size >> 1, .height = rows > least_rows ? rows : least_rows, .rows = rows, .columns = columns, .used = h->time};
     h->card->image(h->card, id, width, m->height);
-    for (unsigned i = 0; i < PAGES; ++i) if (h->owner[i] == id + 1) h->owner[i] = 0;
-    for (unsigned i = 0; i < IMAGE_PAGES && m->addr / PAGE + i < PAGES; ++i) m->seen[i] = h->n->cpu.written[m->addr / PAGE + i] - PAGE_LINES;
+    for (unsigned i = 0; i < IMAGE_PAGES && m->addr / PAGE + i < N64_RDRAM / PAGE; ++i) m->seen[i] = writes(h, m->addr / PAGE + i) - PAGE_LINES;
     look(h, id);
     return id;
 }
@@ -377,11 +432,12 @@ static float shifted(uint32_t shift) { return shift < 11 ? 1.0f / (float)(1 << s
 /* Whether half of each texel is in each half of TMEM */
 static bool halves(const hle *h, const rdp_tile *t) { return t->size == 3 || (t->fmt == FMT_YUV && !h->modes.tlut); }
 
-/* A tile's size in texels: no more than TMEM has, as many say 1024 for "all there is" */
+/* A tile's size in texels. Many say 1024 for "all there is": no more than twice what TMEM has, as some draw a little past
+ * its end, where it starts again (Knife Edge's letters) */
 static void extents(const hle *h, const rdp_tile *t, unsigned size[2])
 {
     const uint32_t half = halves(h, t) || h->modes.tlut ? 0x800 : 0x1000, room = half - t->addr % half;
-    const uint32_t most[2] = {room * 2 >> (t->size < 2 ? t->size : 2), t->line ? (room + t->line - 1) / t->line : 1};
+    const uint32_t most[2] = {room * 2 >> (t->size < 2 ? t->size : 2), t->line ? (room + t->line - 1) / t->line * 2 : 1};
     size[0] = extent(t->clamp_s, t->mask_s, t->slo, t->shi);
     size[1] = extent(t->clamp_t, t->mask_t, t->tlo, t->thi);
     for (unsigned i = 0; i < 2; ++i) if (size[i] > most[i]) size[i] = most[i];
@@ -421,8 +477,9 @@ static void texels(hle *h, const rdp_tile *t, unsigned width, unsigned height)
     memcpy(h->rgba, h->rgba + TEXELS * 4, width * height * 4);
 }
 
-/* A tile and so many more, each a level of it, as a texture; st: from a vertex's coordinates to the texture's, a scale and an offset each */
-static void use_tile(hle *h, unsigned tile, unsigned more, bool smooth, uint32_t *texture, uint32_t *sampling, float st[2][2])
+/* A tile and so many more, each a level of it, as a texture; st: from a vertex's coordinates to the texture's, a scale and an offset
+ * each. corner: it is sampled at the pixels' corners. */
+static void use_tile(hle *h, unsigned tile, unsigned more, bool smooth, bool corner, uint32_t *texture, uint32_t *sampling, float st[2][2])
 {
     const rdp_tile *t = &h->r->tile[tile & 7];
     unsigned of[2];
@@ -441,8 +498,8 @@ static void use_tile(hle *h, unsigned tile, unsigned more, bool smooth, uint32_t
         h->card->texture(h->card, *texture, k, more + 1, h->rgba, width, height);
     }
     *sampling = wrapping(t->clamp_s, t->mirror_s) | wrapping(t->clamp_t, t->mirror_t) << 2 | (smooth ? HLE_SMOOTH : 0);
-    /* the RDP's filter has texel 0 at 0, a card's at a half */
-    const float half = smooth ? 0.5f : 0;
+    /* the RDP's filter has texel 0 at 0, a card's at a half. Without one, a corner may lie just on a texel's edge: a little into it */
+    const float half = smooth ? 0.5f : corner ? 1.0f / 64 : 0;
     st[0][0] = shifted(t->shift_s) / 32 / (float)of[0];
     st[0][1] = (half - (float)t->slo / 4) / (float)of[0];
     st[1][0] = shifted(t->shift_t) / 32 / (float)of[1];
@@ -453,13 +510,6 @@ static void use_tile(hle *h, unsigned tile, unsigned more, bool smooth, uint32_t
 
 static void set(hle *h, const uint32_t w[2])
 {
-    const unsigned c = w[0] >> 24 & 63;
-    if (c == 0x30 || c == 0x33 || c == 0x34) {                   /* a load, of so many bytes at most */
-        const rdp *r = h->r;
-        const uint32_t row = r->tex_width << r->tex_size >> 1, top = c == 0x34 ? w[0] >> 2 & 0x3ff : w[0] & 0xfff;
-        const uint32_t from = r->tex_addr + top * row, texels = (w[1] >> 12 & 0xfff) + 1;
-        take_back(h, from, c == 0x34 ? r->tex_addr + ((w[1] >> 2 & 0x3ff) + 1) * row : from + ((w[0] >> 12 & 0xfff) + texels) * 4);
-    }
     const uint32_t cycles = rdp_set(h->n, h->r, w);
     h->rcp += cycles;
     h->work += cycles / 64;
@@ -495,15 +545,18 @@ static void combiner(hle *h, const uint8_t x[4], unsigned c, bool alpha, uint8_t
     if (to[0] == to[1] || to[2] == HLE_ZERO) to[0] = to[1] = to[2] = HLE_ZERO;
 }
 
+/* Whether a pixel that is covered in part, on one that is there whole, stays so: the VI then mixes it with those around */
+static bool soft(const modes *m) { return m->aa && (m->cvg_dest == 1 || (!m->cvg_dest && !m->force_blend)); }
+
 /* The blender's steps, the image's part of them done by the card. Without FORCE_BL the last is for edges alone, where the
- * RDP's coverage says how much and the VI softens them: only coverage made of alpha (cut) does it here, and not if depth
- * is written, as what is behind may be drawn later. */
-static void blending(const modes *m, hle_pipeline *p)
+ * RDP's coverage says how much: only coverage made of alpha (cut) does it here, and not if there may be something behind
+ * that is drawn later. */
+static void blending(const modes *m, bool later, hle_pipeline *p)
 {
     static const uint8_t over[4] = {0, 0, 1, 0};
     const bool copy = m->cycle == CYCLE_COPY;
     memcpy(p->blend[0], m->cycle == CYCLE_2 ? m->blend[0] : opaque, 4);
-    memcpy(p->blend[1], copy ? opaque : m->force_blend ? m->blend[m->cycle == CYCLE_2] : m->cvg_alpha && !m->z_update ? over : opaque, 4);
+    memcpy(p->blend[1], copy ? opaque : m->force_blend ? m->blend[m->cycle == CYCLE_2] : m->cvg_alpha && soft(m) && !later ? over : opaque, 4);
     if (p->blend[1][3] == 1) p->blend[1][3] = 0;                 /* the image's coverage */
     for (unsigned i = 0; i < 2; ++i) {
         uint8_t *b = p->blend[i];                                /* p, a, m, b: p * a + m * b */
@@ -522,11 +575,12 @@ static void count_time(hle *h)
 
 static void rgba(uint8_t to[4], uint32_t v) { to[0] = (uint8_t)(v >> 24), to[1] = (uint8_t)(v >> 16), to[2] = (uint8_t)(v >> 8), to[3] = (uint8_t)v; }
 
-/* `now`, for a primitive with the registers as they are. levels: of its texture, but the first; nearest: whatever they
- * say, no filter. */
-static void prepare(hle *h, unsigned tile, unsigned levels, bool nearest)
+/* `now`, for a primitive with the registers as they are. levels: of its texture, but the first. how: TRIANGLE: of a microcode,
+ * with its geometry mode; SHARP: a texel for each pixel, which no filter is to blur at any resolution. */
+enum { TRIANGLE = 1, SHARP = 2 };
+static void prepare(hle *h, unsigned tile, unsigned levels, unsigned how)
 {
-    const uint32_t what = tile | levels << 4 | (uint32_t)nearest << 8;
+    const uint32_t what = tile | levels << 4 | how << 8;
     if (!h->old && what == h->what) return;
     const rdp *r = h->r;
     count_time(h);
@@ -542,7 +596,9 @@ static void prepare(hle *h, unsigned tile, unsigned levels, bool nearest)
     static const uint8_t whole[4] = {HLE_ZERO, HLE_ZERO, HLE_ZERO, HLE_COMBINED};
     memset(p.color, HLE_ZERO, sizeof p.color);
     memset(p.alpha, HLE_ZERO, sizeof p.alpha);
-    blending(m, &p);
+    /* what has no depth of its own is at 0, before all else */
+    const bool own_z = how & TRIANGLE && h->geometry & GEO_Z, prim_z = r->mode[1] & 4;
+    blending(m, m->z_update && (own_z || prim_z), &p);
     if (m->cycle == CYCLE_COPY) {
         p.color[1][3] = p.alpha[1][3] = HLE_TEXEL;
         p.test = m->alpha_test;
@@ -551,8 +607,10 @@ static void prepare(hle *h, unsigned tile, unsigned levels, bool nearest)
             combiner(h, m->rgb[c], c, false, p.color[c]);
             combiner(h, m->alpha[c], c, true, p.alpha[c]);
         }
+        p.bits = r->color_size != 2 ? 0 : m->rgb_dither != 3 ? 1 : 2;
+        p.alpha_dither = m->a_dither != 3;
         p.test = !m->alpha_test || (m->alpha_cvg && !m->cvg_alpha) ? 0 : m->alpha_dither ? 2 : r->blend & 0xff ? 1 : 0;  /* coverage: all of it */
-        p.cut = !m->cvg_alpha ? 0 : p.blends ? 1 : 4;
+        p.cut = !m->cvg_alpha || !(m->aa || m->color_on_cvg) ? 0 : p.blends || !soft(m) ? 1 : 4;
         bool alpha = p.test || p.cut || !p.blend[0][1] || !p.blend[1][1];
         for (unsigned k = 0; k < 4; ++k) alpha |= p.color[1][k] == (HLE_COMBINED | HLE_ALPHA);
         if (!alpha) memset(p.alpha, HLE_ZERO, sizeof p.alpha);   /* nobody asks: fewer textures, and fewer pipelines */
@@ -563,8 +621,7 @@ static void prepare(hle *h, unsigned tile, unsigned levels, bool nearest)
             memset(p.color[0], HLE_ZERO, 4);
             memset(p.alpha[0], HLE_ZERO, 4);
         }
-        const bool z = h->geometry & GEO_Z || r->mode[1] & 4;
-        if (z) d.depth = (m->z_compare ? HLE_Z_TEST : 0) | (m->z_update ? HLE_Z_WRITE : 0) | (m->z_compare && m->z_mode == 3 ? HLE_Z_DECAL : 0);
+        d.depth = (m->z_compare ? HLE_Z_TEST : 0) | (m->z_update ? HLE_Z_WRITE : 0) | (m->z_compare && m->z_mode == 3 ? HLE_Z_DECAL : 0);
         if (h->no_near || fabsf(h->view[5] - h->view[2]) > 1.0f / 64) d.depth |= HLE_Z_CLAMP;  /* or the near plane is not at 0 */
     }
     unsigned inputs = 0;                                         /* a bit for each that is used */
@@ -577,25 +634,26 @@ static void prepare(hle *h, unsigned tile, unsigned levels, bool nearest)
     p.second = tile < NO_TILE && (inputs >> HLE_TEXEL1 & 1 || p.lod & HLE_LEVELS);
     d.pipeline = pipeline_id(h, &p);
     const image *to = &h->image[d.image];
-    const uint32_t right = least((float)((r->sxhi + 3) >> 2), (float)to->width), bottom = least((float)((r->syhi + 3) >> 2), (float)to->height);
+    const uint32_t right = (uint32_t)least((float)((r->sxhi + 3) >> 2), (float)to->width), bottom = (uint32_t)least((float)((r->syhi + 3) >> 2), (float)to->height);
     d.x = (uint32_t)r->sxlo >> 2;
     d.y = (uint32_t)r->sylo >> 2;
     d.width = right > d.x ? right - d.x : 0;
     d.height = bottom > d.y ? bottom - d.y : 0;
     h->now = d;
 
-    const bool smooth = m->quad && !nearest;
+    const bool smooth = m->quad && !(how & SHARP), corner = how & TRIANGLE || !(smooth || how & SHARP);
     const unsigned chain = p.lod & HLE_LEVELS ? levels : 0;
     if (tile < NO_TILE && (p.lod || inputs & (1 << HLE_TEXEL | 1 << HLE_TEXEL1)))
-        use_tile(h, tile, detail ? 0 : chain, smooth, &h->now.texture, &h->now.sampling, h->st);
+        use_tile(h, tile, detail ? 0 : chain, smooth, corner, &h->now.texture, &h->now.sampling, h->st);
     if (p.second) {
         float st[2][2];                                          /* the next tile; but both are the last level's if no pixel has its own */
-        use_tile(h, tile + (chain || m->tex_lod ? detail : 1), chain, smooth, &h->now.texture1, &h->now.sampling1, st);
+        use_tile(h, tile + (chain || m->tex_lod ? detail : 1), chain, smooth, corner, &h->now.texture1, &h->now.sampling1, st);
         for (unsigned i = 0; i < 2; ++i) h->now.st1[i] = st[i][0] / h->st[i][0], h->now.st1[2 + i] = st[i][1] - h->st[i][1] * h->now.st1[i];
     }
     if (p.lod) h->now.lod[0] = 1 / h->st[0][0], h->now.lod[1] = 1 / h->st[1][0], h->now.lod[2] = (float)levels, h->now.lod[3] = (float)r->prim_min_lod;
 
-    h->prim_z = r->mode[1] & 4 ? (float)r->prim_z / 2147483648.0f : -1;
+    h->prim_z = prim_z ? (float)r->prim_z / 2147483648.0f : own_z ? -1 : 0;
+    h->same.corner = corner ? 255 : 0;
     rgba(h->same.prim, r->prim);
     rgba(h->same.env, r->env);
     rgba(h->same.fog, r->fog);
@@ -630,78 +688,160 @@ static void drawn(hle *h, float top, float bottom, float pixels)
     touch(&h->image[h->now.image], (uint32_t)top, (uint32_t)ceilf(bottom));
 }
 
-/* The part of a triangle in front of the eye, on the image: its corners, up to 4 */
-static unsigned in_front(const hle *h, const point *const p[3], float x[4], float y[4])
+
+static int32_t clamped(int64_t v) { return (int32_t)(v < INT32_MIN ? INT32_MIN : v > INT32_MAX ? INT32_MAX : v); }
+
+/* How far a place in the view (`clip`) is beyond one of the planes that the microcode cuts by, in its order: front, back, and
+ * `reach` times as far from the middle as the top, the right, the bottom and the left */
+static int64_t outside(const hle *h, const int32_t clip[4], unsigned plane)
 {
-    const float near_plane = h->view[5] - h->view[2];            /* the depth there */
-    unsigned count = 0;
-    for (unsigned i = 0; i < 3; ++i) {
-        const float *a = p[i]->at, *b = p[(i + 1) % 3]->at;
-        const float from = h->no_near ? a[3] - 0.5f : a[2] - a[3] * near_plane, to = h->no_near ? b[3] - 0.5f : b[2] - b[3] * near_plane;
-        if (!(p[i]->out & OUT_NEAR)) x[count] = p[i]->x, y[count++] = p[i]->y;
-        if (!(p[i]->out & OUT_NEAR) == !(p[(i + 1) % 3]->out & OUT_NEAR) || from == to) continue;
-        const float part = from / (from - to), w = a[3] + part * (b[3] - a[3]);
-        if (w > 0) x[count] = (a[0] + part * (b[0] - a[0])) / w, y[count++] = (a[1] + part * (b[1] - a[1])) / w;
+    const int64_t x = clip[0], y = clip[1], z = clip[2], w = clip[3], far = w * h->reach;
+    switch (plane) {
+    case 0: return h->rejects ? -z - far : h->no_near ? -w : -z - w;
+    case 1: return z - (h->rejects ? far : w);
+    case 2: return y - far;
+    case 3: return x - far;
+    case 4: return -y - far;
+    default: return -x - far;
+    }
+}
+
+/* What follows from a point's `clip` */
+static void project(const hle *h, point *p)
+{
+    const int64_t x = p->clip[0], y = p->clip[1], z = p->clip[2], w = p->clip[3];
+    p->out = (uint8_t)((x <= -w) | (x >= w) << 1 | (y <= -w) << 2 | (y >= w) << 3 | (h->no_near ? w <= 0 : z <= -w) << 4 | (z >= w) << 5);
+    p->cut = 0;
+    for (unsigned i = 0; p->out && i < PLANES; ++i) p->cut |= (uint8_t)((outside(h, p->clip, i) >= 0) << i);
+    p->at[3] = (float)w / 65536;
+    for (unsigned i = 0; i < 3; ++i) p->at[i] = (float)p->clip[i] / 65536 * h->view[i] + p->at[3] * h->view[3 + i];
+    if (w > 0) p->x = p->at[0] / p->at[3], p->y = p->at[1] / p->at[3];
+}
+
+/* Where the line from a point inside a plane to one outside goes through it */
+static const point *between(const hle *h, const point *in, const point *out, unsigned plane, point *p)
+{
+    const double from = (double)outside(h, in->clip, plane), whole = (double)outside(h, out->clip, plane) - from;
+    const int64_t part = from < 0 && whole > 0 ? (int64_t)(-from / whole * 65536) : 0, to = part < 1 ? 1 : part > 65535 ? 65535 : part;
+    for (unsigned i = 0; i < 4; ++i) {
+        p->clip[i] = (int32_t)((out->clip[i] * to + in->clip[i] * (65536 - to)) >> 16);
+        p->shade[i] = (uint8_t)((out->shade[i] * to + in->shade[i] * (65536 - to)) >> 16);
+    }
+    p->s = floorf(in->s + (out->s - in->s) * (float)to / 65536);
+    p->t = floorf(in->t + (out->t - in->t) * (float)to / 65536);
+    project(h, p);
+    return p;
+}
+
+/* The part of a triangle inside all planes, as the microcode cuts it: the corners in p, new ones in `made`; how many */
+static unsigned cut(const hle *h, const point *p[3 + PLANES], point made[2 * PLANES])
+{
+    unsigned count = 3, more = 0;
+    for (unsigned plane = 0; plane < PLANES; ++plane) {
+        const point *was[3 + PLANES];
+        const unsigned had = count, bit = 1u << plane;
+        memcpy(was, p, sizeof was);
+        count = 0;
+        for (unsigned i = 0; i < had; ++i) {
+            const point *a = was[(i ? i : had) - 1], *b = was[i];
+            if (count + 2 > 3 + PLANES || more == 2 * PLANES) return 0;  /* so thin that its corners are not in order */
+            if ((a->cut ^ b->cut) & bit) p[count++] = a->cut & bit ? between(h, b, a, plane, &made[more++]) : between(h, a, b, plane, &made[more++]);
+            if (!(b->cut & bit)) p[count++] = b;
+        }
     }
     return count;
 }
 
-/* A point as a corner of `now`; shaded: whose shade it gets. The microcode gives the RDP texture coordinates times 1/w, at
- * most a half; without perspective nothing divides them by that again. shortcut: right for corners equally far away */
-static void place(const hle *h, hle_vertex *v, const point *p, const point *shaded, bool behind)
+/* 1/w in 16.16, as the RSP has it */
+static uint32_t over_w(const hle *h, const point *p)
+{
+    const int64_t w = (int64_t)p->clip[3] * h->per_w >> 16;
+    return w < 3 ? INT32_MAX : (uint32_t)((1ll << 32) / w);
+}
+
+/* The RDP gets texture coordinates times their 1/w, over twice the triangle's largest, and divides them by the same again; but
+ * without perspective they stay so. Then this is what 1/w is multiplied by for that, of which a small h->per_w leaves few bits
+ * (Taz Express: 7/16, not a half), from the RSP's table of 512; else 0. */
+static uint32_t nearest_of(const hle *h, const point *const p[], unsigned count)
+{
+    if (h->modes.perspective) return 0;
+    uint32_t largest = 1;
+    unsigned bits = 0;
+    for (unsigned i = 0; i < count; ++i) if (over_w(h, p[i]) > largest) largest = over_w(h, p[i]);
+    while (largest >> bits > 1023) ++bits;
+    return INT32_MAX / (largest >> bits << bits);
+}
+
+/* A point as a corner of `now`; shaded: whose colour it gets, though its alpha (or fog) is its own; nearest: of its triangle */
+static void place(const hle *h, hle_vertex *v, const point *p, const point *shaded, uint32_t nearest)
 {
     *v = h->same;
     memcpy(v->at, p->at, sizeof v->at);
     if (h->prim_z >= 0) v->at[2] = h->prim_z * v->at[3];
-    const float whole = h->modes.perspective ? 1 : 0.5f;
-    v->st[0] = p->s * whole * h->st[0][0] + h->st[0][1];
-    v->st[1] = p->t * whole * h->st[1][0] + h->st[1][1];
-    if (h->geometry & GEO_SHADE) memcpy(v->shade, shaded->shade, 4);
-    v->behind = behind ? 255 : 0;
+    float part = 1;
+    if (nearest && p->at[3] > 0) {
+        part = (float)(over_w(h, p) * (uint64_t)nearest >> 16) / 65536;
+        for (unsigned i = 0; i < 4; ++i) v->at[i] /= p->at[3];
+    }
+    v->st[0] = p->s * part * h->st[0][0] + h->st[0][1];
+    v->st[1] = p->t * part * h->st[1][0] + h->st[1][1];
+    if (h->geometry & GEO_SHADE) memcpy(v->shade, shaded->shade, 3), v->shade[3] = p->shade[3];
 }
 
 static void triangle(hle *h, uint32_t corners)
 {
-    const point *const p[3] = {&h->point[corners >> 17 & 63], &h->point[corners >> 9 & 63], &h->point[corners >> 1 & 63]};
-    const rdp *r = h->r;
+    const point *const first = &h->point[corners >> 17 & 63], *p[3 + PLANES] = {first, &h->point[corners >> 9 & 63], &h->point[corners >> 1 & 63]};
+    point made[2 * PLANES];
     ++h->triangles;
-    float x[4], y[4], left = INFINITY, right = -INFINITY, top = INFINITY, bottom = -INFINITY, turn = 0;
-    const unsigned count = in_front(h, p, x, y);
+    const unsigned cuts = p[0]->cut | p[1]->cut | p[2]->cut;
+    if (h->rejects ? cuts : p[0]->out & p[1]->out & p[2]->out) return;
+    const unsigned count = cuts ? cut(h, p, made) : 3;
     if (count < 3) return;
+    const rdp *r = h->r;
+    float left = INFINITY, right = -INFINITY, top = INFINITY, bottom = -INFINITY, turn = 0;
     for (unsigned i = 0; i < count; ++i) {
-        const unsigned next = (i + 1) % count;
-        left = least(left, x[i]), right = most(right, x[i]), top = least(top, y[i]), bottom = most(bottom, y[i]);
-        turn += (x[i] - x[0]) * (y[next] - y[0]) - (x[next] - x[0]) * (y[i] - y[0]);  /* twice its area, and which way round */
+        const point *const next = p[(i + 1) % count];
+        left = least(left, p[i]->x), right = most(right, p[i]->x), top = least(top, p[i]->y), bottom = most(bottom, p[i]->y);
+        turn += (p[i]->x - p[0]->x) * (next->y - p[0]->y) - (next->x - p[0]->x) * (p[i]->y - p[0]->y);  /* twice its area, and which way round */
     }
     left = most(left, (float)r->sxlo / 4), top = most(top, (float)r->sylo / 4);
     right = least(right, (float)r->sxhi / 4), bottom = least(bottom, (float)r->syhi / 4);
     if (!(left < right && top < bottom) || turn == 0 || h->geometry & (turn > 0 ? GEO_CULL_BACK : GEO_CULL_FRONT)) return;
-    const float pixels = least(fabsf(turn) / 2, (right - left) * (bottom - top));
-    const bool behind = (p[0]->out | p[1]->out | p[2]->out) & OUT_NEAR;
-    prepare(h, h->tile, h->levels, false);
-    drawn(h, top, bottom, pixels);
-    hle_vertex *v = append(h, 3);
-    for (unsigned i = 0; i < 3; ++i) place(h, v + i, p[i], p[h->geometry & GEO_SMOOTH ? i : 0], behind);
+    prepare(h, h->tile, h->levels, TRIANGLE);
+    drawn(h, top, bottom, least(fabsf(turn) / 2, (right - left) * (bottom - top)));
+    hle_vertex *v = append(h, (count - 2) * 3);
+    for (unsigned i = 0; i + 2 < count; ++i) {                   /* a fan around its last corner */
+        const point *const of[3] = {p[i], p[i + 1], p[count - 1]};
+        const uint32_t nearest = nearest_of(h, of, 3);
+        for (unsigned k = 0; k < 3; ++k) place(h, v++, of[k], h->geometry & GEO_SMOOTH ? of[k] : first, nearest);
+    }
 }
 
 /* L3DEX2's: a strip 1.5 pixels wide, and half a pixel more for each of `width`; across or down, whichever way it goes less */
 static void strip(hle *h, uint32_t ends, uint32_t width)
 {
-    const point *const p[2] = {&h->point[ends >> 17 & 63], &h->point[ends >> 9 & 63]};
+    const point *const first = &h->point[ends >> 17 & 63], *p[2] = {first, &h->point[ends >> 9 & 63]};
+    point made[PLANES];
     if (p[0]->out & p[1]->out) return;
+    for (unsigned i = 0; i < PLANES; ++i) {
+        const unsigned bit = 1u << i, far = p[1]->cut & bit ? 1 : 0;
+        if (p[0]->cut & p[1]->cut & bit) return;
+        if ((p[0]->cut | p[1]->cut) & bit) p[far] = between(h, p[!far], p[far], i, &made[i]);
+    }
     const float *a = p[0]->at, *b = p[1]->at, half = 0.75f + (float)width / 4;
-    const float across = fabsf(b[0] * a[3] - a[0] * b[3]), down = fabsf(b[1] * a[3] - a[1] * b[3]);  /* on the image, times both w */
+    const float across = fabsf(p[1]->x - p[0]->x), down = fabsf(p[1]->y - p[0]->y);
+    if (!(a[3] > 0 && b[3] > 0)) return;
     const unsigned wide = across > down;                         /* where it gets its width */
-    prepare(h, h->tile, h->levels, false);
-    const bool behind = (p[0]->out | p[1]->out) & OUT_NEAR;
+    prepare(h, h->tile, h->levels, TRIANGLE);
     const float top = most(least(p[0]->y, p[1]->y) - half, (float)h->now.y);
     const float bottom = least(most(p[0]->y, p[1]->y) + half, (float)(h->now.y + h->now.height));
-    if (behind) touch(&h->image[h->now.image], h->now.y, h->now.y + h->now.height);
-    else if (top < bottom) drawn(h, top, bottom, least(most(across, down) / (a[3] * b[3]), 1023) * half * 2);
+    if (!(top < bottom)) return;
+    drawn(h, top, bottom, least(most(across, down), 1023) * half * 2);
     hle_vertex *v = append(h, 6);
+    const uint32_t nearest = nearest_of(h, p, 2);
     for (unsigned i = 0; i < 6; ++i) {
-        const unsigned end = (i + 1) / 3 % 2;
-        place(h, v + i, p[end], p[h->geometry & GEO_SMOOTH ? end : 0], behind);
+        const point *const end = p[(i + 1) / 3 % 2];
+        place(h, v + i, end, h->geometry & GEO_SMOOTH ? end : first, nearest);
         v[i].at[wide] += (i % 2 ? half : -half) * v[i].at[3];
     }
 }
@@ -724,7 +864,7 @@ static void quad(hle *h, const float at[3][2], const float st[4], bool flipped)
         const unsigned x = i % 2, y = (i + 1) / 3 % 2;           /* left top, right top, left bottom; right bottom... */
         *v = h->same;
         for (unsigned k = 0; k < 2; ++k) v->at[k] = at[0][k] + (float)x * wide[k] + (float)y * high[k];
-        v->at[2] = h->prim_z >= 0 ? h->prim_z : 0;
+        v->at[2] = h->prim_z;
         v->at[3] = 1;
         v->st[0] = st[(flipped ? y : x) * 2] * h->st[0][0] + h->st[0][1];
         v->st[1] = st[(flipped ? x : y) * 2 + 1] * h->st[1][0] + h->st[1][1];
@@ -776,10 +916,12 @@ static void rectangle(hle *h, const uint32_t w[2], uint32_t st, uint32_t steps)
         fill(h, (int32_t)at[0], (int32_t)at[1], (int32_t)at[2], (int32_t)at[3]);
         return;
     }
+    if (at[0] >= at[2] || at[1] >= at[3]) return;                /* Bassmasters 2000's go from 1004 to 4 */
     const bool flipped = w[0] >> 24 == 0xe5;
     float ds = (float)((int32_t)steps >> 16) / 32, dt = (float)(int16_t)steps / 32;  /* 32nds of a texel */
     if (cycle == CYCLE_COPY) ds /= 4;                            /* four pixels a cycle */
-    const bool same = fabsf(ds) == 32 && fabsf(dt) == 32;        /* a texel a pixel: no filter blurs it at any resolution */
+    const bool parts = h->r->mode[0] >> 13 & 1 && (st & 0x1f001f || w[1] & 0x3003);  /* of texels, for the filter */
+    const bool same = fabsf(ds) == 32 && fabsf(dt) == 32 && !parts;
     float s = (float)((int32_t)st >> 16), t = (float)(int16_t)st;
     rdp_tile *tile = &h->r->tile[w[1] >> 24 & 7];
     const rdp_tile was = *tile;
@@ -788,9 +930,14 @@ static void rectangle(hle *h, const uint32_t w[2], uint32_t st, uint32_t steps)
         if (!tile->mask_s && !flipped && right > tile->shi && right < 4096) tile->shi = right, h->old = true;
         if (!tile->mask_t && !flipped && bottom > tile->thi && bottom < 4096) tile->thi = bottom, h->old = true;
     }
-    prepare(h, w[1] >> 24 & 7, 0, same);
+    prepare(h, w[1] >> 24 & 7, 0, same ? SHARP : 0);
     if (tile->shi != was.shi || tile->thi != was.thi) *tile = was, h->old = true;
-    if (h->now.sampling & HLE_SMOOTH) s -= ds / 2, t -= dt / 2;  /* the RDP samples at a pixel's corner */
+    /* The RDP has them at a pixel's left and at its line's top; and with coverage for nothing, only draws pixels whose corner is in it */
+    const float from[2] = {cycle == CYCLE_COPY ? floorf(at[0]) : at[0], floorf(at[1])};
+    for (unsigned i = 0; i < 4; ++i) at[i] = cycle == CYCLE_COPY ? floorf(at[i]) : h->modes.aa ? at[i] : ceilf(at[i]);
+    s += ds * (at[flipped] - from[flipped]), t += dt * (at[!flipped] - from[!flipped]);
+    if (same) s = floorf(s / 32) * 32 + (ds < 0 ? 32 : 0), t = floorf(t / 32) * 32 + (dt < 0 ? 32 : 0);  /* in its middle */
+    else if (h->now.sampling & HLE_SMOOTH) s -= ds / 2, t -= dt / 2;
     const float across = at[2] - at[0], down = at[3] - at[1];
     quad(h, (const float[3][2]){{at[0], at[1]}, {at[2], at[1]}, {at[0], at[3]}},
          (float[4]){s, t, s + ds * (flipped ? down : across), t + dt * (flipped ? across : down)}, flipped);
@@ -811,9 +958,10 @@ static void background(hle *h, uint32_t a, bool scaled)
         unknown(h, 0x09000000 | size);                           /* shortcut: 32 bits a texel, larger ones, when a game has them */
         return;
     }
-    prepare(h, NO_TILE, 0, false);
     const float du = scaled ? (float)be16(bg + 28) / 1024 : 1, dv = scaled ? (float)be16(bg + 30) / 1024 : 1;
-    const bool smooth = h->modes.quad && (du != 1 || dv != 1);
+    const bool sharp = du == 1 && dv == 1, turned = be16(bg + 26) & 1;
+    prepare(h, NO_TILE, 0, sharp ? SHARP : 0);
+    const bool smooth = h->modes.quad && !sharp;
     const rdp_tile t = {.fmt = bg[22] & 7, .size = size, .palette = be16(bg + 24) & 15};
     uint64_t key = ~(uint64_t)(t.fmt | size << 3 | t.palette << 5 | (uint32_t)tlut << 9 | (uint32_t)h->modes.tlut_ia << 10 | (uint64_t)width << 11 | (uint64_t)height << 25);
     h->work += width * height / 64;
@@ -830,13 +978,14 @@ static void background(hle *h, uint32_t a, bool scaled)
         h->card->texture(h->card, h->now.texture, 0, 1, h->rgba, width, height);
     }
     h->now.sampling = smooth ? HLE_SMOOTH : 0;                   /* it starts again after its end */
-    h->st[0][0] = 1 / (float)width, h->st[1][0] = 1 / (float)height, h->st[0][1] = h->st[1][1] = 0;
+    const float inside = h->same.corner ? 1.0f / 64 : 0;         /* as in use_tile */
+    h->st[0][0] = 1 / (float)width, h->st[1][0] = 1 / (float)height;
+    h->st[0][1] = (turned ? -inside : inside) / (float)width, h->st[1][1] = inside / (float)height;
     const float x = s16(bg + 4) / 4, y = s16(bg + 12) / 4;
     float across = (float)be16(bg + 6) / 4, down = (float)be16(bg + 14) / 4;
     if (scaled) across = least(across, (float)(given - 1) / du), down = least(down, (float)(height - 1) / dv);  /* its last ones only for the filter */
     float u = (float)be16(bg) / 32, v = (float)be16(bg + 8) / 32;
     if (smooth) u += (1 - du) / 2, v += (1 - dv) / 2;
-    const bool turned = be16(bg + 26) & 1;
     quad(h, (const float[3][2]){{x, y}, {x + across, y}, {x, y + down}},
          (float[4]){turned ? u + du * across : u, v, turned ? u : u + du * across, v + dv * down}, false);
     h->old = true;                                               /* `now` has this texture, which no register says */
@@ -892,7 +1041,7 @@ static void sprite(hle *h, uint32_t a, int how)
                            how == TURNED ? h->turn[2] : 0, how == PLAIN ? 1 : how == MOVED ? 1 / h->base[1] : h->turn[3]};
     const float scale[2] = {(float)be16(p + 2) / 1024, (float)be16(p + 10) / 1024};  /* texels for each of its pixels */
     const float step[2] = {scale[0] / turn[0], scale[1] / turn[3]};
-    prepare(h, 0, 0, step[0] == 1 && step[1] == 1);              /* a texel a pixel: no filter blurs it at any resolution */
+    prepare(h, 0, 0, step[0] == 1 && step[1] == 1 ? SHARP : 0);
     if (h->edges & OBJ_WIDEN) unknown(h, 0x0b000000 | h->edges);  /* shortcut: 3/8 of a texel wider, when a game has it */
     const float cut = h->edges & OBJ_SHRINK_2 ? 32 : h->edges & OBJ_SHRINK_1 ? 16 : 0;  /* all round */
     float at[2][2], st[4];
@@ -902,7 +1051,7 @@ static void sprite(hle *h, uint32_t a, int how)
         at[1][i] = from + last / 32 / scale[i];
         const bool back = p[23] >> (i * 4) & 1;
         /* Where the RDP finds texel 0: with BILERP in the middle of its first pixel, else at its corner */
-        const float half = !(h->now.sampling & HLE_SMOOTH) ? 0 : h->edges & OBJ_BILERP ? 16 : how == TURNED ? 0 : (back ? -16 : 16) * step[i];
+        const float half = !(h->now.sampling & HLE_SMOOTH) ? back && h->same.corner : h->edges & OBJ_BILERP ? 16 : how == TURNED ? 0 : (back ? -16 : 16) * step[i];
         st[i] = (back ? (float)size[i] - first : first) - half;
         st[2 + i] = (back ? (float)size[i] - last : last) - half;
     }
@@ -915,20 +1064,25 @@ static void sprite(hle *h, uint32_t a, int how)
 
 /* -- matrices, lights and vertices ---------------------------------------------- */
 
+
+/* Each product is cut off as the RSP does it: small matrices move things a little, and games were made to look right so */
 static matrix multiply(const matrix *a, const matrix *b)
 {
     matrix m;
     for (unsigned i = 0; i < 4; ++i)
-        for (unsigned j = 0; j < 4; ++j)
-            m.at[i][j] = a->at[i][0] * b->at[0][j] + a->at[i][1] * b->at[1][j] + a->at[i][2] * b->at[2][j] + a->at[i][3] * b->at[3][j];
+        for (unsigned j = 0; j < 4; ++j) {
+            int64_t sum = 0;
+            for (unsigned k = 0; k < 4; ++k) sum += (int64_t)a->at[i][k] * b->at[k][j] >> 16;
+            m.at[i][j] = clamped(sum);
+        }
     return m;
 }
 
-/* 16.16, all the wholes first */
+/* All the wholes first, then the fractions */
 static matrix matrix_at(const uint8_t *p)
 {
     matrix m;
-    for (unsigned i = 0; i < 16; ++i) m.at[i / 4][i % 4] = (float)(int32_t)(be16(p + i * 2) << 16 | be16(p + 32 + i * 2)) / 65536;
+    for (unsigned i = 0; i < 16; ++i) m.at[i / 4][i % 4] = (int32_t)(be16(p + i * 2) << 16 | be16(p + 32 + i * 2));
     return m;
 }
 
@@ -943,7 +1097,7 @@ static void load_matrix(hle *h, uint32_t flags, uint32_t a)
     const uint8_t *p = ram(h, a, 64);
     if (!p) return;
     const matrix m = matrix_at(p);
-    h->mvp_old = true;
+    h->mvp_old = h->lights_old = true;
     if (flags & 4) {
         h->projection = flags & 2 ? m : multiply(&m, &h->projection);
         return;
@@ -953,7 +1107,6 @@ static void load_matrix(hle *h, uint32_t flags, uint32_t a)
         ++h->deep;
     }
     h->model[h->deep] = flags & 2 ? m : multiply(&m, &h->model[h->deep]);
-    h->lights_old = true;
 }
 
 /* Two neighbours of the finished matrix written over: their wholes (at 0-31), or their fractions (32-63) */
@@ -962,44 +1115,55 @@ static void insert(hle *h, uint32_t at, uint32_t v)
     renew_mvp(h);
     for (unsigned i = 0; i < 2; ++i, v <<= 16) {
         const unsigned k = (at / 2 + i) % 32;
-        float *to = &h->mvp.at[k % 16 / 4][k % 4];
-        uint32_t f = fabsf(*to) < 32768 ? (uint32_t)(int32_t)(*to * 65536) : 0;
-        f = k < 16 ? (v & 0xffff0000u) | (f & 0xffff) : (f & 0xffff0000u) | v >> 16;
-        *to = (float)(int32_t)f / 65536;
+        int32_t *to = &h->mvp.at[k % 16 / 4][k % 4];
+        *to = (int32_t)(k < 16 ? (v & 0xffff0000u) | ((uint32_t)*to & 0xffff) : ((uint32_t)*to & 0xffff0000u) | v >> 16);
     }
 }
 
-static float dot(const float a[3], const float b[3]) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+/* As far as both show the same way: -1 to 1, though neither is quite 1 long */
+static float along(const float a[3], const float b[3]) { return least(most(a[0] * b[0] + a[1] * b[1] + a[2] * b[2], -1), 1); }
 
+/* The RSP makes them 1 long with few bits: a model of a small scale is lit by more or less than that. F3DFLX keeps 16 bits of them, others 8 */
 static void turn_lights(hle *h)
 {
     const matrix *m = &h->model[h->deep];
+    const float step = h->shines ? 1 : 256;
     for (unsigned k = 0; k < 2 + h->lights; ++k) {
         light *l = &h->light[k];
-        for (unsigned i = 0; i < 3; ++i) l->at[i] = dot(m->at[i], l->from);
-        const float length = dot(l->at, l->at), to_1 = length > 0 ? 1 / sqrtf(length) : 0;
-        for (unsigned i = 0; i < 3; ++i) l->at[i] *= to_1;
+        int64_t at[3], squares = 0;                              /* in 65536ths */
+        for (unsigned i = 0; i < 3; ++i) {
+            at[i] = 0;
+            for (unsigned j = 0; j < 3; ++j) at[i] += (int64_t)m->at[i][j] * l->from[j];
+            at[i] = clamped(at[i] >> 16);
+            squares += at[i] * at[i] >> 16;
+        }
+        unsigned bits = 0;                                       /* its table of roots knows the first 9, and is never above the right one */
+        while (squares >> bits > 511) ++bits;
+        const float to_1 = 127.999f / sqrtf(squares ? (float)(squares >> bits << bits) : 1);
+        for (unsigned i = 0; i < 3; ++i) l->at[i] = floorf(least(most((float)at[i] * to_1, -32768), 32767) / step) * step / 32768;
     }
     h->lights_old = false;
 }
 
-static void lit(const hle *h, const float normal[3], uint8_t to[4])
+static void lit(const hle *h, const float normal[3], unsigned copy, uint8_t to[4])
 {
     const light *everywhere = &h->light[2 + h->lights];
-    float c[3] = {everywhere->color[0], everywhere->color[1], everywhere->color[2]};
+    float c[3];
+    memcpy(c, everywhere->color[copy], sizeof c);
     for (unsigned k = 0; k < h->lights; ++k) {
         const light *l = &h->light[2 + k];
-        const float bright = dot(normal, l->at);
-        if (bright > 0) for (unsigned i = 0; i < 3; ++i) c[i] += bright * l->color[i];
+        const float bright = along(normal, l->at);
+        if (bright > 0) for (unsigned i = 0; i < 3; ++i) c[i] += bright * l->color[copy][i];
     }
     for (unsigned i = 0; i < 3; ++i) to[i] = (uint8_t)least(c[i], 255);
 }
 
-/* A texture coordinate made of a normal: 0 to 1024 texels, as it looks away from or towards a direction */
+/* A texture coordinate made of a normal: 0 to 1024 texels, as it looks away from or towards a direction; LINEAR: about as
+ * the angle goes */
 static float generated(const hle *h, float towards)
 {
-    if (!(h->geometry & GEO_TEXGEN_LINEAR)) return 0x4000 + towards * 0x4000;
-    return acosf(least(most(-towards, -1), 1)) * (0x8000 / 3.14159265f);
+    const float x = towards * 0x4000;
+    return 0x4000 + (h->geometry & GEO_TEXGEN_LINEAR ? x * (0x44d3 + towards * towards * (0x7fff + 0x6cb3) / 4) / 0x8000 : x);
 }
 
 static void load_points(hle *h, uint32_t a, unsigned first, unsigned count)
@@ -1008,28 +1172,28 @@ static void load_points(hle *h, uint32_t a, unsigned first, unsigned count)
     if (!v) return;
     renew_mvp(h);
     if (h->geometry & GEO_LIGHTING && h->lights_old) turn_lights(h);
-    h->counts.vertices += count;
+    h->loaded += count;
     const matrix *m = &h->mvp;
-    for (; count; --count, ++first, v += 16) {
-        point *p = &h->point[first % POINTS];
-        const float x = s16(v), y = s16(v + 2), z = s16(v + 4);
-        float c[4];
-        for (unsigned i = 0; i < 4; ++i) c[i] = x * m->at[0][i] + y * m->at[1][i] + z * m->at[2][i] + m->at[3][i];
-        const float w = c[3];
-        p->out = (uint8_t)((c[0] < -w) | (c[0] > w) << 1 | (c[1] < -w) << 2 | (c[1] > w) << 3 | ((c[2] < -w && !h->no_near) || w <= 0) << 4 | (c[2] > w) << 5);
-        for (unsigned i = 0; i < 3; ++i) p->at[i] = c[i] * h->view[i] + w * h->view[3 + i];
-        p->at[3] = w;
-        if (!(p->out & OUT_NEAR)) p->x = p->at[0] / w, p->y = p->at[1] / w;
+    for (unsigned k = 0; k < count; ++k, v += 16) {
+        point *p = &h->point[(first + k) % POINTS];
+        const int64_t x = (int16_t)be16(v), y = (int16_t)be16(v + 2), z = (int16_t)be16(v + 4);
+        for (unsigned i = 0; i < 4; ++i) p->clip[i] = clamped(x * m->at[0][i] + y * m->at[1][i] + z * m->at[2][i] + m->at[3][i]);
+        project(h, p);
         float s = s16(v + 8), t = s16(v + 10);
         memcpy(p->shade, v + 12, 4);
         if (h->geometry & GEO_LIGHTING) {
             const float normal[3] = {(float)(int8_t)v[12] / 128, (float)(int8_t)v[13] / 128, (float)(int8_t)v[14] / 128};
-            lit(h, normal, p->shade);
-            if (h->geometry & GEO_TEXGEN) s = generated(h, dot(normal, h->light[0].at)), t = generated(h, dot(normal, h->light[1].at));
+            lit(h, normal, !(k & 1), p->shade);
+            if (h->geometry & GEO_TEXGEN && h->shines) p->shade[3] = h->shine[(int)least(floorf(along(normal, h->light[1].at) * 128), 127) + 128];
+            else if (h->geometry & GEO_TEXGEN) s = generated(h, along(normal, h->light[0].at)), t = generated(h, along(normal, h->light[1].at));
         }
-        p->s = s * h->scale[0];
-        p->t = t * h->scale[1];
-        if (h->geometry & GEO_FOG) p->shade[3] = p->out & OUT_NEAR ? 0 : (uint8_t)least(most(c[2] / w * h->fog[0] + h->fog[1], 0), 255);
+        p->s = floorf(s * h->scale[0]);
+        p->t = floorf(t * h->scale[1]);
+        if (h->geometry & GEO_FOG) {
+            const float deep = (float)p->clip[2], w = (float)p->clip[3];
+            const float depth = w > 0 ? deep / w : deep < 0 ? -32768 : 32767;  /* 1/w is at most 32768, and so it is behind the eye */
+            p->shade[3] = (uint8_t)least(most(depth * h->fog[0] + h->fog[1], 0), 255);
+        }
     }
 }
 
@@ -1044,14 +1208,18 @@ static void move_word(hle *h, uint32_t at, uint32_t v)
         h->lights = v / 24 < LIGHTS - 3 ? v / 24 : LIGHTS - 3;
         h->lights_old = true;
         break;
-    case 0x04: case 0x0c: case 0x0e: break;                      /* clipping, a whole matrix (it comes itself), 1/w: only the RSP's own */
+    case 0x04:
+        if (offset == 4) h->reach = (int16_t)v;
+        break;
+    case 0x0c: break;                                            /* a whole matrix is there: it comes itself */
+    case 0x0e: h->per_w = v & 0xffff; break;
     case 0x06: h->segment[offset / 4 % 16] = v & 0xffffff; break;
     case 0x08:
         if (h->ucode == S2DEX2) h->status[offset / 4 % 4] = v;
         else h->fog[0] = (float)((int32_t)v >> 16), h->fog[1] = (float)(int16_t)v;
         break;
-    case 0x0a:                                                   /* a light's colour; its second copy is for the RSP */
-        if (offset % 24 < 4) for (unsigned i = 0; i < 3; ++i) h->light[2 + offset / 24 % (LIGHTS - 2)].color[i] = (float)(v >> (24 - 8 * i) & 0xff);
+    case 0x0a:                                                   /* a light's colour */
+        if (offset % 24 < 8) for (unsigned i = 0; i < 3; ++i) h->light[2 + offset / 24 % (LIGHTS - 2)].color[offset / 4 % 2][i] = (float)(v >> (24 - 8 * i) & 0xff);
         break;
     default: unknown(h, 0xdb000000 | at);
     }
@@ -1064,13 +1232,17 @@ static void move_memory(hle *h, uint32_t at, uint32_t a)
     const uint32_t offset = (at >> 8 & 0xff) * 8;
     switch (at & 0xff) {
     case 8:                                                      /* the viewport */
-        for (unsigned i = 0; i < 6; ++i) h->view[i] = s16(p + i / 3 * 8 + i % 3 * 2) / (i % 3 == 2 ? 1024 : i == 1 ? -4 : 4);
+        for (unsigned i = 0; i < 6; ++i) {
+            const float v = s16(p + i / 3 * 8 + i % 3 * 2) / (i % 3 == 2 ? 1024 : i == 1 ? -4 : 4);
+            h->old |= v != h->view[i];
+            h->view[i] = v;
+        }
         break;
     case 10:                                                     /* a light, or a direction for `generated` */
         if (offset / 24 >= LIGHTS) break;
-        for (unsigned i = 0; i < 3; ++i) h->light[offset / 24].color[i] = p[i], h->light[offset / 24].from[i] = (int8_t)p[8 + i];
-        h->lights_old = true;
-        break;
+        for (unsigned i = 0; i < 6; ++i) h->light[offset / 24].color[i / 3][i % 3] = p[i + i / 3];
+        for (unsigned i = 0; i < 3; ++i) h->light[offset / 24].from[i] = (int16_t)(h->shines && offset == 24 ? be16(p + 8 + i * 2) : be16(p + 8 + i) & 0xff00);
+        break;                                                   /* it turns with the next matrix, or number of lights */
     case 14: h->mvp = matrix_at(p), h->mvp_old = false; break;
     default: unknown(h, 0xdc000000 | at);
     }
@@ -1105,8 +1277,7 @@ static bool nearer(const hle *h, unsigned i, uint32_t z)
 }
 
 /* By its name, as "RSP Gfx ucode F3DEX.NoN   fifo 2.08  Yoshitaka Yasumoto 1999 Nintendo." Those with
- * .NoN or .Rej do not cut off what is before the view; the latter leaves out what reaches far beyond its edges, which here
- * is cut off as always. */
+ * .NoN or .Rej do not cut off what is before the view; the latter cuts nothing, but leaves out triangles that reach far beyond it. */
 static int ucode_at(hle *h, uint32_t data)
 {
     enum { TITLE = 14, NAME = 12, KIND = 5, LONG = TITLE + NAME + KIND + 2 };
@@ -1124,10 +1295,12 @@ static int ucode_at(hle *h, uint32_t data)
             return S2DEX2;
         }
         h->by_w = !memcmp(name, "F3DZEX", 6);
+        h->shines = !memcmp(name, "F3DFLX", 6);
         if (!h->by_w && memcmp(name, "F3DEX ", 6) && memcmp(name, "F3DEX.", 6) && memcmp(name, "F3DLX.", 6) && memcmp(name, "F3DFLX.", 7) &&
             memcmp(name, "L3DEX ", 6)) return UNKNOWN;
         const char *end = memchr(name, '.', NAME - 4);
-        h->no_near = end && (!memcmp(end, ".NoN", 4) || !memcmp(end, ".Rej", 4));
+        h->rejects = end && !memcmp(end, ".Rej", 4);
+        h->no_near = h->rejects || (end && !memcmp(end, ".NoN", 4));
         return *name == 'L' ? L3DEX2 : F3DEX2;
     }
     return UNKNOWN;
@@ -1204,6 +1377,12 @@ static void run_list(hle *h, uint32_t pc, uint32_t end)
             h->old |= (was ^ h->geometry) & GEO_Z;
             break;
         }
+        case 0xd6: {                                             /* RDRAM into the RSP's: known is F3DFLX's table */
+            const uint8_t *from = ram(h, address(h, w[1]), sizeof h->shine);
+            if (h->shines && w[0] == 0xd622c0ff && from) memcpy(h->shine, from, sizeof h->shine);
+            else unknown(h, w[0]);
+            break;
+        }
         case 0xda: load_matrix(h, w[0], address(h, w[1])); break;
         case 0xdb: move_word(h, w[0], w[1]); break;
         case 0xdc: move_memory(h, w[0], address(h, w[1])); break;
@@ -1270,9 +1449,11 @@ static void begin(hle *h, int ucode)
     memset(&h->same, 0, sizeof h->same);
     h->geometry = h->deep = h->lights = h->tile = h->levels = h->half = h->rect[0] = 0;
     h->mode[0] = 0x080cff, h->mode[1] = 0;                       /* as each microcode's data has them; the RDP gets them with the first change */
+    h->reach = 2;
+    h->per_w = 0xffff;
     h->mvp_old = h->lights_old = h->old = true;
     h->sync = 0;
-    h->primitives = h->triangles = h->commands = h->work = 0;
+    h->primitives = h->triangles = h->loaded = h->commands = h->work = 0;
     h->rcp = 0;
     ++h->time;
 }
@@ -1286,10 +1467,11 @@ static void end(hle *h, uint64_t rsp)
     claim(h);
     ++h->counts.tasks;
     h->counts.commands += h->commands;
+    h->counts.vertices += h->loaded;
     h->counts.triangles += h->triangles;
     h->counts.drawn += h->primitives;
     if (h->beside || !h->sync) return;
-    const uint64_t rdp = (h->rcp + 12ull * h->primitives) * 3;
+    const uint64_t rdp = h->rcp * 3;
     if (rdp_stand(n, h->sync)) {
         h->held = rdp;
         return;
@@ -1313,9 +1495,9 @@ void hle_start(N64 *n)
     if (!ucode) return;
     begin(h, ucode);
     run_list(h, be32(task + 0x30) & 0xffffff, N64_RDRAM);
-    /* About as long as the RSP would take, so that the game goes on as fast; fitted to 1,322 tasks of Kirby 64: 8,000 cycles
-     * off on average, of 158,000. shortcut: other games' tasks may be further off */
-    const uint64_t rsp = 150ull * h->commands + 7ull * h->triangles + 210ull * h->primitives + 1000;
+    /* About as long as the RSP would take, so that the game goes on as fast: fitted to 216,000 tasks of 225 games, of which
+     * half are less than 10% off, one in ten more than 23% */
+    const uint64_t rsp = 46ull * h->commands + 70ull * h->loaded + 180ull * h->triangles + 3000;
     if (!h->beside) n->hle_due = n->cpu.cycles + rsp;
     end(h, rsp);
 }
@@ -1341,6 +1523,8 @@ bool hle_show(N64 *n, const scan *c, int start, unsigned height)
         const image *m = &h->image[i], *best = &h->image[id % HLE_IMAGES];
         if (!m->width || m->size != size || origin < m->addr || origin >= m->addr + m->width * m->rows * size) continue;
         if ((uint32_t)c->from.step % (m->width * size)) continue;  /* another screen's */
+        const uint32_t column = (origin - m->addr) / size % m->width;
+        if (column >= m->columns && column + 16 < m->width) continue;  /* two side by side (Lode Runner 3-D) */
         if (id == HLE_IMAGES || m->used > best->used + 8 || (m->used + 8 >= best->used && m->addr > best->addr)) id = i;
     }
     if (id == HLE_IMAGES) return h->shown = false;
@@ -1356,7 +1540,7 @@ bool hle_show(N64 *n, const scan *c, int start, unsigned height)
         {(x * 1024 + (float)((c->first - c->hstart) * c->xadd + c->xs)) / across, (y * 1024 + (float)c->ys * rows) / down,
          (x * 1024 + (float)((c->last - c->hstart) * c->xadd + c->xs)) / across, (y * 1024 + (float)(c->ys + c->lines * c->yadd) * rows) / down},
         {(float)c->first / WIDTH, (float)start / (float)height, (float)c->last / WIDTH, (float)(start + c->lines) / (float)height},
-        size == 2 ? 248 / 255.0f : 1, c->from.control >> 3 & 1});    /* the VI shows 5 bits as 8 with three zeros */
+        size == 2 ? 248 / 255.0f : 1, c->from.control & 8 ? c->from.control & 4 ? 3 : 1 : 0});  /* the VI shows 5 bits as 8 with three zeros */
     return !h->beside;
 }
 
@@ -1368,6 +1552,7 @@ void hle_picture(N64 *n)
 bool hle_open(N64 *n, hle_card *card, bool beside)
 {
     if (n->hle) {
+        take_back(n->hle, 0, N64_RDRAM);
         n->hle->card->close(n->hle->card);
         free(n->hle);
         n->hle = NULL;

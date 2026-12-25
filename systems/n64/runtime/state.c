@@ -27,6 +27,7 @@ int n64_state_save(const N64 *n, const char *path)
 {
     N64 *copy = malloc(sizeof *copy);
     if (!copy) return -1;
+    if (n->hle) hle_fetch(n, 0, N64_RDRAM);                      /* with the pictures that only the card has */
     memcpy(copy, n, sizeof *copy);
     memset(copy->cpu.written, 0, sizeof copy->cpu.written);      /* this run's own: only the recompiled code reads them */
     memset(copy->cpu.cache.same, 0, sizeof copy->cpu.cache.same);

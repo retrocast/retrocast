@@ -19,8 +19,10 @@ typedef struct hle_vertex {
     float at[4];                    /* pixels across and down the image and depth (0 to 1), each times the last: how far away */
     float st[2];                    /* where in the texture, in its widths and heights */
     uint8_t shade[4], prim[4], env[4], fog[4];
-    uint8_t test, behind;           /* the alpha compared with; 255: a corner is behind the eye, so the shade is not linear on the screen */
-    uint8_t lod, unused;            /* HLE_PRIM_LOD */
+    uint8_t test;                   /* the alpha compared with */
+    uint8_t lod;                    /* HLE_PRIM_LOD */
+    uint8_t corner;                 /* 255: a pixel has the texture's coordinates of its corner, as the RDP's pixels do, not of its middle */
+    uint8_t unused;
 } hle_vertex;
 
 /* What the combiner takes; HLE_ALPHA more: its alpha, as a colour */
@@ -37,6 +39,8 @@ typedef struct hle_pipeline {
     uint8_t test;                   /* alpha compare: 0, 1 with the vertices' or 2 with noise */
     uint8_t cut;                    /* alpha is coverage: with less than so many eighths no pixel */
     uint8_t lod;                    /* 0, or HLE_LODS and the others */
+    uint8_t bits;                   /* 0: the image has room for all of a colour's; for 5 of them 1 with, 2 without dithering */
+    uint8_t alpha_dither;
     int16_t k4, k5;                 /* in 256ths */
 } hle_pipeline;
 /* LODS: each pixel has its own level of detail, by its distance; LEVELS: both texels are of the second texture, from there on;
@@ -61,7 +65,8 @@ typedef struct hle_draw {
 enum { HLE_IMAGES = 8, HLE_TEXTURES = 2048, HLE_PIPELINES = 256 };  /* and texture HLE_TEXTURES: what others drew into an image */
 
 /* A part of an image (in its widths and heights) on a part of the screen (0 to 1 each way): left, top, right, bottom;
- * white: how bright its brightest is; gamma: with the roots of its colours. 40 bytes, which web/hle_web.js knows. */
+ * white: how bright its brightest is; gamma: 1 with the roots of its colours, 3 as bright as with the VI's noise below
+ * them, which makes black a dark grey. 40 bytes, which web/hle_web.js knows. */
 typedef struct hle_view { float from[4], to[4], white; uint32_t gamma; } hle_view;
 
 typedef struct hle_card {
@@ -87,6 +92,8 @@ hle_counts hle_counted(const struct N64 *n);
 void hle_start(struct N64 *n);
 /* The CPU itself gave the RDP a list. True: it was drawn; false: the RDP has to. */
 bool hle_list(struct N64 *n, uint32_t from, uint32_t end);
+/* Somebody is about to read so much of RDRAM: what only the card has of it is put there */
+void hle_fetch(const struct N64 *n, uint32_t from, uint32_t end);
 /* The RDP is no longer frozen: it has the time of what was drawn meanwhile before it */
 void hle_go_on(struct N64 *n);
 /* A field's picture (vi_job.h), no lines: a blank one. True: it was the card's. False: hle_picture, when n->picture is it. */

@@ -5,7 +5,7 @@
 #include <stddef.h>
 
 _Static_assert(sizeof(hle_vertex) == 44 && offsetof(hle_vertex, shade) == 24 && offsetof(hle_vertex, test) == 40 && sizeof(hle_draw) == 88 &&
-               offsetof(hle_draw, st1) == 56 && sizeof(hle_pipeline) == 34 && offsetof(hle_pipeline, two) == 24 && sizeof(hle_view) == 40, "hle_web.js has these");
+               offsetof(hle_draw, st1) == 56 && sizeof(hle_pipeline) == 36 && offsetof(hle_pipeline, two) == 24 && sizeof(hle_view) == 40, "hle_web.js has these");
 
 EM_JS(int, hle_js_open, (unsigned times, unsigned lines), { return Module.hle.open(times, lines); })
 EM_JS(void, hle_js_pipeline, (hle_card *c, unsigned id, const hle_pipeline *p), { Module.hle.pipeline(id, p); })
