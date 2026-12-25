@@ -36,6 +36,12 @@ of 8x8 pixels, so that edges count little. A picture is bad when 4% of its block
   - Tonic Trouble's CPU draws its transitions into the picture: the lines it wrote back held old pixels beside the new ones.
   - Duke Nukem - Zero Hour (Europe): the first picture after a change to 451 rows was cut at 288 for three fields. How high a screen
     is comes from the VI's registers now; of 455 ROMs 19 make images of other sizes by that, and none of them looks worse.
+- **A heavy moment of each title:** its heaviest 600 fields within 5,400 of random buttons, 185 saved states, 10 pictures each
+  beside the accurate machine: 25 of 1,850 are bad, in 11 titles. Vigilante 8, Taz Express and Top Gear Rally 2: a still picture from before the state, right when played alone;
+  Tonic Trouble, Rakugakids and All-Star Baseball 2001: the CPU draws; the other five, one or two pictures each: an animation one
+  step apart, or a fine pattern. Super Bowling's right half was black, and is right now:
+  it draws two halves of a screen, the second by an address 160 pixels into the first row. No other picture of the first and third
+  sweep above, or of these moments, changed with that.
 - **What still differs from a console:** edges are sharper; single dark dots or thin lines where triangles meet; no dither or noise. At
   1x, rain, stars and sparks thinner than a pixel are bright dashes or dots, not faint lines (Castlevania, Bassmasters 2000, Duck Dodgers,
   Hercules). A light's halo is missing where the game first reads the depth buffer: the torches of both Zeldas, the sun's flare.
@@ -47,8 +53,9 @@ of 8x8 pixels, so that edges count little. A picture is bad when 4% of its block
   picture. Mario Tennis too, though its pictures are right: its glows take parts of a picture as textures, up to 110 times a field, and
   each is read back from the card. In a match that is up to 26 ms a field, where accurate graphics take 14 to 16.
 - **The stall on the iPhone:** each setting of the combiner and the blender had its own shader, made when it first appeared. Now one
-  shader in 4 variants does them all by numbers, made and drawn with while the game opens (72 ms here), and none after. Whether
-  the phone still stalls is not checked yet, nor what the longer shader costs a phone at 4x.
+  shader in 4 variants does them all by numbers, made and drawn with while the game opens (72 ms here), and none after. On an
+  iPhone (iOS Safari 27.2), Kirby 64's intro and a level run at 100% at 1x, 2x and 4x, the longest wait for a picture 24 ms; with the
+  first version the intro had 85% and one wait of 1,428 ms. As fast as it can, a field takes 2.1 to 2.7 ms.
 - **Found late:** the drawing at the opening was refused, as its texture was the picture it drew into. The sweeps ask WebGL for errors
   since, every 60 fields: none.
 - **Pictures in RDRAM:** what the card drew is put there before the CPU, a DMA, the RSP or the RDP reads or writes it. A build that checks
@@ -77,9 +84,9 @@ of 8x8 pixels, so that edges count little. A picture is bad when 4% of its block
 - **Firefox**, headless: 20 of the titles beside the accurate machine, 1,440 fields, no WebGL errors; no picture is more than 0.5 of 255 from Edge's.
 - **A card taken away and given back**, as a phone may do behind another app, by WebGL's extension for that test: Kirby 64 and Dr. Mario 64
   stand on their last picture and then go on; without WebGL 2 from then on, accurately.
-- `n64_machine`, also with ASan and UBSan; 37 faults put into the code one at a time, each found by it. The other C and Python tests of the
+- `n64_machine`, also with ASan and UBSan; 44 faults put into the code one at a time, each found by it. The other C and Python tests of the
   N64 and the VR4300 pass, and `web/test.js` of the page and of the RSP.
-- Not checked: phones, later levels than a script or random buttons reach, two to four players.
+- Not checked: other phones than that iPhone since the shader changed, a clear of the depth for the second half of such a screen, later levels than a script or random buttons reach, two to four players.
 
 ## 2026-12-25 · Which graphics microcodes the games use
 

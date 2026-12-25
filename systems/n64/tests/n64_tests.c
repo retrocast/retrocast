@@ -316,6 +316,7 @@ static struct {
     unsigned cleared[2];                                         /* the depth's rows, of an image 64 wide and of others */
     uint8_t red[8];                                              /* of the last texture's first rows, their first texels' */
     int low[3], high[3];                                         /* of the last call's vertices: across and down in 16ths of a pixel, depth in 1024ths */
+    hle_draw fill;
 } asked;
 static void ask_pipeline(hle_card *c, unsigned id, const hle_pipeline *p) { (void)c; asked.known[id] = true, asked.pipeline[id] = *p; }
 static void ask_texture(hle_card *c, unsigned id, unsigned level, unsigned levels, const uint8_t *rgba, unsigned width, unsigned height)
@@ -351,7 +352,7 @@ static void ask_draw(hle_card *c, const hle_draw *d, unsigned draws, const hle_v
     (void)c;
     for (; draws; --draws, ++d) {
         asked.bad |= d->image >= HLE_IMAGES || !asked.image[d->image];
-        if (d->kind == HLE_FILL_COLOR) asked.filled = d->first;
+        if (d->kind == HLE_FILL_COLOR) asked.filled = d->first, asked.fill = *d;
         if (d->kind == HLE_FILL_DEPTH) asked.cleared[d->width != 64] = d->height;
         asked.bad |= d->kind == HLE_PAINT && !asked.texture[HLE_TEXTURES].width;
         if (d->kind != HLE_TRIANGLES) continue;
@@ -686,6 +687,27 @@ static int fast_details(void)
     clips[5] = 0x580000, n.vi[VI_Y_SCALE] = 0x20006e5;
     play(&n, clips, 10);
     CHECK(asked.made == 457);
+
+    /* the right half of two, by an address in the first row, is drawn into the screen (Super Bowling); but two screens side by side,
+     * each in a task of its own, are two (Lode Runner 3-D) */
+    enum { SCREEN = 0x600000, HALF = SCREEN + 160 * 2 };
+    const uint32_t halves[] = {0xef300000, 0, 0xed000000, 0x5003c0, 0xff10013f, SCREEN, 0xf64fc3bc, 0, 0xed000000, 0x2803c0, 0xff10013f, HALF, 0xf627c3bc, 0,
+                               0xef000000, 0, 0xfcffffff, 0xfffcf87c, 0xe404c040, 0x4000, 0xe1000000, 0, 0xf1000000, 0x04000400};
+    asked.made = 0;
+    play(&n, halves, 24);
+    CHECK(asked.made == 240 && asked.fill.x == 160 && asked.fill.width == 160 && asked.last.image == asked.fill.image && asked.last.x == 160 && asked.last.width == 160);
+    CHECK(v[0].at[0] == 161 && v[0].at[1] == 0 && v[1].at[0] == 179);
+    const unsigned screen = asked.fill.image;
+    const uint32_t corner[] = {0xed000000, 0x5003c0, 0xff10013f, SCREEN, 0xd9000000, 0x200004, 0x01003006, 0x5230, 0x05000204, 0,
+                               0xed000000, 0x2803c0, 0xff10013f, HALF, 0x05000204, 0};
+    play(&n, corner, 10);
+    const float left = v[0].at[0] / v[0].at[3];
+    play(&n, corner, 16);
+    CHECK(asked.last.x == 160 && fabsf(v[0].at[0] / v[0].at[3] - left - 160) < 0.01f);
+    play(&n, (const uint32_t[]){0xef300000, 0, 0xed000000, 0x2803c0, 0xff10013f, HALF, 0xf627c3bc, 0}, 8);
+    CHECK(!asked.fill.x && asked.fill.image != screen);
+    play(&n, (const uint32_t[]){0xef300000, 0, 0xed000000, 0x5003c0, 0xff10013f, SCREEN, 0xf64fc3bc, 0, 0xff10013f, HALF, 0xf64fc3bc, 0}, 12);
+    CHECK(!asked.fill.x);                                        /* as wide as the screen: no part of it */
 
     /* the CPU reads a picture that only the card has; the next one begins in its last page, and stays there */
     enum { SECOND = FIRST + 320 * 240 * 2, LAST = SECOND - 2, PAGE_BITS = 12 };

@@ -99,6 +99,7 @@ typedef struct hle {
     bool shown;
     uint32_t time;                  /* counts what `used` is compared with */
     image image[HLE_IMAGES];
+    uint32_t aside;                 /* the RDP's colour image starts so many pixels to the right in the one `image_id` gave */
     uint8_t owner[UNITS];           /* of each unit of RDRAM: the image drawn there that it has not got, + 1 */
     texture texture[HLE_TEXTURES];
     uint16_t bucket[BUCKETS];
@@ -328,6 +329,18 @@ static unsigned image_id(hle *h)
     const uint32_t columns = (uint32_t)(r->sxhi + 3) >> 2;
     uint32_t rows = (uint32_t)(r->syhi + 3) >> 2;
     if (rows > most_rows) rows = most_rows;
+    /* A part of a screen that this task draws, by an address in its first row: the right half of two (Super Bowling) */
+    for (unsigned i = 0; i < HLE_IMAGES; ++i) {
+        image *m = &h->image[i];
+        const uint32_t size = 1u << r->color_size >> 1, bytes = r->color_addr - m->addr;
+        if (m->used != h->time || m->width != width || m->size != size || !bytes || bytes >= width * size || bytes % size) continue;
+        if (bytes / size + columns > width || rows > m->height) continue;
+        h->aside = bytes / size;
+        if (rows > m->rows) m->rows = rows;
+        if (h->aside + columns > m->columns) m->columns = h->aside + columns;
+        return i;
+    }
+    h->aside = 0;
     unsigned id = 0;
     for (unsigned i = 0; i < HLE_IMAGES; ++i) {
         image *m = &h->image[i];
@@ -632,6 +645,7 @@ static void prepare(hle *h, unsigned tile, unsigned levels, unsigned how)
     d.x = (uint32_t)r->sxlo >> 2;
     d.y = (uint32_t)r->sylo >> 2;
     d.width = right > d.x ? right - d.x : 0;
+    d.x += h->aside;
     d.height = bottom > d.y ? bottom - d.y : 0;
     h->now = d;
 
@@ -776,6 +790,7 @@ static void place(const hle *h, hle_vertex *v, const point *p, const point *shad
         part = (float)(over_w(h, p) * (uint64_t)nearest >> 16) / 65536;
         for (unsigned i = 0; i < 4; ++i) v->at[i] /= p->at[3];
     }
+    v->at[0] += (float)h->aside * v->at[3];
     v->st[0] = p->s * part * h->st[0][0] + h->st[0][1];
     v->st[1] = p->t * part * h->st[1][0] + h->st[1][1];
     if (h->geometry & GEO_SHADE) memcpy(v->shade, shaded->shade, 3), v->shade[3] = p->shade[3];
@@ -857,6 +872,7 @@ static void quad(hle *h, const float at[3][2], const float st[4], bool flipped)
         const unsigned x = i % 2, y = (i + 1) / 3 % 2;           /* left top, right top, left bottom; right bottom... */
         *v = h->same;
         for (unsigned k = 0; k < 2; ++k) v->at[k] = at[0][k] + (float)x * wide[k] + (float)y * high[k];
+        v->at[0] += (float)h->aside;
         v->at[2] = h->prim_z;
         v->at[3] = 1;
         v->st[0] = st[(flipped ? y : x) * 2] * h->st[0][0] + h->st[0][1];
@@ -903,6 +919,7 @@ static void fill(hle *h, int32_t x0, int32_t y0, int32_t x1, int32_t y1)
             c[3] = (uint8_t)(r->fill >> 16 << 7);
         }
         d.image = image_id(h);
+        d.x += h->aside;
         d.first = c[0] | (uint32_t)c[1] << 8 | (uint32_t)c[2] << 16 | (c[3] >> 7) * 0xff000000u;
         send(h, &d);
         touch(&h->image[d.image], d.y, d.y + d.height);
