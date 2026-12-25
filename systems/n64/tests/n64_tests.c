@@ -760,10 +760,19 @@ static int fast_writes(void)
     uint64_t v;
     play(&n, (const uint32_t[]){0xef300000, 0, 0xff100040, AWAY, 0xf6100008, 0}, 6);
     CHECK(vr4300_load(&n.cpu, cached | (AWAY + 0x18f), 1, &v) && vr4300_load(&n.cpu, cached | (AWAY + 0x180), 2, &v) && v == 0x3801);
+    play(&n, (const uint32_t[]){0xef300000, 0, 0xff10013f, N64_RDRAM - 256, 0xf64fc3bc, 0}, 6);  /* one whose first row goes beyond RDRAM */
     play(&n, again, 4);
     n64_reset(&n);
     hle_fetch(&n, FIRST, FIRST + 320 * 240 * 2);
     CHECK(!n.rdram[PIXEL + 16] && !asked.bad);
+    /* nothing is marked once the card is closed, however often a page is written to */
+    hle_open(&n, NULL, false);
+    for (unsigned i = 0; i < VR4300_PAGES; ++i) {
+        CHECK(!(n.cpu.written[i] & VR4300_AWAY));
+        n.cpu.written[i] = ((1u << i % 32) - 2) & ~VR4300_AWAY;
+        vr4300_ram_written(&n.cpu, i << 12, 1 << 12);
+        CHECK(!(n.cpu.written[i] & VR4300_AWAY));
+    }
     remove(path);
     n64_free(&n);
     return 0;
@@ -998,7 +1007,7 @@ static int states(N64 *n)
     CHECK(pipe && n->rsp.at == pipe);
     CHECK(n->cpu.r[5] == 77 && n->rdram[0x1234] == 0x5a && n->save[3] == 9 && n->picture[1000] == picture);
     CHECK(n->save_written && !n->pak_written);                   /* the chip changed: the file beside the game must follow */
-    CHECK(n->cpu.written[1] == generation + 1 && n->cpu.bus.ram == n->rdram);  /* recompiled code is checked again */
+    CHECK(n->cpu.written[1] == generation + 2 && n->cpu.bus.ram == n->rdram);  /* recompiled code is checked again */
 
     uint32_t *const wrong[] = {&n->rdp.count, &n->rdp.tile[3].size, &n->rsp.pc, &n->sp_now.length, &n->vi_line, &n->ai_count};
     for (unsigned i = 0; i < sizeof wrong / sizeof *wrong; ++i) {

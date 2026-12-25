@@ -892,7 +892,7 @@ void n64_reset(N64 *n)
     n->hle_due = NEVER;
     boot(n);
     n->cpu.code = code;                                          /* its code is checked again: every page was just written */
-    for (unsigned i = 0; i < VR4300_PAGES; ++i) n->cpu.written[i] = written[i] + 1;
+    for (unsigned i = 0; i < VR4300_PAGES; ++i) n->cpu.written[i] = written[i] + 2;
 }
 
 /* The header's region letter (ares and the others do the same); homebrew and betas have none: NTSC. */

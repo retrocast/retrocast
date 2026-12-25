@@ -20,7 +20,7 @@ enum { OUT_NEAR = 16 };             /* of a point's `out`: left 1, right 2, belo
 enum { PLANES = 6 };                /* that a triangle is cut by: see `outside` */
 enum { POINTS = 64, LISTS = 18, MATRICES = 32, LIGHTS = 10 };
 enum { MOST_WORK = 1 << 18 };       /* of a task, in commands: a list may never end */
-enum { PAGE = 4096, PAGE_LINES = PAGE / 16 };   /* as the CPU counts writes: by lines of 16 bytes */
+enum { PAGE = 4096, PAGE_WRITTEN = PAGE / 16 * 2 };     /* a page written once, as the CPU counts */
 enum { UNIT = 64, UNITS = N64_RDRAM / UNIT };   /* an image starts at a multiple */
 enum { VERTICES = 3 << 13, DRAWS = 2048, TEXELS = 1 << 20, BUCKETS = 1024 };   /* TEXELS: a tile's most */
 enum { NO_TILE = 8, IMAGE_PAGES = 640 * 576 * 4 / PAGE + 1 };
@@ -204,7 +204,7 @@ static void look(hle *h, unsigned id)
         const uint32_t page = at / PAGE, next = (page + 1) * PAGE < end ? (page + 1) * PAGE : end;
         const uint32_t times = writes(h, page) - m->seen[page - first];
         const uint8_t *now = h->n->rdram;
-        const bool all = times >= PAGE_LINES;
+        const bool all = times >= PAGE_WRITTEN;
         if (times && (all || memcmp(now + at, h->ram + at, next - at))) {
             any = true;
             for (uint32_t a = at; a + m->size <= next; a += m->size) {
@@ -246,8 +246,8 @@ static void claim(hle *h)
         for (uint32_t y = m->fresh[0]; any && y < m->fresh[1] && m->addr + y * row + used <= end; ++y) {
             const uint32_t first = (m->addr + y * row) / UNIT, last = (m->addr + y * row + used - 1) / UNIT;
             memset(h->owner + first, (int)id + 1, last - first + 1);
+            for (uint32_t page = first * UNIT / PAGE; page <= last * UNIT / PAGE; ++page) h->n->cpu.written[page] |= VR4300_AWAY;
         }
-        for (uint32_t page = (m->addr + m->fresh[0] * row) / PAGE; any && page * PAGE < end; ++page) h->n->cpu.written[page] |= VR4300_AWAY;
         m->fresh[0] = m->fresh[1] = 0;
     }
 }
@@ -339,7 +339,7 @@ static unsigned image_id(hle *h)
     if (!h->beside) deliver(h, id);                              /* the one that it replaces: a game may load it still */
     *m = (image){.addr = r->color_addr, .width = width, .size = 1u << r->color_size >> 1, .height = rows > least_rows ? rows : least_rows, .rows = rows, .columns = columns, .used = h->time};
     h->card->image(h->card, id, width, m->height);
-    for (unsigned i = 0; i < IMAGE_PAGES && m->addr / PAGE + i < N64_RDRAM / PAGE; ++i) m->seen[i] = writes(h, m->addr / PAGE + i) - PAGE_LINES;
+    for (unsigned i = 0; i < IMAGE_PAGES && m->addr / PAGE + i < N64_RDRAM / PAGE; ++i) m->seen[i] = writes(h, m->addr / PAGE + i) - PAGE_WRITTEN;
     look(h, id);
     return id;
 }
