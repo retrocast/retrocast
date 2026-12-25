@@ -335,12 +335,29 @@ static int32_t wrap(int32_t v, uint32_t bits, bool mirror)
     return v & (size - 1);
 }
 
+/* YUV to RGB, or whatever else the K factors make of it. */
+static void convert(const rdp *r, const int32_t in[4], int32_t out[4])
+{
+    int32_t u = sext((uint32_t)in[0], 9), v = sext((uint32_t)in[1], 9), y = sext((uint32_t)in[2], 9);
+    out[0] = y + ((r->convert[0] * v + 0x80) >> 8);
+    out[1] = y + ((r->convert[1] * u + r->convert[2] * v + 0x80) >> 8);
+    out[2] = y + ((r->convert[3] * u + 0x80) >> 8);
+    out[3] = y;
+}
+
 void rdp_texture(const rdp *r, const rdp_tile *t, bool tlut, bool ia, unsigned width, unsigned height, uint8_t *rgba)
 {
     for (unsigned y = 0; y < height; ++y) {
         const uint32_t line = (uint32_t)wrap((int32_t)y, t->mask_t, t->mirror_t) & 0xff;
         for (unsigned x = 0; x < width; ++x, rgba += 4) {
             const uint32_t s = (uint32_t)wrap((int32_t)x, t->mask_s, t->mirror_s);
+            if (t->fmt == FMT_YUV && !tlut) {
+                int32_t yuv[4], c[4];
+                texel_yuv(r, t, s, line, yuv);
+                convert(r, yuv, c);
+                for (unsigned i = 0; i < 4; ++i) rgba[i] = (uint8_t)clamp(c[i], 0, 0xff);
+                continue;
+            }
             const uint64_t c = tlut ? texel_tlut(r, t, s, line, 0, ia) : texel(r, t, s, line);
             for (unsigned i = 0; i < 4; ++i) rgba[i] = (uint8_t)(c >> 16 * i);
         }
@@ -358,16 +375,6 @@ static int32_t tile_coord(bool clamped, int32_t v, int32_t lo, int32_t hi, uint3
     v = shift_coord(v, shift);
     if (!clamped) return v - (lo << 3);
     return v >> 3 >= hi ? (((hi >> 2) - (lo >> 2)) & 0x3ff) << 5 : max(v - (lo << 3), 0);
-}
-
-/* YUV to RGB, or whatever else the K factors make of it. */
-static void convert(const rdp *r, const int32_t in[4], int32_t out[4])
-{
-    int32_t u = sext((uint32_t)in[0], 9), v = sext((uint32_t)in[1], 9), y = sext((uint32_t)in[2], 9);
-    out[0] = y + ((r->convert[0] * v + 0x80) >> 8);
-    out[1] = y + ((r->convert[1] * u + r->convert[2] * v + 0x80) >> 8);
-    out[2] = y + ((r->convert[3] * u + 0x80) >> 8);
-    out[3] = y;
 }
 
 /* A filtered texel. The filter takes three of the quad's four: the corner

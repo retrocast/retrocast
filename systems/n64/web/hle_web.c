@@ -4,12 +4,13 @@
 #include <emscripten.h>
 #include <stddef.h>
 
-_Static_assert(sizeof(hle_vertex) == 44 && offsetof(hle_vertex, shade) == 24 && offsetof(hle_vertex, test) == 40 &&
-               sizeof(hle_draw) == 80 && offsetof(hle_draw, st1) == 60 && sizeof(hle_pipeline) == 23 && offsetof(hle_pipeline, mix) == 16, "hle_web.js has these");
+_Static_assert(sizeof(hle_vertex) == 44 && offsetof(hle_vertex, shade) == 24 && offsetof(hle_vertex, test) == 40 && sizeof(hle_draw) == 88 &&
+               offsetof(hle_draw, st1) == 56 && sizeof(hle_pipeline) == 34 && offsetof(hle_pipeline, two) == 24 && sizeof(hle_view) == 36, "hle_web.js has these");
 
 EM_JS(int, hle_js_open, (unsigned times, unsigned lines), { return Module.hle.open(times, lines); })
 EM_JS(void, hle_js_pipeline, (hle_card *c, unsigned id, const hle_pipeline *p), { Module.hle.pipeline(id, p); })
-EM_JS(void, hle_js_texture, (hle_card *c, unsigned id, const uint8_t *rgba, unsigned width, unsigned height), { Module.hle.texture(id, rgba, width, height); })
+EM_JS(void, hle_js_texture, (hle_card *c, unsigned id, unsigned level, unsigned levels, const uint8_t *rgba, unsigned width, unsigned height),
+      { Module.hle.texture(id, level, levels, rgba, width, height); })
 EM_JS(void, hle_js_image, (hle_card *c, unsigned id, unsigned width, unsigned height), { Module.hle.image(id, width, height); })
 EM_JS(void, hle_js_draws, (hle_card *c, const hle_draw *d, unsigned draws, const hle_vertex *v, unsigned vertices), { Module.hle.draw(d, draws, v, vertices); })
 EM_JS(void, hle_js_show, (hle_card *c, unsigned image, const hle_view *v), { Module.hle.show(image, v); })

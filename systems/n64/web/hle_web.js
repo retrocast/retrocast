@@ -1,10 +1,11 @@
 /* The page's side of hle_web.c: fast graphics (runtime/hle.h) with WebGL 2. The picture is Module.card's canvas, as rdp_web.js's.
  * An image's first row is at GL's bottom, so the console's coordinates are GL's; `show` turns the picture over. */
 Module.hle = (() => {
-  const VERTEX = 44, DRAW = 20;                                  // bytes; words
-  /* the vertices' parts after the place: a shader declares those it uses */
-  const PARTS = {st: [2, 16], shade: [4, 24], prim: [4, 28], env: [4, 32], fog: [4, 36], more: [4, 40]};
-  let gl = null, canvas, times, rows, vertices, corners, samplers, shows, images, textures, pipelines, depths, now, shown, copy = new Uint8Array(0);
+  const VERTEX = 44, DRAW = 22, PIPELINE = 34;                   // bytes; words; bytes
+  const PARTS = {at: [4, 0], st: [2, 16], shade: [4, 24], prim: [4, 28], env: [4, 32], fog: [4, 36], more: [4, 40]};  // a vertex's: how many, from which byte
+  /* `w`'s vectors: a combiner's step has 27, three for each of its inputs' colour and alpha, and three for a colour made of an alpha */
+  const STEP = 27, BLEND = 2 * STEP, FLAGS = BLEND + 6, WEIGHTS = FLAGS + 3;
+  let gl = null, canvas, clamps, times, rows, vertices, corners, samplers, programs, blank, shows, images, textures, pipelines, depths, now, shown, copy = new Uint8Array(0);
 
   /* The core's bytes: of the threads' shared memory, which WebGL does not take, a copy */
   function bytes(at, size) {
@@ -15,42 +16,113 @@ Module.hle = (() => {
     return copy.subarray(0, size);
   }
 
-  function program(vertex, fragment) {
-    const p = gl.createProgram();
-    for (const [kind, text] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]]) {
-      const s = gl.createShader(kind);
-      gl.shaderSource(s, '#version 300 es\n' + text), gl.compileShader(s), gl.attachShader(p, s);
-    }
-    Object.keys(PARTS).forEach((n, i) => gl.bindAttribLocation(p, i + 1, n));
-    gl.bindAttribLocation(p, 0, 'at'), gl.linkProgram(p);
-    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) console.error('fast graphics:', gl.getProgramInfoLog(p), gl.getAttachedShaders(p).map(s => gl.getShaderInfoLog(s)), fragment);
-    return p;
+  /* All of a list's at once: a browser may make them side by side */
+  function link(shaders) {
+    const made = shaders.map(texts => {
+      const p = gl.createProgram();
+      texts.forEach((text, i) => {
+        const s = gl.createShader(i ? gl.FRAGMENT_SHADER : gl.VERTEX_SHADER);
+        gl.shaderSource(s, '#version 300 es\n' + text), gl.compileShader(s), gl.attachShader(p, s);
+      });
+      Object.keys(PARTS).forEach((n, i) => gl.bindAttribLocation(p, i, n));
+      gl.linkProgram(p);
+      return p;
+    });
+    for (const p of made) if (!gl.getProgramParameter(p, gl.LINK_STATUS)) console.error('fast graphics:', gl.getProgramInfoLog(p), gl.getAttachedShaders(p).map(s => gl.getShaderInfoLog(s)));
+    return made;
   }
 
-  /* hle_pipeline's bytes as a shader; the inputs' numbers are hle.h's */
-  function shaders(b) {
-    const COLORS = ['vec3(0)', 'vec3(1)', 'c.rgb', 'texel.rgb', 'prim.rgb', 'shade.rgb', 'env.rgb', 'texel1.rgb'];
-    const ALPHAS = ['0.', '1.', 'c.a', 'texel.a', 'prim.a', 'shade.a', 'env.a', 'texel1.a'];
-    const step = (at, one) => {
-      const [x, y, z, w] = [0, 1, 2, 3].map(k => one(b[at + k]));
-      return b[at + 2] ? `(${x} - ${y}) * ${z} + ${w}` : w;
-    };
-    const color = at => step(at, x => x & 8 ? `vec3(${ALPHAS[x & 7]})` : COLORS[x]), alpha = at => step(at, x => ALPHAS[x]);
-    const two = b.slice(0, 4).some(x => x) || b.slice(8, 12).some(x => x);
-    const [p, a, m, k] = b.slice(16, 20), of = x => x === 0 ? 'c.rgb' : 'fog.rgb';
-    const body = (two ? `c = vec4(${color(0)}, ${alpha(8)});\n` : '') + `c = clamp(vec4(${color(4)}, ${alpha(12)}), 0., 1.);\n` +
-      (b[21] === 1 ? 'if (c.a < more.x - .002) discard;\n' : b[21] ? 'if (c.a < fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453)) discard;\n' : '') +
-      (b[22] ? `if (c.a < ${b[22]}. / 8.) discard;\n` : '') +
-      (b[20] ? `float a = ${['c.a', 'fog.a', 'shade.a', '0.'][a]};\nc.rgb = ${of(p)} * a + ${of(m)} * ${['(1. - a)', '1.', '1.', '0.'][k]};\n` : '');
-    const used = Object.keys(PARTS).filter(n => body.includes(n === 'st' ? 'texel' : n + '.')), second = body.includes('texel1');
-    const type = n => `${n === 'st' || n === 'shade' ? 'highp' : 'mediump'} vec${PARTS[n][0]}`;
-    /* the RDP's shade is linear on the screen: times w (k) here, and divided there again */
-    return [`uniform vec2 size;\nin vec4 at;\nin vec4 more;\n` + used.map(n => `${n === 'more' ? '' : `in vec${PARTS[n][0]} ${n};\n`}out ${type(n)} v_${n};\n`).join('') +
-      `out highp float v_k;\nvoid main() {\ngl_Position = vec4(at.xy * size - at.w, at.z * 2. - at.w, at.w);\nv_k = mix(at.w, 1., more.y);\n` +
-      used.map(n => `v_${n} = ${n}${n === 'shade' ? ' * v_k' : ''};\n`).join('') + '}',
-    `precision mediump float;\nuniform mediump sampler2D picture;\n` + (second ? 'uniform mediump sampler2D picture1;\nuniform highp vec4 st1;\n' : '') + used.map(n => `in ${type(n)} v_${n};\n`).join('') +
-      `in highp float v_k;\nout vec4 color;\nvoid main() {\n` + used.map(n => n === 'st' ? 'vec4 texel = texture(picture, v_st);\n' + (second ? 'vec4 texel1 = texture(picture1, v_st * st1.xy + st1.zw);\n' : '') : `vec4 ${n} = v_${n}${n === 'shade' ? ' / v_k' : ''};\n`).join('') +
-      `vec4 c = vec4(0);\n${body}color = c;\n}`];
+  /* The RDP's shade is linear on the screen: times w (k) here, and divided by it there */
+  const CORNER = `uniform vec2 size;
+in vec4 at, shade, prim, env, fog, more;
+in vec2 st;
+out highp vec2 v_st;
+out highp vec4 v_shade;
+out highp float v_k;
+out mediump vec4 v_prim, v_env, v_fog, v_more;
+void main() {
+  gl_Position = vec4(at.xy * size - at.w, at.z * 2. - at.w, at.w);
+  v_k = mix(at.w, 1., more.y);
+  v_st = st, v_shade = shade * v_k, v_prim = prim, v_env = env, v_fog = fog, v_more = more;
+}`;
+
+  /* One shader for all that the combiner and the blender can do: their inputs are sums, and `w` says how much of what.
+   * So none is made while a game plays, which stops it for a tenth of a second on some phones. */
+  const PIXEL = `precision mediump float;
+uniform mediump sampler2D picture, picture1;
+uniform vec4 w[${WEIGHTS}];
+uniform highp vec4 st1, lod;
+in highp vec2 v_st;
+in highp vec4 v_shade;
+in highp float v_k;
+in vec4 v_prim, v_env, v_fog, v_more;
+out vec4 color;
+vec4 numbers;                                  // 1, the levels' fraction, the primitive's, noise
+vec3 rgb(mat4 m, int i) { return (m * w[i]).rgb + v_prim.rgb * w[i + 1].x + v_env.rgb * w[i + 1].y + dot(numbers, w[i + 2]); }
+float alpha(vec4 m, int i) { return dot(m, w[i]) + v_prim.a * w[i + 1].x + v_env.a * w[i + 1].y + dot(numbers, w[i + 2]); }
+vec4 step_of(int i, vec4 c, vec4 texel, vec4 texel1, vec4 shade) {
+  mat4 m = mat4(c, texel, texel1, shade);
+  vec4 a = vec4(c.a, texel.a, texel1.a, shade.a);
+  return vec4((rgb(m, i) - rgb(m, i + 6)) * (rgb(m, i + 12) + alpha(a, i + 24)) + rgb(m, i + 18),
+              (alpha(a, i + 3) - alpha(a, i + 9)) * alpha(a, i + 15) + alpha(a, i + 21));
+}
+void main() {
+  vec4 shade = v_shade / v_k, texel1 = vec4(0), c = vec4(0), flags = w[${FLAGS}], texel;
+  highp float grain = dot(gl_FragCoord.xy, vec2(12.9898, 78.233));
+  float noise = flags.w > 0. ? fract(sin(grain) * 43758.5453) : 0.;
+  numbers = vec4(1, 0, v_more.z, noise);
+  highp vec2 at1 = v_st * st1.xy + st1.zw;
+#ifdef LOD
+  highp vec2 x = abs(dFdx(v_st)) * lod.xy, y = abs(dFdy(v_st)) * lod.xy;
+  highp float far = floor(max(max(x.x, x.y), max(y.x, y.y)));    // 32nds of a texel to the next pixel
+  vec4 kind = w[${FLAGS + 2}];                 // levels, detail, sharpen
+  bool near = far < 32., own = kind.y + kind.z > 0.;
+  float level = near ? 0. : floor(log2(far / 32.) + .0005);
+  bool last = near ? lod.z == 0. : level >= lod.z;
+  numbers.y = far >= 16384. || last && !own ? 1. : near ? own ? max(far, lod.w) / 32. - kind.z : 0. : far / 32. / exp2(level) - 1.;
+  if (last) level = lod.z;
+  if (kind.x > 0.) {
+    texel = near && kind.y > 0. ? textureLod(picture, v_st, 0.) : textureLod(picture1, at1, level);
+    texel1 = textureLod(picture1, at1, last || near && kind.z == 0. ? level : level + 1.);
+  } else
+#endif
+  {
+    texel = textureLod(picture, v_st, 0.);
+    if (flags.y > 0.) texel1 = textureLod(picture1, at1, 0.);
+  }
+  if (flags.x > 0.) c = step_of(0, c, texel, texel1, shade);
+  c = clamp(step_of(${STEP}, c, texel, texel1, shade), 0., 1.);
+#ifdef DROPS
+  vec4 least = w[${FLAGS + 1}];                // of alpha: the vertices', a number, noise
+  if (c.a < max(v_more.x * least.x - .002, least.y) || c.a < noise * least.z) discard;
+#endif
+  vec4 o = vec4(c.rgb, 0);                     // and how much of the image's colour
+  for (int i = ${BLEND}; i < ${FLAGS}; i += 3) {
+    float a = dot(vec4(c.a, v_fog.a, shade.a, 1), w[i + 2]), b = (1. - a) * w[i].w + w[i + 1].w;
+    o = (o * w[i].x + vec4(v_fog.rgb * w[i].z, w[i].y)) * a + (o * w[i + 1].x + vec4(v_fog.rgb * w[i + 1].z, w[i + 1].y)) * b;
+  }
+  color = vec4(o.rgb, 1. - o.a);
+}`;
+
+  /* hle_pipeline's bytes as `w`, and what the page itself has to know of them */
+  function weights(at) {
+    const b = HEAPU8.slice(at, at + PIPELINE), w = new Float32Array(WEIGHTS * 4);
+    const [two, blends, second, test, cut, lod] = b.subarray(24, 30), [k4, k5] = new Int16Array(b.buffer, 30, 2);
+    let noise = test === 2;
+    for (let i = 0; i < 16; ++i) {                               // the inputs a to d: a step's colour, the other's; their alphas
+      const x = b[i], step = (i >> 2 & 1) * STEP, from = (step + (i & 3) * 6 + (i >> 3) * 3) * 4;
+      if (x < 12) w[from + x] = 1, noise ||= x === 11;
+      else if (x < 14) w[from + 8] = (x === 12 ? k4 : k5) / 256;
+      else if (x < 32) w[(step + 24) * 4 + x - 16] = 1;
+    }
+    for (let i = 0; i < 2; ++i) {
+      const [p, a, m, k] = b.subarray(16 + i * 4), from = (BLEND + i * 3) * 4;
+      w[from + Math.min(p, 2)] = w[from + 4 + Math.min(m, 2)] = 1;
+      if (a !== 3) w[from + 8 + Math.min(a, 3)] = 1;
+      if (k !== 3) w[from + (k ? 7 : 3)] = 1;
+    }
+    w.set([two, second, 0, noise, test === 1, cut / 8, test === 2, 0, lod & 2, lod & 4, lod & 8 ? 1 : 0], FLAGS * 4);
+    return {w, blends, second, lod, program: programs[(test || cut ? 1 : 0) | (lod ? 2 : 0)]};
   }
 
   /* So that each state is set only when it changes */
@@ -59,8 +131,9 @@ Module.hle = (() => {
   const useImage = i => set('image', i, () => {
     gl.bindFramebuffer(gl.FRAMEBUFFER, i.framebuffer), gl.viewport(0, 0, i.width * times, i.height * times);
   });
-  const useDepth = d => set('depth', d, () => {                  // hle.h: 1 compared, 2 written, 4 a decal
-    enable(gl.DEPTH_TEST, d), gl.depthMask(!!(d & 2)), gl.depthFunc(d & 1 ? gl.LESS : gl.ALWAYS), enable(gl.POLYGON_OFFSET_FILL, d & 4), enable(gl.STENCIL_TEST, d & 4);
+  const useDepth = d => set('depth', d, () => {                  // hle.h: 1 compared, 2 written, 4 a decal, 8 not cut
+    enable(gl.DEPTH_TEST, d & 7), gl.depthMask(!!(d & 2)), gl.depthFunc(d & 1 ? gl.LESS : gl.ALWAYS), enable(gl.POLYGON_OFFSET_FILL, d & 4), enable(gl.STENCIL_TEST, d & 4);
+    if (clamps) enable(clamps.DEPTH_CLAMP_EXT, d & 8);
   });
   /* A decal lies on what is there: on nothing nearer and nothing farther. So first a mark where it is not nearer than that. */
   function decal(depth, first, count) {
@@ -71,71 +144,88 @@ Module.hle = (() => {
     gl.stencilFunc(gl.EQUAL, 1, 1), gl.stencilOp(gl.KEEP, gl.ZERO, gl.ZERO);
     gl.drawArrays(gl.TRIANGLES, first, count);
   }
-  const useBlend = b => set('blend', b, () => {
-    const factors = [gl.ZERO, gl.ONE, gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA];
-    enable(gl.BLEND, b !== 4), gl.blendFunc(factors[b >> 2], factors[b & 3]);
-  });
+  const useBlend = b => set('blend', b, () => enable(gl.BLEND, b));
+  const useProgram = p => set('program', p, () => gl.useProgram(p));
   const useTexture = t => set('texture', t, () => gl.bindTexture(gl.TEXTURE_2D, t));
   const useSampler = s => set('sampler', s, () => gl.bindSampler(0, s));
 
-  /* A whole picture into the canvas, made that size: from a texture, places in it and on the screen as hle_view's */
-  function present(width, height, texture, from, to, mixed) {
+  function usePipeline(p, to) {
+    const by = p.program;
+    useProgram(by.program), useBlend(p.blends);
+    if (by.to !== to) by.to = to, gl.uniform2f(by.size, 2 / to.width, 2 / to.height);
+    if (by.now !== p) by.now = p, gl.uniform4fv(by.w, p.w);
+  }
+
+  /* A whole picture into the canvas, made that size: from a texture, places in it and on the screen as hle_view's; how: 1 gamma, 2 red and blue the other way round */
+  function present(width, height, texture, from, to, how) {
     if (canvas.width !== width || canvas.height !== height) canvas.width = width, canvas.height = height;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null), now.image = null;
     gl.viewport(0, 0, width, height);
-    gl.disable(gl.SCISSOR_TEST), useDepth(0), useBlend(4);
+    gl.disable(gl.SCISSOR_TEST), useDepth(0), useBlend(0);
     gl.clearColor(0, 0, 0, 1), gl.clear(gl.COLOR_BUFFER_BIT);
     if (texture) {
-      useTexture(texture), useSampler(samplers[2 | 2 << 2 | 16]);
-      set('program', shows.program, p => gl.useProgram(p));
-      gl.uniform4fv(shows.from, from), gl.uniform4fv(shows.to, to), gl.uniform1i(shows.mixed, mixed);
+      useTexture(texture), useSampler(samplers[2 | 2 << 2 | 16]), useProgram(shows.program);
+      gl.uniform4fv(shows.from, from), gl.uniform4fv(shows.to, to), gl.uniform1i(shows.how, how);
       gl.bindVertexArray(null), gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4), gl.bindVertexArray(corners);
     }
     gl.enable(gl.SCISSOR_TEST);
-    Module.card.fresh = true;
   }
 
-  return {
+  const card = {
     open(resolution, lines) {
       const own = canvas = new OffscreenCanvas(320 * resolution, lines * resolution);
       gl = canvas.getContext('webgl2', {alpha: false, depth: false, antialias: false, powerPreference: 'high-performance'});
       if (!gl) return 0;
       /* shortcut: then it is black until the game is opened again */
       canvas.addEventListener('webglcontextlost', () => { if (canvas === own) console.warn('fast graphics: the card is gone'); });
+      clamps = gl.getExtension('EXT_depth_clamp');
       times = resolution, rows = lines, now = {}, images = [], textures = [], pipelines = [], depths = {}, shown = '';
       vertices = gl.createBuffer(), corners = gl.createVertexArray();
       gl.bindVertexArray(corners), gl.bindBuffer(gl.ARRAY_BUFFER, vertices);
-      gl.enableVertexAttribArray(0), gl.vertexAttribPointer(0, 4, gl.FLOAT, false, VERTEX, 0);
       Object.values(PARTS).forEach(([n, at], i) => {
-        gl.enableVertexAttribArray(i + 1), gl.vertexAttribPointer(i + 1, n, n === 2 ? gl.FLOAT : gl.UNSIGNED_BYTE, n !== 2, VERTEX, at);
+        const floats = at < 24;
+        gl.enableVertexAttribArray(i), gl.vertexAttribPointer(i, n, floats ? gl.FLOAT : gl.UNSIGNED_BYTE, !floats, VERTEX, at);
       });
       const wraps = [gl.REPEAT, gl.MIRRORED_REPEAT, gl.CLAMP_TO_EDGE];
       samplers = Array.from({length: 32}, (_, i) => {            // by hle.h's numbers for sampling
         const s = gl.createSampler();
         gl.samplerParameteri(s, gl.TEXTURE_WRAP_S, wraps[i & 3] ?? gl.REPEAT), gl.samplerParameteri(s, gl.TEXTURE_WRAP_T, wraps[i >> 2 & 3] ?? gl.REPEAT);
-        for (const f of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.samplerParameteri(s, f, i & 16 ? gl.LINEAR : gl.NEAREST);
+        gl.samplerParameteri(s, gl.TEXTURE_MAG_FILTER, i & 16 ? gl.LINEAR : gl.NEAREST);
+        gl.samplerParameteri(s, gl.TEXTURE_MIN_FILTER, i & 16 ? gl.LINEAR_MIPMAP_NEAREST : gl.NEAREST_MIPMAP_NEAREST);
         return s;
       });
-      const show = program('uniform vec4 from, to;\nout highp vec2 st;\nvoid main() {\nvec2 p = vec2(gl_VertexID & 1, gl_VertexID >> 1);\n' +
+      const show = ['uniform vec4 from, to;\nout highp vec2 st;\nvoid main() {\nvec2 p = vec2(gl_VertexID & 1, gl_VertexID >> 1);\n' +
         'st = mix(from.xy, from.zw, p), p = mix(to.xy, to.zw, p);\ngl_Position = vec4(p.x * 2. - 1., 1. - p.y * 2., 0, 1);\n}',
-        'precision mediump float;\nuniform mediump sampler2D picture;\nuniform bool mixed;\nin highp vec2 st;\nout vec4 color;\nvoid main() {\nvec4 c = texture(picture, st);\ncolor = vec4(mixed ? c.bgr : c.rgb, 1);\n}');
-      shows = {program: show, picture: gl.createTexture()};
-      for (const n of ['from', 'to', 'mixed']) shows[n] = gl.getUniformLocation(show, n);
-      gl.enable(gl.SCISSOR_TEST), gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+        'precision mediump float;\nuniform mediump sampler2D picture;\nuniform int how;\nin highp vec2 st;\nout vec4 color;\nvoid main() {\nvec4 c = texture(picture, st);\ncolor = vec4(how == 1 ? sqrt(c.rgb) : how == 2 ? c.bgr : c.rgb, 1);\n}'];
+      const made = link([...['', '#define DROPS\n', '#define LOD\n', '#define DROPS\n#define LOD\n'].map(kind => [CORNER, kind + PIXEL]), show]);
+      const places = (p, names) => Object.fromEntries([['program', p], ...names.map(n => [n, gl.getUniformLocation(p, n)])]);
+      shows = {...places(made.pop(), ['from', 'to', 'how']), picture: gl.createTexture()};
+      programs = made.map(p => places(p, ['size', 'w', 'st1', 'lod', 'picture1']));
+      gl.enable(gl.SCISSOR_TEST), gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1), gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+
+      /* Some cards finish a program only when it first draws, for each way to blend: here, not in the game */
+      blank = gl.createTexture();
+      for (const unit of [gl.TEXTURE1, gl.TEXTURE0]) gl.activeTexture(unit), gl.bindTexture(gl.TEXTURE_2D, blank);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)), gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, 0);
+      now.texture = blank;
+      gl.bufferData(gl.ARRAY_BUFFER, 3 * VERTEX, gl.STREAM_DRAW);
+      card.image(0, 1, 1);
+      for (const program of programs) {
+        useProgram(program.program), gl.uniform1i(program.picture1, 1);
+        for (const blends of [0, 1]) useBlend(blends), useDepth(3), gl.drawArrays(gl.TRIANGLES, 0, 3);
+        decal(7, 0, 3), now.depth = null;
+      }
+      present(canvas.width, canvas.height, blank, [0, 0, 1, 1], [0, 0, 1, 1], 0);
+      gl.finish();
       Module.card.canvas = canvas, Module.card.fresh = false;
       return 1;
     },
-    pipeline(id, p) {
-      if (pipelines[id]) gl.deleteProgram(pipelines[id].program);
-      const made = program(...shaders(Array.from(HEAPU8.subarray(p, p + 23))));
-      const at = n => gl.getUniformLocation(made, n);
-      pipelines[id] = {program: made, size: at('size'), st1: at('st1')};
-      if (pipelines[id].st1) set('program', made, p => gl.useProgram(p)), gl.uniform1i(at('picture1'), 1);
-    },
-    texture(id, rgba, width, height) {
+    pipeline(id, at) { pipelines[id] = weights(at); },
+    texture(id, level, levels, rgba, width, height) {
       if (!textures[id]) textures[id] = gl.createTexture();
       useTexture(textures[id]);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, bytes(rgba, width * height * 4));
+      if (!level) gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, levels - 1);
+      gl.texImage2D(gl.TEXTURE_2D, level, gl.RGBA8, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, bytes(rgba, width * height * 4));
     },
     image(id, width, height) {
       const old = images[id], size = width + ' ' + height, i = {width, height, version: 0, texture: gl.createTexture(), framebuffer: gl.createFramebuffer()};
@@ -155,7 +245,7 @@ Module.hle = (() => {
     draw(draws, count, v, size) {
       if (size) gl.bufferData(gl.ARRAY_BUFFER, bytes(v, size * VERTEX), gl.STREAM_DRAW);
       for (let at = draws >> 2, end = at + count * DRAW; at < end; at += DRAW) {
-        const [kind, image, first, n, pipeline, blend, depth, texture, sampling, x, y, width, height] = HEAPU32.subarray(at, at + 13), to = images[image];
+        const [kind, image, first, n, pipeline, depth, texture, sampling, x, y, width, height, texture1, sampling1] = HEAPU32.subarray(at, at + 14), to = images[image];
         useImage(to), ++to.version;
         set('scissor', x + ' ' + y + ' ' + width + ' ' + height, () => gl.scissor(x * times, y * times, width * times, height * times));
         if (kind === 1) {
@@ -164,12 +254,15 @@ Module.hle = (() => {
           useDepth(2), gl.clearDepth(first / 0x3ffff), gl.clear(gl.DEPTH_BUFFER_BIT);
         } else {
           const p = pipelines[pipeline];
-          set('program', p.program, x => gl.useProgram(x));
-          if (p.to !== to) p.to = to, gl.uniform2f(p.size, 2 / to.width, 2 / to.height);
-          useTexture(textures[texture] ?? null), useSampler(samplers[sampling]), useDepth(depth), useBlend(blend);
-          if (p.st1) {                                           // the second texture
-            gl.activeTexture(gl.TEXTURE1), gl.bindTexture(gl.TEXTURE_2D, textures[HEAPU32[at + 13]]), gl.bindSampler(1, samplers[HEAPU32[at + 14]]);
-            gl.activeTexture(gl.TEXTURE0), gl.uniform4fv(p.st1, HEAPF32.slice(at + 15, at + 19));
+          usePipeline(p, to);
+          useTexture(textures[texture] ?? blank), useSampler(samplers[sampling]), useDepth(depth);
+          if (p.second) {
+            gl.activeTexture(gl.TEXTURE1), gl.bindTexture(gl.TEXTURE_2D, textures[texture1]), gl.bindSampler(1, samplers[sampling1]);
+            gl.activeTexture(gl.TEXTURE0), gl.uniform4fv(p.program.st1, HEAPF32.slice(at + 14, at + 18));
+          }
+          if (p.lod) {                                           // the console's pixels are what is measured
+            const [s, t, last, least] = HEAPF32.subarray(at + 18, at + 22);
+            gl.uniform4f(p.program.lod, s * times, t * times, last, least);
           }
           if (depth & 4) decal(depth, first, n), now.depth = null;
           else gl.drawArrays(gl.TRIANGLES, first, n);
@@ -177,20 +270,25 @@ Module.hle = (() => {
       }
     },
     show(id, view) {
-      const v = view ? Array.from(HEAPF32.subarray(view >> 2, (view >> 2) + 8)) : null, what = v ? [id, images[id].version, ...v].join() : 'black';
+      const v = view ? Array.from(HEAPF32.subarray(view >> 2, (view >> 2) + 8)) : null, gamma = view ? HEAPU32[(view >> 2) + 8] : 0;
+      const what = v ? [id, images[id].version, gamma, ...v].join() : 'black';
       if (what === shown) return;                                // the last field's again
       shown = what;
-      present(320 * times, rows * times, v && images[id].texture, v?.slice(0, 4), v?.slice(4), 0);
+      present(320 * times, rows * times, v && images[id].texture, v?.slice(0, 4), v?.slice(4), gamma);
+      Module.card.fresh = true;
     },
     picture(rgb, width, height) {                                // 0x00RRGGBB
       shown = '';
       useTexture(shows.picture);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, bytes(rgb, width * height * 4));
-      present(width, height, shows.picture, [0, 0, 1, 1], [0, 0, 1, 1], 1);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, 0);
+      present(width, height, shows.picture, [0, 0, 1, 1], [0, 0, 1, 1], 2);
+      Module.card.fresh = true;
     },
     close() {
       gl?.getExtension('WEBGL_lose_context')?.loseContext();
       gl = canvas = Module.card.canvas = null;
     },
   };
+  return card;
 })();

@@ -303,12 +303,23 @@ static int card_fails(void)
 }
 
 /* Fast graphics (hle.h): a card that notes what it is asked for, and whether it could be done */
-static struct { bool pipeline[HLE_PIPELINES], image[HLE_IMAGES], bad; unsigned triangles, sum; hle_vertex corner[3]; } asked;
-static void ask_pipeline(hle_card *c, unsigned id, const hle_pipeline *p) { (void)c, (void)p; asked.pipeline[id] = true; }
-static void ask_texture(hle_card *c, unsigned id, const uint8_t *rgba, unsigned width, unsigned height)
+static struct {
+    bool known[HLE_PIPELINES], image[HLE_IMAGES], bad;
+    hle_pipeline pipeline[HLE_PIPELINES];
+    struct { unsigned width, height, missing; } texture[HLE_TEXTURES];  /* missing: its levels still to come */
+    unsigned triangles, levels, sum;
+    hle_vertex corner[3];
+} asked;
+static void ask_pipeline(hle_card *c, unsigned id, const hle_pipeline *p) { (void)c; asked.known[id] = true, asked.pipeline[id] = *p; }
+static void ask_texture(hle_card *c, unsigned id, unsigned level, unsigned levels, const uint8_t *rgba, unsigned width, unsigned height)
 {
     (void)c;
-    asked.bad |= id >= HLE_TEXTURES || !width || width > 1024 || !height || height > 1024;
+    asked.bad |= id >= HLE_TEXTURES || !width || width > 1024 || !height || height > 1024 || level >= levels;
+    if (asked.bad) return;
+    if (!level) asked.texture[id].width = width, asked.texture[id].height = height, asked.texture[id].missing = levels;
+    const unsigned w = asked.texture[id].width >> level, h = asked.texture[id].height >> level;
+    asked.bad |= asked.texture[id].missing-- != levels - level || !(w | h) || width != (w ? w : 1) || height != (h ? h : 1);
+    asked.levels += level > 0;
     asked.sum += rgba[0] + rgba[width * height * 4 - 1];
 }
 static void ask_image(hle_card *c, unsigned id, unsigned width, unsigned height)
@@ -323,9 +334,11 @@ static void ask_draw(hle_card *c, const hle_draw *d, unsigned draws, const hle_v
     for (; draws; --draws, ++d) {
         asked.bad |= d->image >= HLE_IMAGES || !asked.image[d->image];
         if (d->kind != HLE_TRIANGLES) continue;
-        asked.bad |= d->pipeline >= HLE_PIPELINES || !asked.pipeline[d->pipeline] || d->texture >= HLE_TEXTURES || d->sampling >= 32 ||
+        asked.bad |= d->pipeline >= HLE_PIPELINES || !asked.known[d->pipeline] || d->texture >= HLE_TEXTURES || d->sampling >= 32 ||
                      d->texture1 >= HLE_TEXTURES || d->sampling1 >= 32 ||
                      !d->count || d->count % 3 || d->first + d->count > vertices;
+        if (asked.bad) return;
+        asked.bad |= asked.texture[d->texture].missing || (asked.pipeline[d->pipeline].second && (asked.texture[d->texture1].missing || !asked.texture[d->texture1].width));
         asked.triangles += d->count / 3;
         memcpy(asked.corner, v + d->first, sizeof asked.corner);
     }
@@ -396,7 +409,7 @@ static int fast_graphics(void)
         vi_scanout(&n);
     }
     const hle_counts c = hle_counted(&n);
-    CHECK(!asked.bad && c.tasks == 401 && asked.triangles > 100000 && c.textures > 200);
+    CHECK(!asked.bad && c.tasks == 401 && asked.triangles > 100000 && c.textures > 200 && asked.levels > 30);
     hle_open(&n, NULL, false);
     CHECK(closed == 1 && !n.hle);
     free(n.picture);

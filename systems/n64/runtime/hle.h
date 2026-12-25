@@ -19,46 +19,54 @@ typedef struct hle_vertex {
     float at[4];                    /* pixels across and down the image and depth (0 to 1), each times the last: how far away */
     float st[2];                    /* where in the texture, in its widths and heights */
     uint8_t shade[4], prim[4], env[4], fog[4];
-    uint8_t test, behind, unused[2];  /* the alpha compared with; 255: a corner is behind the eye, so the shade is not linear on the screen */
+    uint8_t test, behind;           /* the alpha compared with; 255: a corner is behind the eye, so the shade is not linear on the screen */
+    uint8_t lod, unused;            /* HLE_PRIM_LOD */
 } hle_vertex;
 
 /* What the combiner takes; HLE_ALPHA more: its alpha, as a colour */
-enum { HLE_ZERO, HLE_ONE, HLE_COMBINED, HLE_TEXEL, HLE_PRIM, HLE_SHADE, HLE_ENV, HLE_TEXEL1, HLE_ALPHA };
+enum { HLE_COMBINED, HLE_TEXEL, HLE_TEXEL1, HLE_SHADE, HLE_PRIM, HLE_ENV, HLE_ONE = 8, HLE_LOD, HLE_PRIM_LOD, HLE_NOISE, HLE_K4, HLE_K5,
+       HLE_ALPHA = 16, HLE_ZERO = 255 };
 
-/* A fragment shader's description */
+/* What a card does with a pixel; one shader does all of them, which web/hle_web.js knows */
 typedef struct hle_pipeline {
-    uint8_t color[2][4], alpha[2][4];   /* the combiner's steps, (a - b) * c + d; all HLE_ZERO: none */
-    uint8_t mix[4];                 /* and then p * a + m * b, as the RDP's blender numbers them (0 and 3: the pixel, fog) */
-    uint8_t mixes;                  /* whether it does */
+    uint8_t color[2][4], alpha[2][4];   /* the combiner's steps, (a - b) * c + d */
+    uint8_t blend[2][4];            /* and the blender's, p * a + m * b, as the RDP numbers them; a 4: 1; both other colours are the vertices' `fog` */
+    uint8_t two;                    /* whether the combiner's first step is there, */
+    uint8_t blends;                 /* the image's colour takes part */
+    uint8_t second;                 /* and there is a second texture */
     uint8_t test;                   /* alpha compare: 0, 1 with the vertices' or 2 with noise */
     uint8_t cut;                    /* alpha is coverage: with less than so many eighths no pixel */
+    uint8_t lod;                    /* 0, or HLE_LODS and the others */
+    int16_t k4, k5;                 /* in 256ths */
 } hle_pipeline;
+/* LODS: each pixel has its own level of detail, by its distance; LEVELS: both texels are of the second texture, from there on;
+ * DETAIL: but nearer than its first level, one is of the first texture; SHARPEN: and there they are not the same */
+enum { HLE_LODS = 1, HLE_LEVELS = 2, HLE_DETAIL = 4, HLE_SHARPEN = 8 };
 
 enum { HLE_TRIANGLES, HLE_FILL_COLOR, HLE_FILL_DEPTH };
-enum { HLE_BY_ZERO, HLE_BY_ONE, HLE_BY_ALPHA, HLE_BY_REST };  /* blending: the drawn colour's factor << 2 | the image's */
-enum { HLE_OPAQUE = HLE_BY_ONE << 2 | HLE_BY_ZERO };
-enum { HLE_Z_TEST = 1, HLE_Z_WRITE = 2, HLE_Z_DECAL = 4 };
+enum { HLE_Z_TEST = 1, HLE_Z_WRITE = 2, HLE_Z_DECAL = 4, HLE_Z_CLAMP = 8 };  /* CLAMP: what is too near or too far is drawn too */
 enum { HLE_REPEAT, HLE_MIRROR, HLE_CLAMP, HLE_SMOOTH = 16 };  /* a texture's: across | down << 2 | HLE_SMOOTH */
 
-/* One call for the card; 20 words, which web/hle_web.js knows */
+/* One call for the card; 22 words, which web/hle_web.js knows */
 typedef struct hle_draw {
     uint32_t kind, image;
     uint32_t first, count;          /* its vertices; first of a fill: the colour (red the lowest byte), or depth (0 to 0x3ffff) */
-    uint32_t pipeline, blend, depth, texture, sampling;
+    uint32_t pipeline, depth, texture, sampling;
     uint32_t x, y, width, height;   /* nothing is drawn outside, in the console's pixels */
     uint32_t texture1, sampling1;   /* HLE_TEXEL1's, and its place from the vertices': times the first two, plus the others */
     float st1[4];
-    uint32_t unused;
+    float lod[4];                   /* for HLE_LODS: 32nds of a texel in the texture's width and height, the last level, the least distance */
 } hle_draw;
 
 enum { HLE_IMAGES = 8, HLE_TEXTURES = 2048, HLE_PIPELINES = 256 };
 
-/* A part of an image (in its widths and heights) on a part of the screen (0 to 1 each way): left, top, right, bottom */
-typedef struct hle_view { float from[4], to[4]; } hle_view;
+/* A part of an image (in its widths and heights) on a part of the screen (0 to 1 each way): left, top, right, bottom;
+ * gamma: with the roots of its colours. 36 bytes, which web/hle_web.js knows. */
+typedef struct hle_view { float from[4], to[4]; uint32_t gamma; } hle_view;
 
 typedef struct hle_card {
     void (*pipeline)(struct hle_card *c, unsigned id, const hle_pipeline *p);
-    void (*texture)(struct hle_card *c, unsigned id, const uint8_t *rgba, unsigned width, unsigned height);
+    void (*texture)(struct hle_card *c, unsigned id, unsigned level, unsigned levels, const uint8_t *rgba, unsigned width, unsigned height);  /* from level 0 on */
     void (*image)(struct hle_card *c, unsigned id, unsigned width, unsigned height);  /* black; images of one size share a depth buffer */
     void (*draw)(struct hle_card *c, const hle_draw *d, unsigned draws, const hle_vertex *v, unsigned vertices);
     void (*show)(struct hle_card *c, unsigned image, const hle_view *v);  /* v NULL: black */
