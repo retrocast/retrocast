@@ -31,7 +31,7 @@ typedef struct hle_gpu_card {
     hle_card is;
     SDL_GPUDevice *device;
     bool failed;
-    unsigned times, lines;
+    unsigned times, lines, padding;
     SDL_GPUTextureFormat depth_format;
     SDL_GPUGraphicsPipeline *pipeline[PIPELINES];
     SDL_GPUSampler *sampler[32];                                 /* by hle.h's numbers for sampling */
@@ -200,7 +200,7 @@ static uint8_t *stage(hle_gpu_card *g, uint32_t size)
 /* What was drawn before with what is written over has been: the card does all in its order */
 static void upload(hle_gpu_card *g, const texture *to, unsigned level, const uint8_t *rgba, unsigned width, unsigned height)
 {
-    const uint32_t row = (width + 63) & ~63u, size = (row * height * 4 + 511) & ~511u;  /* as Direct3D 12 wants them, or SDL copies once more */
+    const uint32_t row = (width + g->padding) & ~g->padding, size = (row * height * 4 + 511) & ~511u;
     uint8_t *up = to->in ? stage(g, size) : NULL;
     if (!up) return;
     for (unsigned y = 0; y < height; ++y) memcpy(up + (size_t)y * row * 4, rgba + (size_t)y * width * 4, (size_t)width * 4);
@@ -499,6 +499,8 @@ hle_card *hle_gpu(unsigned times, unsigned lines, const char *driver)
     g->device = device;
     g->times = times;
     g->lines = lines;
+    /* a texture's rows as Direct3D 12 wants them, or SDL copies once more; with Metal SDL ignores pixels_per_row */
+    g->padding = SDL_strcmp(SDL_GetGPUDeviceDriver(device), "direct3d12") ? 0 : 63;
     g->depth_format = SDL_GPU_TEXTUREFORMAT_D24_UNORM_S8_UINT;   /* every card has this one or the other */
     if (!SDL_GPUTextureSupportsFormat(device, g->depth_format, SDL_GPU_TEXTURETYPE_2D, SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET)) g->depth_format = SDL_GPU_TEXTUREFORMAT_D32_FLOAT_S8_UINT;
     static const SDL_GPUSamplerAddressMode wraps[4] = {SDL_GPU_SAMPLERADDRESSMODE_REPEAT, SDL_GPU_SAMPLERADDRESSMODE_MIRRORED_REPEAT, SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE};
