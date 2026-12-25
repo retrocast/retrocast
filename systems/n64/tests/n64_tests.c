@@ -598,6 +598,51 @@ static int fast_older(void)
     CHECK(asked.triangles == 8 && asked.corner[1].at[0] == 16 && asked.corner[2].at[1] == 8 && !hle_counted(&n).unknown);
     CHECK(asked.corner[1].st[0] > asked.corner[0].st[0] && asked.corner[2].st[1] > asked.corner[0].st[1]);
 
+    /* The later 2.0D pair, with the same version string as the earlier one. */
+    store(n.rdram + 0x3b8, (const uint32_t[]){0}, 1);
+    memcpy(n.rdram + 0x1000, cases[2].name, strlen(cases[2].name) + 1);
+    store(n.rdram + 0x4018, (const uint32_t[]){0xb4000000, 0, 0xb3000000, 0x04000400}, 4);
+    hle_start(&n);
+    CHECK(asked.triangles == 10 && asked.corner[1].st[0] > asked.corner[0].st[0] && !hle_counted(&n).unknown);
+
+    /* A line, then a pair with opposite winding. Mortal Kombat 4
+     * sets both cull bits and still draws the front face. */
+    strcpy((char *)n.rdram + 0x1000, "RSP Gfx ucode L3DEX         1.21");
+    store(n.rdram + 0x4000, list, sizeof list / 4);
+    store(n.rdram + 0x5000, (const uint32_t[]){0x04000c2f, 0x01000000, 0xb5000000, 0x00000402, 0xb8000000, 0}, 6);
+    hle_start(&n);
+    CHECK(asked.triangles == 12 && !hle_counted(&n).unknown);
+    strcpy((char *)n.rdram + 0x1000, "RSP Gfx ucode F3DLX.Rej     1.23");
+    store(n.rdram + 0x5008, (const uint32_t[]){0xb7000000, 0x3000, 0xb1000204, 0x00000402, 0xb8000000, 0}, 6);
+    hle_start(&n);
+    CHECK(asked.triangles == 13 && asked.corner[1].at[0] == 320 && !hle_counted(&n).unknown);
+
+    /* Sprite2D draws two rows from inside a wider CI8 image. Change
+     * only its palette, then try the same load past the end of RAM. */
+    strcpy((char *)n.rdram + 0x1000, "RSP SW Version: 2.0H, 02-12-97");
+    static const uint32_t bitmap[] = {0xef000000, 0, 0xfcffffff, 0xfffcf279, 0x09000018, 0x2200,
+                                      0xbe000000, 0x02000400, 0xbd000000, 0x00280050, 0xb8000000, 0};
+    store(n.rdram + 0x4000, bitmap, sizeof bitmap / 4);
+    store(n.rdram + 0x2200, (const uint32_t[]){0x2600, 0x2800, 0x00080004, 0x00020201, 0x00020001, 0}, 6);
+    n.rdram[0x260a] = 1;
+    n.rdram[0x2612] = 2;
+    store(n.rdram + 0x2800, (const uint32_t[]){0xf801, 0x07c10000}, 2);
+    hle_start(&n);
+    CHECK(asked.triangles == 15 && asked.red[0] == 255 && !asked.red[1]);
+    CHECK(asked.corner[0].at[0] == 10 && asked.corner[1].at[0] == 18 && asked.corner[2].at[1] == 22);
+    store(n.rdram + 0x2800, (const uint32_t[]){0x07c1, 0xf8010000}, 2);
+    hle_start(&n);
+    CHECK(asked.triangles == 17 && !asked.red[0] && asked.red[1] == 255);
+    store(n.rdram + 0x2200, (const uint32_t[]){N64_RDRAM - 12}, 1);
+    hle_start(&n);
+    CHECK(asked.triangles == 17 && !asked.bad && !hle_counted(&n).unknown);
+
+    /* A task that the reader cannot identify stays on the RSP. */
+    memset(n.rdram + 0x1000, 0, 0x800);
+    const uint32_t tasks = hle_counted(&n).tasks;
+    hle_start(&n);
+    CHECK(hle_counted(&n).unrecognized == 1 && hle_counted(&n).tasks == tasks);
+
     /* S2DEX 1.x loads a sprite with 03, Fast3D's viewport command. */
     static const uint32_t object[] = {40 << 16 | 2048, 32 << 21, 80 << 16 | 2048, 16 << 21, 8 << 16, 0x20000};
     static const uint32_t sprites[] = {0xef000000, 0, 0xfcffffff, 0xfffcf279, 0x03000000, 0x2200, 0xb8000000, 0};
@@ -606,6 +651,95 @@ static int fast_older(void)
     store(n.rdram + 0x4000, sprites, 8);
     hle_start(&n);
     CHECK(asked.corner[0].at[0] == 10 && asked.corner[1].at[0] == 26 && asked.corner[2].at[1] == 28 && !hle_counted(&n).unknown);
+    store(n.rdram + 0x4010, (const uint32_t[]){0xb1000000, 0x40, 0x03000000, 0x2200, 0xb8000000, 0}, 6);
+    hle_start(&n);
+    CHECK(asked.corner[0].at[0] == 9.8125f && asked.corner[1].at[0] == 26.1875f && !hle_counted(&n).unknown);
+    n64_free(&n);
+    return 0;
+}
+
+/* What single games among the older ones showed */
+static int fast_older_details(void)
+{
+    static N64 n;
+    if (fast_start(&n)) return 1;
+    enum { LIST = 0x4000, INNER = 0x5000, AT = 0x2200, SLOPE = 0x2400, TWICE = 0x2440, TEXELS = 0x2600, COLORS = 0x2800 };
+    const hle_vertex *v = asked.corner;
+    static const uint32_t start[] = {
+        0xff10013f, FIRST, 0xed000000, 0x5003c0, 0xef000000, 0, 0xfcffffff, 0xfffe793c, 0x01030040, WHOLE, 0x01020040, WHOLE,
+        0x03800010, WIDE, 0xb6000000, 0x3000, 0x06000000, INNER, 0xe9000000, 0, 0xb8000000, 0
+    };
+    static const uint32_t picture[] = {0xff10013f, FIRST, 0xed000000, 0x5003c0, 0xef000000, 0, 0xfcffffff, 0xfffcf279, 0x06000000, INNER, 0xb8000000, 0};
+    store(n.rdram + LIST, start, sizeof start / 4);
+
+    /* the fog of a corner made by a cut comes from the corner's own depth (Mission Impossible's water); F3DEX2 takes the mean */
+    strcpy((char *)n.rdram + 0x1000, "RSP Gfx ucode F3DEX.NoN     1.21");
+    store(n.rdram + AT, (const uint32_t[]){0x0000ffff, 0, 0, 0, 0x00000001, 0, 0, 0, 0x00080000, 0x10000, 0, 0}, 12);
+    store(n.rdram + INNER, (const uint32_t[]){0xb7000000, 0x10205, 0xbc000008, 0x08000000, 0xbc000404, 2, 0x04000c2f, AT, 0xbf000000, 0x000204, 0xb8000000, 0}, 12);
+    hle_start(&n);
+    CHECK(asked.triangles == 2 && !hle_counted(&n).unknown);
+    for (unsigned i = 0; i < 3; ++i) CHECK(v[i].shade[3] == (v[i].at[0] > 160 * v[i].at[3] ? 255 : 0));
+
+    /* a triangle that lies flat gets its depth without the bits that the depth image drops (Nagano Winter Olympics) */
+    store(n.rdram + SLOPE, (const uint32_t[16]){0x10000, 0, 1, 0, 0, 0, 0, 1, [13] = 0x01000000}, 16);  /* z is 1/256 of the vertex's */
+    static const uint32_t flat[12] = {0xffffffff, 0x10000, 0, 0xffffffff, 0x1ffff, 0x10000, 0, 0xffffffff, 1, 0x10000, 0, 0xffffffff};
+    store(n.rdram + AT, flat, 12);
+    store(n.rdram + INNER, (const uint32_t[]){0xb6000000, 0x10000, 0xb7000000, 1, 0x01020040, SLOPE, 0x04000c2f, AT, 0xbf000000, 0x000204, 0xb8000000, 0}, 12);
+    hle_start(&n);
+    CHECK(asked.triangles == 3 && v[0].at[2] == 0x200e0 / 262144.0f);
+
+    /* where a list does not say how far, they cut at the view's edges: Extreme-G has its code right after a picture */
+    store(n.rdram + 0x4100, (const uint32_t[]){160 << 16 | 120, 511 << 16, 640 << 16 | 480, 511 << 16}, 4);
+    store(n.rdram + AT, (const uint32_t[]){0xfffcfffc, 0, 0, 0, 0x0004fffc, 0, 0, 0, 0x00000004, 0, 0, 0}, 12);
+    store(n.rdram + INNER, (const uint32_t[]){0x03800010, 0x4100, 0x01020040, WHOLE, 0x04000c2f, AT, 0xbf000000, 0x000204, 0xb8000000, 0}, 10);
+    hle_start(&n);
+    CHECK(asked.low[0] == 120 << 4 && asked.high[0] == 200 << 4 && asked.low[1] == 90 << 4 && asked.high[1] == 150 << 4);
+    const unsigned before = asked.triangles;
+    store(n.rdram + AT, flat, 12);
+
+    /* a matrix that the task's stack has no room for is loaded, but not pushed (SpaceStation Silicon Valley) */
+    store(n.rdram + TWICE, (const uint32_t[16]){0x20000, 0, 1, 0, 0, 0x10000, 0, 1}, 16);
+    store(n.sp_mem + 0xfe4, (const uint32_t[]){64}, 1);
+    for (unsigned i = 0; i < 3; ++i) memset(n.rdram + AT + 16 * i + 4, 0, 4);  /* at depth 0: inside the view */
+    store(n.rdram + INNER, (const uint32_t[]){0x01060040, TWICE, 0x01060040, TWICE, 0xbd000000, 0, 0x04000c2f, AT, 0xbf000000, 0x000204, 0xb8000000, 0}, 12);
+    hle_start(&n);
+    CHECK(asked.triangles == before + 1 && asked.high[0] == 320 << 4);
+
+    /* .Rej: a vertex far outside is drawn once it is moved (WWF Attitude), and so are ones never loaded (Rat Attack), up to the 80th (Quake II) */
+    strcpy((char *)n.rdram + 0x1000, "RSP Gfx ucode F3DLP.Rej     1.23");
+    store(n.rdram + AT, (const uint32_t[]){0x03e80000}, 1);
+    store(n.rdram + INNER, (const uint32_t[]){0x04000c2f, AT, 0xb2180000, 40 << 16 | 40, 0xb218008c, 80 << 16 | 40, 0xb218008e, 40 << 16 | 80, 0xb218000c, 0,
+                                              0xbf000000, 0x008c8e, 0xb8000000, 0}, 14);
+    hle_start(&n);
+    CHECK(asked.triangles == before + 2 && v[0].at[0] == 10 * v[0].at[3] && v[1].at[0] == 20 * v[1].at[3] && v[2].at[1] == 20 * v[2].at[3]);
+    CHECK(!asked.bad && !hle_counted(&n).unknown);
+
+    /* a tiny picture stretched over the whole screen, not smoothed: to its very end (Mario no Photopie's fades) */
+    store(n.rdram + LIST, picture, sizeof picture / 4);
+    strcpy((char *)n.rdram + 0x1000, "RSP Gfx ucode S2DEX  1.07");
+    store(n.rdram + AT, (const uint32_t[]){0x10, 0xa00, 4, 0x780, TEXELS, 0x330002, 0, 0x60002, 0, 0x21000}, 10);
+    store(n.rdram + INNER, (const uint32_t[]){0x01000000, AT, 0xb8000000, 0}, 4);
+    hle_start(&n);
+    CHECK(asked.triangles == before + 4 && v[1].at[0] == 640 && v[2].at[1] == 480 && !hle_counted(&n).unknown);
+
+    /* Sprite2D: a picture of 16 bits has no palette, though it may name one (WCW Nitro); one that many sprites show is work once */
+    strcpy((char *)n.rdram + 0x1000, "RSP SW Version: 2.0H, 02-12-97");
+    static const uint32_t show[] = {0x09000018, AT, 0xbe000000, 0x04000400, 0xbd000000, 0x00280050};
+    enum { SPRITES = 600 };
+    store(n.rdram + AT, (const uint32_t[]){TEXELS, COLORS, 0x01000100, 0x00f00002, 0, 0}, 6);
+    store(n.rdram + TEXELS, (const uint32_t[]){0xf8010000}, 1);
+    store(n.rdram + LIST + 0x24, (const uint32_t[]){0x80000}, 1);
+    for (unsigned i = 0; i < SPRITES; ++i) store(n.rdram + 0x80000 + i * sizeof show, show, 6);
+    store(n.rdram + 0x80000 + SPRITES * sizeof show, (const uint32_t[]){0xb8000000, 0}, 2);
+    hle_start(&n);
+    CHECK(asked.triangles == before + 4 + 2 * SPRITES && asked.red[0] == 255 && !asked.bad && !hle_counted(&n).unknown);
+
+    /* a picture that is cleared as if it were the depth image is cleared all the same (Ide Yosuke no Mahjong Juku) */
+    store(n.rdram + LIST + 0x24, (const uint32_t[]){INNER}, 1);
+    store(n.rdram + INNER, (const uint32_t[]){0xfe000000, FIRST, 0xba001402, 0x300000, 0xf7000000, 0xf801f801, 0xf64fc3bc, 0, 0xb8000000, 0}, 10);
+    asked.filled = 0;
+    hle_start(&n);
+    CHECK(asked.filled == 0xff0000ff && !asked.bad);
     n64_free(&n);
     return 0;
 }
@@ -726,6 +860,11 @@ static int fast_details(void)
                                 0xe45001a0, 0x00000190, 0xe1000000, 22 << 5, 0xf1000000, 0x04000400}, 16);
     const unsigned rows = asked.texture[asked.last.texture].height, row = (unsigned)(v[0].st[1] * (float)rows + 0.01f);
     CHECK(rows == 6 && row == 2 && asked.red[row] == 22 * 33 >> 2 && asked.red[row + 3] == 25 * 33 >> 2 && asked.last.sampling % 16 / 4 == HLE_CLAMP);
+    /* rows 1016 to 1023 of a tile that is mirrored every 512: rows 7 to 0, though the texture is shorter (a soccer game's boxes) */
+    play(&n, (const uint32_t[]){0xe3000a01, 0x200000, 0xf5400600, 0x00164190, 0xf2000000, 0x000bc05c, 0xe407c29c, 0x00060280, 0xe1000000, 0x7f00, 0xf1000000, 0x10000400,
+                                0xe3000a01, 0}, 14);
+    const float high = (float)asked.texture[asked.last.texture].height;
+    CHECK(high >= 8 && fabsf(v[0].st[1] * high - 8) < 0.05f && fabsf(v[2].st[1] * high) < 0.05f && !hle_counted(&n).unknown);
     /* a list in circles is given up, but does not keep the game waiting */
     n.dp_done = 0;
     play(&n, (const uint32_t[]){0xde010000, 0x4000}, 2);
@@ -1197,7 +1336,7 @@ int main(void)
 
     if (saves(&n, rom) || cartridge_time(&n) || boot_time(&n, rom) || sound(&n)) return 1;
     memset(&n, 0, sizeof n);
-    if (rsp_small(&n) || rsp_times(&n) || rsp_random(&n) || rdp_lists(&n, 5, false) || rdp_scaled(&n) || rdp_queue() || rdp_times() || rdp_strips() || card_fails() || fast_graphics() || fast_older() || fast_details() || fast_writes()) return 1;
+    if (rsp_small(&n) || rsp_times(&n) || rsp_random(&n) || rdp_lists(&n, 5, false) || rdp_scaled(&n) || rdp_queue() || rdp_times() || rdp_strips() || card_fails() || fast_graphics() || fast_older() || fast_older_details() || fast_details() || fast_writes()) return 1;
     uint32_t drawn = hash(n.rdram + FRAMEBUFFERS, LISTS * 0x4000), shown = 2166136261u;
     for (unsigned i = 0; i < n.width * n.height; ++i) shown = (shown ^ n.picture[i]) * 16777619u;
     if (drawn != 0x84828a29 || shown != 0x2ca5a17c) {

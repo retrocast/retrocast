@@ -92,7 +92,8 @@ void main() {
     if (flags.y > 0.) texel1 = textureLod(picture1, at1, 0.);
   }
   if (flags.x > 0.) c = step_of(0, c, texel, texel1, shade);
-  c = clamp(step_of(${STEP}, c, texel, texel1, shade), 0., 1.);
+  c = step_of(${STEP}, c, texel, texel1, shade);
+  c = clamp(c + 4. * step(c, vec4(-.504)) - 4. * step(1.504, c), 0., 1.);  // 9 bits of the RDP's: hle.hlsl
 #ifdef DROPS
   vec4 least = w[${FLAGS + 1}];                // of alpha: the vertices', a number, noise
   float grit = least.w < 1. ? .002 : .0157;    // alpha's dither, 0 to 7 of 255, comes before the test: here its mean

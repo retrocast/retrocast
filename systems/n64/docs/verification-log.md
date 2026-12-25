@@ -2,6 +2,120 @@
 
 Newest first.
 
+## 2026-12-26 · 36 more games with fast graphics, and what the older microcodes do at the edges
+
+Fast graphics for 393 IDs, from 357. Windows, MinGW GCC 16.2 Release, SDL GPU at 1x. The sampling
+and the flags are those of the entry below.
+
+| Run, scripted, 1,440 fields | Releases | With a flag | Pictures flagged |
+|---|---:|---:|---:|
+| Beside the accurate machine: the first release of each of the 357 | 357 | 18 | 39 of 4,242 |
+| Beside: all releases of the 36 | 82 | 22 | 34 of 966 |
+| Alone, the pictures against the accurate machine's of the same field | 440 | no game stops | by eye, where they differ |
+
+No unknown command among the 393. Of the 357, none has more flags than before, and two have none now:
+Mission: Impossible (2) and Nagano Winter Olympics '98 (1).
+What is still flagged was looked at alone, where it matches: pictures that the CPU writes or dissolves (StarCraft 64,
+Ken Griffey Jr.'s Slugfest, Tonic Trouble, All-Star Baseball, F-1 World Grand Prix, Kobe Bryant in NBA Courtside,
+Pokémon Puzzle League), which the beside run does not show, and things that move or fade a step apart (Super Mario 64's letter,
+Donkey Kong 64, NBA Live 2000, Quake).
+
+**The alone run is needed:** beside, the game goes by the accurate machine, so a game that fast graphics breaks still plays.
+Extreme-G passed beside and stopped alone.
+
+### What was wrong
+
+- **Cuts.** The older microcodes cut triangles at the view's edges, only F3DEX2 and .Rej at twice that. Extreme-G's shards
+  went below row 240 of its picture, where its code is: it crashed at field 441. Read from the microcodes' data.
+- **Fog of a corner made by a cut:** from its own depth, not the mean of the ends (Mission: Impossible's water). F3DEX2 does
+  take the mean. Read from their code.
+- **Matrix stack:** no push when the task's stack is full (SpaceStation Silicon Valley).
+- **.Rej:** a vertex moved on the screen is no longer marked as outside (WWF Attitude, ECW Hardcore Revolution);
+  F3DLP.Rej has 80 vertices (Quake II's logo). A vertex moved but never loaded counts (Rat Attack's light).
+- **Depth:** the depth image keeps fewer bits than are compared. Now rounded for a depth from a register (Mahjong Master)
+  and for triangles that lie flat (Nagano's menu frame, which showed through a strip). Others stay exact.
+- **Work limit:** a picture shown in hundreds of sprites counted each time, and the rest of the list was dropped.
+- **Sprite2D:** no palette for pictures of 16 bits or intensities that name one (WCW Nitro). Only Fast3D 2.0H has the
+  command; elsewhere it does nothing.
+- **Colours** wrap at 9 bits as the RDP's before they are clamped: Mischief Makers' white fades. Both shaders.
+- **S2DEX:** a background that is not smoothed goes to its last texel. Mario no Photopie fades with one of 4x1.
+- **Rectangles:** a tile mirrored further on than texture memory reaches (the lower edge of Jikkyou J.League Perfect
+  Striker's boxes). A picture cleared through the depth image's address (Ide Yosuke no Mahjong Juku).
+- Mace's letters (1/w just below a power of two), Power League 64 (a 2.0D that is an early F3DEX), SETA's viewports.
+
+### Still on accurate graphics
+
+| Why | IDs |
+|---|---|
+| Its list is not finished when its task starts. The RSP is slow enough to see the end, the reader takes it at once: WCW Nitro stops after its second logo. Midway's Greatest Arcade Hits met an unknown command alone, likely the same | NW3 NAI |
+| The CPU puts back a saved depth image, which the card does not see: the golfer is missing | NST |
+| Blacks stay too bright after a fade over the old picture: 16-bit rounding against the card's 8 bits a colour | NSH |
+| A test program that the CPU draws | N4W |
+| Rare's own tasks: Diddy Kong Racing, Jet Force Gemini, Mickey's Speedway USA, Perfect Dark, Conker | NDY NJF NJD NML NPD NFU |
+| Indirect lists: Dark Rift, Last Legion UX and two wrestling games | NDK NLL NTO NT3 |
+| ZSortp, F3DTEX/A and other custom tasks | NHM NWK NTW NIJ NNA NRS NR3 NWO NPG |
+| Earlier exclusions: image size, lists that loop, Mario Tennis' read-backs | NB5 NRE NGD NGX NM8 |
+| No graphics task, or refused | ABC NNM NSE CMD |
+
+Browser page, in Edge without buttons for 960 fields: Mischief Makers, Nagano Winter Olympics '98 and Jikkyou J.League
+Perfect Striker as in the window. 12 of 12 CTest and the N64's Python tests pass on
+Windows, and with AddressSanitizer and UBSan in WSL.
+
+Not checked: whole games, the 36 on phones, other graphics cards' drivers, other releases of the 357 alone.
+
+## 2026-12-26 · Older display lists across the library
+
+The frontend now offers fast graphics for 357 IDs, up from 194 at f164fd0. Of 163 additions,
+132 started older microcodes during the sweep. The others used the existing readers.
+The default is still accurate. IDs count releases sharing a header code together and can
+also count regional or kiosk versions separately.
+
+Windows, MinGW GCC 15.3 Release, SDL GPU at 1x. Compared with Retrocast's accurate RSP
+and RDP beside the fast reader, with the accurate machine controlling the clock. Ran
+one accurate raster worker per process in the local parallel sweep. The same check
+is now available with the normal worker pool as `n64_hle_gpu_test ROM --play` for the
+scripted inputs, or without `--play` to let a game reach its demo. It reports unrecognized
+tasks and unknown commands separately. No ROM argument runs the usual GPU tests.
+
+Sampled every 120 fields for 1,440 fields, comparing only pictures supplied by the card.
+A sample is flagged when the mean absolute RGB difference of 8×8 block averages reaches
+12 of 255 or at least 4% of blocks differ by more than 24. A game with no fast pictures
+cannot pass. The local sweep reran affected cases after fixes.
+
+| Run | IDs or releases | Pictures flagged |
+|---|---:|---:|
+| Scripted, 220 candidates and 12 further IDs including demos and prototypes | 232, of which 214 supplied fast pictures | 185/2,546 |
+| Additional releases with a shared ID and a different title | 46, of which 41 supplied fast pictures | 27/486 |
+| No input, including Rayman 2 and Donald Duck extended to 3,600 fields | 168 | 7/2,019 |
+| Newly enabled, scripted and no input | 163 | 0/3,900 |
+| Additional releases of those IDs | 30 | 0/354 |
+
+The last two rows are subsets. Fast mode alone ran for 1,440 scripted fields on 211
+representatives to check task coverage and command handling. All newly enabled IDs
+had at least eight card pictures per comparison, no flags and no unhandled commands
+or tasks in the runs checked. Four of 25 previously enabled titles had flags. StarCraft 64,
+Banjo-Kazooie, Super Mario 64 and F-1 World Grand Prix II had the same counts at f164fd0.
+
+### What changed
+
+- Fast3D 2.0H, F3DEX 0.96, F3DLP.Rej, L3DEX 1.x and unnamed builds identified by code.
+  Some 2.0D builds use B4/B3 for rectangles. Wonder Project J2 went from 8 flagged
+  pictures to zero and Doraemon from 11 to zero.
+- Sprite2D with scaling, palette changes and cropped rows, and S2DEX sprite widening.
+  Glover went from 6 flags to zero, Wipeout 64 from 11 to zero and Flying Dragon from
+  9 to zero, each out of 12. Mortal Kombat 4 sets both cull bits in .Rej. With neither
+  face drawn it had 10 flags, with both drawn 3, with back faces culled zero.
+- The scripted screen on the first 220 went from 126 clean IDs to 161. Held two for
+  readback cost and differences across releases, then five more on the demo pass.
+  Added 154 from this group and nine of the other 12.
+
+What stayed on accurate graphics then, and is not in the entry above, was fixed for it.
+
+CTest passed 12 of 12 and the N64 Python suite 4 of 4. The frontend selected fast
+graphics for Glover, Mortal Kombat 4, Flying Dragon and PAL F-Zero X, and accurate
+graphics for Rat Attack and Diddy Kong Racing. No full playthroughs, exhaustive revision
+coverage, browser or phone comparisons, other GPU backend sweeps or speed measurements.
+
 ## 2026-12-26 · First nine older games with fast graphics
 
 Windows, MinGW GCC 15.3 Release, SDL GPU at 1x. The local runner opened the card

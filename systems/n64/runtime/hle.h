@@ -4,8 +4,9 @@
  * work; but pixels are only like the console's. RDRAM gets a picture only when
  * somebody reads it there.
  * Known: F3DEX2 and its kin (F3DLX, F3DZEX, F-Zero X's F3DFLX, L3DEX2, S2DEX2),
- * F3DEX and F3DLX 0.95 and 1.x, S2DEX 1.x, Fast3D including Wave Race
- * and GoldenEye. Unrecognized tasks still run on the RSP.
+ * F3DEX and F3DLX 0.95 through 1.x, F3DLP.Rej, L3DEX and S2DEX 1.x,
+ * Sprite2D and Fast3D including Wave Race and GoldenEye.
+ * Unrecognized tasks still run on the RSP.
  * shortcut: a task is read whole when it starts, so what a game still changes
  * then is seen a picture late, in most games never. */
 #ifndef N64_HLE_H
@@ -86,7 +87,7 @@ typedef struct hle_card {
 } hle_card;
 
 /* What the tasks held, all together: for measuring */
-typedef struct hle_counts { uint32_t tasks, commands, vertices, triangles, drawn, draws, textures, unknown, last_unknown, painted, reads; } hle_counts;
+typedef struct hle_counts { uint32_t tasks, commands, vertices, triangles, drawn, draws, textures, unknown, last_unknown, painted, reads, unrecognized; } hle_counts;
 
 /* Draw this machine's known tasks on a card, which the next call closes; NULL: as always. beside: the RSP and the RDP do
  * the same work too, and the machine goes by them. False: out of memory; the card is closed. */

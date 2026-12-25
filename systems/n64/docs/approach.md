@@ -176,6 +176,15 @@ and computers that are too slow: *Fast graphics*, below.
   rectangle commands. The reader translates these before the common drawing code.
   GoldenEye packs four triangles into one command and sends the sky as RDP triangles
   in half commands. Wave Race shares Fast3D's name but has its own vertex loader.
+  Fast3D 2.0H also draws Sprite2D pictures from RAM, including parts of a
+  larger image and palettes supplied by the game. L3DEX 1.x draws lines where
+  F3DEX draws quads. A few early tasks lack a name, so the reader checks a
+  fingerprint of the first 2 KiB of code.
+  They also differ in what they do at the edges. The earlier ones cut triangles at the
+  view's edges, F3DEX2 at twice that distance; a corner made by such a cut gets its fog
+  from its own depth, where F3DEX2 takes the mean of the two ends; and a matrix is not
+  pushed when the task's stack is full. The depth image keeps fewer bits than the RDP
+  compares, so triangles that lie flat are rounded as it would.
   The frontend selects fast graphics by game ID. An unrecognized task runs on the RSP.
   A task's time is estimated from its commands, vertices, triangles and pixels, so
   that the game goes on as fast. For tests both ways run beside each other, the game

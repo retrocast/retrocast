@@ -14,12 +14,12 @@
 #include "vi_job.h"
 
 enum { UNKNOWN, F3DEX2, L3DEX2, S2DEX2, PLAIN_RDP,
-       F3DEX, F3DEX_095, FAST3D, WAVE, GOLDENEYE, S2DEX };       /* from F3DEX on: the older command layout */
+       F3DEX, F3DEX_095, FAST3D, WAVE, GOLDENEYE, S2DEX, L3DEX, FAST3D_H };       /* from F3DEX on: the older command layout */
 enum { GEO_Z = 1, GEO_SHADE = 4, GEO_GLOW = 0x80, GEO_CULL_FRONT = 0x200, GEO_CULL_BACK = 0x400, GEO_FOG = 0x10000, GEO_LIGHTING = 0x20000,
        GEO_TEXGEN = 0x40000, GEO_TEXGEN_LINEAR = 0x80000, GEO_SMOOTH = 0x200000 };
 enum { OUT_NEAR = 16 };             /* of a point's `out`: left 1, right 2, below 4, above 8, before 16 and behind 32 the view */
 enum { PLANES = 6 };                /* that a triangle is cut by: see `outside` */
-enum { POINTS = 64, LISTS = 18, MATRICES = 32, LIGHTS = 10 };
+enum { POINTS = 128 /* F3DLP.Rej has 80 */, LISTS = 18, MATRICES = 32, LIGHTS = 10 };
 enum { MOST_WORK = 1 << 18 };       /* of a task, in commands: a list may never end */
 enum { PAGE = 4096, PAGE_WRITTEN = PAGE / 16 * 2 };     /* a page written once, as the CPU counts */
 enum { UNIT = 64, UNITS = N64_RDRAM / UNIT };   /* an image starts at a multiple */
@@ -56,6 +56,8 @@ typedef struct hle {
     /* the microcode's */
     int ucode;
     bool no_near, rejects, by_w;    /* what is before the view is drawn too; no triangle is cut, but left out; 0x04 goes by w (F3DZEX) */
+    unsigned stack;                 /* bytes for matrices, by the task */
+    bool upright;                   /* SETA's: the viewport's height is negative, where others turn it round themselves */
     bool shines;                    /* F3DFLX, F-Zero X's own: how far a normal is along the second direction makes alpha, by a table */
     uint8_t shine[256];
     bool glows;                     /* Turok 2's: with GEO_GLOW, lights by how near they are are added to the vertices' colours: */
@@ -89,6 +91,7 @@ typedef struct hle {
     float st[2][2];                 /* texture coordinates to hle_vertex's: scales and offsets */
     float prim_z;                   /* the depth for all of it, or -1 */
     hle_vertex same;                /* what its vertices have in common */
+    struct sheet { const uint8_t *from; uint32_t row, bytes, height; uint64_t key; } sheet;  /* the last picture that `bitmap` read: a task may draw hundreds of parts of it */
 
     /* the task's time */
     uint32_t sync;                  /* where its SYNC_FULL is; 0: it has none */
@@ -281,6 +284,7 @@ static void deliver(hle *h, unsigned id)
                 ++h->counts.reads;
                 flush(h);
                 h->card->read(h->card, id, h->rgba);
+                h->sheet.from = NULL;
             }
             const uint8_t *pixel = h->rgba + (a - m->addr) / m->size * 4, covered = pixel[3] >> 7;
             const uint32_t v = (uint32_t)(pixel[0] >> 3 << 11 | pixel[1] >> 3 << 6 | pixel[2] >> 3 << 1 | covered);
@@ -581,6 +585,14 @@ static void count_time(hle *h)
 
 static void rgba(uint8_t to[4], uint32_t v) { to[0] = (uint8_t)(v >> 24), to[1] = (uint8_t)(v >> 16), to[2] = (uint8_t)(v >> 8), to[3] = (uint8_t)v; }
 
+/* A depth as the depth image keeps it, without its lowest bits: z_compress in rdp.c */
+static float kept_depth(uint32_t z)
+{
+    unsigned lost = 6;
+    while (lost && z >= 0x40000u - (0x800u << lost)) --lost;
+    return (float)(z >> lost << lost) / 262144.0f;
+}
+
 /* `now`, for a primitive with the registers as they are. levels: of its texture, but the first. how: TRIANGLE: of a microcode,
  * with its geometry mode; SHARP: a texel for each pixel, which no filter is to blur at any resolution; EXACT: `extents`. */
 static void prepare(hle *h, unsigned tile, unsigned levels, unsigned how)
@@ -661,7 +673,7 @@ static void prepare(hle *h, unsigned tile, unsigned levels, unsigned how)
     }
     if (p.lod) h->now.lod[0] = 1 / h->st[0][0], h->now.lod[1] = 1 / h->st[1][0], h->now.lod[2] = (float)levels, h->now.lod[3] = (float)r->prim_min_lod;
 
-    h->prim_z = prim_z ? (float)r->prim_z / 2147483648.0f : own_z ? -1 : 0;
+    h->prim_z = prim_z ? kept_depth((uint32_t)r->prim_z >> 13) : own_z ? -1 : 0;  /* in Mahjong Master 7 is as near as 0, and so its letters stay */
     h->same.corner = corner ? 255 : 0;
     rgba(h->same.prim, r->prim);
     rgba(h->same.env, r->env);
@@ -720,10 +732,17 @@ static void project(const hle *h, point *p)
     const int64_t x = p->clip[0], y = p->clip[1], z = p->clip[2], w = p->clip[3];
     p->out = (uint8_t)((x <= -w) | (x >= w) << 1 | (y <= -w) << 2 | (y >= w) << 3 | (h->no_near ? w <= 0 : z <= -w) << 4 | (z >= w) << 5);
     p->cut = 0;
-    for (unsigned i = 0; p->out && i < PLANES; ++i) p->cut |= (uint8_t)((outside(h, p->clip, i) >= 0) << i);
+    for (unsigned i = 0; p->out && i < PLANES; ++i) p->cut |= (uint8_t)((outside(h, p->clip, i) >= (i > 1 && !h->rejects)) << i);  /* cut on a side itself, it would be the same */
     p->at[3] = (float)w / 65536;
     for (unsigned i = 0; i < 3; ++i) p->at[i] = (float)p->clip[i] / 65536 * h->view[i] + p->at[3] * h->view[3 + i];
     if (w > 0) p->x = p->at[0] / p->at[3], p->y = p->at[1] / p->at[3];
+}
+
+static void fog(const hle *h, point *p)
+{
+    const float deep = (float)p->clip[2], w = (float)p->clip[3];
+    const float depth = w > 0 ? deep / w : deep < 0 ? -32768 : 32767;  /* 1/w is at most 32768, and so it is behind the eye */
+    p->shade[3] = (uint8_t)least(most(depth * h->fog[0] + h->fog[1], 0), 255);
 }
 
 /* Where the line from a point inside a plane to one outside goes through it */
@@ -738,6 +757,7 @@ static const point *between(const hle *h, const point *in, const point *out, uns
     p->s = floorf(in->s + (out->s - in->s) * (float)to / 65536);
     p->t = floorf(in->t + (out->t - in->t) * (float)to / 65536);
     project(h, p);
+    if (h->geometry & GEO_FOG && h->ucode != F3DEX2 && h->ucode != L3DEX2) fog(h, p);  /* the later ones keep the mean: Mission Impossible's water */
     return p;
 }
 
@@ -764,7 +784,9 @@ static unsigned cut(const hle *h, const point *p[3 + PLANES], point made[2 * PLA
 static uint32_t over_w(const hle *h, const point *p)
 {
     const int64_t w = (int64_t)p->clip[3] * h->per_w >> 16;
-    return w < 3 ? INT32_MAX : (uint32_t)((1ll << 32) / w);
+    /* the older microcodes' stays below a power of two: Mace's letters were half as large. F3DEX2's does not (Taz Express) */
+    const bool below = h->ucode != F3DEX2 && h->ucode != L3DEX2;
+    return w < 3 ? INT32_MAX : (uint32_t)(((1ll << 32) - below) / w);
 }
 
 /* The RDP gets texture coordinates times their 1/w, over twice the triangle's largest, and divides them by the same again; but
@@ -799,7 +821,7 @@ static void place(const hle *h, hle_vertex *v, const point *p, const point *shad
 
 static void triangle(hle *h, uint32_t corners)
 {
-    const point *const first = &h->point[corners >> 17 & 63], *p[3 + PLANES] = {first, &h->point[corners >> 9 & 63], &h->point[corners >> 1 & 63]};
+    const point *const first = &h->point[corners >> 17 & 127], *p[3 + PLANES] = {first, &h->point[corners >> 9 & 127], &h->point[corners >> 1 & 127]};
     point made[2 * PLANES];
     ++h->triangles;
     const unsigned cuts = p[0]->cut | p[1]->cut | p[2]->cut;
@@ -818,18 +840,27 @@ static void triangle(hle *h, uint32_t corners)
     if (!(left < right && top < bottom) || turn == 0 || h->geometry & (turn > 0 ? GEO_CULL_BACK : GEO_CULL_FRONT)) return;
     prepare(h, h->tile, h->levels, TRIANGLE);
     drawn(h, top, bottom, least(fabsf(turn) / 2, (right - left) * (bottom - top)));
+    /* One that lies flat gets the depth that the depth image keeps: Nagano Winter Olympics hides a frame behind a strip that is
+     * less than that nearer. shortcut: others stay exact, which would take a depth from each pixel */
+    bool flat = h->prim_z < 0 && p[0]->at[2] >= 0 && p[0]->at[2] < p[0]->at[3];
+    for (unsigned i = 1; i < count; ++i) flat &= p[i]->at[2] == p[0]->at[2] && p[i]->at[3] == p[0]->at[3];
+    const float z = flat ? kept_depth((uint32_t)(p[0]->at[2] / p[0]->at[3] * 262144)) : 0;
     hle_vertex *v = append(h, (count - 2) * 3);
     for (unsigned i = 0; i + 2 < count; ++i) {                   /* a fan around its last corner */
         const point *const of[3] = {p[i], p[i + 1], p[count - 1]};
         const uint32_t nearest = nearest_of(h, of, 3);
-        for (unsigned k = 0; k < 3; ++k) place(h, v++, of[k], h->geometry & GEO_SMOOTH ? of[k] : first, nearest);
+        for (unsigned k = 0; k < 3; ++k) {
+            place(h, v, of[k], h->geometry & GEO_SMOOTH ? of[k] : first, nearest);
+            if (flat) v->at[2] = z * v->at[3];
+            ++v;
+        }
     }
 }
 
 /* L3DEX2's: a strip 1.5 pixels wide, and half a pixel more for each of `width`; across or down, whichever way it goes less */
 static void strip(hle *h, uint32_t ends, uint32_t width)
 {
-    const point *const first = &h->point[ends >> 17 & 63], *p[2] = {first, &h->point[ends >> 9 & 63]};
+    const point *const first = &h->point[ends >> 17 & 127], *p[2] = {first, &h->point[ends >> 9 & 127]};
     point made[PLANES];
     if (p[0]->out & p[1]->out) return;
     for (unsigned i = 0; i < PLANES; ++i) {
@@ -912,7 +943,12 @@ static void fill(hle *h, int32_t x0, int32_t y0, int32_t x1, int32_t y1)
             }
             send(h, &cleared);
         }
-    } else {
+    }
+    /* A picture too, if there is one: the depth image's address may be an old one (Ide Yosuke no Mahjong Juku's menus) */
+    bool picture = r->color_addr != r->z_addr;
+    for (unsigned k = 0; k < HLE_IMAGES && !picture; ++k) picture = h->image[k].width == r->color_width && h->image[k].addr == r->color_addr && h->image[k].size == 1u << r->color_size >> 1;
+    if (picture) {
+        d.kind = HLE_FILL_COLOR;
         uint8_t c[4];
         rgba(c, r->fill);
         if (r->color_size == 2) {                                /* shortcut: the first of its two pixels, when they differ */
@@ -956,6 +992,16 @@ static bool shorten(rdp_tile *t, const float from[2], const float to[2])
     return true;
 }
 
+/* One that shows a tile only where it has repeated some times (or is mirrored), where it does so first: the texture may be shorter
+ * than the size it repeats with. Jikkyou J.League Perfect Striker's boxes have their lower edge 1016 rows down, mirrored at 512. */
+static void first_time(float *s, float *step, float pixels, uint32_t mask, bool mirrored)
+{
+    const float size = (float)(32 << mask), times = floorf(*s / size);
+    if (!times || times != floorf((*s + *step * (pixels - 1)) / size)) return;
+    if (!mirrored || !((int)times & 1)) *s -= times * size;
+    else if (!fmodf(*s, 32) && !fmodf(*step, 32)) *s = (times + 1) * size - 32 - *s, *step = -*step;
+}
+
 /* Rectangle commands: w the first two words; the texture's coordinates and steps, or 0: all of its first texel */
 static void rectangle(hle *h, const uint32_t w[2], uint32_t st, uint32_t steps)
 {
@@ -975,6 +1021,8 @@ static void rectangle(hle *h, const uint32_t w[2], uint32_t st, uint32_t steps)
     float s = (float)((int32_t)st >> 16), t = (float)(int16_t)st;
     rdp_tile *const tile = &h->r->tile[w[1] >> 24 & 7], *const next = &h->r->tile[((w[1] >> 24) + 1) & 7];
     const rdp_tile was[2] = {*tile, *next};
+    if (cycle != CYCLE_2 && tile->mask_s && !tile->clamp_s && !tile->slo && !tile->shift_s) first_time(&s, &ds, at[2 + flipped] - at[flipped], tile->mask_s, tile->mirror_s);
+    if (cycle != CYCLE_2 && tile->mask_t && !tile->clamp_t && !tile->tlo && !tile->shift_t) first_time(&t, &dt, at[3 - flipped] - at[1 - flipped], tile->mask_t, tile->mirror_t);
     const float ends[2] = {s + ds * (at[2 + flipped] - at[flipped]), t + dt * (at[3 - flipped] - at[1 - flipped])};
     bool other = false;                                          /* the tiles are not as the game set them */
     if (cycle == CYCLE_COPY && !flipped) {                       /* it knows no last texel: Tonic Trouble says a quarter of the size */
@@ -1000,6 +1048,86 @@ static void rectangle(hle *h, const uint32_t w[2], uint32_t st, uint32_t steps)
          (float[4]){s, t, s + ds * (flipped ? down : across), t + dt * (flipped ? across : down)}, flipped);
 }
 
+/* Sprite2D and S2DEX can both draw straight from RDRAM. The caller
+ * checks that a row fits in TMEM and the whole image in rgba. */
+static bool bitmap(hle *h, const uint8_t *from, unsigned row, unsigned width, unsigned height, rdp_tile t,
+                   bool tlut, const uint8_t *colors, bool sharp, bool turned)
+{
+    const rdp *r = h->r;
+    const unsigned size = t.size;
+    prepare(h, NO_TILE, 0, sharp ? SHARP : 0);
+    const bool smooth = h->modes.quad && !sharp;
+
+    uint64_t key = ~(uint64_t)(t.fmt | size << 3 | t.palette << 5 | (uint32_t)tlut << 9 | (uint32_t)h->modes.tlut_ia << 10 | (uint64_t)width << 11 | (uint64_t)height << 25);
+    const unsigned bytes = ((width << size) + 1) / 2;
+    if (h->sheet.from != from || h->sheet.row != row || h->sheet.bytes != bytes || h->sheet.height != height) {
+        uint64_t all = 0;
+        if (row == bytes) all = hashed(all, from, row * height);
+        else for (unsigned y = 0; y < height; ++y) all = hashed(all, from + y * row, bytes);
+        h->work += width * height / 64;
+        h->sheet = (struct sheet){from, row, bytes, height, all};
+    }
+    key = hashed(hashed(0, (const uint8_t *)&key, sizeof key), (const uint8_t *)&h->sheet.key, sizeof h->sheet.key);
+    if (colors) key = hashed(key, colors, size ? 512 : 32);
+    else if (tlut) key = hashed_tlut(key, r, size, t.palette);
+    bool fresh;
+    h->now.texture = texture_id(h, key, &fresh);
+    if (fresh) {
+        if (colors) {
+            /* rdp_texture samples the first bank of the palette. */
+            for (unsigned i = 0; i < (size ? 256u : 16u); ++i) memcpy(h->scratch.tmem + 0x800 + i * 8, colors + i * 2, 2);
+        } else memcpy(h->scratch.tmem + 0x800, r->tmem + 0x800, 0x800);
+        for (unsigned y = 0; y < height; ++y) {
+            memcpy(h->scratch.tmem, from + y * row, bytes);
+            rdp_texture(&h->scratch, &t, tlut, h->modes.tlut_ia, width, 1, h->rgba + y * width * 4);
+        }
+        h->card->texture(h->card, h->now.texture, 0, 1, h->rgba, width, height);
+    }
+    h->now.sampling = smooth ? HLE_SMOOTH : 0;                   /* it starts again after its end */
+    const float inside = h->same.corner ? 1.0f / 64 : 0;         /* as in use_tile */
+    h->st[0][0] = 1 / (float)width, h->st[1][0] = 1 / (float)height;
+    h->st[0][1] = (turned ? -inside : inside) / (float)width, h->st[1][1] = inside / (float)height;
+    return smooth;
+}
+
+/* Sprite2D's base, scale and draw commands. A sprite can show just
+ * part of a wider image and supply its own RGBA16 palette. */
+static void sprite2d(hle *h, uint32_t a, const uint8_t *scale)
+{
+    const uint8_t *p = ram(h, a, 24);
+    if (!p) return;
+    const unsigned stride = be16(p + 8), width = be16(p + 10), height = be16(p + 12);
+    const unsigned size = p[15] & 3, row = (stride << size) >> 1;
+    const bool tlut = (p[14] & 7) == 2 && size < 2;              /* others name one too: WCW Nitro, Midway's Greatest Arcade Hits */
+    const uint8_t *colors = tlut ? ram(h, address(h, be32(p + 4)), size ? 512 : 32) : NULL;
+    if (!stride || !width || width > 1024 || !height || height > 1024 || size == 3 ||
+        !row || (!size && (stride & 1)) || (tlut && !colors)) {
+        unknown(h, 0x09000018);
+        return;
+    }
+    /* The offsets are in source pixels. Start at the byte holding the
+     * first one, keeping a leading nibble for a 4-bit image at odd X. */
+    const unsigned skip = !size && (p[17] & 1);
+    const unsigned span = width + skip;
+    if (span > 1024) return;
+    const uint64_t start = address(h, be32(p)) + (uint64_t)be16(p + 18) * row + ((be16(p + 16) << size) >> 1);
+    const unsigned bytes = (height - 1) * row + ((span << size) + 1) / 2;
+    if (start >= N64_RDRAM) return;
+    const uint8_t *from = ram(h, (uint32_t)start, bytes);
+    const float du = (float)be16(scale + 4) / 1024, dv = (float)be16(scale + 6) / 1024;
+    if (!from || !du || !dv) return;
+    take_back(h, (uint32_t)start, (uint32_t)start + bytes);
+    const bool flip_x = scale[2] != 0, flip_y = scale[3] != 0;
+    const rdp_tile tile = {.fmt = p[14] & 7, .size = size};
+    const bool smooth = bitmap(h, from, row, span, height, tile, tlut, colors, du == 1 && dv == 1, flip_x);
+    const float x = s16(scale + 12) / 4, y = s16(scale + 14) / 4;
+    const float u = (float)skip + (smooth ? (1 - du) / 2 : 0), v = smooth ? (1 - dv) / 2 : 0;
+    const float w = (float)width, high = (float)height;
+    quad(h, (const float[3][2]){{x, y}, {x + w / du, y}, {x, y + high / dv}},
+         (float[4]){flip_x ? u + w : u, flip_y ? v + high : v, flip_x ? u : u + w, flip_y ? v : v + high}, false);
+    h->old = true;
+}
+
 /* S2DEX2's backgrounds, a picture of any size in RDRAM: uObjBg, or uObjScaleBg */
 static void background(hle *h, uint32_t a, bool scaled)
 {
@@ -1017,30 +1145,12 @@ static void background(hle *h, uint32_t a, bool scaled)
     }
     const float du = scaled ? (float)be16(bg + 28) / 1024 : 1, dv = scaled ? (float)be16(bg + 30) / 1024 : 1;
     const bool sharp = du == 1 && dv == 1, turned = be16(bg + 26) & 1;
-    prepare(h, NO_TILE, 0, sharp ? SHARP : 0);
-    const bool smooth = h->modes.quad && !sharp;
     const rdp_tile t = {.fmt = bg[22] & 7, .size = size, .palette = be16(bg + 24) & 15};
-    uint64_t key = ~(uint64_t)(t.fmt | size << 3 | t.palette << 5 | (uint32_t)tlut << 9 | (uint32_t)h->modes.tlut_ia << 10 | (uint64_t)width << 11 | (uint64_t)height << 25);
-    h->work += width * height / 64;
-    key = hashed(hashed(0, (const uint8_t *)&key, sizeof key), from, row * height);
-    if (tlut) key = hashed_tlut(key, r, size, t.palette);
-    bool fresh;
-    h->now.texture = texture_id(h, key, &fresh);
-    if (fresh) {
-        memcpy(h->scratch.tmem + 0x800, r->tmem + 0x800, 0x800);
-        for (unsigned y = 0; y < height; ++y) {
-            memcpy(h->scratch.tmem, from + y * row, row);
-            rdp_texture(&h->scratch, &t, tlut, h->modes.tlut_ia, width, 1, h->rgba + y * width * 4);
-        }
-        h->card->texture(h->card, h->now.texture, 0, 1, h->rgba, width, height);
-    }
-    h->now.sampling = smooth ? HLE_SMOOTH : 0;                   /* it starts again after its end */
-    const float inside = h->same.corner ? 1.0f / 64 : 0;         /* as in use_tile */
-    h->st[0][0] = 1 / (float)width, h->st[1][0] = 1 / (float)height;
-    h->st[0][1] = (turned ? -inside : inside) / (float)width, h->st[1][1] = inside / (float)height;
+    const bool smooth = bitmap(h, from, row, width, height, t, tlut, NULL, sharp, turned);
     const float x = s16(bg + 4) / 4, y = s16(bg + 12) / 4;
     float across = (float)be16(bg + 6) / 4, down = (float)be16(bg + 14) / 4;
-    if (scaled) across = least(across, (float)(given - 1) / du), down = least(down, (float)(height - 1) / dv);  /* its last ones only for the filter */
+    const unsigned last = h->modes.quad;                         /* its last ones only for the filter */
+    if (scaled) across = least(across, (float)(given - last) / du), down = least(down, (float)(height - last) / dv);
     float u = s16(bg) / 32, v = s16(bg + 8) / 32;                /* below zero: Evangelion's sky */
     if (smooth) u += (1 - du) / 2, v += (1 - dv) / 2;
     quad(h, (const float[3][2]){{x, y}, {x + across, y}, {x, y + down}},
@@ -1099,8 +1209,7 @@ static void sprite(hle *h, uint32_t a, int how)
     const float scale[2] = {(float)be16(p + 2) / 1024, (float)be16(p + 10) / 1024};  /* texels for each of its pixels */
     const float step[2] = {scale[0] / turn[0], scale[1] / turn[3]};
     prepare(h, 0, 0, step[0] == 1 && step[1] == 1 ? SHARP : 0);
-    if (h->edges & OBJ_WIDEN) unknown(h, 0x0b000000 | h->edges);  /* shortcut: 3/8 of a texel wider, when a game has it */
-    const float cut = h->edges & OBJ_SHRINK_2 ? 32 : h->edges & OBJ_SHRINK_1 ? 16 : 0;  /* all round */
+    const float cut = h->edges & OBJ_SHRINK_2 ? 32 : h->edges & OBJ_SHRINK_1 ? 16 : h->edges & OBJ_WIDEN ? -12 : 0;  /* all round */
     float at[2][2], st[4];
     for (unsigned i = 0; i < 2; ++i) {
         const float first = cut, last = (float)size[i] - cut, from = s16(p + i * 8) / 4;
@@ -1158,7 +1267,10 @@ static void load_matrix(hle *h, uint32_t flags, uint32_t a)
         h->projection = flags & 2 ? m : multiply(&m, &h->projection);
         return;
     }
-    if (!(flags & 1) && h->deep + 1 < MATRICES) {
+    /* The older microcodes ignore a push when the stack is full: Space Station Silicon Valley makes room for two, and goes on as if it had more. */
+    const unsigned full = h->ucode == F3DEX || h->ucode == F3DEX_095 || h->ucode == L3DEX ? h->stack / 64 :
+        h->ucode == FAST3D || h->ucode == FAST3D_H || h->ucode == WAVE || h->ucode == GOLDENEYE ? 10 : MATRICES - 1;
+    if (!(flags & 1) && h->deep < full && h->deep + 1 < MATRICES) {
         h->model[h->deep + 1] = h->model[h->deep];
         ++h->deep;
     }
@@ -1261,11 +1373,7 @@ static void load_points(hle *h, uint32_t a, unsigned first, unsigned count)
         if (h->glows && h->geometry & GEO_GLOW) glow(h, p);
         p->s = floorf(s * h->scale[0]);
         p->t = floorf(t * h->scale[1]);
-        if (h->geometry & GEO_FOG) {
-            const float deep = (float)p->clip[2], w = (float)p->clip[3];
-            const float depth = w > 0 ? deep / w : deep < 0 ? -32768 : 32767;  /* 1/w is at most 32768, and so it is behind the eye */
-            p->shade[3] = (uint8_t)least(most(depth * h->fog[0] + h->fog[1], 0), 255);
-        }
+        if (h->geometry & GEO_FOG) fog(h, p);
     }
 }
 
@@ -1305,7 +1413,7 @@ static void move_memory(hle *h, uint32_t at, uint32_t a)
     switch (at & 0xff) {
     case 8:                                                      /* the viewport */
         for (unsigned i = 0; i < 6; ++i) {
-            const float v = s16(p + i / 3 * 8 + i % 3 * 2) / (i % 3 == 2 ? 1024 : i == 1 ? -4 : 4);
+            const float v = s16(p + i / 3 * 8 + i % 3 * 2) / (i % 3 == 2 ? 1024 : i == 1 && !h->upright ? -4 : 4);
             h->old |= v != h->view[i];
             h->view[i] = v;
         }
@@ -1325,10 +1433,14 @@ static void modify_point(hle *h, uint32_t which, uint32_t v)
 {
     point *p = &h->point[(which & 0xffff) / 2 % POINTS];
     const float high = (float)((int32_t)v >> 16), low = (float)(int16_t)v;
+    if (p->at[3] == 0) p->at[3] = 1;                             /* never loaded: all of it comes this way (Rat Attack's light) */
     switch (which >> 16 & 0xff) {
     case 0x10: rgba(p->shade, v); break;
     case 0x14: p->s = high, p->t = low; break;
-    case 0x18: p->x = high / 4, p->y = low / 4, p->at[0] = p->x * p->at[3], p->at[1] = p->y * p->at[3]; break;
+    case 0x18:
+        p->x = high / 4, p->y = low / 4, p->at[0] = p->x * p->at[3], p->at[1] = p->y * p->at[3];
+        if (h->rejects) p->out = p->cut = 0;                     /* .Rej keeps them in y's upper bits (WWF Attitude's windows) */
+        break;
     case 0x1c: p->at[2] = (float)(int32_t)v / (1024 * 65536.0f) * p->at[3]; break;
     default: unknown(h, 0x02000000 | which);
     }
@@ -1356,6 +1468,7 @@ static int ucode_at(hle *h, uint32_t data, uint32_t code)
 {
     enum { TITLE = 14, NAME = 12, KIND = 5, LONG = TITLE + NAME + KIND + 2 };
     const uint8_t *p = ram(h, data & 0xffffff, 0x800);
+    h->upright = false;
     for (unsigned i = 0; p && i < 0x800 - LONG; ++i) {
         if (p[i] != 'R') continue;
         if (!memcmp(p + i, "RSP SW Version: 2.0", 19)) {
@@ -1363,8 +1476,10 @@ static int ucode_at(hle *h, uint32_t data, uint32_t code)
             if (p[i + 19] == 'D') {
                 /* Wave Race's vertex loader is 0x60 bytes later. */
                 const uint8_t *v = ram(h, (code & 0xffffff) + 0x3b8, 4);
+                if (v && be32(v) == 0x9369fffa) return F3DEX_095;  /* Power League 64: F3DEX's, but still by this name */
                 return v && be32(v) == 0x3026000f ? WAVE : FAST3D;
             }
+            if (p[i + 19] == 'H') return FAST3D_H;
             if (p[i + 19] == 'G') return GOLDENEYE;
             return UNKNOWN;
         }
@@ -1372,12 +1487,14 @@ static int ucode_at(hle *h, uint32_t data, uint32_t code)
         const char *name = (const char *)p + i + TITLE, *kind = name + NAME;
         if (!memcmp(kind - 1, "fifo", 4)) --kind;                /* "F3DEX.NoN'/fifo 2.05", Jeremy McGrath Supercross 2000 */
         const bool sprite1 = !memcmp(name, "S2DEX  1.", 9);
-        if (!memcmp(name, "F3DEX ", 6) || !memcmp(name, "F3DEX.", 6) || !memcmp(name, "F3DLX.", 6) || !memcmp(name, "F3DLX ", 6)) {
-            if (!memcmp(name + 14, "1.", 2) || !memcmp(name + 14, "0.95", 4)) {
+        if (!memcmp(name, "L3DEX ", 6) || !memcmp(name, "F3DLP.", 6) || !memcmp(name, "F3DEX ", 6) ||
+            !memcmp(name, "F3DEX.", 6) || !memcmp(name, "F3DLX.", 6) || !memcmp(name, "F3DLX ", 6)) {
+            const bool first = !memcmp(name + 14, "0.95", 4);
+            if (first || !memcmp(name + 14, "1.", 2) || !memcmp(name + 14, "0.96", 4)) {
                 h->by_w = h->shines = false;
                 h->rejects = !memcmp(name + 5, ".Rej", 4);
                 h->no_near = h->rejects || !memcmp(name + 5, ".NoN", 4);
-                return name[14] == '0' ? F3DEX_095 : F3DEX;
+                return *name == 'L' ? L3DEX : first ? F3DEX_095 : F3DEX;
             }
         }
         if (!sprite1 && ((memcmp(kind, "fifo ", KIND) && memcmp(kind, "xbus ", KIND)) || memcmp(kind + KIND, "2.", 2))) return UNKNOWN;
@@ -1397,7 +1514,19 @@ static int ucode_at(hle *h, uint32_t data, uint32_t code)
         h->no_near = h->rejects || (end && !memcmp(end, ".NoN", 4));
         return *name == 'L' ? L3DEX2 : F3DEX2;
     }
-    return UNKNOWN;
+    /* Some early games have no name in the data. Identify them by
+     * the hash of the first 2 KiB of the task's code. */
+    const uint8_t *u = ram(h, code & 0xffffff, 0x800);
+    if (!p || !u) return UNKNOWN;
+    h->upright = be32(p + 0x50) != 0x0001ffff;                   /* what the others multiply it by */
+    h->by_w = h->shines = h->rejects = h->no_near = false;
+    switch (hashed(0, u, 0x800)) {
+    case 0x38cd7fcc851fb030ull: return FAST3D;                   /* Saikyou Habu Shougi */
+    case 0x3f2e664beff5c199ull:                                   /* Tetris 64 */
+    case 0xe1b8a92bc2070936ull:                                   /* Eikou no Saint Andrews */
+    case 0x1503da46452d76c4ull: return FAST3D_H;                 /* Morita Shougi 64 */
+    default: return UNKNOWN;
+    }
 }
 
 /* Turok 2's and its kin have no name of their own, but ask for GEO_GLOW where they load vertices: andi s3, s3, 0x80 */
@@ -1418,7 +1547,7 @@ static void anew(hle *h)
     memset(h->glow, 0, sizeof h->glow);
     h->geometry = h->lights = h->tile = h->levels = 0;
     h->fog[0] = h->fog[1] = h->scale[0] = h->scale[1] = 0;
-    h->reach = 2;
+    h->reach = h->ucode >= F3DEX && !h->rejects ? 1 : 2;         /* the older ones cut at the view's edges: Extreme-G has its code right after a picture */
     h->mvp_old = h->lights_old = h->old = true;
 }
 
@@ -1497,7 +1626,7 @@ static uint32_t old_geometry(uint32_t bits)
 static unsigned older(hle *h, unsigned c, uint32_t w[2])
 {
     const uint32_t a = w[0], b = w[1], index = a >> 16 & 255;
-    const bool extended = h->ucode == F3DEX || h->ucode == F3DEX_095;
+    const bool extended = h->ucode == L3DEX || h->ucode == F3DEX || h->ucode == F3DEX_095;
     const bool early = h->ucode == FAST3D || h->ucode == WAVE || h->ucode == F3DEX_095;
     const unsigned stride = extended ? 2 : h->ucode == WAVE ? 5 : 10;
     if (h->ucode == S2DEX) {
@@ -1552,6 +1681,7 @@ static unsigned older(hle *h, unsigned c, uint32_t w[2])
         h->per_w = b & 0xffff;
         break;
     case 0xb5: {
+        if (h->ucode == L3DEX) { strip(h, b, b & 255); break; }
         const unsigned x = (b >> 24) / stride, y = (b >> 16 & 255) / stride;
         const unsigned z = (b >> 8 & 255) / stride, t = (b & 255) / stride;
         triangle(h, x << 17 | y << 9 | z << 1);
@@ -1561,6 +1691,9 @@ static unsigned older(hle *h, unsigned c, uint32_t w[2])
     case 0xb6: case 0xb7:
         w[0] = c == 0xb6 ? ~old_geometry(b) : UINT32_MAX;
         w[1] = c == 0xb7 ? old_geometry(b) : 0;
+        /* In the older .Rej lists back takes precedence when both
+         * bits are set (Mortal Kombat 4's menus and fighters). */
+        if (h->rejects && (w[1] & GEO_CULL_BACK)) w[1] &= ~(uint32_t)GEO_CULL_FRONT;
         return 0xd9;
     case 0xb8: return 0xdf;
     case 0xb9: case 0xba: {
@@ -1611,13 +1744,23 @@ static void run_list(hle *h, uint32_t pc, uint32_t end)
         unsigned c = w[0] >> 24;
         pc += 8;
         if (h->ucode == S2DEX2 && (c < 0x10 || c == 0xda || c == 0xdc)) c |= 0x100;
-        if (h->ucode == GOLDENEYE && c == 0xb4 && w[1] >> 24 == 0xce && sky(h, pc - 8)) {
+        /* Some 2.0D builds use the newer B4/B3 rectangle pair. */
+        if (h->ucode == FAST3D && h->rect[0] && (c == 0xb4 || (c == 0xb3 && at[8] != 0xb2))) {
+            c = c == 0xb4 ? 0xe1 : 0xf1;
+        } else if (h->ucode == FAST3D_H && c == 0x09 && ram(h, pc, 16) && at[8] == 0xbe && at[16] == 0xbd) {
+            sprite2d(h, address(h, w[1]), at + 8);
+            pc += 16;
+            h->work += 2;
+            h->commands += 2;
+            c = 0;
+        } else if (h->ucode == GOLDENEYE && c == 0xb4 && w[1] >> 24 == 0xce && sky(h, pc - 8)) {
             pc += 39 * 8;
             h->work += 39;
             h->commands += 39;
             ++h->triangles;
             c = 0;
-        } else if (h->ucode >= F3DEX && c < 0xe4) c = older(h, c, w);
+        } else if (h->ucode >= F3DEX && h->ucode != S2DEX && h->ucode != FAST3D_H && c == 0x09) c = 0;  /* theirs does nothing (WCW Nitro) */
+        else if (h->ucode >= F3DEX && c < 0xe4) c = older(h, c, w);
         if (h->ucode == PLAIN_RDP) c |= 0xc0;
         bool ends = left == 1;
         left -= left > 0;
@@ -1735,6 +1878,7 @@ static void begin(hle *h, int ucode)
     if (h->beside) h->own = n->rdp;
     h->r = h->beside ? &h->own : &n->rdp;
     memset(h->segment, 0, sizeof h->segment);
+    h->sheet.from = NULL;
     memset(&h->same, 0, sizeof h->same);
     anew(h);
     h->deep = h->half = h->rect[0] = 0;
@@ -1780,9 +1924,13 @@ void hle_start(N64 *n)
     const uint8_t *task = n->sp_mem + 0xfc0;                     /* libultra's OSTask: type, flags; +18 the microcode's data, +30 the list */
     if (n->rsp.pc || be32(task) != 1 || be32(task + 4) & 1) return;  /* flags & 1: goes on after a yield */
     const int ucode = ucode_at(h, be32(task + 0x18), be32(task + 0x10));
-    if (!ucode) return;
+    if (!ucode) {
+        ++h->counts.unrecognized;
+        return;
+    }
     begin(h, ucode);
     h->glows = glowing(h, be32(task + 0x10));
+    h->stack = be32(task + 0x24);
     run_list(h, be32(task + 0x30) & 0xffffff, N64_RDRAM);
     /* About as long as the RSP would take, so that the game goes on as fast: fitted to 216,000 tasks of 225 games, of which
      * half are less than 10% off, one in ten more than 23% */
