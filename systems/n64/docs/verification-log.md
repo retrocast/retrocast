@@ -2,6 +2,41 @@
 
 Newest first.
 
+## 2026-12-26 · First nine older games with fast graphics
+
+Windows, MinGW GCC 15.3 Release, SDL GPU at 1x. The local runner opened the card
+beside the accurate machine for 1,440 fields per USA game, with the headless runner's
+Start, A and stick script. Compared every 120 fields where the card supplied a picture.
+The figures use the mean absolute difference of RGB averages in 8×8 blocks. A picture
+is flagged at 12 of 255 on average or when at least 4% of blocks differ by more than 24.
+
+| Game | Microcode seen | Mean difference | Flagged |
+|---|---|---:|---:|
+| Banjo-Kazooie | F3DEX 1.21 | 2.18 | 1/11 |
+| Blast Corps | Fast3D 2.0D | 1.05 | 0/12 |
+| GoldenEye 007 | Rare's 2.0G | 1.21 | 0/12 |
+| Mario Kart 64 | F3DEX 0.95 | 1.32 | 0/12 |
+| Pilotwings 64 | Fast3D 2.0D | 1.31 | 0/12 |
+| Star Fox 64 | F3DEX.NoN 1.22 | 2.08 | 0/12 |
+| Super Mario 64 | Fast3D 2.0D | 1.99 | 2/12 |
+| Wave Race 64 | its own 2.0D | 2.22 | 0/10 |
+| Yoshi's Story | S2DEX 1.06, F3DEX.NoN 1.23 | 1.89 | 0/12 |
+
+Looked at the flagged pairs. Banjo's logo and bird were at different points in their
+animation. Mario's file menu and opening fade had different filtering and edges.
+Kirby 64 and Ocarina of Time also ran beside the accurate machine, 0 of 24 flagged.
+
+Without input for 6,300 fields, Mario Kart switched to F3DLX 0.95 in the race and
+GoldenEye sent sky triangles in 40 half commands each. The two default directions for
+reflections matter for both games' logos. After these changes the means were 2.16
+and 0.88 respectively, 0 of 52 flagged in each and no unknown commands.
+
+Fast graphics alone for 3,600 scripted fields per game gave no unknown commands.
+The frontend ran the nine IDs with `--headless --set graphics=fast --frames 600`.
+Perfect Dark and Diddy Kong Racing stayed on accurate graphics. CTest passed all 12
+tests and the N64 Python suite all four. No browser, phone, PAL or other revision
+comparisons here. The other older titles and custom microcodes still need checking.
+
 ## 2026-12-25 · Fast graphics in the window, and on four phones
 
 `graphics=fast` is in the window too, for the same 185 games: `gpu/hle_gpu.c` draws with SDL's GPU API what the page's

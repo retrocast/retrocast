@@ -63,6 +63,7 @@ static hle_card *card;                  /* n64.hle's, if it has one */
  * Tennis (NM8), whose glows take parts of a picture back from the card up to 110 times, which is slower than the accurate way, and
  * two with microcodes of their own: Conker's Bad Fur Day (NFU) and Hey You, Pikachu! (NPG) */
 static const char FAST_GAMES[] =
+    "NBC NBK NFX NGE NKT NPW NSM NWR NYS "                      /* Fast3D, F3DEX 0.95 and 1.x, S2DEX 1.x */
     "CFZ CLB CZL N2V N32 N3D N3H N3P N9B N9C N9H NA2 NAC NAD NAF NAH NAL NAM NAR NAS NAY NB2 NB4 NB7 NBE NBI NBJ NBL NBO "
     "NBP NBQ NBV NBW NBZ NCC NCD NCE NCG NCK NCL NCO NCS NCW NCX NCY NCZ ND2 ND3 ND4 ND6 NDA NDE NDF NDO NDT NDU NDW NDZ "
     "NEA NEP NEV NF2 NF9 NFB NFG NFH NFQ NFR NFY NG2 NG6 NGB NGM NGP NGS NGU NHC NHF NHO NHT NHV NHW NIB NIC NIS NIV NJG "

@@ -1,4 +1,4 @@
-/* Fast graphics (hle.h): display lists for F3DEX2, L3DEX2 and S2DEX2, read as
+/* Fast graphics (hle.h): display lists for Fast3D, F3DEX, F3DEX2 and their kin, read as
  * those microcodes read them; the commands are as the N64 SDK's manuals describe
  * them (n64brew.dev), the arithmetic as the microcodes' results show it. What is
  * the RDP's own, its registers, TMEM, modes, texels and times, is rdp.c's.
@@ -13,7 +13,8 @@
 #include "rdp_job.h"
 #include "vi_job.h"
 
-enum { UNKNOWN, F3DEX2, L3DEX2, S2DEX2, PLAIN_RDP };
+enum { UNKNOWN, F3DEX2, L3DEX2, S2DEX2, PLAIN_RDP,
+       F3DEX, F3DEX_095, FAST3D, WAVE, GOLDENEYE, S2DEX };       /* from F3DEX on: the older command layout */
 enum { GEO_Z = 1, GEO_SHADE = 4, GEO_GLOW = 0x80, GEO_CULL_FRONT = 0x200, GEO_CULL_BACK = 0x400, GEO_FOG = 0x10000, GEO_LIGHTING = 0x20000,
        GEO_TEXGEN = 0x40000, GEO_TEXGEN_LINEAR = 0x80000, GEO_SMOOTH = 0x200000 };
 enum { OUT_NEAR = 16 };             /* of a point's `out`: left 1, right 2, below 4, above 8, before 16 and behind 32 the view */
@@ -1286,7 +1287,7 @@ static void move_word(hle *h, uint32_t at, uint32_t v)
     case 0x0e: h->per_w = v & 0xffff; break;
     case 0x06: h->segment[offset / 4 % 16] = v & 0xffffff; break;
     case 0x08:
-        if (h->ucode == S2DEX2) h->status[offset / 4 % 4] = v;
+        if (h->ucode == S2DEX2 || h->ucode == S2DEX) h->status[offset / 4 % 4] = v;
         else h->fog[0] = (float)((int32_t)v >> 16), h->fog[1] = (float)(int16_t)v;
         break;
     case 0x0a:                                                   /* a light's colour */
@@ -1351,21 +1352,41 @@ static bool nearer(const hle *h, unsigned i, uint32_t z)
 /* By its name, as "RSP Gfx ucode F3DEX.NoN   fifo 2.08  Yoshitaka Yasumoto 1999 Nintendo.", or "RSP Gfx[Safe] S2DEX ..." (Ocarina of
  * Time). Those with .NoN or .Rej do not cut off what is before the view; the latter cuts nothing, but leaves out triangles that reach
  * far beyond it. */
-static int ucode_at(hle *h, uint32_t data)
+static int ucode_at(hle *h, uint32_t data, uint32_t code)
 {
     enum { TITLE = 14, NAME = 12, KIND = 5, LONG = TITLE + NAME + KIND + 2 };
     const uint8_t *p = ram(h, data & 0xffffff, 0x800);
     for (unsigned i = 0; p && i < 0x800 - LONG; ++i) {
-        if (p[i] != 'R' || (memcmp(p + i, "RSP Gfx ucode ", TITLE) && memcmp(p + i, "RSP Gfx[Safe] ", TITLE))) continue;
+        if (p[i] != 'R') continue;
+        if (!memcmp(p + i, "RSP SW Version: 2.0", 19)) {
+            h->by_w = h->shines = h->rejects = h->no_near = false;
+            if (p[i + 19] == 'D') {
+                /* Wave Race's vertex loader is 0x60 bytes later. */
+                const uint8_t *v = ram(h, (code & 0xffffff) + 0x3b8, 4);
+                return v && be32(v) == 0x3026000f ? WAVE : FAST3D;
+            }
+            if (p[i + 19] == 'G') return GOLDENEYE;
+            return UNKNOWN;
+        }
+        if (memcmp(p + i, "RSP Gfx ucode ", TITLE) && memcmp(p + i, "RSP Gfx[Safe] ", TITLE)) continue;
         const char *name = (const char *)p + i + TITLE, *kind = name + NAME;
         if (!memcmp(kind - 1, "fifo", 4)) --kind;                /* "F3DEX.NoN'/fifo 2.05", Jeremy McGrath Supercross 2000 */
-        if ((memcmp(kind, "fifo ", KIND) && memcmp(kind, "xbus ", KIND)) || memcmp(kind + KIND, "2.", 2)) return UNKNOWN;
+        const bool sprite1 = !memcmp(name, "S2DEX  1.", 9);
+        if (!memcmp(name, "F3DEX ", 6) || !memcmp(name, "F3DEX.", 6) || !memcmp(name, "F3DLX.", 6) || !memcmp(name, "F3DLX ", 6)) {
+            if (!memcmp(name + 14, "1.", 2) || !memcmp(name + 14, "0.95", 4)) {
+                h->by_w = h->shines = false;
+                h->rejects = !memcmp(name + 5, ".Rej", 4);
+                h->no_near = h->rejects || !memcmp(name + 5, ".NoN", 4);
+                return name[14] == '0' ? F3DEX_095 : F3DEX;
+            }
+        }
+        if (!sprite1 && ((memcmp(kind, "fifo ", KIND) && memcmp(kind, "xbus ", KIND)) || memcmp(kind + KIND, "2.", 2))) return UNKNOWN;
         if (!memcmp(name, "S2DEX ", 6)) {
             memset(h->status, 0, sizeof h->status);
             h->edges = 0;
             h->turn[0] = h->turn[3] = h->base[0] = h->base[1] = 1;
             h->turn[1] = h->turn[2] = h->move[0] = h->move[1] = 0;
-            return S2DEX2;
+            return sprite1 ? S2DEX : S2DEX2;
         }
         h->by_w = !memcmp(name, "F3DZEX", 6);
         h->shines = !memcmp(name, "F3DFLX", 6);
@@ -1391,6 +1412,9 @@ static bool glowing(const hle *h, uint32_t code)
 static void anew(hle *h)
 {
     memset(h->light, 0, sizeof h->light);
+    /* Mario Kart's logo uses the two look-at directions supplied in
+     * the old microcode data, in Y then X order, without loading its own. */
+    if (h->ucode >= F3DEX) h->light[0].from[1] = h->light[1].from[0] = 0x7f00;
     memset(h->glow, 0, sizeof h->glow);
     h->geometry = h->lights = h->tile = h->levels = 0;
     h->fog[0] = h->fog[1] = h->scale[0] = h->scale[1] = 0;
@@ -1411,6 +1435,170 @@ static void change_mode(hle *h, unsigned which, uint32_t w0, uint32_t w1)
     other_modes(h, h->mode[0], h->mode[1]);
 }
 
+/* The RDP packs the whole parts of a pair together, then the
+ * fractions four words later (rdp.c, attributes). */
+static float coefficient(const uint32_t *p, unsigned i)
+{
+    p += i / 2;
+    const unsigned shift = i & 1 ? 0 : 16;
+    return (float)(int16_t)(p[0] >> shift) + (float)(p[4] >> shift & 0xffff) / 65536;
+}
+
+/* GoldenEye's sky comes as a shaded, textured RDP triangle split
+ * into 40 half commands. Recover the corners from the long edge and
+ * the start of the lower short edge, and evaluate the gradients there. */
+static bool sky(hle *h, uint32_t pc)
+{
+    const uint8_t *p = ram(h, pc, 40 * 8);
+    if (!p) return false;
+    uint32_t w[40];
+    for (unsigned i = 0; i < 40; ++i, p += 8) {
+        if (*p != (i == 39 ? 0xb3 : i & 1 ? 0xb2 : 0xb4)) return false;
+        w[i] = be32(p + 4);
+    }
+    const float y[3] = {(float)((int32_t)(w[1] << 18) >> 18) / 4, (float)((int32_t)(w[1] << 2) >> 18) / 4,
+                        (float)((int32_t)(w[0] << 18) >> 18) / 4};
+    const float top = most(y[0], (float)h->r->sylo / 4), bottom = least(y[2], (float)h->r->syhi / 4);
+    if (bottom <= top || y[1] < y[0] || y[1] > y[2]) return true;
+    const float xh = (float)((int32_t)(w[4] << 4) >> 4) / 65536, slope = (float)(int32_t)w[5] / 65536;
+    const float xl = (float)((int32_t)(w[2] << 4) >> 4) / 65536;
+    const float width = fabsf(xl - xh - slope * (y[1] - floorf(y[0])));
+    prepare(h, w[0] >> 16 & 7, w[0] >> 19 & 7, TRIANGLE);
+    drawn(h, top, bottom, least(width, 1024) * (bottom - top) / 2);
+    hle_vertex *v = append(h, 3);
+    for (unsigned i = 0; i < 3; ++i, ++v) {
+        const float dy = y[i] - floorf(y[0]), edge = xh + dy * slope;
+        const float x = i == 1 ? xl : edge;
+        float a[7];
+        for (unsigned j = 0; j < 7; ++j) {
+            const uint32_t *base = w + (j < 4 ? 8 : 24);
+            a[j] = coefficient(base, j % 4) + dy * coefficient(base + 8, j % 4) + (x - edge) * coefficient(base + 2, j % 4);
+        }
+        *v = h->same;
+        const float scale = h->modes.perspective ? 32768 / most(1, a[6]) : 1;
+        v->at[0] = (x + (float)h->aside) * scale;
+        v->at[1] = y[i] * scale;
+        v->at[2] = 0;
+        v->at[3] = scale;
+        for (unsigned j = 0; j < 4; ++j) v->shade[j] = (uint8_t)least(255, most(0, a[j]));
+        for (unsigned j = 0; j < 2; ++j) v->st[j] = a[4 + j] * scale * h->st[j][0] + h->st[j][1];
+    }
+    return true;
+}
+
+/* Before F3DEX2 the two cull bits and smooth shading were elsewhere. */
+static uint32_t old_geometry(uint32_t bits)
+{
+    return (bits & 0xf0005) | ((bits & 0x3000) >> 3) | ((bits & 0x200) << 12);
+}
+
+/* Translate the older display lists to the same operations. A command
+ * handled here becomes a no-op in the common reader. */
+static unsigned older(hle *h, unsigned c, uint32_t w[2])
+{
+    const uint32_t a = w[0], b = w[1], index = a >> 16 & 255;
+    const bool extended = h->ucode == F3DEX || h->ucode == F3DEX_095;
+    const bool early = h->ucode == FAST3D || h->ucode == WAVE || h->ucode == F3DEX_095;
+    const unsigned stride = extended ? 2 : h->ucode == WAVE ? 5 : 10;
+    if (h->ucode == S2DEX) {
+        switch (c) {
+        case 0x01: return 0x109;
+        case 0x02: return 0x10a;
+        case 0x03: return 0x101;
+        case 0x04: return 0x102;
+        case 0x05: return 0x1dc;
+        case 0xb0: return 0x104;
+        case 0xb1: return 0x10b;
+        case 0xb2: return 0x1da;
+        case 0xc1: case 0xc2: case 0xc3: case 0xc4: return c + 0x44;
+        }
+    }
+    switch (c) {
+    case 0x01:
+        load_matrix(h, (index & 1) << 2 | (index & 2) | !(index & 4), address(h, b));
+        break;
+    case 0x03:
+        if (index == 0x80) move_memory(h, 8, address(h, b));
+        else if (index >= 0x82 && index <= 0x94) {
+            unsigned light = (index - 0x82) / 2;
+            if (light < 2) light ^= 1;
+            move_memory(h, 10 | (light * 3 << 8), address(h, b));
+        } else if (index == 0x9e) move_memory(h, 14, address(h, b));
+        else if (index != 0x98 && index != 0x9a && index != 0x9c) unknown(h, a);
+        break;
+    case 0x04:
+        if (extended) load_points(h, address(h, b), index / 2, a >> 10 & 63);
+        else if (h->ucode == WAVE) load_points(h, address(h, b), index / 5, a >> 9 & 127);
+        else load_points(h, address(h, b), index & 15, (index >> 4) + 1);
+        break;
+    case 0x06: return 0xde;
+    case 0xaf: return 0xdd;
+    case 0xb0: return 0x04;
+    case 0xb1:
+        if (extended) return 0x06;
+        if (h->ucode != GOLDENEYE) { unknown(h, a); break; }
+        /* GoldenEye packs four triangles into twelve nibbles. */
+        for (unsigned i = 0; i < 4; ++i) {
+            const unsigned x = b >> (8 * i + 4) & 15, y = a >> (4 * i) & 15, z = b >> (8 * i) & 15;
+            if (x != y && y != z && z != x) triangle(h, x << 17 | y << 9 | z << 1);
+        }
+        break;
+    /* The earliest lists use B3/B2 for a rectangle's two halves and
+     * B4 for perspective normalization. Later ones use B4/B3. */
+    case 0xb2: return early ? 0xf1 : 0x02;
+    case 0xb3: return early ? 0xe1 : 0xf1;
+    case 0xb4:
+        if (!early) return 0xe1;
+        h->per_w = b & 0xffff;
+        break;
+    case 0xb5: {
+        const unsigned x = (b >> 24) / stride, y = (b >> 16 & 255) / stride;
+        const unsigned z = (b >> 8 & 255) / stride, t = (b & 255) / stride;
+        triangle(h, x << 17 | y << 9 | z << 1);
+        triangle(h, x << 17 | z << 9 | t << 1);
+        break;
+    }
+    case 0xb6: case 0xb7:
+        w[0] = c == 0xb6 ? ~old_geometry(b) : UINT32_MAX;
+        w[1] = c == 0xb7 ? old_geometry(b) : 0;
+        return 0xd9;
+    case 0xb8: return 0xdf;
+    case 0xb9: case 0xba: {
+        const unsigned length = a & 255;
+        const uint32_t mask = (length >= 32 ? UINT32_MAX : (1u << length) - 1) << (a >> 8 & 31);
+        h->mode[c == 0xb9] = (h->mode[c == 0xb9] & ~mask) | b;
+        other_modes(h, h->mode[0], h->mode[1]);
+        break;
+    }
+    case 0xbb: return 0xd7;
+    case 0xbc: {
+        unsigned offset = a >> 8 & 0xffff;
+        const unsigned what = a & 255;
+        if (what == 0x0c) modify_point(h, (offset % 40 << 16) | (offset / 40 * 2), b);
+        else {
+            if (what == 0x0a) offset = offset / 32 * 24 + offset % 32;
+            const unsigned lights = (b & 0x7fffffff) / 32;
+            move_word(h, what << 16 | offset, what == 2 ? (lights ? lights - 1 : 0) * 24 : b);
+        }
+        break;
+    }
+    case 0xbd: w[1] = 64; return 0xd8;
+    case 0xbe:
+        if (!extended) {
+            w[0] = (a & 0xffff) / 40 * 2;
+            w[1] = ((b & 0xffff) / 40 - 1) * 2;
+        }
+        return 0x03;
+    case 0xbf:
+        if (extended) triangle(h, b);
+        else triangle(h, ((b >> 16 & 255) / stride << 17) | ((b >> 8 & 255) / stride << 9) | ((b & 255) / stride << 1));
+        break;
+    case 0x00: case 0xc0: break;
+    default: unknown(h, a);
+    }
+    return 0;
+}
+
 static void run_list(hle *h, uint32_t pc, uint32_t end)
 {
     struct { uint32_t pc, left; } back[LISTS];
@@ -1423,6 +1611,13 @@ static void run_list(hle *h, uint32_t pc, uint32_t end)
         unsigned c = w[0] >> 24;
         pc += 8;
         if (h->ucode == S2DEX2 && (c < 0x10 || c == 0xda || c == 0xdc)) c |= 0x100;
+        if (h->ucode == GOLDENEYE && c == 0xb4 && w[1] >> 24 == 0xce && sky(h, pc - 8)) {
+            pc += 39 * 8;
+            h->work += 39;
+            h->commands += 39;
+            ++h->triangles;
+            c = 0;
+        } else if (h->ucode >= F3DEX && c < 0xe4) c = older(h, c, w);
         if (h->ucode == PLAIN_RDP) c |= 0xc0;
         bool ends = left == 1;
         left -= left > 0;
@@ -1478,7 +1673,7 @@ static void run_list(hle *h, uint32_t pc, uint32_t end)
         case 0xdb: move_word(h, w[0], w[1]); break;
         case 0xdc: move_memory(h, w[0], address(h, w[1])); break;
         case 0xdd:
-            h->ucode = ucode_at(h, address(h, h->half));
+            h->ucode = ucode_at(h, address(h, h->half), address(h, w[1]));
             if (!h->ucode) {
                 unknown(h, w[0]);
                 return;
@@ -1584,7 +1779,7 @@ void hle_start(N64 *n)
     hle *h = n->hle;
     const uint8_t *task = n->sp_mem + 0xfc0;                     /* libultra's OSTask: type, flags; +18 the microcode's data, +30 the list */
     if (n->rsp.pc || be32(task) != 1 || be32(task + 4) & 1) return;  /* flags & 1: goes on after a yield */
-    const int ucode = ucode_at(h, be32(task + 0x18));
+    const int ucode = ucode_at(h, be32(task + 0x18), be32(task + 0x10));
     if (!ucode) return;
     begin(h, ucode);
     h->glows = glowing(h, be32(task + 0x10));

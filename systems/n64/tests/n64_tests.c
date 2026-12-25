@@ -533,6 +533,83 @@ static int fast_start(N64 *n)
     return 0;
 }
 
+/* The same shaded triangle, with the old matrices, segment, viewport,
+ * geometry and vertex numbers. A nested list returns to the sync. */
+static int fast_older(void)
+{
+    static N64 n;
+    if (fast_start(&n)) return 1;
+    static const uint32_t point[] = {0xffffffff, 0, 0, 0xff0000ff, 0x1ffff, 0, 0, 0xff00ff, 1, 0, 0, 0xffff};
+    static const uint32_t list[] = {
+        0xff10013f, FIRST, 0xed000000, 0x5003c0, 0xef000000, 0, 0xfcffffff, 0xfffe793c,
+        0x01030040, WHOLE, 0x01020040, WHOLE, 0x03800010, WIDE, 0xbc000406, 0x2200,
+        0xb7000000, 0x3204, 0xb6000000, 0x3000, 0x06000000, 0x5000, 0xe9000000, 0, 0xb8000000, 0
+    };
+    static const struct { const char *name; uint32_t load, draw, corners; } cases[] = {
+        {"RSP Gfx ucode F3DEX.NoN     1.22", 0x04020c2f, 0xbf000000, 0x020406},
+        {"RSP Gfx ucode F3DEX         0.95", 0x04040c2f, 0xbf000000, 0x040608},
+        {"RSP SW Version: 2.0D, 04-01-96", 0x04230030, 0xbf000000, 0x1e2832},
+        {"RSP SW Version: 2.0G, 09-30-96", 0x04240030, 0xb1000005, 0x46},
+    };
+    store(n.rdram + 0x2200, point, 12);
+    store(n.rdram + 0x4000, list, sizeof list / 4);
+    for (unsigned i = 0; i < sizeof cases / sizeof *cases; ++i) {
+        memcpy(n.rdram + 0x1000, cases[i].name, strlen(cases[i].name) + 1);
+        store(n.rdram + 0x5000, (const uint32_t[]){cases[i].load, 0x01000000, cases[i].draw, cases[i].corners, 0xb8000000, 0}, 6);
+        hle_start(&n);
+        const hle_vertex *v = asked.corner;
+        CHECK(asked.triangles == i + 1 && !asked.bad && !hle_counted(&n).unknown);
+        CHECK(v[0].at[0] == 0 && v[1].at[0] == 320 && v[2].at[1] == 0);
+        CHECK(v[0].shade[0] == 255 && v[1].shade[1] == 255 && v[2].shade[2] == 255);
+    }
+    /* GoldenEye sends the sky straight to the RDP. Here its blue
+     * increases by one each row. A broken packet must not eat the list. */
+    uint32_t packet[84] = {0};
+    for (unsigned i = 0; i < 40; ++i) packet[2 * i] = i == 39 ? 0xb3000000 : i & 1 ? 0xb2000000 : 0xb4000000;
+    packet[1] = 0xce800140;
+    packet[5] = 100 << 16;
+    packet[17] = 0x00100020;
+    packet[19] = 0x003000ff;
+    packet[35] = 0x00010000;
+    packet[80] = 0xe9000000;
+    packet[82] = 0xb8000000;
+    store(n.rdram + 0x4000, packet, 84);
+    hle_start(&n);
+    CHECK(asked.triangles == 5 && !asked.bad && !hle_counted(&n).unknown);
+    CHECK(asked.corner[1].at[0] == 100 && asked.corner[2].at[1] == 80 && asked.corner[2].shade[2] == 128);
+    packet[2] = 0xb8000000;
+    store(n.rdram + 0x4000, packet, 84);
+    hle_start(&n);
+    CHECK(asked.triangles == 5 && !hle_counted(&n).unknown);
+
+    /* Wave Race uses five units per vertex and a different load count. */
+    memcpy(n.rdram + 0x1000, cases[2].name, strlen(cases[2].name) + 1);
+    store(n.rdram + 0x3b8, (const uint32_t[]){0x3026000f}, 1);
+    store(n.rdram + 0x4000, list, sizeof list / 4);
+    store(n.rdram + 0x5000, (const uint32_t[]){0x0400062f, 0x01000000, 0xbf000000, 0x0000050a, 0xb8000000, 0}, 6);
+    hle_start(&n);
+    CHECK(asked.triangles == 6 && asked.corner[1].at[0] == 320 && !hle_counted(&n).unknown);
+
+    /* A 0.95 rectangle uses B3/B2 for its texture coordinates and steps. */
+    memcpy(n.rdram + 0x1000, cases[1].name, strlen(cases[1].name) + 1);
+    static const uint32_t rect[] = {0xef000000, 0, 0xfcffffff, 0xfffcf279, 0xe4040020, 0, 0xb3000000, 0, 0xb2000000, 0x04000400, 0xb8000000, 0};
+    store(n.rdram + 0x4000, rect, sizeof rect / 4);
+    hle_start(&n);
+    CHECK(asked.triangles == 8 && asked.corner[1].at[0] == 16 && asked.corner[2].at[1] == 8 && !hle_counted(&n).unknown);
+    CHECK(asked.corner[1].st[0] > asked.corner[0].st[0] && asked.corner[2].st[1] > asked.corner[0].st[1]);
+
+    /* S2DEX 1.x loads a sprite with 03, Fast3D's viewport command. */
+    static const uint32_t object[] = {40 << 16 | 2048, 32 << 21, 80 << 16 | 2048, 16 << 21, 8 << 16, 0x20000};
+    static const uint32_t sprites[] = {0xef000000, 0, 0xfcffffff, 0xfffcf279, 0x03000000, 0x2200, 0xb8000000, 0};
+    memcpy(n.rdram + 0x1000, "RSP Gfx ucode S2DEX  1.06", 26);
+    store(n.rdram + 0x2200, object, 6);
+    store(n.rdram + 0x4000, sprites, 8);
+    hle_start(&n);
+    CHECK(asked.corner[0].at[0] == 10 && asked.corner[1].at[0] == 26 && asked.corner[2].at[1] == 28 && !hle_counted(&n).unknown);
+    n64_free(&n);
+    return 0;
+}
+
 static int fast_details(void)
 {
     static N64 n;
@@ -1120,7 +1197,7 @@ int main(void)
 
     if (saves(&n, rom) || cartridge_time(&n) || boot_time(&n, rom) || sound(&n)) return 1;
     memset(&n, 0, sizeof n);
-    if (rsp_small(&n) || rsp_times(&n) || rsp_random(&n) || rdp_lists(&n, 5, false) || rdp_scaled(&n) || rdp_queue() || rdp_times() || rdp_strips() || card_fails() || fast_graphics() || fast_details() || fast_writes()) return 1;
+    if (rsp_small(&n) || rsp_times(&n) || rsp_random(&n) || rdp_lists(&n, 5, false) || rdp_scaled(&n) || rdp_queue() || rdp_times() || rdp_strips() || card_fails() || fast_graphics() || fast_older() || fast_details() || fast_writes()) return 1;
     uint32_t drawn = hash(n.rdram + FRAMEBUFFERS, LISTS * 0x4000), shown = 2166136261u;
     for (unsigned i = 0; i < n.width * n.height; ++i) shown = (shown ^ n.picture[i]) * 16777619u;
     if (drawn != 0x84828a29 || shown != 0x2ca5a17c) {

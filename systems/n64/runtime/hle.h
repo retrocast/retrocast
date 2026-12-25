@@ -4,7 +4,8 @@
  * work; but pixels are only like the console's. RDRAM gets a picture only when
  * somebody reads it there.
  * Known: F3DEX2 and its kin (F3DLX, F3DZEX, F-Zero X's F3DFLX, L3DEX2, S2DEX2),
- * by the name in each task's microcode; any other runs on the RSP as always.
+ * F3DEX and F3DLX 0.95 and 1.x, S2DEX 1.x, Fast3D including Wave Race
+ * and GoldenEye. Unrecognized tasks still run on the RSP.
  * shortcut: a task is read whole when it starts, so what a game still changes
  * then is seen a picture late, in most games never. */
 #ifndef N64_HLE_H
