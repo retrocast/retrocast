@@ -327,6 +327,26 @@ static inline uint64_t texel_tlut(const rdp *r, const rdp_tile *t, uint32_t s, u
     return ia ? ia16(v) : rgba16(v);
 }
 
+static int32_t wrap(int32_t v, uint32_t bits, bool mirror)
+{
+    if (!bits) return v;
+    int32_t size = 1 << bits;
+    if (mirror) v ^= max((v & size) - 1, 0);
+    return v & (size - 1);
+}
+
+void rdp_texture(const rdp *r, const rdp_tile *t, bool tlut, bool ia, unsigned width, unsigned height, uint8_t *rgba)
+{
+    for (unsigned y = 0; y < height; ++y) {
+        const uint32_t line = (uint32_t)wrap((int32_t)y, t->mask_t, t->mirror_t) & 0xff;
+        for (unsigned x = 0; x < width; ++x, rgba += 4) {
+            const uint32_t s = (uint32_t)wrap((int32_t)x, t->mask_s, t->mirror_s);
+            const uint64_t c = tlut ? texel_tlut(r, t, s, line, 0, ia) : texel(r, t, s, line);
+            for (unsigned i = 0; i < 4; ++i) rgba[i] = (uint8_t)(c >> 16 * i);
+        }
+    }
+}
+
 static int32_t shift_coord(int32_t v, uint32_t shift)
 {
     v = clamp(v, -0x8000, 0x7fff);
@@ -338,14 +358,6 @@ static int32_t tile_coord(bool clamped, int32_t v, int32_t lo, int32_t hi, uint3
     v = shift_coord(v, shift);
     if (!clamped) return v - (lo << 3);
     return v >> 3 >= hi ? (((hi >> 2) - (lo >> 2)) & 0x3ff) << 5 : max(v - (lo << 3), 0);
-}
-
-static int32_t wrap(int32_t v, uint32_t bits, bool mirror)
-{
-    if (!bits) return v;
-    int32_t size = 1 << bits;
-    if (mirror) v ^= max((v & size) - 1, 0);
-    return v & (size - 1);
 }
 
 /* YUV to RGB, or whatever else the K factors make of it. */
@@ -945,7 +957,7 @@ static inline __attribute__((always_inline)) void draw_pixel(const rdp_plane *o,
 
 /* -- a primitive ---------------------------------------------------------------- */
 
-static modes decode_modes(const rdp *r)
+modes rdp_modes(const rdp *r)
 {
     uint32_t h = r->mode[0], l = r->mode[1], c0 = r->combine[0], c1 = r->combine[1];
     modes m = {
@@ -1124,6 +1136,14 @@ static uint64_t job_time(const job *j)
     return cycles + cycles * ((groups - written) * t->shared[0] + written * t->shared[1]) / (groups * 1000);
 }
 
+uint64_t rdp_time(const N64 *n, const rdp *r, const modes *m, uint32_t lines, uint32_t pixels)
+{
+    if (m->cycle >= CYCLE_COPY) return lines * 12 + ((uint64_t)pixels << r->color_size >> 4);
+    const pace t = pace_of(n, r, m);
+    const uint64_t cycles = (uint64_t)lines * (t.start + 8) + (uint64_t)pixels * t.pixel + (uint64_t)(pixels / 8 + lines) * t.passed / 40;
+    return cycles + cycles * t.shared[1] / 1000;
+}
+
 /* The time that passes, and the work that cannot start earlier. Kept apart
  * until the primitives before are drawn: only then is their time known. */
 static void elapse(uint32_t cycles)
@@ -1295,7 +1315,7 @@ static void join(uint32_t range[2], const uint32_t more[2])
 static uint32_t draw(N64 *n, prim *p)
 {
     rdp *r = &n->rdp;
-    modes m = decode_modes(r);
+    modes m = rdp_modes(r);
     ++r->primitives;
     if (p->ym < (p->yh & ~3)) p->ym = INT16_MAX;                 /* never reached */
     if (r->mode[1] & 4) {                                        /* the primitive's own depth */
@@ -1480,11 +1500,11 @@ static uint32_t rectangle(N64 *n, const uint32_t *w)
 
 /* Eight bytes from RDRAM into TMEM at pos (in 8-byte units from the tile's
  * start). RGBA32 and YUV split them between TMEM's halves. */
-static void load_qword(N64 *n, const rdp_tile *t, uint32_t from, uint32_t base, uint32_t pos, bool swap)
+static void load_qword(const N64 *n, rdp *r, const rdp_tile *t, uint32_t from, uint32_t base, uint32_t pos, bool swap)
 {
-    rdp *r = &n->rdp;
     uint8_t q[8];
-    for (uint32_t i = 0; i < 8; ++i) q[i] = (uint8_t)ram8(n, from + i);
+    if (from <= N64_RDRAM - 8) memcpy(q, n->rdram + from, 8);
+    else for (uint32_t i = 0; i < 8; ++i) q[i] = (uint8_t)ram8(n, from + i);
     if (t->size == 3 || t->fmt == FMT_YUV) {
         static const uint8_t rgba[8] = {0, 1, 4, 5, 2, 3, 6, 7}, yuv[8] = {0, 2, 4, 6, 1, 3, 5, 7};
         const uint8_t *order = t->fmt == FMT_YUV ? yuv : rgba;
@@ -1494,7 +1514,9 @@ static void load_qword(N64 *n, const rdp_tile *t, uint32_t from, uint32_t base, 
             r->tmem[a | 0x800] = q[order[i + 4]];
         }
     } else {
-        for (uint32_t i = 0; i < 8; ++i) r->tmem[((base + pos * 8 + i) & 0xfff) ^ (swap ? 4 : 0)] = q[i];
+        uint8_t *to = r->tmem + ((base + pos * 8) & 0xff8);
+        memcpy(to, q + (swap ? 4 : 0), 4);
+        memcpy(to + 4, q + (swap ? 0 : 4), 4);
     }
 }
 
@@ -1507,9 +1529,8 @@ static void before_load(uint32_t from, uint32_t size)
 
 /* Its cycles: 8 bytes in each, an entry for LOAD_TLUT, and each row's request (taken to be as a line's that is drawn) */
 enum { ROW = 12 };
-static uint32_t load(N64 *n, const uint32_t *w)
+static uint32_t load(const N64 *n, rdp *r, const uint32_t *w)
 {
-    rdp *r = &n->rdp;
     unsigned command = w[0] >> 24 & 63;
     rdp_tile *t = &r->tile[w[1] >> 24 & 7];
     t->slo = w[0] >> 12 & 0xfff;
@@ -1526,7 +1547,7 @@ static uint32_t load(N64 *n, const uint32_t *w)
         before_load(from, width * bytes + 8);
         for (uint32_t x = 0, k = 0; x < width; x += step, ++k) {
             uint32_t line = k * (uint32_t)t->thi >> 11;
-            load_qword(n, t, from + x * bytes, t->addr + t->line * line, split ? x / step : x << t->size >> 4, line & 1);
+            load_qword(n, r, t, from + x * bytes, t->addr + t->line * line, split ? x / step : x << t->size >> 4, line & 1);
         }
         return ROW + (width + step - 1) / step;
     }
@@ -1546,7 +1567,7 @@ static uint32_t load(N64 *n, const uint32_t *w)
     }
     for (int32_t y = 0; y <= (t->thi >> 2) - (t->tlo >> 2); ++y) {
         for (uint32_t x = 0; x < width; x += step)
-            load_qword(n, t, from + (r->tex_width * (uint32_t)y + x) * bytes, t->addr + t->line * (uint32_t)y,
+            load_qword(n, r, t, from + (r->tex_width * (uint32_t)y + x) * bytes, t->addr + t->line * (uint32_t)y,
                        split ? x / step : x << t->size >> 4, y & 1);
         cost += ROW + (width + step - 1) / step;
     }
@@ -1571,24 +1592,10 @@ static void set_tile(rdp *r, const uint32_t *w)
     t->shift_s = w[1] & 15;
 }
 
-/* Its RCP cycles, a primitive's lines aside */
-static uint32_t command(N64 *n, const uint32_t *w)
+uint32_t rdp_set(const N64 *n, rdp *r, const uint32_t *w)
 {
-    rdp *r = &n->rdp;
-    unsigned c = w[0] >> 24 & 63;
-    if (c >= 0x2a || c == 0x30) queue.stale = true;
-    switch (c) {
-    case 0x08: case 0x09: case 0x0a: case 0x0b: case 0x0c: case 0x0d: case 0x0e: case 0x0f: return triangle(n, w);
-    case 0x24: case 0x25: case 0x36: return rectangle(n, w);
-    case 0x30: case 0x33: case 0x34: return load(n, w);
-    case 0x26: return 25;                                        /* SYNC_LOAD, _PIPE and _TILE: as n64brew has them */
-    case 0x27: return 50;
-    case 0x28: return 33;
-    case 0x29:                                                   /* SYNC_FULL */
-        elapse(50);                                              /* the pipeline empties: cen64's guess */
-        rdp_flush(n);
-        n64_rdp_sync(n);
-        break;
+    switch (w[0] >> 24 & 63) {
+    case 0x30: case 0x33: case 0x34: return load(n, r, w);
     case 0x2a:                                                   /* SET_KEY_GB */
         r->key_center[1] = w[1] >> 24 & 0xff;
         r->key_scale[1] = w[1] >> 16 & 0xff;
@@ -1654,6 +1661,26 @@ static uint32_t command(N64 *n, const uint32_t *w)
     default: break;                                              /* no such command */
     }
     return 0;
+}
+
+/* Its RCP cycles, a primitive's lines aside */
+static uint32_t command(N64 *n, const uint32_t *w)
+{
+    unsigned c = w[0] >> 24 & 63;
+    if (c >= 0x2a || c == 0x30) queue.stale = true;
+    switch (c) {
+    case 0x08: case 0x09: case 0x0a: case 0x0b: case 0x0c: case 0x0d: case 0x0e: case 0x0f: return triangle(n, w);
+    case 0x24: case 0x25: case 0x36: return rectangle(n, w);
+    case 0x26: return 25;                                        /* SYNC_LOAD, _PIPE and _TILE: as n64brew has them */
+    case 0x27: return 50;
+    case 0x28: return 33;
+    case 0x29:                                                   /* SYNC_FULL */
+        elapse(50);                                              /* the pipeline empties: cen64's guess */
+        rdp_flush(n);
+        n64_rdp_sync(n);
+        return 0;
+    default: return rdp_set(n, &n->rdp, w);
+    }
 }
 
 /* Now: the RSP's clock while it runs, some way behind the CPU's */

@@ -277,6 +277,7 @@ void vi_scanout(N64 *n)
     if (hend > WIDTH) last = hend = WIDTH;
     if (!(control & 2) || !(n->vi[VI_ORIGIN] & 0xffffff) || first >= last || lines <= 0) {
         if (n->scaled.on) send_picture(n, &(scan){0}, 0, height);
+        if (n->hle) hle_show(n, &(scan){0}, 0, (unsigned)height);
         return;
     }
 
@@ -286,7 +287,9 @@ void vi_scanout(N64 *n)
     scan c = {{{n->rdram, n->hidden, 0xffffff, N64_RDRAM, 0}, control, origin, step, step, 0, size}, (uint32_t)n->frames, WIDTH, 0, lines, xs, xadd, ys, yadd,
               hstart, first, last, n->picture + vstart * WIDTH};
     farthest(&c);
+    if (n->hle && hle_show(n, &c, vstart, (unsigned)height)) return;
     show(&machine_pool, &c);
+    if (n->hle) hle_picture(n);
     if (!n->scaled.on) return;
 
     /* the same from the scaled copy: 2^log2 times the dots and lines, at the same steps */

@@ -33,6 +33,7 @@ int n64_state_save(const N64 *n, const char *path)
     memset(&copy->cpu.bus, 0, sizeof copy->cpu.bus);
     copy->cpu.code = NULL;
     copy->cpu.until = 0;
+    if (n->hle_due) copy->dp_done = 0;                           /* the RSP stands at its task's start: loaded, it does all of it again */
     copy->rsp.pipe = rsp_pipe_of(copy->rsp.at);
     copy->rsp.at = 0;
     uint32_t size[2] = {n->width, n->height};
@@ -139,6 +140,7 @@ int n64_state_load(N64 *n, const char *path, char *err, size_t errlen)
             memcpy(n, copy, offsetof(N64, rom));
             vr4300_tlb_changed();
             rsp_code_changed(n);
+            n->hle_due = 0;
             n->width = size[0];
             n->height = size[1];
             n->save_written |= memcmp(n->save, copy->save, sizeof n->save) != 0;

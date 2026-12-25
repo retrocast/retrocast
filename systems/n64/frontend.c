@@ -12,6 +12,7 @@
 #include "file.h"
 #include "n64.h"
 #ifdef __EMSCRIPTEN__
+#include "hle_web.h"
 #include "rsp_web.h"
 #endif
 #include "system.h"
@@ -34,6 +35,13 @@ static const SettingOption SETTINGS[] = {
      "window alone: the game runs the same. The graphics card does it; without\n"
      "one that can, the processor draws twice at most. Taken when the game is\n"
      "opened again.", 0},
+#ifdef __EMSCRIPTEN__  /* shortcut: the page's alone until the trial shows what it is worth: hle.h needs a card for the window too */
+    {"graphics", "Graphics", "accurate=Accurate|fast=Fast (a trial)", "accurate",
+     "Fast lets the graphics card draw a game's picture its own way: far less\n"
+     "work for a phone, but details differ from the console's. For Kirby 64\n"
+     "alone; other games are drawn accurately, at the console's resolution.\n"
+     "Taken when the game is opened again.", 0},
+#endif
     {NULL, NULL, NULL, NULL, NULL, 0},
 };
 
@@ -43,9 +51,15 @@ static const char DPAD_GAMES[] = "NFG NFY NK4 NKA NN6 NPT NPY NT6";
 static char arrows = 'a';   /* the setting's first letter: auto, stick, dpad */
 static bool game_wants_dpad;
 static unsigned times = 1, opened = 1;  /* the console's resolution: for the next sys_open, and since the last */
+#ifdef __EMSCRIPTEN__
+static bool fast;                       /* for the next sys_open */
+#endif
 
 static int sys_setting(const char *key, const char *val) {
     if (!strcmp(key, "resolution") && (!strcmp(val, "1x") || !strcmp(val, "2x") || !strcmp(val, "4x"))) return times = (unsigned)(val[0] - '0'), 1;
+#ifdef __EMSCRIPTEN__
+    if (!strcmp(key, "graphics") && (!strcmp(val, "accurate") || !strcmp(val, "fast"))) return fast = val[0] == 'f', 1;
+#endif
     if (strcmp(key, "arrows") || (strcmp(val, "auto") && strcmp(val, "stick") && strcmp(val, "dpad"))) return 0;
     arrows = val[0];
     return 1;
@@ -116,13 +130,15 @@ static int sys_open(const char *path, const Settings *settings, SysInfo *info, c
     }
 #ifdef __EMSCRIPTEN__
     rsp_web_open(&n64);
+    hle_card *card = fast ? hle_web(times, n64.pal ? 288 : 240) : NULL;
+    if (fast && !(card && hle_open(&n64, card, false))) fprintf(stderr, "%s: no WebGL 2 for fast graphics: accurate ones\n", APP_NAME);
 #endif
     const char *name = path;
     for (const char *p = path; *p; p++)
         if (*p == '/' || *p == '\\') name = p + 1;
     snprintf(info->name, sizeof info->name, "%.255s", name);
     snprintf(info->tag, sizeof info->tag, "%s", n64.pal ? "N64, PAL" : "Nintendo 64");
-    opened = scale(times, settings);
+    opened = n64.hle ? 1 : scale(times, settings);
     info->width = info->cols = 640 * (int)opened;
     info->height = info->lines = (n64.pal ? 288 : 240) * (int)opened;
     info->fps = n64.pal ? 49656530.0 / (3178 * 313) : 48681818.0 / (3094 * 263);  /* 49.92, 59.83: the VI as libultra sets it */
@@ -171,7 +187,7 @@ static int sys_frame(const InputFrame *in, uint32_t *rgb, float *samples, int ma
     rsp_web_field();
 #endif
     const unsigned lines = n64.pal ? 288 : 240;
-    const size_t shown = (size_t)(640 * opened) * (lines * opened);
+    const size_t shown = n64.hle ? 0 : (size_t)(640 * opened) * (lines * opened);  /* a card has its own picture */
     memset(rgb, 0, shown * sizeof *rgb);  /* a game of one region may set the VI up as the other's */
     unsigned width, height;
     if (n64_scaled_failed(&n64)) {
@@ -179,7 +195,7 @@ static int sys_frame(const InputFrame *in, uint32_t *rgb, float *samples, int ma
         n64_scale(&n64, 0);
     }
     if (n64.scaled.on && !(n64.scaled.gpu && n64.scaled.gpu->shows)) n64_scaled_picture(&n64, rgb, shown, &width, &height, &until);
-    else for (unsigned y = 0; y < (n64.height < lines ? n64.height : lines) * opened; y++) {
+    else for (unsigned y = 0; shown && y < (n64.height < lines ? n64.height : lines) * opened; y++) {
         uint32_t *row = rgb + y * 640 * opened;
         if (y % opened) memcpy(row, row - 640 * opened, 640 * opened * sizeof *row);
         else for (unsigned x = 0; x < 640 * opened; x++) row[x] = n64.picture[y / opened * 640 + x / opened];

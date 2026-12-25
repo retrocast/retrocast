@@ -590,11 +590,14 @@ static void sp_write(N64 *n, unsigned r, uint32_t v)
         SP_PAIR(128u, 256u, 64u);                                /* interrupt on break */
         for (unsigned i = 0; i < 8; ++i) SP_PAIR(1u << (9 + 2 * i), 1u << (10 + 2 * i), 1u << (7 + i));  /* the signals */
 #undef SP_PAIR
-        if ((n->sp_status & 1) && !(s & 1)) {
+        const bool starts = (n->sp_status & 1) && !(s & 1);
+        if (starts) {
             n->rsp.clock = now(n) * 2;
             n->rsp.at = 0;                                       /* its pipeline has emptied */
         }
         n->sp_status = s;
+        if (n->hle_due != NEVER) n->hle_due = s & 1 ? NEVER : s & 0x80 ? now(n) : n->hle_due;  /* asked to yield (signal 0): done already */
+        else if (starts && n->hle) hle_start(n);
         break;
     }
     case 7: n->sp_semaphore = 0; break;
@@ -735,6 +738,11 @@ static void isviewer_write(N64 *n, uint32_t a, uint64_t v, unsigned size)
 static void rcp_events(N64 *n)
 {
     if (n->sp_done != NEVER && n->sp_done <= now(n)) sp_dma_row(n);
+    if (n->hle_due != NEVER && n->hle_due <= now(n)) {
+        n->hle_due = NEVER;
+        n->sp_status |= 0x200;                                   /* signal 2: libultra's "task done" */
+        n64_rsp_break(n);
+    }
     if (n->dp_done != NEVER && n->dp_done <= now(n)) {
         n->dp_done = NEVER;
         n->rdp.status &= ~(uint32_t)DPC_BUSY;
@@ -745,6 +753,7 @@ static void rcp_events(N64 *n)
 static void rsp_catch_up(N64 *n)
 {
     uint64_t end = n->cpu.cycles * 2;
+    if (n->hle_due != NEVER) return;                             /* it waits for rcp_events */
     n->rsp_running = true;
     while (!(n->sp_status & 1) && n->rsp.clock < end) {
         uint64_t to = end;
@@ -873,6 +882,7 @@ void n64_reset(N64 *n)
     memset(n->rdram, 0, N64_RDRAM);
     memset(n->hidden, 3, N64_RDRAM / 2);
     n->sound_length = 0;
+    n->hle_due = NEVER;
     boot(n);
     n->cpu.code = code;                                          /* its code is checked again: every page was just written */
     for (unsigned i = 0; i < VR4300_PAGES; ++i) n->cpu.written[i] = written[i] + 1;
@@ -944,6 +954,7 @@ void n64_free(N64 *n)
     free(n->hidden);
     free(n->picture);
     n64_scale(n, 0);
+    hle_open(n, NULL, false);
     free(n->text);
     free(n->sound);
     memset(n, 0, sizeof *n);
@@ -952,8 +963,8 @@ void n64_free(N64 *n)
 static uint64_t next_event(const N64 *n)
 {
     uint64_t t = UINT64_MAX;
-    const uint64_t e[] = {n->pi_done, n->si_done, n->vi_next, n->ai_next, n->sp_done, n->dp_done};
-    for (unsigned i = 0; i < 6; ++i) if (e[i] != NEVER && e[i] < t) t = e[i];
+    const uint64_t e[] = {n->pi_done, n->si_done, n->vi_next, n->ai_next, n->sp_done, n->dp_done, n->hle_due};
+    for (unsigned i = 0; i < 7; ++i) if (e[i] != NEVER && e[i] < t) t = e[i];
     return t;
 }
 
@@ -977,7 +988,7 @@ void n64_run_frame(N64 *n)
     while (!n->frame_done && n->cpu.cycles < late) {
         uint64_t until = next_event(n);
         if (until > late) until = late;
-        if (!(n->sp_status & 1) && until > now(n) + RSP_SLICE) until = now(n) + RSP_SLICE;
+        if (!(n->sp_status & 1) && n->hle_due == NEVER && until > now(n) + RSP_SLICE) until = now(n) + RSP_SLICE;
         n->cpu.until = until;
         vr4300_run(&n->cpu);
         rsp_catch_up(n);

@@ -10,6 +10,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "hle.h"
 #include "rdp.h"
 #include "rsp.h"
 #include "rsp_code.h"
@@ -119,6 +120,8 @@ typedef struct N64 {
     uint32_t *picture;
     unsigned width, height;
     n64_scaled scaled;              /* and the same at a higher resolution, if n64_scale asked for it */
+    struct hle *hle;                /* or a graphics card draws the game's triangles, if hle_open asked for it (hle.h) */
+    uint64_t hle_due;               /* the end of the task it has drawn, whose RSP only waits; 0: none */
     /* sound: 16-bit stereo samples at N64_SOUND_RATE, appended field by field; the owner takes them */
     int16_t *sound;
     size_t sound_length, sound_cap;

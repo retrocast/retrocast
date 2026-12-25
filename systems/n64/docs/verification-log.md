@@ -2,6 +2,40 @@
 
 Newest first.
 
+## 2026-12-25 · Fast graphics for Kirby 64, a trial in the browser
+
+`runtime/hle.c` (new): F3DEX2 and S2DEX2 2.04, the microcodes of Kirby 64, read without the RSP; `web/hle_web.js` (new)
+draws the triangles with WebGL 2. The page's setting `graphics`, `accurate` by default. Sound stays the RSP's. `rdp.c` gives
+both ways the registers, TMEM and texels.
+
+Edge headless, Ryzen 9 9950X and RTX 4080, the program with one thread, each run alone; ms a field by 300 fields:
+
+| Kirby 64 | No input, 1,500 fields |
+|---|---|
+| Accurate, 1x | 3.8 3.9 10.6 16.2 14.2 |
+| Fast, 1x | 0.9 0.5 1.9 2.9 2.6 |
+
+Fast takes the same at 2x. In level 1-1, by a script and in an earlier run, 3.6 to 4.6 against 0.7 to 0.9.
+At most 590 WebGL calls a field in the heaviest 300, about 180 in the level.
+
+- **Pictures** beside the accurate ones, 1x, looked at: the intro, the story, the map, level 1-1 with deaths, pause and menus. No
+  command in them was unknown. The mean difference of a colour is 0.4 to 6.9 of 255; at most 3.2% of the pixels are far off.
+- **What differs:** edges are sharper, as the VI does not soften them; it is about 3% brighter; single dark dots where triangles
+  meet, up to 4 in a picture of the intro; other texels in small far textures; no dither. After a state is loaded the last
+  picture stays until the game draws the next; black in a game just opened.
+- **How fast the game goes on:** its RSP and RDP times are estimated, fitted to 1,322 of Kirby's tasks. It drew 1,742 pictures without input,
+  accurately 1,827; with input 976 both ways.
+- **Found by the pictures:** textures of 1024x1024 made of a small one that repeats; a background's last column and row, which
+  S2DEX2 leaves out when it scales; decals, which must not hang over an edge; the second texture's place in the second cycle.
+- **The page**, both programs, at 1x and 2x: full speed; a state saved and loaded, reset, a display shader. Ocarina of Time and
+  GoldenEye are drawn accurately with the setting on: two pictures of Ocarina's page the same, pixel for pixel.
+- `n64_machine`: a known list, its corners, colours and end; and 400 random lists that call each other, with a card that
+  checks what it is asked. Also with ASan and UBSan.
+- **The accurate way is unchanged:** 40 ROMs, 1,200 fields with input, beside the build before: pictures, sound, RDRAM, hidden bits, cycles
+  and primitives the same in 39; both refuse the other, a GameShark. `web/test.js` of the page and of the RSP pass.
+- Not checked: a phone, Safari and Firefox, levels after 1-1, PAL, a graphics card that is lost while a game runs (black until the game is
+  opened again).
+
 ## 2026-12-25 · The RSP's code compiled in the browser
 
 `web/rsp_web.c`, `web/rsp_web.js` (new): the page makes WebAssembly of the microcode a game ran, from the
