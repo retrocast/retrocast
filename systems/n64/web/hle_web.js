@@ -139,13 +139,16 @@ void main() {
     enable(gl.DEPTH_TEST, d & 7), gl.depthMask(!!(d & 2)), gl.depthFunc(d & 1 ? gl.LESS : gl.ALWAYS), enable(gl.POLYGON_OFFSET_FILL, d & 4), enable(gl.STENCIL_TEST, d & 4);
     if (clamps) enable(clamps.DEPTH_CLAMP_EXT, d & 8);
   });
-  /* A decal lies on what is there: on nothing nearer and nothing farther. So first a mark where it is not nearer than that. */
-  function decal(depth, first, count) {
-    gl.colorMask(false, false, false, false), gl.depthMask(false), gl.depthFunc(gl.GEQUAL), gl.polygonOffset(2, 2);
-    gl.stencilFunc(gl.ALWAYS, 1, 1), gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
+  /* A decal lies on what is there: on nothing nearer and nothing farther. So first a mark where it is not nearer than that: a new
+   * number for each draw, as its triangles may lie on each other. As for the RDP, up to 2^-15 of the depth (512 of its 24 bits),
+   * and more where it is steep, is no difference. */
+  function decal(depth, first, count, marks) {
+    if (++marks.last > 255) marks.last = 1, gl.disable(gl.SCISSOR_TEST), gl.clear(gl.STENCIL_BUFFER_BIT), gl.enable(gl.SCISSOR_TEST);
+    gl.colorMask(false, false, false, false), gl.depthMask(false), gl.depthFunc(gl.GEQUAL), gl.polygonOffset(2, 512);
+    gl.stencilFunc(gl.ALWAYS, marks.last, 255), gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
     gl.drawArrays(gl.TRIANGLES, first, count);
-    gl.colorMask(true, true, true, true), gl.depthMask(!!(depth & 2)), gl.depthFunc(gl.LEQUAL), gl.polygonOffset(-2, -2);
-    gl.stencilFunc(gl.EQUAL, 1, 1), gl.stencilOp(gl.KEEP, gl.ZERO, gl.ZERO);
+    gl.colorMask(true, true, true, true), gl.depthMask(!!(depth & 2)), gl.depthFunc(gl.LEQUAL), gl.polygonOffset(-2, -512);
+    gl.stencilFunc(gl.EQUAL, marks.last, 255), gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
     gl.drawArrays(gl.TRIANGLES, first, count);
   }
   const useBlend = b => set('blend', b, () => enable(gl.BLEND, b));
@@ -218,7 +221,7 @@ void main() {
       card.image(0, 1, 1);
       for (const program of programs) {
         useProgram(program.program), gl.uniform1i(program.picture1, 1);
-        for (const blends of [0, 1]) useBlend(blends), useDepth(3), gl.drawArrays(gl.TRIANGLES, 0, 3), decal(7, 0, 3), now.depth = null;
+        for (const blends of [0, 1]) useBlend(blends), useDepth(3), gl.drawArrays(gl.TRIANGLES, 0, 3), decal(7, 0, 3, images[0].marks), now.depth = null;
       }
       present(canvas.width, canvas.height, blank, [0, 0, 1, 1], [0, 0, 1, 1], 1, 0);
       gl.finish();
@@ -233,17 +236,14 @@ void main() {
       gl.texImage2D(gl.TEXTURE_2D, level, gl.RGBA8, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, bytes(rgba, width * height * 4));
     },
     image(id, width, height) {
-      const old = images[id], size = width + ' ' + height, i = {width, height, version: 0, texture: gl.createTexture(), framebuffer: gl.createFramebuffer()};
+      const old = images[id], size = width + ' ' + height, fresh = !depths[size], depth = depths[size] ??= {buffer: gl.createRenderbuffer(), last: 0};
+      const i = {width, height, version: 0, texture: gl.createTexture(), framebuffer: gl.createFramebuffer(), marks: depth};
       if (old) gl.deleteTexture(old.texture), gl.deleteFramebuffer(old.framebuffer);
       images[id] = i;
       useTexture(i.texture), gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, width * times, height * times);
       useImage(i), gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, i.texture, 0);
-      const fresh = !depths[size];
-      if (fresh) {
-        gl.bindRenderbuffer(gl.RENDERBUFFER, depths[size] = gl.createRenderbuffer());
-        gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH24_STENCIL8, width * times, height * times);
-      }
-      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_STENCIL_ATTACHMENT, gl.RENDERBUFFER, depths[size]);
+      if (fresh) gl.bindRenderbuffer(gl.RENDERBUFFER, depth.buffer), gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH24_STENCIL8, width * times, height * times);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_STENCIL_ATTACHMENT, gl.RENDERBUFFER, depth.buffer);
       useDepth(2), gl.scissor(0, 0, width * times, height * times), now.scissor = '', gl.clearColor(0, 0, 0, 1), gl.clearDepth(1);
       gl.clear(gl.COLOR_BUFFER_BIT | (fresh ? gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT : 0));
     },
@@ -284,7 +284,7 @@ void main() {
             const [s, t, last, least] = HEAPF32.subarray(at + 18, at + 22);
             gl.uniform4f(p.program.lod, s * times, t * times, last, least);
           }
-          if (depth & 4) decal(depth, first, n), now.depth = null;
+          if (depth & 4) decal(depth, first, n, to.marks), now.depth = null;
           else gl.drawArrays(gl.TRIANGLES, first, n);
         }
       }

@@ -35,12 +35,13 @@ static const SettingOption SETTINGS[] = {
      "window alone: the game runs the same. The graphics card does it; without\n"
      "one that can, the processor draws twice at most. Taken when the game is\n"
      "opened again.", 0},
-#ifdef __EMSCRIPTEN__  /* shortcut: the page's alone until the trial shows what it is worth: hle.h needs a card for the window too */
+#ifdef __EMSCRIPTEN__  /* shortcut: the page's alone, where it is needed most: hle.h needs a card for the window too */
     {"graphics", "Graphics", "accurate=Accurate|fast=Fast (a trial)", "accurate",
      "Fast lets the graphics card draw a game's picture its own way: far less\n"
-     "work for a phone, but details differ from the console's. For Kirby 64\n"
-     "alone; other games are drawn accurately, at the console's resolution.\n"
-     "Taken when the game is opened again.", 0},
+     "work for a phone, but details differ from the console's. For about 190\n"
+     "games whose pictures were compared, such as Kirby 64 and Ocarina of\n"
+     "Time; others are always drawn accurately. Taken when the game is opened\n"
+     "again.", 0},
 #endif
     {NULL, NULL, NULL, NULL, NULL, 0},
 };
@@ -53,6 +54,17 @@ static bool game_wants_dpad;
 static unsigned times = 1, opened = 1;  /* the console's resolution: for the next sys_open, and since the last */
 #ifdef __EMSCRIPTEN__
 static bool fast;                       /* for the next sys_open */
+/* Games whose fast pictures were compared with the accurate ones, by the ID in the header: of those with F3DEX2 (hle.h) all but
+ * Resident Evil 2 (NB5, NRE), which shows a picture in the size of another, Gauntlet Legends (NGX), whose lists never end, and
+ * Hey You, Pikachu! (NPG), whose microcode is its own */
+static const char FAST_GAMES[] =
+    "CFZ CLB CZL N2V N32 N3D N3H N3P N9B N9C N9H NA2 NAC NAD NAF NAH NAL NAM NAR NAS NAY NB2 NB4 NB7 NBE NBI NBJ NBL "
+    "NBO NBP NBQ NBV NBW NBZ NCC NCD NCE NCG NCK NCL NCO NCS NCW NCX NCY NCZ ND2 ND3 ND4 ND6 NDA NDE NDF NDO NDT NDU "
+    "NDW NDZ NEA NEP NEV NF2 NF9 NFB NFG NFH NFQ NFR NFU NFY NG2 NG6 NGB NGM NGP NGS NGU NHC NHF NHO NHT NHV NHW NIB "
+    "NIC NIS NIV NJG NJQ NK2 NK4 NKE NKJ NKR NL2 NLG NLR NM6 NM8 NMF NMG NMO NMQ NMU NMV NMW NMX NN2 NN6 NNC NNL NNS "
+    "NO7 NOB NOH NP2 NP3 NP6 NPA NPE NPF NPM NPO NPR NPS NPU NPX NR2 NR6 NR7 NRA NRC NRH NRI NRK NRO NRR NRU NRV NRW "
+    "NRZ NS3 NS4 NSB NSC NSD NSG NSI NSJ NSN NSO NSQ NSU NSX NSY NSZ NT2 NT4 NT9 NTA NTB NTK NTT NTX NUB NUM NUT NV8 "
+    "NVB NVG NVL NW2 NW4 NWD NWM NWQ NWV NWX NWZ NX3 NXF NXO NYK NYP NYW NZO NZS";
 #endif
 
 static int sys_setting(const char *key, const char *val) {
@@ -108,7 +120,8 @@ static int sys_open(const char *path, const Settings *settings, SysInfo *info, c
     }
     if (bad) return snprintf(err, errlen, "%s: %s", path, msg), 1;
     const char id[4] = {(char)n64.rom[0x3b], (char)n64.rom[0x3c], (char)n64.rom[0x3d], 0};
-    game_wants_dpad = strlen(id) == 3 && !strchr(id, ' ') && strstr(DPAD_GAMES, id);
+    const bool has_id = strlen(id) == 3 && !strchr(id, ' ');
+    game_wants_dpad = has_id && strstr(DPAD_GAMES, id);
     if (snprintf(info->state_path, sizeof info->state_path, "%s.state.png", path) >= (int)sizeof info->state_path) {
         n64_free(&n64);
         return snprintf(err, errlen, "%s: the path is too long", path), 1;
@@ -130,14 +143,16 @@ static int sys_open(const char *path, const Settings *settings, SysInfo *info, c
     }
 #ifdef __EMSCRIPTEN__
     rsp_web_open(&n64);
-    hle_card *card = fast ? hle_web(times, n64.pal ? 288 : 240) : NULL;
-    if (fast && !(card && hle_open(&n64, card, false))) fprintf(stderr, "%s: no WebGL 2 for fast graphics: accurate ones\n", APP_NAME);
+    const bool known = has_id && strstr(FAST_GAMES, id);
+    hle_card *card = fast && known ? hle_web(times, n64.pal ? 288 : 240) : NULL;
+    if (fast && !(card && hle_open(&n64, card, false)))
+        fprintf(stderr, "%s: %s: accurate graphics\n", APP_NAME, known ? "no WebGL 2" : "fast graphics are not for this game");
 #endif
     const char *name = path;
     for (const char *p = path; *p; p++)
         if (*p == '/' || *p == '\\') name = p + 1;
     snprintf(info->name, sizeof info->name, "%.255s", name);
-    snprintf(info->tag, sizeof info->tag, "%s", n64.pal ? "N64, PAL" : "Nintendo 64");
+    snprintf(info->tag, sizeof info->tag, "%s", n64.pal ? n64.hle ? "N64, PAL, fast" : "N64, PAL" : n64.hle ? "N64, fast" : "Nintendo 64");
     opened = n64.hle ? 1 : scale(times, settings);
     info->width = info->cols = 640 * (int)opened;
     info->height = info->lines = (n64.pal ? 288 : 240) * (int)opened;

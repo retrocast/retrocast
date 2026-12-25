@@ -122,10 +122,10 @@ the interpreter and the blocks handle the same way.
 ### The RSP and the RDP: low level first
 
 Games bring their own RSP microcode, and some change the common
-microcodes. A high-level emulation of display lists (as RT64 does) would
-need a model of every microcode and would not match the console's pixels.
-It may come back as an option for a single recompiled game, whose microcode
-is known; the player itself stays at low level.
+microcodes. A high-level emulation of display lists (as RT64 does)
+needs a model of every microcode and does not match the console's pixels.
+So the player stays at low level. The browser page alone has the other way
+as an option, for phones that are too slow: *Fast graphics*, below.
 
 - **The RSP beside the CPU**: it runs on its own clock, at most 128 CPU
   cycles behind; an access of the CPU to the RCP catches it up first. The
@@ -161,6 +161,16 @@ is known; the player itself stays at low level.
   SYNC_FULL falls at the sum. The RDP takes its commands at once, though.
 - **VI**: the video interface's resampling, anti-aliasing and dither
   filter, as the console outputs them.
+- **Fast graphics** (`runtime/hle.c`, `web/`; the page's `graphics`): the display
+  lists of F3DEX2, L3DEX2 and S2DEX2 are read as those microcodes read them, and
+  WebGL 2 draws their triangles; the RSP is left with the sound. One shader does
+  all that the combiner and the blender can be set to, by numbers, so none is made
+  while a game plays, which would stop a phone for a moment. A picture stays on the card
+  until the CPU, the RSP or the RDP reads its place in RDRAM; it is written there first.
+  A task's time is estimated from its commands, vertices, triangles and pixels, so
+  that the game goes on as fast. For tests both ways run beside each other, the game
+  going by the accurate one (`hle_open`'s `beside`), so that their pictures are of the
+  same moment.
 
 ### Boot: no PIF ROM needed
 

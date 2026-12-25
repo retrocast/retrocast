@@ -27,7 +27,7 @@ build/retrocast path/to/game.z64
 
 `.z64`, `.v64` and `.n64`, any byte order. It is the heaviest system here: on
 the desktop it has room to spare, in the browser page the heaviest scenes need a fast
-computer.
+computer, or `graphics` set to `fast`.
 
 ## Controls and settings
 
@@ -50,6 +50,11 @@ computer.
     `4x` wants one of its own, not one built into the processor. Without a card
     the processor does `2x`, and with four cores or fewer that slows heavier games down.
     In the browser page the card needs WebGPU.
+  - `graphics` (the browser page alone; when the game is opened again): `accurate`, or
+    `fast`, a trial, which lets the graphics card draw a game's triangles its own way.
+    That is far less work for a phone, at `4x` too, but edges are sharper and small
+    details differ. About 190 games have it, those of Kirby 64's kind whose pictures were
+    compared; the page's title then says `N64, fast`. Others stay accurate.
 - **Saves:** `ROM.sav` holds the cartridge's EEPROM, SRAM or FlashRAM, and
   `ROM.pak` player 1's Controller Pak, both written on quitting if the game
   changed them. The chip is known by the game's ID; homebrew names it in its

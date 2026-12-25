@@ -1,10 +1,12 @@
-/* Fast graphics, a trial: a game's display list is read here, as its microcode
- * would read it, and its triangles are drawn by a graphics card whole. The RSP
- * and the RDP then have nothing to do for it, which is most of a slow
- * computer's work; but pixels are only like the console's, and RDRAM gets no
- * picture: a game that reads its own does not see it.
- * Known: F3DEX2 and S2DEX2 2.04, as Kirby 64 has them. Any other microcode runs
- * on the RSP as always. */
+/* Fast graphics: a game's display list is read here, as its microcode would
+ * read it, and its triangles are drawn by a graphics card whole. The RSP and
+ * the RDP then have nothing to do for it, which is most of a slow computer's
+ * work; but pixels are only like the console's. RDRAM gets a picture only when
+ * somebody reads it there.
+ * Known: F3DEX2 and its kin (F3DLX, F3DZEX, F-Zero X's F3DFLX, L3DEX2, S2DEX2),
+ * by the name in each task's microcode; any other runs on the RSP as always.
+ * shortcut: a task is read whole when it starts, so what a game still changes
+ * then is seen a picture late, in most games never. */
 #ifndef N64_HLE_H
 #define N64_HLE_H
 

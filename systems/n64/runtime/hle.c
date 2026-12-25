@@ -1,7 +1,7 @@
-/* Fast graphics (hle.h): display lists for F3DEX2 and S2DEX2, read as those
- * microcodes read them; the commands are as the N64 SDK's manuals describe
- * them (n64brew.dev). What is the RDP's own, its registers, TMEM, modes,
- * texels and times, is rdp.c's.
+/* Fast graphics (hle.h): display lists for F3DEX2, L3DEX2 and S2DEX2, read as
+ * those microcodes read them; the commands are as the N64 SDK's manuals describe
+ * them (n64brew.dev), the arithmetic as the microcodes' results show it. What is
+ * the RDP's own, its registers, TMEM, modes, texels and times, is rdp.c's.
  * A list is the game's data: any address, count or number in it may be wrong. */
 #include "hle.h"
 
@@ -610,7 +610,7 @@ static void prepare(hle *h, unsigned tile, unsigned levels, unsigned how)
         p.bits = r->color_size != 2 ? 0 : m->rgb_dither != 3 ? 1 : 2;
         p.alpha_dither = m->a_dither != 3;
         p.test = !m->alpha_test || (m->alpha_cvg && !m->cvg_alpha) ? 0 : m->alpha_dither ? 2 : r->blend & 0xff ? 1 : 0;  /* coverage: all of it */
-        p.cut = !m->cvg_alpha || !(m->aa || m->color_on_cvg) ? 0 : p.blends || !soft(m) ? 1 : 4;
+        p.cut = !m->cvg_alpha || !(m->aa || m->color_on_cvg) ? 0 : p.blends || !soft(m) ? 1 : 3;  /* the VI fills holes from the pixels around */
         bool alpha = p.test || p.cut || !p.blend[0][1] || !p.blend[1][1];
         for (unsigned k = 0; k < 4; ++k) alpha |= p.color[1][k] == (HLE_COMBINED | HLE_ALPHA);
         if (!alpha) memset(p.alpha, HLE_ZERO, sizeof p.alpha);   /* nobody asks: fewer textures, and fewer pipelines */
@@ -687,7 +687,6 @@ static void drawn(hle *h, float top, float bottom, float pixels)
     h->pixels += (uint32_t)pixels;
     touch(&h->image[h->now.image], (uint32_t)top, (uint32_t)ceilf(bottom));
 }
-
 
 static int32_t clamped(int64_t v) { return (int32_t)(v < INT32_MIN ? INT32_MIN : v > INT32_MAX ? INT32_MAX : v); }
 
@@ -1063,7 +1062,6 @@ static void sprite(hle *h, uint32_t a, int how)
 }
 
 /* -- matrices, lights and vertices ---------------------------------------------- */
-
 
 /* Each product is cut off as the RSP does it: small matrices move things a little, and games were made to look right so */
 static matrix multiply(const matrix *a, const matrix *b)
