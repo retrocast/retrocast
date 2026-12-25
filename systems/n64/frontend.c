@@ -55,16 +55,16 @@ static unsigned times = 1, opened = 1;  /* the console's resolution: for the nex
 #ifdef __EMSCRIPTEN__
 static bool fast;                       /* for the next sys_open */
 /* Games whose fast pictures were compared with the accurate ones, by the ID in the header: of those with F3DEX2 (hle.h) all but
- * Resident Evil 2 (NB5, NRE), which shows a picture in the size of another, Gauntlet Legends (NGX), whose lists never end, and
- * Hey You, Pikachu! (NPG), whose microcode is its own */
+ * Resident Evil 2 (NB5, NRE), which shows a picture in the size of another, Gauntlet Legends (NGX), whose lists never end, and two
+ * with microcodes of their own: Conker's Bad Fur Day (NFU) and Hey You, Pikachu! (NPG) */
 static const char FAST_GAMES[] =
-    "CFZ CLB CZL N2V N32 N3D N3H N3P N9B N9C N9H NA2 NAC NAD NAF NAH NAL NAM NAR NAS NAY NB2 NB4 NB7 NBE NBI NBJ NBL "
-    "NBO NBP NBQ NBV NBW NBZ NCC NCD NCE NCG NCK NCL NCO NCS NCW NCX NCY NCZ ND2 ND3 ND4 ND6 NDA NDE NDF NDO NDT NDU "
-    "NDW NDZ NEA NEP NEV NF2 NF9 NFB NFG NFH NFQ NFR NFU NFY NG2 NG6 NGB NGM NGP NGS NGU NHC NHF NHO NHT NHV NHW NIB "
-    "NIC NIS NIV NJG NJQ NK2 NK4 NKE NKJ NKR NL2 NLG NLR NM6 NM8 NMF NMG NMO NMQ NMU NMV NMW NMX NN2 NN6 NNC NNL NNS "
-    "NO7 NOB NOH NP2 NP3 NP6 NPA NPE NPF NPM NPO NPR NPS NPU NPX NR2 NR6 NR7 NRA NRC NRH NRI NRK NRO NRR NRU NRV NRW "
-    "NRZ NS3 NS4 NSB NSC NSD NSG NSI NSJ NSN NSO NSQ NSU NSX NSY NSZ NT2 NT4 NT9 NTA NTB NTK NTT NTX NUB NUM NUT NV8 "
-    "NVB NVG NVL NW2 NW4 NWD NWM NWQ NWV NWX NWZ NX3 NXF NXO NYK NYP NYW NZO NZS";
+    "CFZ CLB CZL N2V N32 N3D N3H N3P N9B N9C N9H NA2 NAC NAD NAF NAH NAL NAM NAR NAS NAY NB2 NB4 NB7 NBE NBI NBJ NBL NBO "
+    "NBP NBQ NBV NBW NBZ NCC NCD NCE NCG NCK NCL NCO NCS NCW NCX NCY NCZ ND2 ND3 ND4 ND6 NDA NDE NDF NDO NDT NDU NDW NDZ "
+    "NEA NEP NEV NF2 NF9 NFB NFG NFH NFQ NFR NFY NG2 NG6 NGB NGM NGP NGS NGU NHC NHF NHO NHT NHV NHW NIB NIC NIS NIV NJG "
+    "NJQ NK2 NK4 NKE NKJ NKR NL2 NLG NLR NM6 NM8 NMF NMG NMO NMQ NMU NMV NMW NMX NN2 NN6 NNC NNL NNS NO7 NOB NOH NP2 NP3 "
+    "NP6 NPA NPE NPF NPM NPO NPR NPS NPU NPX NR2 NR6 NR7 NRA NRC NRH NRI NRK NRO NRR NRU NRV NRW NRZ NS3 NS4 NSB NSC NSD "
+    "NSG NSI NSJ NSN NSO NSQ NSU NSX NSY NSZ NT2 NT4 NT9 NTA NTB NTK NTT NTX NUB NUM NUT NV8 NVB NVG NVL NW2 NW4 NWD NWM "
+    "NWQ NWV NWX NWZ NX3 NXF NXO NYK NYP NYW NZO NZS";
 #endif
 
 static int sys_setting(const char *key, const char *val) {
