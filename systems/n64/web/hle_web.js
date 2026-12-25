@@ -5,7 +5,7 @@ Module.hle = (() => {
   const PARTS = {at: [4, 0], st: [2, 16], shade: [4, 24], prim: [4, 28], env: [4, 32], fog: [4, 36], more: [4, 40]};  // a vertex's: how many, from which byte
   /* `w`'s vectors: a combiner's step has 27, three for each of its inputs' colour and alpha, and three for a colour made of an alpha */
   const STEP = 27, BLEND = 2 * STEP, FLAGS = BLEND + 6, WEIGHTS = FLAGS + 3;
-  let gl = null, canvas, clamps, times, rows, vertices, corners, samplers, programs, blank, shows, images, textures, pipelines, depths, small, now, shown, copy = new Uint8Array(0);
+  let gl = null, canvas, clamps, times, rows, vertices, corners, samplers, programs, blank, shows, paints, images, textures, pipelines, depths, small, now, shown, copy = new Uint8Array(0);
 
   /* The core's bytes: of the threads' shared memory, which WebGL does not take, a copy */
   function bytes(at, size) {
@@ -95,7 +95,8 @@ void main() {
   c = clamp(step_of(${STEP}, c, texel, texel1, shade), 0., 1.);
 #ifdef DROPS
   vec4 least = w[${FLAGS + 1}];                // of alpha: the vertices', a number, noise
-  if (c.a < max(v_more.x * least.x - .002, least.y) || c.a < noise * least.z) discard;
+  float grit = least.w < 1. ? .002 : .0157;    // alpha's dither, 0 to 7 of 255, comes before the test: here its mean
+  if (c.a < max(v_more.x * least.x - grit, least.y) || c.a < noise * least.z) discard;
 #endif
   vec4 o = vec4(c.rgb, 0);                     // and how much of the image's colour
   for (int i = ${BLEND}; i < ${FLAGS}; i += 3) {
@@ -163,18 +164,24 @@ void main() {
     if (by.now !== p) by.now = p, gl.uniform4fv(by.w, p.w);
   }
 
+  /* A part of the texture (hle_view's `from`) on a part of what is drawn to, by a program of two such places; its first row is at GL's top */
+  function cover(by, sampler, from, to) {
+    useProgram(by.program), useSampler(samplers[sampler]), useDepth(0), useBlend(0);
+    gl.uniform4fv(by.from, from), gl.uniform4fv(by.to, to);
+    gl.bindVertexArray(null), gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4), gl.bindVertexArray(corners);
+  }
+
   /* A whole picture into the canvas, made that size: from a texture, the rest as hle_view's; how: its gamma, or 2: red and blue the other way round;
-   * row: how high one is, for the VI reads on into the next one, or starts in the one before */
+   * row: how high one is, for the VI reads on into the next one, or starts in the one before; behind the last it is black (Star Wars Racer) */
   function present(width, height, texture, from, to, white, how, row = 0) {
     if (canvas.width !== width || canvas.height !== height) canvas.width = width, canvas.height = height;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null), now.image = null;
     gl.viewport(0, 0, width, height);
-    gl.disable(gl.SCISSOR_TEST), useDepth(0), useBlend(0);
-    gl.clearColor(0, 0, 0, 1), gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.disable(gl.SCISSOR_TEST), gl.clearColor(0, 0, 0, 1), gl.clear(gl.COLOR_BUFFER_BIT);
     if (texture) {
-      useTexture(texture), useSampler(samplers[2 | 2 << 2 | 16]), useProgram(shows.program);
-      gl.uniform4fv(shows.from, from), gl.uniform4fv(shows.to, to), gl.uniform1f(shows.white, white), gl.uniform1f(shows.row, row), gl.uniform1i(shows.how, how);
-      gl.bindVertexArray(null), gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4), gl.bindVertexArray(corners);
+      useTexture(texture), useProgram(shows.program);
+      gl.uniform1f(shows.white, white), gl.uniform1f(shows.row, row), gl.uniform1i(shows.how, how);
+      cover(shows, 2 | 2 << 2 | 16, from, to);
     }
     gl.enable(gl.SCISSOR_TEST);
   }
@@ -205,10 +212,12 @@ void main() {
       const show = ['uniform vec4 from, to;\nout highp vec2 st;\nvoid main() {\nvec2 p = vec2(gl_VertexID & 1, gl_VertexID >> 1);\n' +
         'st = mix(from.xy, from.zw, p), p = mix(to.xy, to.zw, p);\ngl_Position = vec4(p.x * 2. - 1., 1. - p.y * 2., 0, 1);\n}',
         'precision mediump float;\nuniform mediump sampler2D picture;\nuniform float white;\nuniform highp float row;\nuniform int how;\nin highp vec2 st;\nout vec4 color;\nvoid main() {\n' +
-        'highp float over = floor(st.x);\nvec4 c = texture(picture, st + vec2(-over, over * row)) * white;\ncolor = vec4(how == 0 ? c.rgb : how == 2 ? c.bgr : sqrt(c.rgb + (how == 3 ? .002 : 0.)), 1);\n}'];
-      const made = link([...['', '#define DROPS\n', '#define LOD\n', '#define DROPS\n#define LOD\n'].map(kind => [CORNER, kind + PIXEL]), show]);
+        'highp float over = floor(st.x);\nvec4 c = texture(picture, st + vec2(-over, over * row)) * (st.y < 1. + row ? white : 0.);\ncolor = vec4(how == 0 ? c.rgb : how == 2 ? c.bgr : sqrt(c.rgb + (how == 3 ? .002 : 0.)), 1);\n}'];
+      const paint = [show[0], 'precision mediump float;\nuniform mediump sampler2D picture;\nin highp vec2 st;\nout vec4 color;\nvoid main() {\n' +
+        'vec4 c = texture(picture, st);\nif (c.a < .25) discard;\ncolor = vec4(c.rgb, step(.75, c.a));\n}'];
+      const made = link([...['', '#define DROPS\n', '#define LOD\n', '#define DROPS\n#define LOD\n'].map(kind => [CORNER, kind + PIXEL]), paint, show]);
       const places = (p, names) => Object.fromEntries([['program', p], ...names.map(n => [n, gl.getUniformLocation(p, n)])]);
-      shows = {...places(made.pop(), ['from', 'to', 'white', 'row', 'how']), picture: gl.createTexture()};
+      shows = {...places(made.pop(), ['from', 'to', 'white', 'row', 'how']), picture: gl.createTexture()}, paints = places(made.pop(), ['from', 'to']);
       programs = made.map(p => places(p, ['size', 'w', 'st1', 'lod', 'picture1']));
       gl.enable(gl.SCISSOR_TEST), gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1), gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
@@ -223,7 +232,7 @@ void main() {
         useProgram(program.program), gl.uniform1i(program.picture1, 1);
         for (const blends of [0, 1]) useBlend(blends), useDepth(3), gl.drawArrays(gl.TRIANGLES, 0, 3), decal(7, 0, 3, images[0].marks), now.depth = null;
       }
-      present(canvas.width, canvas.height, blank, [0, 0, 1, 1], [0, 0, 1, 1], 1, 0);
+      cover(paints, 2 | 2 << 2, [0, 0, 1, 1], [0, 1, 1, 0]), present(canvas.width, canvas.height, blank, [0, 0, 1, 1], [0, 0, 1, 1], 1, 0);
       gl.finish();
       Module.card.canvas = canvas, Module.card.fresh = false;
       return 1;
@@ -269,9 +278,11 @@ void main() {
         useImage(to), ++to.version;
         set('scissor', x + ' ' + y + ' ' + width + ' ' + height, () => gl.scissor(x * times, y * times, width * times, height * times));
         if (kind === 1) {
-          gl.clearColor((first & 255) / 255, (first >> 8 & 255) / 255, (first >> 16 & 255) / 255, 1), gl.clear(gl.COLOR_BUFFER_BIT);
+          gl.clearColor((first & 255) / 255, (first >> 8 & 255) / 255, (first >> 16 & 255) / 255, first >>> 31), gl.clear(gl.COLOR_BUFFER_BIT);
         } else if (kind === 2) {
           useDepth(2), gl.clearDepth(first / 0x3ffff), gl.clear(gl.DEPTH_BUFFER_BIT);
+        } else if (kind === 3) {
+          useTexture(textures[2048]), cover(paints, 2 | 2 << 2, [0, 0, 1, 1], [0, 1, 1, 0]);  // HLE_TEXTURES
         } else {
           const p = pipelines[pipeline];
           usePipeline(p, to);

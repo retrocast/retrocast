@@ -14,7 +14,7 @@
 #include "vi_job.h"
 
 enum { UNKNOWN, F3DEX2, L3DEX2, S2DEX2, PLAIN_RDP };
-enum { GEO_Z = 1, GEO_SHADE = 4, GEO_CULL_FRONT = 0x200, GEO_CULL_BACK = 0x400, GEO_FOG = 0x10000, GEO_LIGHTING = 0x20000,
+enum { GEO_Z = 1, GEO_SHADE = 4, GEO_GLOW = 0x80, GEO_CULL_FRONT = 0x200, GEO_CULL_BACK = 0x400, GEO_FOG = 0x10000, GEO_LIGHTING = 0x20000,
        GEO_TEXGEN = 0x40000, GEO_TEXGEN_LINEAR = 0x80000, GEO_SMOOTH = 0x200000 };
 enum { OUT_NEAR = 16 };             /* of a point's `out`: left 1, right 2, below 4, above 8, before 16 and behind 32 the view */
 enum { PLANES = 6 };                /* that a triangle is cut by: see `outside` */
@@ -58,6 +58,8 @@ typedef struct hle {
     bool no_near, rejects, by_w;    /* what is before the view is drawn too; no triangle is cut, but left out; 0x04 goes by w (F3DZEX) */
     bool shines;                    /* F3DFLX, F-Zero X's own: how far a normal is along the second direction makes alpha, by a table */
     uint8_t shine[256];
+    bool glows;                     /* Turok 2's: with GEO_GLOW, lights by how near they are are added to the vertices' colours: */
+    uint8_t glow[8][16];            /* in the view's space x, y, z; RGBA; how far they reach, or none; and how strong a step nearer makes them */
     uint32_t segment[16], geometry, half, rect[2];
     uint32_t mode[2];               /* its own copy of the RDP's modes, of which 0xe2 and 0xe3 change a part */
     matrix model[MATRICES], projection, mvp;
@@ -140,6 +142,14 @@ static void flush(hle *h)
     h->draws = h->vertices = 0;
 }
 
+/* A draw without vertices */
+static void send(hle *h, const hle_draw *d)
+{
+    if (h->draws == DRAWS) flush(h);
+    h->draw[h->draws++] = *d;
+    h->split = true;
+}
+
 /* Room for the vertices of `now` */
 static hle_vertex *append(hle *h, unsigned count)
 {
@@ -170,27 +180,6 @@ static unsigned pipeline_id(hle *h, const hle_pipeline *p)
     h->pipeline[id] = *p;
     h->card->pipeline(h->card, id, p);
     return id;
-}
-
-/* Two triangles with texture HLE_TEXTURES over all of an image, where it is not transparent */
-static void paint(hle *h, unsigned id)
-{
-    const image *m = &h->image[id];
-    hle_pipeline p = {.test = 1};
-    memset(p.color, HLE_ZERO, sizeof p.color);
-    memset(p.alpha, HLE_ZERO, sizeof p.alpha);
-    p.color[1][3] = p.alpha[1][3] = HLE_TEXEL;
-    memcpy(p.blend[0], opaque, 4);
-    memcpy(p.blend[1], opaque, 4);
-    h->draw[0] = (hle_draw){.image = id, .count = 6, .pipeline = pipeline_id(h, &p), .texture = HLE_TEXTURES, .width = m->width, .height = m->height};
-    h->draws = 1;
-    h->vertices = 6;
-    for (unsigned i = 0; i < 6; ++i) {
-        const float x = (float)(i % 2), y = (float)((i + 1) / 3 % 2);
-        h->vertex[i] = (hle_vertex){.at = {x * (float)m->width, y * (float)m->height, 0, 1}, .st = {x, y}, .test = 128};
-    }
-    flush(h);
-    h->split = true;
 }
 
 /* How often a page was written to */
@@ -226,7 +215,7 @@ static void look(hle *h, unsigned id)
                 if (m->size == 4) memcpy(pixel, now + a, 3);
                 else if (m->size == 1) memset(pixel, now[a], 3);
                 else for (unsigned i = 0; i < 3; ++i) pixel[i] = (uint8_t)((v >> (11 - 5 * i) & 31) * 33 >> 2);
-                pixel[3] = 255;
+                pixel[3] = m->size == 1 || (m->size == 2 ? v & 1 : now[a + 3] >> 7) ? 255 : 128;
             }
             memcpy(h->ram + at, now + at, next - at);
         }
@@ -236,7 +225,8 @@ static void look(hle *h, unsigned id)
     if (!any) return;
     ++h->counts.painted;
     h->card->texture(h->card, HLE_TEXTURES, 0, 1, h->rgba, m->width, m->height);
-    paint(h, id);
+    send(h, &(hle_draw){.kind = HLE_PAINT, .image = id, .width = m->width, .height = m->height});
+    flush(h);
 }
 
 /* The end of an image's RDRAM, or of what it knows of it: a list may say more */
@@ -296,9 +286,9 @@ static void deliver(hle *h, unsigned id)
                 flush(h);
                 h->card->read(h->card, id, h->rgba);
             }
-            const uint8_t *pixel = h->rgba + (a - m->addr) / m->size * 4;
-            const uint32_t v = (uint32_t)(pixel[0] >> 3 << 11 | pixel[1] >> 3 << 6 | pixel[2] >> 3 << 1 | 1);
-            if (m->size == 4) memcpy(rdram + a, pixel, 3), rdram[a + 3] = 0xe0;  /* coverage: all of it */
+            const uint8_t *pixel = h->rgba + (a - m->addr) / m->size * 4, covered = pixel[3] >> 7;
+            const uint32_t v = (uint32_t)(pixel[0] >> 3 << 11 | pixel[1] >> 3 << 6 | pixel[2] >> 3 << 1 | covered);
+            if (m->size == 4) memcpy(rdram + a, pixel, 3), rdram[a + 3] = covered ? 0xe0 : 0;
             else if (m->size == 1) rdram[a] = pixel[0];
             else rdram[a] = (uint8_t)(v >> 8), rdram[a + 1] = (uint8_t)v;
             memcpy(h->ram + a, rdram + a, m->size);
@@ -432,15 +422,24 @@ static float shifted(uint32_t shift) { return shift < 11 ? 1.0f / (float)(1 << s
 /* Whether half of each texel is in each half of TMEM */
 static bool halves(const hle *h, const rdp_tile *t) { return t->size == 3 || (t->fmt == FMT_YUV && !h->modes.tlut); }
 
-/* A tile's size in texels. Many say 1024 for "all there is": no more than twice what TMEM has, as some draw a little past
- * its end, where it starts again (Knife Edge's letters) */
-static void extents(const hle *h, const rdp_tile *t, unsigned size[2])
+/* A tile's size in texels, and how it goes on after that, as a draw's `sampling`. Many say 1024 for "all there is": unless it is
+ * EXACT, no more than twice what TMEM has, as some draw a little past its end, where it starts again (Knife Edge's letters); but
+ * one that repeats goes on to (Super Smash Bros.' walls). */
+enum { TRIANGLE = 1, SHARP = 2, EXACT = 4 };                     /* `prepare`'s: how */
+static uint32_t extents(const hle *h, const rdp_tile *t, unsigned size[2])
 {
     const uint32_t half = halves(h, t) || h->modes.tlut ? 0x800 : 0x1000, room = half - t->addr % half;
     const uint32_t most[2] = {room * 2 >> (t->size < 2 ? t->size : 2), t->line ? (room + t->line - 1) / t->line * 2 : 1};
+    const uint32_t mask[2] = {t->mask_s, t->mask_t};
+    bool clamp[2] = {t->clamp_s, t->clamp_t};
     size[0] = extent(t->clamp_s, t->mask_s, t->slo, t->shi);
     size[1] = extent(t->clamp_t, t->mask_t, t->tlo, t->thi);
-    for (unsigned i = 0; i < 2; ++i) if (size[i] > most[i]) size[i] = most[i];
+    for (unsigned i = 0; i < 2; ++i) {
+        if (size[i] <= most[i] || (h->what >> 8 & EXACT && clamp[i])) continue;
+        clamp[i] &= !mask[i] || 1u << mask[i] > most[i];
+        size[i] = clamp[i] || 1u << mask[i] > most[i] ? most[i] : 1u << mask[i];
+    }
+    return wrapping(clamp[0], t->mirror_s) | wrapping(clamp[1], t->mirror_t) << 2;
 }
 
 /* What tile t's texels depend on */
@@ -468,6 +467,8 @@ static void texels(hle *h, const rdp_tile *t, unsigned width, unsigned height)
 {
     unsigned of[2];
     extents(h, t, of);
+    if (1u << t->mask_s == width) of[0] = width;                 /* the first one's repeats are left out: here too */
+    if (1u << t->mask_t == height) of[1] = height;
     h->work += of[0] * of[1] / 64;
     rdp_texture(h->r, t, h->modes.tlut, h->modes.tlut_ia, of[0], of[1], h->rgba);
     if (of[0] == width && of[1] == height) return;
@@ -483,7 +484,7 @@ static void use_tile(hle *h, unsigned tile, unsigned more, bool smooth, bool cor
 {
     const rdp_tile *t = &h->r->tile[tile & 7];
     unsigned of[2];
-    extents(h, t, of);
+    const uint32_t goes_on = extents(h, t, of);
     while (more && !((of[0] | of[1]) >> more)) --more;           /* a card's levels end with one of 1x1 */
     uint64_t key = tile_key(h, t);
     for (unsigned k = 1; k <= more; ++k) {
@@ -497,7 +498,7 @@ static void use_tile(hle *h, unsigned tile, unsigned more, bool smooth, bool cor
         texels(h, &h->r->tile[(tile + k) & 7], width, height);
         h->card->texture(h->card, *texture, k, more + 1, h->rgba, width, height);
     }
-    *sampling = wrapping(t->clamp_s, t->mirror_s) | wrapping(t->clamp_t, t->mirror_t) << 2 | (smooth ? HLE_SMOOTH : 0);
+    *sampling = goes_on | (smooth ? HLE_SMOOTH : 0);
     /* the RDP's filter has texel 0 at 0, a card's at a half. Without one, a corner may lie just on a texel's edge: a little into it */
     const float half = smooth ? 0.5f : corner ? 1.0f / 64 : 0;
     st[0][0] = shifted(t->shift_s) / 32 / (float)of[0];
@@ -516,7 +517,7 @@ static void set(hle *h, const uint32_t w[2])
     h->old = true;
 }
 
-/* What selector x of the combiner's step c takes as its input k: a, b, c or d */
+/* What selector x of the combiner's step c takes as its input k: a, b, c or d. A chroma key's centre and scale (6) have K4's and K5's place */
 static uint8_t input(hle *h, unsigned x, unsigned c, unsigned k, bool alpha)
 {
     /* the textures: one step has only the first; the second of two finds them one place on, the first again as its second */
@@ -526,17 +527,12 @@ static uint8_t input(hle *h, unsigned x, unsigned c, unsigned k, bool alpha)
     if (alpha) return k != 2 || (x && x != 6) ? inputs[x] : x ? HLE_PRIM_LOD : lod;
     if (x < 6 || k == 3) return inputs[x];
     if (k == 2) {
-        const uint8_t more[16] = {[6] = HLE_ZERO, HLE_COMBINED | HLE_ALPHA, texel | HLE_ALPHA, texel1 | HLE_ALPHA, HLE_PRIM | HLE_ALPHA,
+        const uint8_t more[16] = {[6] = HLE_K5, HLE_COMBINED | HLE_ALPHA, texel | HLE_ALPHA, texel1 | HLE_ALPHA, HLE_PRIM | HLE_ALPHA,
                                   HLE_SHADE | HLE_ALPHA, HLE_ENV | HLE_ALPHA, lod, HLE_PRIM_LOD, HLE_K5};
-        if (x != 6) return x < 16 ? more[x] : HLE_ZERO;
-    } else if (k || x != 6) {
-        if (x > 7) return HLE_ZERO;
-        if (x == 7) return k ? HLE_K4 : HLE_NOISE;
-    } else {
-        return HLE_ONE;
+        return x < 16 ? more[x] : HLE_ZERO;
     }
-    unknown(h, 0xfc000000 | k << 8 | x);                         /* shortcut: chroma keys, when a game sets one; it is 0 till then */
-    return HLE_ZERO;
+    if (x > 7) return HLE_ZERO;
+    return k ? HLE_K4 : x == 7 ? HLE_NOISE : HLE_ONE;
 }
 
 static void combiner(hle *h, const uint8_t x[4], unsigned c, bool alpha, uint8_t to[4])
@@ -576,8 +572,7 @@ static void count_time(hle *h)
 static void rgba(uint8_t to[4], uint32_t v) { to[0] = (uint8_t)(v >> 24), to[1] = (uint8_t)(v >> 16), to[2] = (uint8_t)(v >> 8), to[3] = (uint8_t)v; }
 
 /* `now`, for a primitive with the registers as they are. levels: of its texture, but the first. how: TRIANGLE: of a microcode,
- * with its geometry mode; SHARP: a texel for each pixel, which no filter is to blur at any resolution. */
-enum { TRIANGLE = 1, SHARP = 2 };
+ * with its geometry mode; SHARP: a texel for each pixel, which no filter is to blur at any resolution; EXACT: `extents`. */
 static void prepare(hle *h, unsigned tile, unsigned levels, unsigned how)
 {
     const uint32_t what = tile | levels << 4 | how << 8;
@@ -598,6 +593,7 @@ static void prepare(hle *h, unsigned tile, unsigned levels, unsigned how)
     memset(p.alpha, HLE_ZERO, sizeof p.alpha);
     /* what has no depth of its own is at 0, before all else */
     const bool own_z = how & TRIANGLE && h->geometry & GEO_Z, prim_z = r->mode[1] & 4;
+    bool center = false, scale = false;                          /* of a chroma key */
     blending(m, m->z_update && (own_z || prim_z), &p);
     if (m->cycle == CYCLE_COPY) {
         p.color[1][3] = p.alpha[1][3] = HLE_TEXEL;
@@ -606,6 +602,7 @@ static void prepare(hle *h, unsigned tile, unsigned levels, unsigned how)
         for (unsigned c = m->cycle != CYCLE_2; c < 2; ++c) {
             combiner(h, m->rgb[c], c, false, p.color[c]);
             combiner(h, m->alpha[c], c, true, p.alpha[c]);
+            center |= m->rgb[c][1] == 6, scale |= m->rgb[c][2] == 6;
         }
         p.bits = r->color_size != 2 ? 0 : m->rgb_dither != 3 ? 1 : 2;
         p.alpha_dither = m->a_dither != 3;
@@ -627,8 +624,9 @@ static void prepare(hle *h, unsigned tile, unsigned levels, unsigned how)
     unsigned inputs = 0;                                         /* a bit for each that is used */
     for (unsigned c = 0; c < 2; ++c)
         for (unsigned k = 0; k < 4; ++k) inputs |= 1u << (p.color[c][k] & 15) | 1u << (p.alpha[c][k] & 15);
-    if (inputs >> HLE_K4 & 1) p.k4 = (int16_t)(((r->convert[4] + 0x80) & 0x1ff) - 0x80);
-    if (inputs >> HLE_K5 & 1) p.k5 = (int16_t)(((r->convert[5] + 0x100) & 0x1ff) - 0x100);
+    /* shortcut: a key's red for all three, and not K4 or K5 beside it; till a game has more (Taz Express: 255, NBA Live 2000: never set, 0) */
+    if (inputs >> HLE_K4 & 1) p.k4 = (int16_t)(center ? r->key_center[0] : ((r->convert[4] + 0x80) & 0x1ff) - 0x80);
+    if (inputs >> HLE_K5 & 1) p.k5 = (int16_t)(scale ? r->key_scale[0] : ((r->convert[5] + 0x100) & 0x1ff) - 0x100);
     if (h->lod) p.lod = HLE_LODS | (m->tex_lod ? HLE_LEVELS : 0) | (m->detail ? HLE_DETAIL : 0) | (m->sharpen ? HLE_SHARPEN : 0);
     const bool detail = p.lod & HLE_DETAIL && p.lod & HLE_LEVELS;
     p.second = tile < NO_TILE && (inputs >> HLE_TEXEL1 & 1 || p.lod & HLE_LEVELS);
@@ -884,25 +882,64 @@ static void fill(hle *h, int32_t x0, int32_t y0, int32_t x1, int32_t y1)
         const uint32_t v = r->fill >> 2 & 0x3fff, e = v >> 11;   /* 14 bits of an 18-bit depth: z_decompress in rdp.c */
         d.kind = HLE_FILL_DEPTH;
         d.first = ((v & 0x7ff) << (e < 6 ? 6 - e : 0)) + 0x40000 - (0x40000 >> e);
-        unsigned i = 0;                                          /* any image of its size: they share it */
-        for (unsigned k = 1; k < HLE_IMAGES; ++k)
-            if (h->image[k].width == r->color_width && (h->image[i].width != r->color_width || h->image[k].used > h->image[i].used)) i = k;
-        d.image = i;
-        if (h->image[i].width != r->color_width) return;         /* none yet: a new one starts clear */
+        /* The card has a depth buffer for each size of image; a new one starts clear. Here all have the same memory: Mario Tennis
+         * clears 11 rows of 384 for figures of 64x64 */
+        for (unsigned k = 0; k < HLE_IMAGES; ++k) {
+            const image *m = &h->image[k];
+            unsigned first = 0;
+            while (h->image[first].width != m->width || h->image[first].height != m->height) ++first;
+            if (first < k || !m->width) continue;
+            hle_draw cleared = d;
+            cleared.image = k;
+            if (m->width != r->color_width) {
+                if (x0 || x1 < (int32_t)r->color_width) continue;
+                cleared.width = m->width;
+                cleared.y = d.y * r->color_width / m->width;
+                cleared.height = (d.y + d.height) * r->color_width / m->width - cleared.y;
+            }
+            send(h, &cleared);
+        }
     } else {
         uint8_t c[4];
         rgba(c, r->fill);
-        if (r->color_size == 2)                                  /* shortcut: the first of its two pixels, when they differ */
+        if (r->color_size == 2) {                                /* shortcut: the first of its two pixels, when they differ */
             for (unsigned i = 0; i < 3; ++i) c[i] = (uint8_t)((r->fill >> (27 - 5 * i) & 31) * 33 >> 2);
+            c[3] = (uint8_t)(r->fill >> 16 << 7);
+        }
         d.image = image_id(h);
-        d.first = c[0] | (uint32_t)c[1] << 8 | (uint32_t)c[2] << 16 | 0xff000000u;
+        d.first = c[0] | (uint32_t)c[1] << 8 | (uint32_t)c[2] << 16 | (c[3] >> 7) * 0xff000000u;
+        send(h, &d);
+        touch(&h->image[d.image], d.y, d.y + d.height);
     }
-    if (h->draws == DRAWS) flush(h);
-    h->draw[h->draws++] = d;
-    h->split = true;
     ++h->primitives;
-    if (d.kind == HLE_FILL_COLOR) touch(&h->image[d.image], d.y, d.y + d.height);
     h->rcp += ((uint64_t)(d.width * d.height) << r->color_size >> 4) + 12 * d.height;
+}
+
+/* Of a tile that says it is far larger than TMEM only what a rectangle shows, from from[] to to[] in texels before the tile's shift:
+ * Mario Tennis draws a part of the picture as 19x16 of 1024x206, and strips of it as the last of so many rows that TMEM kept only those */
+static bool shorten(rdp_tile *t, const float from[2], const float to[2])
+{
+    if (extent(t->clamp_s, t->mask_s, t->slo, t->shi) * extent(t->clamp_t, t->mask_t, t->tlo, t->thi) <= 8192) return false;
+    for (unsigned i = 0; i < 2; ++i) {
+        bool *const clamp = i ? &t->clamp_t : &t->clamp_s;
+        int32_t *const low = i ? &t->tlo : &t->slo, *const high = i ? &t->thi : &t->shi;
+        const float shift = shifted(i ? t->shift_t : t->shift_s), first = from[i] * shift - (float)*low / 4;
+        const int32_t size = (int32_t)extent(*clamp, i ? t->mask_t : t->mask_s, *low, *high);
+        float last = to[i] * shift - (float)*low / 4 + 1;        /* one more, for the filter */
+        if (!*clamp && (first < 0 || last > (float)size)) continue;     /* it does repeat */
+        *clamp = true;
+        *high = *low + (size - 1) * 4;
+        if (i && !t->mask_t && first >= 3) {                     /* from an even row: odd ones have their words the other way round */
+            const int32_t skip = (int32_t)least(first - 1, (float)(size - 1)) & ~1;
+            t->addr = (t->addr + (uint32_t)skip * t->line) & 0xfff;
+            *low += skip * 4;
+            last -= (float)skip;
+        }
+        int32_t texels = 4;                                      /* few sizes, or there were many textures of one tile */
+        while ((float)texels <= last) texels *= 2;
+        if (*low + (texels - 1) * 4 < *high) *high = *low + (texels - 1) * 4;
+    }
+    return true;
 }
 
 /* Rectangle commands: w the first two words; the texture's coordinates and steps, or 0: all of its first texel */
@@ -922,15 +959,22 @@ static void rectangle(hle *h, const uint32_t w[2], uint32_t st, uint32_t steps)
     const bool parts = h->r->mode[0] >> 13 & 1 && (st & 0x1f001f || w[1] & 0x3003);  /* of texels, for the filter */
     const bool same = fabsf(ds) == 32 && fabsf(dt) == 32 && !parts;
     float s = (float)((int32_t)st >> 16), t = (float)(int16_t)st;
-    rdp_tile *tile = &h->r->tile[w[1] >> 24 & 7];
-    const rdp_tile was = *tile;
-    if (cycle == CYCLE_COPY) {                                   /* it knows no last texel: Tonic Trouble says a quarter of the size */
-        const int32_t right = (int32_t)(s + ds * (at[2] - at[0])) / 32 * 4 - 4, bottom = (int32_t)(t + dt * (at[3] - at[1])) / 32 * 4 - 4;
-        if (!tile->mask_s && !flipped && right > tile->shi && right < 4096) tile->shi = right, h->old = true;
-        if (!tile->mask_t && !flipped && bottom > tile->thi && bottom < 4096) tile->thi = bottom, h->old = true;
+    rdp_tile *const tile = &h->r->tile[w[1] >> 24 & 7], *const next = &h->r->tile[((w[1] >> 24) + 1) & 7];
+    const rdp_tile was[2] = {*tile, *next};
+    const float ends[2] = {s + ds * (at[2 + flipped] - at[flipped]), t + dt * (at[3 - flipped] - at[1 - flipped])};
+    bool other = false;                                          /* the tiles are not as the game set them */
+    if (cycle == CYCLE_COPY && !flipped) {                       /* it knows no last texel: Tonic Trouble says a quarter of the size */
+        const int32_t right = (int32_t)ends[0] / 32 * 4 - 4, bottom = (int32_t)ends[1] / 32 * 4 - 4;
+        if (!tile->mask_s && right > tile->shi && right < 4096) tile->shi = right, other = true;
+        if (!tile->mask_t && bottom > tile->thi && bottom < 4096) tile->thi = bottom, other = true;
     }
-    prepare(h, w[1] >> 24 & 7, 0, same ? SHARP : 0);
-    if (tile->shi != was.shi || tile->thi != was.thi) *tile = was, h->old = true;
+    const float first[2] = {least(s, ends[0]) / 32, least(t, ends[1]) / 32};
+    const float last[2] = {(most(s, ends[0]) + fabsf(ds)) / 32, (most(t, ends[1]) + fabsf(dt)) / 32};  /* a pixel more: it may end inside one */
+    other |= shorten(tile, first, last);
+    other |= shorten(next, first, last);
+    h->old |= other;
+    prepare(h, w[1] >> 24 & 7, 0, (same ? SHARP : 0) | EXACT);
+    if (other) *tile = was[0], *next = was[1], h->old = true;
     /* The RDP has them at a pixel's left and at its line's top; and with coverage for nothing, only draws pixels whose corner is in it */
     const float from[2] = {cycle == CYCLE_COPY ? floorf(at[0]) : at[0], floorf(at[1])};
     for (unsigned i = 0; i < 4; ++i) at[i] = cycle == CYCLE_COPY ? floorf(at[i]) : h->modes.aa ? at[i] : ceilf(at[i]);
@@ -983,7 +1027,7 @@ static void background(hle *h, uint32_t a, bool scaled)
     const float x = s16(bg + 4) / 4, y = s16(bg + 12) / 4;
     float across = (float)be16(bg + 6) / 4, down = (float)be16(bg + 14) / 4;
     if (scaled) across = least(across, (float)(given - 1) / du), down = least(down, (float)(height - 1) / dv);  /* its last ones only for the filter */
-    float u = (float)be16(bg) / 32, v = (float)be16(bg + 8) / 32;
+    float u = s16(bg) / 32, v = s16(bg + 8) / 32;                /* below zero: Evangelion's sky */
     if (smooth) u += (1 - du) / 2, v += (1 - dv) / 2;
     quad(h, (const float[3][2]){{x, y}, {x + across, y}, {x, y + down}},
          (float[4]){turned ? u + du * across : u, v, turned ? u : u + du * across, v + dv * down}, false);
@@ -1156,6 +1200,21 @@ static void lit(const hle *h, const float normal[3], unsigned copy, uint8_t to[4
     for (unsigned i = 0; i < 3; ++i) to[i] = (uint8_t)least(c[i], 255);
 }
 
+static void glow(const hle *h, point *p)
+{
+    uint32_t c[4];                                               /* in 128ths */
+    for (unsigned i = 0; i < 4; ++i) c[i] = (uint32_t)p->shade[i] << 7;
+    for (unsigned k = 0; k < 8; ++k) {
+        const uint8_t *l = h->glow[k];
+        int nearer = (int16_t)be16(l + 10);
+        for (unsigned i = 0; i < 3; ++i) nearer -= abs((int16_t)be16(l + i * 2) - (p->clip[i] >> 16));
+        if (nearer <= 0) continue;
+        const uint32_t bright = (uint32_t)nearer * be16(l + 12) & 0xffff;
+        for (unsigned i = 0; i < 4; ++i) c[i] += ((uint32_t)l[6 + i] << 7) * bright >> 16, c[i] = c[i] < 255 << 7 ? c[i] : 255 << 7;
+    }
+    for (unsigned i = 0; i < 4; ++i) p->shade[i] = (uint8_t)(c[i] >> 7);
+}
+
 /* A texture coordinate made of a normal: 0 to 1024 texels, as it looks away from or towards a direction; LINEAR: about as
  * the angle goes */
 static float generated(const hle *h, float towards)
@@ -1185,6 +1244,7 @@ static void load_points(hle *h, uint32_t a, unsigned first, unsigned count)
             if (h->geometry & GEO_TEXGEN && h->shines) p->shade[3] = h->shine[(int)least(floorf(along(normal, h->light[1].at) * 128), 127) + 128];
             else if (h->geometry & GEO_TEXGEN) s = generated(h, along(normal, h->light[0].at)), t = generated(h, along(normal, h->light[1].at));
         }
+        if (h->glows && h->geometry & GEO_GLOW) glow(h, p);
         p->s = floorf(s * h->scale[0]);
         p->t = floorf(t * h->scale[1]);
         if (h->geometry & GEO_FOG) {
@@ -1236,7 +1296,8 @@ static void move_memory(hle *h, uint32_t at, uint32_t a)
             h->view[i] = v;
         }
         break;
-    case 10:                                                     /* a light, or a direction for `generated` */
+    case 10:                                                     /* a light, or a direction for `generated`; the other lights are behind them */
+        if (h->glows && offset >= 96) memcpy(h->glow[(offset - 96) / 16 % 8], p, 16);
         if (offset / 24 >= LIGHTS) break;
         for (unsigned i = 0; i < 6; ++i) h->light[offset / 24].color[i / 3][i % 3] = p[i + i / 3];
         for (unsigned i = 0; i < 3; ++i) h->light[offset / 24].from[i] = (int16_t)(h->shines && offset == 24 ? be16(p + 8 + i * 2) : be16(p + 8 + i) & 0xff00);
@@ -1305,17 +1366,35 @@ static int ucode_at(hle *h, uint32_t data)
     return UNKNOWN;
 }
 
+/* Turok 2's and its kin have no name of their own, but ask for GEO_GLOW where they load vertices: andi s3, s3, 0x80 */
+static bool glowing(const hle *h, uint32_t code)
+{
+    const uint8_t *p = ram(h, (code & 0xffffff) + (h->ucode == L3DEX2 ? 0x3c8 : 0x5c0), 4);
+    return p && be32(p) == 0x32730080;
+}
+
+/* A microcode brings its data with it, at a task's start or in a list (0xdd), and what was set there is gone; but not the matrices,
+ * the viewport, the segments and the modes, which are before what a list loads (Space Invaders' fades) */
+static void anew(hle *h)
+{
+    memset(h->light, 0, sizeof h->light);
+    memset(h->glow, 0, sizeof h->glow);
+    h->geometry = h->lights = h->tile = h->levels = 0;
+    h->fog[0] = h->fog[1] = h->scale[0] = h->scale[1] = 0;
+    h->reach = 2;
+    h->mvp_old = h->lights_old = h->old = true;
+}
+
 static void other_modes(hle *h, uint32_t high, uint32_t low)
 {
-    h->mode[0] = high | 0xef000000, h->mode[1] = low;
+    h->mode[0] = (high & 0xffffff) | 0xef000000, h->mode[1] = low;
     set(h, h->mode);
 }
 
 static void change_mode(hle *h, unsigned which, uint32_t w0, uint32_t w1)
 {
-    const unsigned bits = (w0 & 31) + 1, at = 32 - (w0 >> 8 & 31) - bits;
-    const uint32_t mask = at < 32 ? (uint32_t)((1ull << bits) - 1) << at : 0;
-    h->mode[which] = (h->mode[which] & ~mask) | (w1 & mask);
+    const uint32_t mask = ~(0x7fffffffu >> (w0 & 31)) >> (w0 >> 8 & 31);  /* as the RSP makes it: some ask for a bit too many (Monopoly) */
+    h->mode[which] = (h->mode[which] & ~mask) | w1;
     other_modes(h, h->mode[0], h->mode[1]);
 }
 
@@ -1391,6 +1470,8 @@ static void run_list(hle *h, uint32_t pc, uint32_t end)
                 unknown(h, w[0]);
                 return;
             }
+            h->glows = glowing(h, address(h, w[1]));
+            anew(h);
             break;
         case 0x104: {                                            /* a list that loads something, if it is not there; the rest is in 0xe4 */
             const bool load = missing(h, h->rect[0] >> 16 & 0xff, h->rect[1], w[1]);
@@ -1433,6 +1514,7 @@ static void run_list(hle *h, uint32_t pc, uint32_t end)
             left = back[deep].left;
         }
     }
+    if (!h->sync) h->sync = pc;                                  /* too much for one task: the rest is left out, but the game goes on */
 }
 
 /* -- the machine's side ------------------------------------------------------------- */
@@ -1446,11 +1528,10 @@ static void begin(hle *h, int ucode)
     h->r = h->beside ? &h->own : &n->rdp;
     memset(h->segment, 0, sizeof h->segment);
     memset(&h->same, 0, sizeof h->same);
-    h->geometry = h->deep = h->lights = h->tile = h->levels = h->half = h->rect[0] = 0;
+    anew(h);
+    h->deep = h->half = h->rect[0] = 0;
     h->mode[0] = 0x080cff, h->mode[1] = 0;                       /* as each microcode's data has them; the RDP gets them with the first change */
-    h->reach = 2;
     h->per_w = 0xffff;
-    h->mvp_old = h->lights_old = h->old = true;
     h->sync = 0;
     h->primitives = h->triangles = h->loaded = h->commands = h->work = 0;
     h->rcp = 0;
@@ -1493,6 +1574,7 @@ void hle_start(N64 *n)
     const int ucode = ucode_at(h, be32(task + 0x18));
     if (!ucode) return;
     begin(h, ucode);
+    h->glows = glowing(h, be32(task + 0x10));
     run_list(h, be32(task + 0x30) & 0xffffff, N64_RDRAM);
     /* About as long as the RSP would take, so that the game goes on as fast: fitted to 216,000 tasks of 225 games, of which
      * half are less than 10% off, one in ten more than 23% */
@@ -1526,9 +1608,17 @@ bool hle_show(N64 *n, const scan *c, int start, unsigned height)
         if (column >= m->columns && column + 16 < m->width) continue;  /* two side by side (Lode Runner 3-D) */
         if (id == HLE_IMAGES || m->used > best->used + 8 || (m->used + 8 >= best->used && m->addr > best->addr)) id = i;
     }
-    if (id == HLE_IMAGES) return h->shown = false;
+    const image *m = &h->image[id % HLE_IMAGES];
+    /* shortcut: one that goes on in the image behind it, as pictures slide in (Beetle Adventure Racing), is no finer than the console's */
+    const uint32_t end = origin + (uint32_t)((c->ys + c->lines * c->yadd) >> 10) * (uint32_t)c->from.step;
+    bool whole = id < HLE_IMAGES;
+    for (unsigned i = 0; i < HLE_IMAGES && whole; ++i) {
+        const image *next = &h->image[i];
+        const uint32_t row = m->width * size;
+        whole = next->width != m->width || next->size != size || next->addr < m->addr + m->rows * row || next->addr + 8 * row >= end;
+    }
+    if (!whole) return take_back(h, origin, end), h->shown = false;
     look(h, id);
-    const image *m = &h->image[id];
     const uint32_t pixel = (origin - m->addr) / size;
     float x = (float)(pixel % m->width), y = (float)(pixel / m->width);
     if (x > (float)(m->width / 2)) x -= (float)m->width, ++y;    /* a little before a row, not far into the one above */

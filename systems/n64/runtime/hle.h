@@ -49,7 +49,7 @@ typedef struct hle_pipeline {
  * DETAIL: but nearer than its first level, one is of the first texture; SHARPEN: and there they are not the same */
 enum { HLE_LODS = 1, HLE_LEVELS = 2, HLE_DETAIL = 4, HLE_SHARPEN = 8 };
 
-enum { HLE_TRIANGLES, HLE_FILL_COLOR, HLE_FILL_DEPTH };
+enum { HLE_TRIANGLES, HLE_FILL_COLOR, HLE_FILL_DEPTH, HLE_PAINT };  /* the last: texture HLE_TEXTURES over all of the image */
 enum { HLE_Z_TEST = 1, HLE_Z_WRITE = 2, HLE_Z_DECAL = 4, HLE_Z_CLAMP = 8 };  /* CLAMP: what is too near or too far is drawn too */
 enum { HLE_REPEAT, HLE_MIRROR, HLE_CLAMP, HLE_SMOOTH = 16 };  /* a texture's: across | down << 2 | HLE_SMOOTH */
 
@@ -64,7 +64,9 @@ typedef struct hle_draw {
     float lod[4];                   /* for HLE_LODS: 32nds of a texel in the texture's width and height, the last level, the least distance */
 } hle_draw;
 
-enum { HLE_IMAGES = 8, HLE_TEXTURES = 2048, HLE_PIPELINES = 256 };  /* and texture HLE_TEXTURES: what others drew into an image */
+/* And texture HLE_TEXTURES: what others drew into an image, where its alpha is not 0. An image's alpha says whether the RDP would
+ * call a pixel covered (255) or left empty (0; 128 in that texture), as games use small images as textures. */
+enum { HLE_IMAGES = 8, HLE_TEXTURES = 2048, HLE_PIPELINES = 256 };
 
 /* A part of an image (in its widths and heights) on a part of the screen (0 to 1 each way): left, top, right, bottom;
  * white: how bright its brightest is; gamma: 1 with the roots of its colours, 3 as bright as with the VI's noise below
