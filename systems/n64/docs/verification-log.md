@@ -2,6 +2,27 @@
 
 Newest first.
 
+## 2026-12-25 · Which graphics microcodes the games use
+
+For what fast graphics could cover: one version of each title, 491. The names were searched for in the ROMs; the 57 titles that show
+none, and those of several families that had been played already, by what they started in 1,200 to 1,500 fields with input.
+
+| Family | Titles | Such as |
+|---|---|---|
+| F3DEX2 (2.0x), Kirby 64's | 216 | both Zeldas, Super Smash Bros., Paper Mario, Mario Party, Banjo-Tooie, Donkey Kong 64 |
+| F3DEX (1.x and before) | 176 | Mario Kart 64, Banjo-Kazooie, Star Fox 64, Yoshi's Story |
+| Fast3D | 46 | Super Mario 64, GoldenEye, Wave Race 64, Pilotwings 64 |
+| More than one of these in the ROM, not played | 31 | |
+| Their own | 18 | Perfect Dark, Diddy Kong Racing, Jet Force Gemini, Rogue Squadron |
+| Refused, or no graphics seen | 4 | |
+
+The trial's reader, made to take any F3DEX2, on the 227 titles that have it, 1,200 fields with input, a card that draws nothing:
+
+- 215 are read, and 121 of these have no command that it does not know. 12 start next to nothing it takes; why is not known yet.
+- What the rest need, by titles: the image's colour in the blender's first step (32), the LOD (25), a vertex moved on the screen (19), the
+  primitive's LOD fraction (15). Conker's Bad Fur Day has commands of its own.
+- Not checked: any of their pictures, and whether they read their own.
+
 ## 2026-12-25 · Fast graphics for Kirby 64, a trial in the browser
 
 `runtime/hle.c` (new): F3DEX2 and S2DEX2 2.04, the microcodes of Kirby 64, read without the RSP; `web/hle_web.js` (new)
