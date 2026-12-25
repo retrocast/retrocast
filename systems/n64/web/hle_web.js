@@ -191,8 +191,10 @@ void main() {
       const own = canvas = new OffscreenCanvas(320 * resolution, lines * resolution);
       gl = canvas.getContext('webgl2', {alpha: false, depth: false, antialias: false, powerPreference: 'high-performance'});
       if (!gl) return 0;
-      /* shortcut: then it is black until the game is opened again */
-      canvas.addEventListener('webglcontextlost', () => { if (canvas === own) console.warn('fast graphics: the card is gone'); });
+      /* A phone may take the card away while another page is in front. When it is there again, all is made anew (hle_web_back) */
+      card.back = false;
+      canvas.addEventListener('webglcontextlost', e => e.preventDefault());
+      canvas.addEventListener('webglcontextrestored', () => { if (canvas === own) card.back = true; });
       clamps = gl.getExtension('EXT_depth_clamp');
       times = resolution, rows = lines, now = {}, images = [], textures = [], pipelines = [], depths = {}, small = null, shown = '';
       vertices = gl.createBuffer(), corners = gl.createVertexArray();
@@ -259,6 +261,7 @@ void main() {
     /* What waits for the card, which costs a phone some milliseconds; in the console's pixels */
     read(id, to) {
       const {width, height, framebuffer} = images[id], size = width * height * 4;
+      if (card.back || gl.isContextLost()) return HEAPU8.fill(0, to, to + size);
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, framebuffer), now.image = null;
       if (times > 1) {
         small ??= {texture: gl.createTexture(), framebuffer: gl.createFramebuffer()};

@@ -8,13 +8,14 @@ In order of importance: the first item is the next one to do.
 |---|---|---|
 | 1 | Speed in the browser page: the CPU, compiled in the browser as the RSP's code is | with that, Kirby 64's heaviest scene takes 11 of a field's 16.7 ms on a fast desktop: slower computers and mid-range phones still fall behind (a Redmi: 39 ms, of which the CPU 10 and drawing 13), and the sound crackles. With fast graphics the CPU is most of what is left |
 | 2 | Fast graphics for the microcodes before F3DEX2: F3DEX 1.x and Fast3D | some 220 more games on phones that are too slow for the accurate way, such as Super Mario 64, Mario Kart 64 and GoldenEye |
-| 3 | The Rumble Pak, a Controller Pak for players 2 to 4, and the clock chip of one game (Doubutsu no Mori) | rumble in many games; the rest rarely |
-| 4 | Wayne Gretzky's 3D Hockey '98 (Europe): no picture. Its sound thread's first turn comes 0.65 ms before its music is ready | the one release sold in shops that stays blank; how long a console takes there is not known |
-| 5 | The Transfer Pak, the mouse, the VRU and the 64DD | few games each |
-| 6 | Maybe: fast graphics in the window too, or for a single recompiled game | speed on computers without room to spare; the page alone has them |
-| 7 | Code the pipeline has fetched before it is changed, and RDRAM slowed by the VI | n64-systemtest's cycle set and 3 of its timing tests; no game is known to need them |
-| 8 | The RDP reading its list at its own pace (DPC_CURRENT, and its busy counters, which read 0), and console times for triangles, fills and texture loads | how long an RSP task waits for room in its buffer; needs a test on a console |
-| 9 | Overlays loaded at varying addresses matched with their relocations masked | recompiled coverage of Ocarina of Time; measured to be worth 1 to 3% of the time at most, and nothing in Majora's Mask |
+| 3 | Fast graphics: rain, stars and sparks thinner than a pixel, which the console draws faint; the halo of a light, which a game draws only after it has read the depth buffer | at 1x such rain is bright dashes, as in Castlevania; the torches of both Zeldas and the sun's flare have no halo |
+| 4 | The Rumble Pak, a Controller Pak for players 2 to 4, and the clock chip of one game (Doubutsu no Mori) | rumble in many games; the rest rarely |
+| 5 | Wayne Gretzky's 3D Hockey '98 (Europe): no picture. Its sound thread's first turn comes 0.65 ms before its music is ready | the one release sold in shops that stays blank; how long a console takes there is not known |
+| 6 | The Transfer Pak, the mouse, the VRU and the 64DD | few games each |
+| 7 | Maybe: fast graphics in the window too, or for a single recompiled game | speed on computers without room to spare; the page alone has them |
+| 8 | Code the pipeline has fetched before it is changed, and RDRAM slowed by the VI | n64-systemtest's cycle set and 3 of its timing tests; no game is known to need them |
+| 9 | The RDP reading its list at its own pace (DPC_CURRENT, and its busy counters, which read 0), and console times for triangles, fills and texture loads | how long an RSP task waits for room in its buffer; needs a test on a console |
+| 10 | Overlays loaded at varying addresses matched with their relocations masked | recompiled coverage of Ocarina of Time; measured to be worth 1 to 3% of the time at most, and nothing in Majora's Mask |
 
 ## Done
 

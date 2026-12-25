@@ -17,6 +17,7 @@ EM_JS(void, hle_js_draws, (hle_card *c, const hle_draw *d, unsigned draws, const
 EM_JS(void, hle_js_show, (hle_card *c, unsigned image, const hle_view *v), { Module.hle.show(image, v); })
 EM_JS(void, hle_js_shown, (hle_card *c, const uint32_t *rgb, unsigned width, unsigned height), { Module.hle.picture(rgb, width, height); })
 EM_JS(void, hle_js_closed, (hle_card *c), { Module.hle.close(); })
+EM_JS(int, hle_web_back, (void), { return Module.hle.back; })
 
 hle_card *hle_web(unsigned times, unsigned lines)
 {

@@ -52,9 +52,10 @@ computer, or `graphics` set to `fast`.
     In the browser page the card needs WebGPU.
   - `graphics` (the browser page alone; when the game is opened again): `accurate`, or
     `fast`, a trial, which lets the graphics card draw a game's triangles its own way.
-    That is far less work for a phone, at `4x` too, but edges are sharper and small
-    details differ. About 190 games have it, those of Kirby 64's kind whose pictures were
-    compared; the page's title then says `N64, fast`. Others stay accurate.
+    That is far less work for a phone, at `4x` too, but edges are sharper, thin rain and
+    stars brighter, and some lights have no halo. About 190 games have it, those of Kirby
+    64's kind whose pictures were compared; the page's title then says `N64, fast`. Others
+    stay accurate.
 - **Saves:** `ROM.sav` holds the cartridge's EEPROM, SRAM or FlashRAM, and
   `ROM.pak` player 1's Controller Pak, both written on quitting if the game
   changed them. The chip is known by the game's ID; homebrew names it in its

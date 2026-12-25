@@ -102,6 +102,14 @@ static unsigned scale(unsigned wanted, const Settings *settings) {
     return wanted;
 }
 
+#ifdef __EMSCRIPTEN__
+static bool fast_open(void) {
+    hle_open(&n64, NULL, false);
+    hle_card *card = hle_web(times, n64.pal ? 288 : 240);
+    return card && hle_open(&n64, card, false);
+}
+#endif
+
 static int sys_open(const char *path, const Settings *settings, SysInfo *info, char *err, size_t errlen) {
     const n64_rom_image *own = &n64_recomp_rom;
     if (!path && !own->data) return snprintf(err, errlen, "usage: %s ROM [--frames N] [--record FILE] [--replay FILE]", APP_NAME), 2;
@@ -144,8 +152,7 @@ static int sys_open(const char *path, const Settings *settings, SysInfo *info, c
 #ifdef __EMSCRIPTEN__
     rsp_web_open(&n64);
     const bool known = has_id && strstr(FAST_GAMES, id);
-    hle_card *card = fast && known ? hle_web(times, n64.pal ? 288 : 240) : NULL;
-    if (fast && !(card && hle_open(&n64, card, false)))
+    if (fast && !(known && fast_open()))
         fprintf(stderr, "%s: %s: accurate graphics\n", APP_NAME, known ? "no WebGL 2" : "fast graphics are not for this game");
 #endif
     const char *name = path;
@@ -197,6 +204,10 @@ static int sys_frame(const InputFrame *in, uint32_t *rgb, float *samples, int ma
     until.tv_nsec += 10000000;  /* of the 16.7 or 20 ms a field has; Windows may wait 5 more */
     if (until.tv_nsec >= 1000000000) until.tv_nsec -= 1000000000, until.tv_sec++;
     for (int p = 0; p < 4; p++) pad_of(p, in->pad[p], in->stick[p]);
+#ifdef __EMSCRIPTEN__
+    if (n64.hle && hle_web_back() && !fast_open())
+        fprintf(stderr, "%s: the graphics card failed: accurate graphics until the game is opened again\n", APP_NAME);
+#endif
     n64_run_frame(&n64);
 #ifdef __EMSCRIPTEN__
     rsp_web_field();
