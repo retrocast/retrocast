@@ -10,48 +10,7 @@
 
 #include "rsp_code.h"
 
-enum { MOST_INSTRUCTIONS = 24 };                /* the RSP runs 85 at a time at most */
-
-typedef struct {
-    const vr4300_region *r;
-    int flow[1024];
-    bool runs[1024];       /* reached other than as a delay slot, and not left out */
-    bool head[1024];       /* a stretch starts here */
-    unsigned count[1024];  /* instructions from here to the stretch's end */
-} Code;
-
-static bool branches(int flow) { return flow != RSP_PLAIN && flow < RSP_COP0; }
-
-static void analyse(Code *k, const vr4300_region *r)
-{
-    memset(k, 0, sizeof *k);
-    k->r = r;
-    for (unsigned i = 0; i < 1024; ++i) if (r->known[i]) k->flow[i] = rsp_flow(r->word[i]);
-    for (unsigned i = 0; i < 1024; ++i) {
-        if (!r->known[i]) continue;
-        unsigned to = k->flow[i] == RSP_BRANCH ? (i + 1 + (uint32_t)(int16_t)r->word[i]) & 1023 : r->word[i] & 1023;
-        if (k->flow[i] == RSP_BRANCH || k->flow[i] == RSP_JUMP || k->flow[i] == RSP_CALL) k->head[to] = r->known[to];
-    }
-    for (unsigned i = 0; i < 1024; ++i) {
-        if (!r->known[i]) continue;
-        bool slot = i && k->runs[i - 1] && branches(k->flow[i - 1]);
-        k->runs[i] = !slot || k->head[i];
-        if (branches(k->flow[i]) && (i == 1023 || !r->known[i + 1] || !rsp_slot(r->word[i + 1]))) k->runs[i] = false;
-        if (!i || !k->runs[i - 1] || k->flow[i - 1] != RSP_PLAIN) k->head[i] = true;
-    }
-    for (unsigned i = 0, n = 0; i < 1024; ++i) {                 /* cut the long stretches */
-        n = !k->runs[i] || k->head[i] ? 1 : n + 1;
-        if (n <= MOST_INSTRUCTIONS) continue;
-        k->head[i] = true;
-        n = 1;
-    }
-    for (int i = 1023; i >= 0; --i) {
-        if (!k->runs[i]) continue;
-        k->count[i] = 1 + branches(k->flow[i]);
-        if (k->flow[i] == RSP_PLAIN && i < 1023 && k->runs[i + 1] && !k->head[i + 1]) k->count[i] += k->count[i + 1];
-    }
-}
-
+typedef rsp_shape Code;
 static void go(Buf *o, const Code *k, unsigned to)
 {
     to &= 1023;
@@ -78,7 +37,7 @@ static void slot(Buf *o, uint32_t w)
 
 static void instruction(Buf *o, const Code *k, unsigned i)
 {
-    uint32_t w = k->r->word[i];
+    uint32_t w = k->word[i];
     unsigned rs = w >> 21 & 31, rt = w >> 16 & 31, rd = w >> 11 & 31, link = (4 * i + 8) & 0xfff;
     switch (k->flow[i]) {
     case RSP_PLAIN:
@@ -95,9 +54,9 @@ static void instruction(Buf *o, const Code *k, unsigned i)
     case RSP_BRANCH:
         bprintf(o, "    {\n        const bool taken = rsp_taken(s, 0x%08X);\n", (unsigned)w);
         if (w >> 26 == 1 && rt & 16) bprintf(o, "        s->r[31] = 0x%03X;\n", link);
-        slot(o, k->r->word[i + 1]);
+        slot(o, k->word[i + 1]);
         bprintf(o, "        if (taken) RSP_TURN(%u);\n", (i + 1 + (uint32_t)(int16_t)w) & 1);
-        if (may_halt(k->r->word[i + 1]))
+        if (may_halt(k->word[i + 1]))
             bprintf(o, "        if (n->sp_status & 1) RSP_LEAVE(taken ? 0x%03X : 0x%03X, false);\n",
                     4 * ((i + 1 + (uint32_t)(int16_t)w) & 1023), (4 * i + 8) & 0xffc);
         bprintf(o, "        if (taken) ");
@@ -108,18 +67,18 @@ static void instruction(Buf *o, const Code *k, unsigned i)
         return;
     case RSP_JUMP: case RSP_CALL:
         if (k->flow[i] == RSP_CALL) bprintf(o, "    s->r[31] = 0x%03X;\n", link);
-        slot(o, k->r->word[i + 1]);
+        slot(o, k->word[i + 1]);
         bprintf(o, "    RSP_TURN(%u);\n", (unsigned)(w & 1));
-        if (may_halt(k->r->word[i + 1])) bprintf(o, "    if (n->sp_status & 1) RSP_LEAVE(0x%03X, false);\n", 4 * (w & 1023));
+        if (may_halt(k->word[i + 1])) bprintf(o, "    if (n->sp_status & 1) RSP_LEAVE(0x%03X, false);\n", 4 * (w & 1023));
         bprintf(o, "    ");
         go(o, k, w & 1023);
         return;
     default:                                                     /* JR, JALR */
         bprintf(o, "    pc = s->r[%u] & 0xffc;\n", rs);
         if (k->flow[i] == RSP_CALL_REGISTER && rd) bprintf(o, "    s->r[%u] = 0x%03X;\n", rd, link);
-        slot(o, k->r->word[i + 1]);
+        slot(o, k->word[i + 1]);
         bprintf(o, "    RSP_TURN(pc >> 2 & 1);\n");
-        bprintf(o, may_halt(k->r->word[i + 1]) ? "    RSP_LEAVE(pc, false);\n" : "    goto enter;\n");
+        bprintf(o, may_halt(k->word[i + 1]) ? "    RSP_LEAVE(pc, false);\n" : "    goto enter;\n");
         return;
     }
     bprintf(o, "    ");
@@ -130,7 +89,7 @@ static void function(Buf *o, const vr4300_region *r, const char *name, bool entr
 {
     static Code code;
     Code *k = &code;
-    analyse(k, r);
+    rsp_shape_of(k, r);
     unsigned first = 1024, last = 0;
     for (unsigned i = 0; i < 1024; ++i) {
         entry[i] = k->count[i] != 0;

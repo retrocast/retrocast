@@ -77,7 +77,8 @@ Then open `http://localhost:8000` (a web server is needed: opened as a file, the
 For other devices, serve it over **https**: over plain http Safari runs it about ten times slower (`localhost` is exempt).
 The page (`core/frontend/web/`) plays every system, with the keyboard, gamepads or touch, the display shaders, and
 each system's settings and controls. Games, also zipped, stay on the player's device; saves, states, settings and
-BIOS files are kept in the browser's storage. It does not recompile games, and has no recordings.
+BIOS files are kept in the browser's storage. It has no recordings, and recompiles nothing but the
+Nintendo 64's RSP code, by itself while a game runs (`systems/n64/web/`).
 On `retrocast.github.io` only, it counts visits and the systems played with GoatCounter (`count` in `play.js`), never a
 game's name; a copy on another server counts nothing.
 CI, the releases and the site build it with the version in `.github/actions/web-build`.
@@ -89,6 +90,8 @@ and the page loads itself again once on the first visit (https or `localhost` on
 4 processors, it runs the program without threads.
 
 `node core/frontend/web/test.js build-web/web/retrocast.js GAME [BIOS...]` checks a build with one game.
+The target `web_tests` builds `build-web/n64_web_test.js`; `node systems/n64/web/test.js build-web/n64_web_test.js` checks the
+RSP's compiler.
 
 ## How `retrocast` knows the system
 

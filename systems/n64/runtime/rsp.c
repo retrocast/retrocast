@@ -30,14 +30,25 @@ static void step(N64 *n)
     rsp *s = &n->rsp;
     uint32_t pc = s->pc, op = rsp_word(n, pc);
     rsp_timed *t = &n->rsp_code.step[pc >> 2].time;
-    if (t->in != s->at + 1 || n->rsp_code.step[pc >> 2].word != op) {
-        rsp_time(n, t, pc, 1);
+    if (n->rsp_code.step[pc >> 2].word != op || !t->in) {
+        const int flow = rsp_flow(op);
         n->rsp_code.step[pc >> 2].word = op;
+        n->rsp_code.step[pc >> 2].kind = flow == RSP_PLAIN && op >> 26 != 1 ? rsp_kind_of(op) : NULL;
+        t->in = 0;
     }
+    if (t->in != s->at + 1) rsp_time(n, t, pc, 1);
     s->clock += t->cycles;
     s->at = t->out;
     const uint32_t turn = s->turn;
     s->turn = 0;
+    const rsp_kind kind = n->rsp_code.step[pc >> 2].kind;
+    if (kind) {
+        s->pc = s->next;
+        s->next = (s->next + 4) & 0xffc;
+        kind(n, op);
+        if (turn) RSP_TURN(turn - 1);
+        return;
+    }
     unsigned rs = op >> 21 & 31, rt = op >> 16 & 31, rd = op >> 11 & 31;
     uint32_t a = s->r[rs], b = s->r[rt], link = (pc + 8) & 0xfff;
     s->pc = s->next;
@@ -50,8 +61,6 @@ static void step(N64 *n)
         } else if ((op & 0x3e) == 0x08) {                        /* JR, JALR */
             BRANCH(a);
             if ((op & 1) && rd) s->r[rd] = link;
-        } else {
-            rsp_plain(n, op);
         }
         break;
     case 0x02: BRANCH(op << 2); break;
@@ -70,7 +79,6 @@ static void step(N64 *n)
             if (rt) s->r[rt] = v;
         }
         break;
-    default: rsp_plain(n, op); break;
     }
 #undef BRANCH
     if (turn) RSP_TURN(turn - 1);
@@ -80,7 +88,7 @@ void rsp_run(N64 *n, uint64_t until)
 {
     rsp *s = &n->rsp;
     rsp_code *c = &n->rsp_code;
-    bool code = c->program || (n->cpu.code && n->cpu.code->record);
+    bool code = c->program || c->record;
     while (!(n->sp_status & 1) && s->clock < until) {
         if (code && !s->turn) {
             rsp_block block = rsp_code_at(n);

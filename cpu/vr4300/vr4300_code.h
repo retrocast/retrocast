@@ -30,6 +30,7 @@ typedef struct vr4300_program {
  * it) holds, or UINT32_MAX; and whether it holds one region's. */
 uint32_t vr4300_region_at(const vr4300_program *program, uint32_t pc, const uint8_t *page);
 bool vr4300_region_matches(const vr4300_program *program, uint32_t region, const uint8_t *page);
+uint32_t vr4300_first_entry(const vr4300_program *program, uint32_t pc);  /* the first in the tables with this address or a later one */
 
 enum { VR4300_CODE_CACHE = 1 << 14 };
 typedef struct vr4300_code {

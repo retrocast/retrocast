@@ -11,6 +11,9 @@
 
 #include "file.h"
 #include "n64.h"
+#ifdef __EMSCRIPTEN__
+#include "rsp_web.h"
+#endif
 #include "system.h"
 #ifdef N64_GPU
 #include "n64_gpu.h"
@@ -111,6 +114,9 @@ static int sys_open(const char *path, const Settings *settings, SysInfo *info, c
             n64.cpu.code->record->changed = false;
         }
     }
+#ifdef __EMSCRIPTEN__
+    rsp_web_open(&n64);
+#endif
     const char *name = path;
     for (const char *p = path; *p; p++)
         if (*p == '/' || *p == '\\') name = p + 1;
@@ -161,6 +167,9 @@ static int sys_frame(const InputFrame *in, uint32_t *rgb, float *samples, int ma
     if (until.tv_nsec >= 1000000000) until.tv_nsec -= 1000000000, until.tv_sec++;
     for (int p = 0; p < 4; p++) pad_of(p, in->pad[p], in->stick[p]);
     n64_run_frame(&n64);
+#ifdef __EMSCRIPTEN__
+    rsp_web_field();
+#endif
     const unsigned lines = n64.pal ? 288 : 240;
     const size_t shown = (size_t)(640 * opened) * (lines * opened);
     memset(rgb, 0, shown * sizeof *rgb);  /* a game of one region may set the VI up as the other's */

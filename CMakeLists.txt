@@ -391,6 +391,8 @@ if(window_systems AND EMSCRIPTEN)  # the same for a browser: build/web/, served 
     foreach(sys IN LISTS window_systems)
         target_link_libraries(web PRIVATE ${sys}_window)
     endforeach()
+    get_property(glue GLOBAL PROPERTY web_glue)  # the systems' --pre-js files
+    set_target_properties(web PROPERTIES LINK_DEPENDS "${glue}")
     target_link_options(web PRIVATE --no-entry -sNODERAWFS=0 -sMODULARIZE=1 -sEXPORT_NAME=retrocast -sENVIRONMENT=web,node
         -sINITIAL_MEMORY=64MB -sALLOW_MEMORY_GROWTH=1 -sMAXIMUM_MEMORY=2GB -sSTACK_SIZE=8MB -sFORCE_FILESYSTEM=1
         -sEXPORTED_RUNTIME_METHODS=FS,ccall,HEAPU8,HEAPF32)

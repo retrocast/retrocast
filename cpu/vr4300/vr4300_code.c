@@ -37,7 +37,7 @@ bool vr4300_region_matches(const vr4300_program *p, uint32_t region, const uint8
     return true;
 }
 
-uint32_t vr4300_region_at(const vr4300_program *p, uint32_t pc, const uint8_t *page)
+uint32_t vr4300_first_entry(const vr4300_program *p, uint32_t pc)
 {
     uint32_t low = 0, high = p->entry_count;
     while (low < high) {
@@ -45,7 +45,12 @@ uint32_t vr4300_region_at(const vr4300_program *p, uint32_t pc, const uint8_t *p
         if (p->entry_pc[middle] < pc) low = middle + 1;
         else high = middle;
     }
-    for (; low < p->entry_count && p->entry_pc[low] == pc; ++low)
+    return low;
+}
+
+uint32_t vr4300_region_at(const vr4300_program *p, uint32_t pc, const uint8_t *page)
+{
+    for (uint32_t low = vr4300_first_entry(p, pc); low < p->entry_count && p->entry_pc[low] == pc; ++low)
         if (vr4300_region_matches(p, p->entry_region[low], page)) return p->entry_region[low];
     return UINT32_MAX;
 }

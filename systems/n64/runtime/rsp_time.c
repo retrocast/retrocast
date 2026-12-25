@@ -255,6 +255,11 @@ void rsp_time_block(const N64 *n, rsp_timed *t, uint32_t pc, unsigned count)
     rsp_time(n, t, pc, count);
 }
 
+void rsp_time_forget(void)
+{
+    if (known) memset(known->blocks, 0, sizeof known->blocks);
+}
+
 void rsp_time_turned(rsp_timed *t, bool odd)
 {
     rsp_pipe p = rsp_pipe_of(t->out);

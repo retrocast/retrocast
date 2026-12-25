@@ -6,7 +6,7 @@ In order of importance: the first item is the next one to do.
 
 | # | What | Why it matters |
 |---|---|---|
-| 1 | Speed in the browser page: the CPU and the RSP, which run on one thread | with the drawing on threads, Kirby 64's heaviest scene takes 14 of a field's 16.7 ms on a fast desktop: slower computers and phones fall behind, and the sound crackles, a little on an iPhone 16 at full speed too |
+| 1 | Speed in the browser page: the CPU, compiled in the browser as the RSP's code is | with that, Kirby 64's heaviest scene takes 11 of a field's 16.7 ms on a fast desktop: slower computers and mid-range phones still fall behind (a Redmi: 39 ms, of which the CPU 10 and drawing 13), and the sound crackles |
 | 2 | The Rumble Pak, a Controller Pak for players 2 to 4, and the clock chip of one game (Doubutsu no Mori) | rumble in many games; the rest rarely |
 | 3 | Wayne Gretzky's 3D Hockey '98 (Europe): no picture. Its sound thread's first turn comes 0.65 ms before its music is ready | the one release sold in shops that stays blank; how long a console takes there is not known |
 | 4 | The Transfer Pak, the mouse, the VRU and the 64DD | few games each |
@@ -19,6 +19,7 @@ In order of importance: the first item is the next one to do.
 
 | Milestone | Content | Exit test |
 |---|---|---|
+| The RSP's code compiled in the browser | what a game's microcode ran becomes WebAssembly while it plays, put together from the interpreter's own compiled instructions | 67 ROMs with the same states and sound as the interpreter; random microcode with overlays in CI |
 | P8 · release | in the default `SYSTEMS`, the release kit, the browser page and the site; n64-systemtest in CI | the kit recompiles a test ROM, in lockstep with the interpreter; the library's 1,102 ROMs run and are compared with Mupen64Plus-Next |
 | Threads in the browser page | the drawing on up to 8 threads; a service worker adds the headers they need, and a program without threads is there where they are not allowed | the same pictures and sound with and without in 14 games; the page from a first visit in Edge and Firefox |
 | The browser page | the FPU's rounding and flags in software, the RSP with WebAssembly's SIMD, the scaled pass with WebGPU | n64-systemtest and 14 games as natively; the pictures at 2x and 4x the C pass's |
