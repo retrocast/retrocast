@@ -41,8 +41,7 @@ typedef struct image {
     uint32_t addr, width, size, height;     /* size: a pixel's bytes */
     uint32_t rows, columns, used;           /* as far down and to the right as the scissor lets */
     uint32_t span[2], fresh[2];             /* the rows drawn to: ever, and since the last `claim` */
-    uint32_t seen[IMAGE_PAGES];             /* the CPU's count of writes to each page, at the last look, */
-    uint32_t stamp[IMAGE_PAGES];            /* and when it was last drawn to */
+    uint32_t seen[IMAGE_PAGES];             /* the CPU's count of writes to each page, at the last look */
 } image;
 typedef struct texture { uint64_t key; uint32_t used; uint16_t next; } texture;  /* next: in its bucket, + 1 */
 
@@ -248,10 +247,7 @@ static void claim(hle *h)
             const uint32_t first = (m->addr + y * row) / UNIT, last = (m->addr + y * row + used - 1) / UNIT;
             memset(h->owner + first, (int)id + 1, last - first + 1);
         }
-        for (uint32_t page = (m->addr + m->fresh[0] * row) / PAGE; any && page * PAGE < end; ++page) {
-            m->stamp[page - m->addr / PAGE] = writes(h, page);
-            h->n->cpu.written[page] |= VR4300_AWAY;
-        }
+        for (uint32_t page = (m->addr + m->fresh[0] * row) / PAGE; any && page * PAGE < end; ++page) h->n->cpu.written[page] |= VR4300_AWAY;
         m->fresh[0] = m->fresh[1] = 0;
     }
 }
@@ -267,8 +263,7 @@ static void release(hle *h, uint32_t page, unsigned id)
     if (!any) h->n->cpu.written[page] &= ~VR4300_AWAY;
 }
 
-/* RDRAM gets what an image has for it: not in pages that others wrote to since, as games use old images' memory for other
- * things */
+/* RDRAM gets what an image has for it */
 static void deliver(hle *h, unsigned id)
 {
     image *m = &h->image[id];
@@ -276,9 +271,9 @@ static void deliver(hle *h, unsigned id)
     const uint32_t row = m->width * m->size, first = m->addr + m->span[0] * row, end = image_end(m, m->span[1]);
     bool have = false;
     for (uint32_t page = first / PAGE; first < end && page * PAGE < end; ++page) {
-        const uint32_t was = writes(h, page), k = page - m->addr / PAGE, last = (page + 1) * PAGE < end ? (page + 1) * PAGE : end;
+        const uint32_t was = writes(h, page), last = (page + 1) * PAGE < end ? (page + 1) * PAGE : end;
         uint32_t to = 0;                                         /* as far as something was put there */
-        for (uint32_t a = page * PAGE > first ? page * PAGE : first; m->stamp[k] == was && a + m->size <= last; a += m->size) {
+        for (uint32_t a = page * PAGE > first ? page * PAGE : first; a + m->size <= last; a += m->size) {
             if (h->owner[a / UNIT] != id + 1) continue;
             if (!have) {
                 have = true;
@@ -297,27 +292,21 @@ static void deliver(hle *h, unsigned id)
         if (to) vr4300_ram_written(&h->n->cpu, page * PAGE, to - page * PAGE);
         for (unsigned i = 0; to && i < HLE_IMAGES; ++i) {        /* nobody else wrote there */
             const uint32_t at = page - h->image[i].addr / PAGE;
-            if (at < IMAGE_PAGES && h->image[i].stamp[at] == was) h->image[i].stamp[at] = writes(h, page);
             if (at < IMAGE_PAGES && h->image[i].seen[at] == was) h->image[i].seen[at] = writes(h, page);
         }
         release(h, page, id);
     }
 }
 
-/* Somebody is about to read there: if it is of an image, RDRAM has to have that first */
+/* Somebody is about to read or write there: if it is of an image, RDRAM has to have that first */
 static void take_back(hle *h, uint32_t from, uint32_t end)
 {
     bool any = false;
     for (unsigned id = 0; id < HLE_IMAGES; ++id) any |= from < image_end(&h->image[id], h->image[id].span[1]) && end > h->image[id].addr;
     if (!any || h->beside) return;                               /* beside: the RDP drew it there */
     claim(h);
-    for (uint32_t unit = from / UNIT; unit < UNITS && unit * UNIT < end; ++unit) {
-        const uint32_t page = unit * UNIT / PAGE;
-        const unsigned id = h->owner[unit] - 1u;
-        if (id >= HLE_IMAGES) continue;
-        if (h->image[id].stamp[page - h->image[id].addr / PAGE] == writes(h, page)) deliver(h, id);
-        else release(h, page, id);
-    }
+    for (uint32_t unit = from / UNIT; unit < UNITS && unit * UNIT < end; ++unit)
+        if (h->owner[unit]) deliver(h, h->owner[unit] - 1u);
 }
 
 void hle_fetch(const N64 *n, uint32_t from, uint32_t end) { take_back(n->hle, from, end); }

@@ -1347,6 +1347,7 @@ static uint32_t draw(N64 *n, prim *p)
         z[0] = (r->z_addr & ~1u) + r->color_width * (uint32_t)first * 2;
         z[1] = z[0] + r->color_width * (uint32_t)(last - first + 1) * 2;
     }
+    if (n->hle) hle_fetch(n, color[0], color[1]), hle_fetch(n, z[0], z[1]);
     bool chained = m.cycle == CYCLE_2 && (m.blend[0][0] == 1 || m.blend[0][2] == 1 || m.blend[0][3] == 1);
     chained |= overlap(color, z) || color[1] > 0x1000000 || z[1] > 0x1000000;
     /* another image: its lines are other addresses */

@@ -166,7 +166,7 @@ as an option, for phones that are too slow: *Fast graphics*, below.
   WebGL 2 draws their triangles; the RSP is left with the sound. One shader does
   all that the combiner and the blender can be set to, by numbers, so none is made
   while a game plays, which would stop a phone for a moment. A picture stays on the card
-  until the CPU, the RSP or the RDP reads its place in RDRAM; it is written there first.
+  until the CPU, a DMA or the RDP reads or writes its place in RDRAM; it is put there first.
   A task's time is estimated from its commands, vertices, triangles and pixels, so
   that the game goes on as fast. For tests both ways run beside each other, the game
   going by the accurate one (`hle_open`'s `beside`), so that their pictures are of the

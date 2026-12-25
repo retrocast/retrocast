@@ -311,10 +311,11 @@ static void ai_write(N64 *n, unsigned r, uint32_t v)
     }
 }
 
-/* RDRAM written by a DMA; what lies past its end was not (or wrapped to its start). */
+/* RDRAM about to be written by a DMA; what lies past its end is not (or wraps to its start). */
 static void rdram_written(N64 *n, uint32_t from, uint32_t bytes)
 {
     if (from >= N64_RDRAM) return;
+    if (n->hle) hle_fetch(n, from, from + bytes);
     uint32_t fits = N64_RDRAM - from;
     vr4300_ram_written(&n->cpu, from, bytes < fits ? bytes : fits);
     if (bytes > fits) vr4300_ram_written(&n->cpu, 0, bytes - fits);
@@ -770,7 +771,7 @@ static uint64_t bus_read(void *context, uint32_t a, unsigned size)
 {
     N64 *n = context;
     if (a < N64_RDRAM) {
-        if (n->cpu.written[a >> 12] & VR4300_AWAY) hle_fetch(n, a, a + size);
+        if (n->cpu.written[a >> 12] & VR4300_AWAY) hle_fetch(n, a & ~15u, (a | 15) + 1);  /* for the CPU's cache: a line */
         return get_be(n->rdram + a, size);
     }
     if (a < 0x04900000) {
@@ -807,6 +808,7 @@ static void bus_write(void *context, uint32_t a, uint64_t v, unsigned size)
 {
     N64 *n = context;
     if (a < N64_RDRAM) {
+        if (n->cpu.written[a >> 12] & VR4300_AWAY) hle_fetch(n, a, a + size);
         put_be(n->rdram + a, v, size);
         vr4300_ram_written(&n->cpu, a, size);
     } else if (a >= 0x03f00000 && a < 0x04900000) {
@@ -881,6 +883,7 @@ void n64_reset(N64 *n)
 {
     static _Thread_local uint32_t written[VR4300_PAGES];
     vr4300_code *code = n->cpu.code;
+    if (n->hle) hle_fetch(n, 0, N64_RDRAM);
     memcpy(written, n->cpu.written, sizeof written);
     memset(n, 0, offsetof(N64, rom));
     memset(n->rdram, 0, N64_RDRAM);

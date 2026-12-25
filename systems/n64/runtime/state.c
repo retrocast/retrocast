@@ -131,6 +131,7 @@ int n64_state_load(N64 *n, const char *path, char *err, size_t errlen)
             snprintf(err, errlen, "damaged: values no Nintendo 64 has");
         }
         if (!bad) {
+            if (n->hle) hle_fetch(n, 0, N64_RDRAM);
             /* its code is checked again: every page has just been written */
             for (unsigned i = 0; i < VR4300_PAGES; ++i) copy->cpu.written[i] = n->cpu.written[i] + 1;
             memset(copy->cpu.cache.same, 0, sizeof copy->cpu.cache.same);

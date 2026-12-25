@@ -96,7 +96,7 @@ hle_counts hle_counted(const struct N64 *n);
 void hle_start(struct N64 *n);
 /* The CPU itself gave the RDP a list. True: it was drawn; false: the RDP has to. */
 bool hle_list(struct N64 *n, uint32_t from, uint32_t end);
-/* Somebody is about to read so much of RDRAM: what only the card has of it is put there */
+/* Before anybody else reads or writes so much of RDRAM: what only the card has of it is put there */
 void hle_fetch(const struct N64 *n, uint32_t from, uint32_t end);
 /* The RDP is no longer frozen: it has the time of what was drawn meanwhile before it */
 void hle_go_on(struct N64 *n);

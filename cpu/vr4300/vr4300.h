@@ -20,8 +20,8 @@ typedef struct vr4300_bus {
 } vr4300_bus;
 
 enum { VR4300_RAM = 8 << 20, VR4300_PAGES = VR4300_RAM >> 12 };
-/* In a page's written[]: the owner of the bus has newer bytes for it. The CPU, before it takes them from RAM, reads them
- * through the bus, which is to put them there. */
+/* In a page's written[]: the owner of the bus has newer bytes for it. The CPU, before it reads or writes a line of it in
+ * RAM, reads there through the bus, which is to put them there. */
 #define VR4300_AWAY 0x80000000u
 
 /* The caches: direct mapped, a line chosen by the virtual address (its bits
