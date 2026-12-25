@@ -327,6 +327,19 @@ static inline uint64_t texel_tlut(const rdp *r, const rdp_tile *t, uint32_t s, u
     return ia ? ia16(v) : rgba16(v);
 }
 
+static int32_t shift_coord(int32_t v, uint32_t shift)
+{
+    v = clamp(v, -0x8000, 0x7fff);
+    return shift < 11 ? v >> shift : (int32_t)((uint32_t)v << (32 - shift)) >> 16;
+}
+
+static int32_t tile_coord(bool clamped, int32_t v, int32_t lo, int32_t hi, uint32_t shift)
+{
+    v = shift_coord(v, shift);
+    if (!clamped) return v - (lo << 3);
+    return v >> 3 >= hi ? (((hi >> 2) - (lo >> 2)) & 0x3ff) << 5 : max(v - (lo << 3), 0);
+}
+
 static int32_t wrap(int32_t v, uint32_t bits, bool mirror)
 {
     if (!bits) return v;
@@ -362,19 +375,6 @@ void rdp_texture(const rdp *r, const rdp_tile *t, bool tlut, bool ia, unsigned w
             for (unsigned i = 0; i < 4; ++i) rgba[i] = (uint8_t)(c >> 16 * i);
         }
     }
-}
-
-static int32_t shift_coord(int32_t v, uint32_t shift)
-{
-    v = clamp(v, -0x8000, 0x7fff);
-    return shift < 11 ? v >> shift : (int32_t)((uint32_t)v << (32 - shift)) >> 16;
-}
-
-static int32_t tile_coord(bool clamped, int32_t v, int32_t lo, int32_t hi, uint32_t shift)
-{
-    v = shift_coord(v, shift);
-    if (!clamped) return v - (lo << 3);
-    return v >> 3 >= hi ? (((hi >> 2) - (lo >> 2)) & 0x3ff) << 5 : max(v - (lo << 3), 0);
 }
 
 /* A filtered texel. The filter takes three of the quad's four: the corner
