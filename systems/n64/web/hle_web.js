@@ -218,7 +218,7 @@ void main() {
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)), gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, 0);
       now.texture = blank;
       gl.bufferData(gl.ARRAY_BUFFER, 3 * VERTEX, gl.STREAM_DRAW);
-      card.image(0, 1, 1);
+      card.image(0, 1, 1), useTexture(blank);                    // not the image's own, or nothing is drawn
       for (const program of programs) {
         useProgram(program.program), gl.uniform1i(program.picture1, 1);
         for (const blends of [0, 1]) useBlend(blends), useDepth(3), gl.drawArrays(gl.TRIANGLES, 0, 3), decal(7, 0, 3, images[0].marks), now.depth = null;
