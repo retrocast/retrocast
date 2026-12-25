@@ -18,6 +18,25 @@ Edge headless, Ryzen 9 9950X and RTX 4080, the program with one thread, each run
 Fast takes the same at 2x. In level 1-1, by a script and in an earlier run, 3.6 to 4.6 against 0.7 to 0.9.
 At most 590 WebGL calls a field in the heaviest 300, about 180 in the level.
 
+Two phones, by a page that drove the real one, threads on, rounds in this order; the speed and the main thread's ms a field over
+600 fields as the page plays them:
+
+| Phone | | Intro, from field 900 | Level 1-1 |
+|---|---|---|---|
+| Redmi (model not known, Adreno 710), Chrome 159 | accurate, 1x | 45%, 36.1 | 96%, 16.2 |
+| | fast, 1x | 99%, 10.6 | 99%, 7.2 |
+| | fast, 2x | 100%, 10.5 | 99%, 7.7 |
+| | fast, 4x | 99%, 10.3 | 99%, 8.0 |
+| | accurate, 1x again | 43%, 38.3 | |
+| iPhone 16, Safari 27.2 | accurate, 1x | 99%, 12.7 | 100%, 5.7 |
+| | fast, 1x | 85%, 6.8 | 94%, 4.2 |
+| | fast, 2x | 100%, 3.9 | 100%, 2.9 |
+| | fast, 4x | 100%, 3.3 | 100%, 2.8 |
+| | accurate, 1x again | 98%, 14.1 | |
+
+- **A player** then played it on the Redmi at 2x for two minutes: 98 to 100%, and by their account the phone stays cooler.
+- **The iPhone's first fast round stalled**, once for 1.4 s, where new shaders appear (9 at once there): each costs Safari
+  about 0.1 s, and nothing in later rounds. The Redmi shows no such stall. Not fixed yet.
 - **Pictures** beside the accurate ones, 1x, looked at: the intro, the story, the map, level 1-1 with deaths, pause and menus. No
   command in them was unknown. The mean difference of a colour is 0.4 to 6.9 of 255; at most 3.2% of the pixels are far off.
 - **What differs:** edges are sharper, as the VI does not soften them; it is about 3% brighter; single dark dots where triangles
@@ -33,7 +52,7 @@ At most 590 WebGL calls a field in the heaviest 300, about 180 in the level.
   checks what it is asked. Also with ASan and UBSan.
 - **The accurate way is unchanged:** 40 ROMs, 1,200 fields with input, beside the build before: pictures, sound, RDRAM, hidden bits, cycles
   and primitives the same in 39; both refuse the other, a GameShark. `web/test.js` of the page and of the RSP pass.
-- Not checked: a phone, Safari and Firefox, levels after 1-1, PAL, a graphics card that is lost while a game runs (black until the game is
+- Not checked: Firefox, levels after 1-1, PAL, a graphics card that is lost while a game runs (black until the game is
   opened again).
 
 ## 2026-12-25 · The RSP's code compiled in the browser
