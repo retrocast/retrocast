@@ -44,6 +44,10 @@ typedef struct modes {
     bool texel0, texel1, later0, later1, lod, noise;    /* later: the next pixel's */
 } modes;
 
+modes rdp_modes(const rdp *r);
+/* About how long pixels take that all pass, in RCP cycles. */
+uint64_t rdp_time(const struct N64 *n, const rdp *r, const modes *m, uint32_t lines, uint32_t pixels);
+
 typedef union inputs {
     struct {
         int32_t combined[4], texel0[4], texel1[4], shade[4], lod_frac, noise;

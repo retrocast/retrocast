@@ -20,6 +20,9 @@ typedef struct vr4300_bus {
 } vr4300_bus;
 
 enum { VR4300_RAM = 8 << 20, VR4300_PAGES = VR4300_RAM >> 12 };
+/* In a page's written[]: the owner of the bus has newer bytes for it. The CPU, before it reads or writes a line of it in
+ * RAM, reads there through the bus, which is to put them there. */
+#define VR4300_AWAY 1u
 
 /* The caches: direct mapped, a line chosen by the virtual address (its bits
  * 13:5, or 12:4 for data) and known by its physical page. */
@@ -67,7 +70,7 @@ typedef struct vr4300 {
     uint64_t timer_at;           /* the cycle after Count next reaches Compare */
     uint64_t steps, random_from; /* instructions run; when Random was last 31 */
     vr4300_caches cache;
-    uint32_t written[VR4300_PAGES];  /* a page's generation: vr4300_ram_written raises it */
+    uint32_t written[VR4300_PAGES];  /* a page's generation: vr4300_ram_written adds 2 for each line of 16 bytes; and VR4300_AWAY */
     uint8_t lines;               /* external interrupt lines, Cause.IP2 to IP6 (bits 2 to 6) */
     vr4300_bus bus;
     struct vr4300_code *code;    /* recompiled code (vr4300_code.h); NULL: none */

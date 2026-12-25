@@ -12,11 +12,15 @@
 #include "file.h"
 #include "n64.h"
 #ifdef __EMSCRIPTEN__
+#include "hle_web.h"
 #include "rsp_web.h"
 #endif
 #include "system.h"
 #ifdef N64_GPU
 #include "n64_gpu.h"
+#ifndef __EMSCRIPTEN__
+#include "hle_gpu.h"
+#endif
 #endif
 
 #ifndef APP_NAME
@@ -34,6 +38,14 @@ static const SettingOption SETTINGS[] = {
      "window alone: the game runs the same. The graphics card does it; without\n"
      "one that can, the processor draws twice at most. Taken when the game is\n"
      "opened again.", 0},
+#ifdef N64_GPU
+    {"graphics", "Graphics", "accurate=Accurate|fast=Fast", "accurate",
+     "Fast lets the graphics card draw a game's picture its own way: far less\n"
+     "work for a phone or a slow computer, but details differ from the\n"
+     "console's. For over 180 games whose pictures were compared, such as Kirby\n"
+     "64 and Ocarina of Time; others are always drawn accurately. Taken when\n"
+     "the game is opened again.", 0},
+#endif
     {NULL, NULL, NULL, NULL, NULL, 0},
 };
 
@@ -43,9 +55,28 @@ static const char DPAD_GAMES[] = "NFG NFY NK4 NKA NN6 NPT NPY NT6";
 static char arrows = 'a';   /* the setting's first letter: auto, stick, dpad */
 static bool game_wants_dpad;
 static unsigned times = 1, opened = 1;  /* the console's resolution: for the next sys_open, and since the last */
+#ifdef N64_GPU
+static bool fast;                       /* for the next sys_open */
+static hle_card *card;                  /* n64.hle's, if it has one */
+/* Games whose fast pictures were compared with the accurate ones, by the ID in the header: of those with F3DEX2 (hle.h) all but
+ * Resident Evil 2 (NB5, NRE), which shows a picture in the size of another, Gauntlet Legends (NGX), whose lists never end, Mario
+ * Tennis (NM8), whose glows take parts of a picture back from the card up to 110 times, which is slower than the accurate way, and
+ * two with microcodes of their own: Conker's Bad Fur Day (NFU) and Hey You, Pikachu! (NPG) */
+static const char FAST_GAMES[] =
+    "CFZ CLB CZL N2V N32 N3D N3H N3P N9B N9C N9H NA2 NAC NAD NAF NAH NAL NAM NAR NAS NAY NB2 NB4 NB7 NBE NBI NBJ NBL NBO "
+    "NBP NBQ NBV NBW NBZ NCC NCD NCE NCG NCK NCL NCO NCS NCW NCX NCY NCZ ND2 ND3 ND4 ND6 NDA NDE NDF NDO NDT NDU NDW NDZ "
+    "NEA NEP NEV NF2 NF9 NFB NFG NFH NFQ NFR NFY NG2 NG6 NGB NGM NGP NGS NGU NHC NHF NHO NHT NHV NHW NIB NIC NIS NIV NJG "
+    "NJQ NK2 NK4 NKE NKJ NKR NL2 NLG NLR NM6 NMF NMG NMO NMQ NMU NMV NMW NMX NN2 NN6 NNC NNL NNS NO7 NOB NOH NP2 NP3 "
+    "NP6 NPA NPE NPF NPM NPO NPR NPS NPU NPX NR2 NR6 NR7 NRA NRC NRH NRI NRK NRO NRR NRU NRV NRW NRZ NS3 NS4 NSB NSC NSD "
+    "NSG NSI NSJ NSN NSO NSQ NSU NSX NSY NSZ NT2 NT4 NT9 NTA NTB NTK NTT NTX NUB NUM NUT NV8 NVB NVG NVL NW2 NW4 NWD NWM "
+    "NWQ NWV NWX NWZ NX3 NXF NXO NYK NYP NYW NZO NZS";
+#endif
 
 static int sys_setting(const char *key, const char *val) {
     if (!strcmp(key, "resolution") && (!strcmp(val, "1x") || !strcmp(val, "2x") || !strcmp(val, "4x"))) return times = (unsigned)(val[0] - '0'), 1;
+#ifdef N64_GPU
+    if (!strcmp(key, "graphics") && (!strcmp(val, "accurate") || !strcmp(val, "fast"))) return fast = val[0] == 'f', 1;
+#endif
     if (strcmp(key, "arrows") || (strcmp(val, "auto") && strcmp(val, "stick") && strcmp(val, "dpad"))) return 0;
     arrows = val[0];
     return 1;
@@ -76,6 +107,22 @@ static unsigned scale(unsigned wanted, const Settings *settings) {
     return wanted;
 }
 
+#ifdef N64_GPU
+/* Returns at how many times the console's resolution, or 0: no card can. */
+static unsigned fast_open(const char *driver) {
+    const unsigned lines = n64.pal ? 288 : 240;
+    hle_open(&n64, NULL, false);
+#ifdef __EMSCRIPTEN__
+    (void)driver;
+    return (card = hle_web(times, lines)) && hle_open(&n64, card, false) ? times : 0;
+#else
+    for (unsigned at = times; at; at /= 2)  /* a card may have too little memory for 4 */
+        if ((card = hle_gpu(at, lines, strcmp(driver, "auto") ? driver : NULL))) return hle_open(&n64, card, false) ? at : 0;
+    return 0;
+#endif
+}
+#endif
+
 static int sys_open(const char *path, const Settings *settings, SysInfo *info, char *err, size_t errlen) {
     const n64_rom_image *own = &n64_recomp_rom;
     if (!path && !own->data) return snprintf(err, errlen, "usage: %s ROM [--frames N] [--record FILE] [--replay FILE]", APP_NAME), 2;
@@ -94,7 +141,8 @@ static int sys_open(const char *path, const Settings *settings, SysInfo *info, c
     }
     if (bad) return snprintf(err, errlen, "%s: %s", path, msg), 1;
     const char id[4] = {(char)n64.rom[0x3b], (char)n64.rom[0x3c], (char)n64.rom[0x3d], 0};
-    game_wants_dpad = strlen(id) == 3 && !strchr(id, ' ') && strstr(DPAD_GAMES, id);
+    const bool has_id = strlen(id) == 3 && !strchr(id, ' ');
+    game_wants_dpad = has_id && strstr(DPAD_GAMES, id);
     if (snprintf(info->state_path, sizeof info->state_path, "%s.state.png", path) >= (int)sizeof info->state_path) {
         n64_free(&n64);
         return snprintf(err, errlen, "%s: the path is too long", path), 1;
@@ -117,12 +165,21 @@ static int sys_open(const char *path, const Settings *settings, SysInfo *info, c
 #ifdef __EMSCRIPTEN__
     rsp_web_open(&n64);
 #endif
+    opened = 0;
+#ifdef N64_GPU
+    const bool known = has_id && strstr(FAST_GAMES, id);
+    if (fast && !(known && (opened = fast_open(settings->gpu_driver))))
+        fprintf(stderr, "%s: %s: accurate graphics\n", APP_NAME, known ? "no graphics card for fast ones" : "fast graphics are not for this game");
+#endif
     const char *name = path;
     for (const char *p = path; *p; p++)
         if (*p == '/' || *p == '\\') name = p + 1;
     snprintf(info->name, sizeof info->name, "%.255s", name);
-    snprintf(info->tag, sizeof info->tag, "%s", n64.pal ? "N64, PAL" : "Nintendo 64");
-    opened = scale(times, settings);
+    snprintf(info->tag, sizeof info->tag, "%s", n64.pal ? n64.hle ? "N64, PAL, fast" : "N64, PAL" : n64.hle ? "N64, fast" : "Nintendo 64");
+#ifdef __EMSCRIPTEN__
+    if (opened) opened = 1;  /* the card has its own picture */
+#endif
+    if (!opened) opened = scale(times, settings);
     info->width = info->cols = 640 * (int)opened;
     info->height = info->lines = (n64.pal ? 288 : 240) * (int)opened;
     info->fps = n64.pal ? 49656530.0 / (3178 * 313) : 48681818.0 / (3094 * 263);  /* 49.92, 59.83: the VI as libultra sets it */
@@ -166,12 +223,25 @@ static int sys_frame(const InputFrame *in, uint32_t *rgb, float *samples, int ma
     until.tv_nsec += 10000000;  /* of the 16.7 or 20 ms a field has; Windows may wait 5 more */
     if (until.tv_nsec >= 1000000000) until.tv_nsec -= 1000000000, until.tv_sec++;
     for (int p = 0; p < 4; p++) pad_of(p, in->pad[p], in->stick[p]);
+#ifdef __EMSCRIPTEN__
+    const bool failed = n64.hle && hle_web_back() && !fast_open("");
+#elif defined N64_GPU
+    const bool failed = n64.hle && hle_gpu_failed(card) && hle_open(&n64, NULL, false);
+#else
+    const bool failed = false;
+#endif
+    if (failed) fprintf(stderr, "%s: the graphics card failed: accurate graphics until the game is opened again\n", APP_NAME);
     n64_run_frame(&n64);
 #ifdef __EMSCRIPTEN__
     rsp_web_field();
 #endif
     const unsigned lines = n64.pal ? 288 : 240;
-    const size_t shown = (size_t)(640 * opened) * (lines * opened);
+    size_t shown = (size_t)(640 * opened) * (lines * opened);
+#ifdef __EMSCRIPTEN__
+    if (n64.hle) shown = 0;  /* the card has its own picture */
+#elif defined N64_GPU
+    if (n64.hle && hle_gpu_picture(card, rgb)) shown = 0;
+#endif
     memset(rgb, 0, shown * sizeof *rgb);  /* a game of one region may set the VI up as the other's */
     unsigned width, height;
     if (n64_scaled_failed(&n64)) {
@@ -179,7 +249,7 @@ static int sys_frame(const InputFrame *in, uint32_t *rgb, float *samples, int ma
         n64_scale(&n64, 0);
     }
     if (n64.scaled.on && !(n64.scaled.gpu && n64.scaled.gpu->shows)) n64_scaled_picture(&n64, rgb, shown, &width, &height, &until);
-    else for (unsigned y = 0; y < (n64.height < lines ? n64.height : lines) * opened; y++) {
+    else for (unsigned y = 0; shown && y < (n64.height < lines ? n64.height : lines) * opened; y++) {
         uint32_t *row = rgb + y * 640 * opened;
         if (y % opened) memcpy(row, row - 640 * opened, 640 * opened * sizeof *row);
         else for (unsigned x = 0; x < 640 * opened; x++) row[x] = n64.picture[y / opened * 640 + x / opened];

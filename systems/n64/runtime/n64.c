@@ -311,10 +311,11 @@ static void ai_write(N64 *n, unsigned r, uint32_t v)
     }
 }
 
-/* RDRAM written by a DMA; what lies past its end was not (or wrapped to its start). */
+/* RDRAM about to be written by a DMA; what lies past its end is not (or wraps to its start). */
 static void rdram_written(N64 *n, uint32_t from, uint32_t bytes)
 {
     if (from >= N64_RDRAM) return;
+    if (n->hle) hle_fetch(n, from, from + bytes);
     uint32_t fits = N64_RDRAM - from;
     vr4300_ram_written(&n->cpu, from, bytes < fits ? bytes : fits);
     if (bytes > fits) vr4300_ram_written(&n->cpu, 0, bytes - fits);
@@ -526,6 +527,7 @@ static void sp_dma_row(N64 *n)
 {
     sp_dma *d = &n->sp_now;
     if (d->direction == SP_SAVE) rdram_written(n, d->dram, d->length + 8);
+    else if (n->hle) hle_fetch(n, d->dram, d->dram + d->length + 8);
     if (d->direction == SP_LOAD && (d->mem & 0x1000)) rsp_code_changed(n);
     for (uint32_t i = 0; i < d->length + 8; ++i) {
         uint8_t *sp = &n->sp_mem[(d->mem & 0x1000) | ((d->mem + i) & 0xfff)];
@@ -590,11 +592,14 @@ static void sp_write(N64 *n, unsigned r, uint32_t v)
         SP_PAIR(128u, 256u, 64u);                                /* interrupt on break */
         for (unsigned i = 0; i < 8; ++i) SP_PAIR(1u << (9 + 2 * i), 1u << (10 + 2 * i), 1u << (7 + i));  /* the signals */
 #undef SP_PAIR
-        if ((n->sp_status & 1) && !(s & 1)) {
+        const bool starts = (n->sp_status & 1) && !(s & 1);
+        if (starts) {
             n->rsp.clock = now(n) * 2;
             n->rsp.at = 0;                                       /* its pipeline has emptied */
         }
         n->sp_status = s;
+        if (n->hle_due != NEVER) n->hle_due = s & 1 ? NEVER : s & 0x80 ? now(n) : n->hle_due;  /* asked to yield (signal 0): done already */
+        else if (starts && n->hle) hle_start(n);
         break;
     }
     case 7: n->sp_semaphore = 0; break;
@@ -735,6 +740,11 @@ static void isviewer_write(N64 *n, uint32_t a, uint64_t v, unsigned size)
 static void rcp_events(N64 *n)
 {
     if (n->sp_done != NEVER && n->sp_done <= now(n)) sp_dma_row(n);
+    if (n->hle_due != NEVER && n->hle_due <= now(n)) {
+        n->hle_due = NEVER;
+        n->sp_status |= 0x200;                                   /* signal 2: libultra's "task done" */
+        n64_rsp_break(n);
+    }
     if (n->dp_done != NEVER && n->dp_done <= now(n)) {
         n->dp_done = NEVER;
         n->rdp.status &= ~(uint32_t)DPC_BUSY;
@@ -745,6 +755,7 @@ static void rcp_events(N64 *n)
 static void rsp_catch_up(N64 *n)
 {
     uint64_t end = n->cpu.cycles * 2;
+    if (n->hle_due != NEVER) return;                             /* it waits for rcp_events */
     n->rsp_running = true;
     while (!(n->sp_status & 1) && n->rsp.clock < end) {
         uint64_t to = end;
@@ -759,7 +770,10 @@ static void rsp_catch_up(N64 *n)
 static uint64_t bus_read(void *context, uint32_t a, unsigned size)
 {
     N64 *n = context;
-    if (a < N64_RDRAM) return get_be(n->rdram + a, size);
+    if (a < N64_RDRAM) {
+        if (n->cpu.written[a >> 12] & VR4300_AWAY) hle_fetch(n, a & ~15u, (a | 15) + 1);  /* for the CPU's cache: a line */
+        return get_be(n->rdram + a, size);
+    }
     if (a < 0x04900000) {
         if (a < 0x03f00000) return 0;
         vr4300_advance(&n->cpu, 20);                             /* ares's */
@@ -794,6 +808,7 @@ static void bus_write(void *context, uint32_t a, uint64_t v, unsigned size)
 {
     N64 *n = context;
     if (a < N64_RDRAM) {
+        if (n->cpu.written[a >> 12] & VR4300_AWAY) hle_fetch(n, a, a + size);
         put_be(n->rdram + a, v, size);
         vr4300_ram_written(&n->cpu, a, size);
     } else if (a >= 0x03f00000 && a < 0x04900000) {
@@ -868,14 +883,16 @@ void n64_reset(N64 *n)
 {
     static _Thread_local uint32_t written[VR4300_PAGES];
     vr4300_code *code = n->cpu.code;
+    if (n->hle) hle_fetch(n, 0, N64_RDRAM);
     memcpy(written, n->cpu.written, sizeof written);
     memset(n, 0, offsetof(N64, rom));
     memset(n->rdram, 0, N64_RDRAM);
     memset(n->hidden, 3, N64_RDRAM / 2);
     n->sound_length = 0;
+    n->hle_due = NEVER;
     boot(n);
     n->cpu.code = code;                                          /* its code is checked again: every page was just written */
-    for (unsigned i = 0; i < VR4300_PAGES; ++i) n->cpu.written[i] = written[i] + 1;
+    for (unsigned i = 0; i < VR4300_PAGES; ++i) n->cpu.written[i] = written[i] + 2;
 }
 
 /* The header's region letter (ares and the others do the same); homebrew and betas have none: NTSC. */
@@ -938,6 +955,7 @@ bool n64_use_code(N64 *n, bool on, bool record)
 
 void n64_free(N64 *n)
 {
+    hle_open(n, NULL, false);
     vr4300_code_free(n->cpu.code);
     free(n->rom);
     free(n->rdram);
@@ -952,8 +970,8 @@ void n64_free(N64 *n)
 static uint64_t next_event(const N64 *n)
 {
     uint64_t t = UINT64_MAX;
-    const uint64_t e[] = {n->pi_done, n->si_done, n->vi_next, n->ai_next, n->sp_done, n->dp_done};
-    for (unsigned i = 0; i < 6; ++i) if (e[i] != NEVER && e[i] < t) t = e[i];
+    const uint64_t e[] = {n->pi_done, n->si_done, n->vi_next, n->ai_next, n->sp_done, n->dp_done, n->hle_due};
+    for (unsigned i = 0; i < 7; ++i) if (e[i] != NEVER && e[i] < t) t = e[i];
     return t;
 }
 
@@ -977,7 +995,7 @@ void n64_run_frame(N64 *n)
     while (!n->frame_done && n->cpu.cycles < late) {
         uint64_t until = next_event(n);
         if (until > late) until = late;
-        if (!(n->sp_status & 1) && until > now(n) + RSP_SLICE) until = now(n) + RSP_SLICE;
+        if (!(n->sp_status & 1) && n->hle_due == NEVER && until > now(n) + RSP_SLICE) until = now(n) + RSP_SLICE;
         n->cpu.until = until;
         vr4300_run(&n->cpu);
         rsp_catch_up(n);

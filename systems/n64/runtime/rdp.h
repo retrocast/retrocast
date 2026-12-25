@@ -41,6 +41,14 @@ uint32_t dpc_read(struct N64 *n, unsigned r);
 void dpc_write(struct N64 *n, unsigned r, uint32_t v);
 void rdp_flush(struct N64 *n);                  /* draws what is still waiting; before anything looks at the picture */
 
+/* A command that sets registers or loads TMEM, on any set of registers; its RCP cycles. */
+uint32_t rdp_set(const struct N64 *n, rdp *r, const uint32_t *w);
+/* A tile's texels from its corner on, wrapped as it says: RGBA, a byte each. ia: the TLUT's colours are. */
+void rdp_texture(const rdp *r, const rdp_tile *t, bool tlut, bool ia, unsigned width, unsigned height, uint8_t *rgba);
+
+/* A frozen RDP stands at the SYNC_FULL at `a`, for when it goes on. False: it is not frozen. */
+bool rdp_stand(struct N64 *n, uint32_t a);
+
 /* The machine's side (n64.c): SYNC_FULL's interrupt, due at rdp.busy. */
 void n64_rdp_sync(struct N64 *n);
 

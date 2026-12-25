@@ -1,7 +1,7 @@
 # Nintendo 64 (included from ../../CMakeLists.txt). Its CPU is cpu/vr4300.
 
 # The machine (P3): memory map, the RCP's interfaces, the PIF, the boot.
-add_library(n64core STATIC runtime/detect.c runtime/n64.c runtime/pif.c runtime/pool.c runtime/rdp.c runtime/rsp.c runtime/rsp_code.c runtime/rsp_kinds.c runtime/rsp_time.c runtime/save.c runtime/scaled.c runtime/state.c runtime/vi.c)
+add_library(n64core STATIC runtime/detect.c runtime/hle.c runtime/n64.c runtime/pif.c runtime/pool.c runtime/rdp.c runtime/rsp.c runtime/rsp_code.c runtime/rsp_kinds.c runtime/rsp_time.c runtime/save.c runtime/scaled.c runtime/state.c runtime/vi.c)
 set_source_files_properties(runtime/rdp.c PROPERTIES COMPILE_OPTIONS -fwrapv)  # its interpolators wrap
 target_include_directories(n64core PUBLIC runtime)
 if(EMSCRIPTEN)
@@ -15,7 +15,7 @@ add_library(n64_recomp_none STATIC runtime/recomp_none.c)
 target_include_directories(n64_recomp_none PRIVATE runtime)
 target_link_libraries(n64_recomp_none PUBLIC vr4300)  # not n64core: that needs this one, so it links after it
 
-# The scaled pass on a graphics card, for the window: docs/renderer.md
+# The scaled pass and fast graphics on a graphics card, for the window: docs/renderer.md, docs/approach.md
 if(COMMAND embed_file)
     set(shaders "")
     foreach(entry spans draw cells filters scan)
@@ -24,19 +24,26 @@ if(COMMAND embed_file)
             list(APPEND shaders ${GEN_DIR}/rdp_${entry}_${format}.c)
         endforeach()
     endforeach()
-    add_library(n64_gpu STATIC gpu/rdp_gpu.c gpu/rdp_pack.c ${shaders})
+    foreach(entry corner place pixel paint plain shown)  # fast graphics'
+        foreach(format spv dxil msl)
+            embed_file(${CMAKE_CURRENT_SOURCE_DIR}/gpu/hle_${entry}.${format} hle_${entry}_${format})
+            list(APPEND shaders ${GEN_DIR}/hle_${entry}_${format}.c)
+        endforeach()
+    endforeach()
+    add_library(n64_gpu STATIC gpu/hle_gpu.c gpu/rdp_gpu.c gpu/rdp_pack.c ${shaders})
     target_include_directories(n64_gpu PUBLIC gpu)
     target_compile_definitions(n64_gpu PUBLIC N64_GPU)  # frontend.c asks it for a card
     target_link_libraries(n64_gpu PUBLIC n64core SDL3::SDL3-static)
 elseif(EMSCRIPTEN)  # the page's, with WebGPU
-    add_library(n64_gpu STATIC gpu/rdp_web.c gpu/rdp_pack.c web/rsp_web.c)
+    add_library(n64_gpu STATIC gpu/rdp_web.c gpu/rdp_pack.c web/hle_web.c web/rsp_web.c)
     set_source_files_properties(web/rsp_web.c PROPERTIES COMPILE_OPTIONS "-msimd128;-msse2")  # as n64core
     target_include_directories(n64_gpu PUBLIC gpu web)
     target_compile_definitions(n64_gpu PUBLIC N64_GPU)
     target_link_libraries(n64_gpu PUBLIC n64core)
     target_link_options(n64_gpu INTERFACE "SHELL:--pre-js ${CMAKE_CURRENT_SOURCE_DIR}/gpu/rdp_web.js"
-        "SHELL:--pre-js ${CMAKE_CURRENT_SOURCE_DIR}/web/rsp_web.js" -sALLOW_TABLE_GROWTH=1 -Wl,--build-id)
-    set_property(GLOBAL APPEND PROPERTY web_glue ${CMAKE_CURRENT_SOURCE_DIR}/gpu/rdp_web.js ${CMAKE_CURRENT_SOURCE_DIR}/web/rsp_web.js)
+        "SHELL:--pre-js ${CMAKE_CURRENT_SOURCE_DIR}/web/rsp_web.js" "SHELL:--pre-js ${CMAKE_CURRENT_SOURCE_DIR}/web/hle_web.js" -sALLOW_TABLE_GROWTH=1 -Wl,--build-id)
+    set_property(GLOBAL APPEND PROPERTY web_glue ${CMAKE_CURRENT_SOURCE_DIR}/gpu/rdp_web.js ${CMAKE_CURRENT_SOURCE_DIR}/web/rsp_web.js
+        ${CMAKE_CURRENT_SOURCE_DIR}/web/hle_web.js)
     # web/test.js runs it in Node: random microcode, compiled as the page does, beside the interpreter
     add_executable(n64_web_test tests/n64_random.c)
     target_link_options(n64_web_test PRIVATE --no-entry -sNODERAWFS=0 -sMODULARIZE=1 -sENVIRONMENT=web,node
@@ -139,6 +146,11 @@ if(TESTS OR BUILD_TESTING)
         target_link_libraries(n64_rdp_gpu_test PRIVATE n64_gpu n64core n64_recomp_none)
         add_test(NAME n64_rdp_gpu COMMAND n64_rdp_gpu_test)
         set_tests_properties(n64_rdp_gpu PROPERTIES SKIP_RETURN_CODE 77)
+        # and fast graphics' card for the window
+        add_executable(n64_hle_gpu_test tests/hle_gpu_test.c)
+        target_link_libraries(n64_hle_gpu_test PRIVATE n64_gpu n64core n64_recomp_none)
+        add_test(NAME n64_hle_gpu COMMAND n64_hle_gpu_test)
+        set_tests_properties(n64_hle_gpu PROPERTIES SKIP_RETURN_CODE 77)
     endif()
 
     # Random code, recompiled from its trace and run beside the interpreter

@@ -1,4 +1,4 @@
-/* The page's compiler for the RSP (rsp_web.c), without a browser: node systems/n64/web/test.js build-web/sys_n64/n64_web_test.js
+/* The page's compiler for the RSP (rsp_web.c), without a browser: node systems/n64/web/test.js build-web/n64_web_test.js
  * Random microcode compiled while it runs, with overlays that come and go, must do what the interpreter does. */
 'use strict';
 const assert = require('assert'), path = require('path');

@@ -27,12 +27,14 @@ int n64_state_save(const N64 *n, const char *path)
 {
     N64 *copy = malloc(sizeof *copy);
     if (!copy) return -1;
+    if (n->hle) hle_fetch(n, 0, N64_RDRAM);                      /* with the pictures that only the card has */
     memcpy(copy, n, sizeof *copy);
     memset(copy->cpu.written, 0, sizeof copy->cpu.written);      /* this run's own: only the recompiled code reads them */
     memset(copy->cpu.cache.same, 0, sizeof copy->cpu.cache.same);
     memset(&copy->cpu.bus, 0, sizeof copy->cpu.bus);
     copy->cpu.code = NULL;
     copy->cpu.until = 0;
+    if (n->hle_due) copy->dp_done = 0;                           /* the RSP stands at its task's start: loaded, it does all of it again */
     copy->rsp.pipe = rsp_pipe_of(copy->rsp.at);
     copy->rsp.at = 0;
     uint32_t size[2] = {n->width, n->height};
@@ -129,8 +131,9 @@ int n64_state_load(N64 *n, const char *path, char *err, size_t errlen)
             snprintf(err, errlen, "damaged: values no Nintendo 64 has");
         }
         if (!bad) {
+            if (n->hle) hle_fetch(n, 0, N64_RDRAM);
             /* its code is checked again: every page has just been written */
-            for (unsigned i = 0; i < VR4300_PAGES; ++i) copy->cpu.written[i] = n->cpu.written[i] + 1;
+            for (unsigned i = 0; i < VR4300_PAGES; ++i) copy->cpu.written[i] = n->cpu.written[i] + 2;
             memset(copy->cpu.cache.same, 0, sizeof copy->cpu.cache.same);
             copy->cpu.bus = n->cpu.bus;
             copy->cpu.code = n->cpu.code;
@@ -139,6 +142,7 @@ int n64_state_load(N64 *n, const char *path, char *err, size_t errlen)
             memcpy(n, copy, offsetof(N64, rom));
             vr4300_tlb_changed();
             rsp_code_changed(n);
+            n->hle_due = 0;
             n->width = size[0];
             n->height = size[1];
             n->save_written |= memcmp(n->save, copy->save, sizeof n->save) != 0;
