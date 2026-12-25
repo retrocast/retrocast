@@ -435,7 +435,7 @@ static int fast_graphics(void)
     CHECK(asked.filled == 0xff0000ff && n.rdp.current == n.rdp.end && !hle_counted(&n).unknown);
     static const uint32_t object[] = {40 << 16 | 2048, 32 << 21, 80 << 16 | 2048, 16 << 21, 8 << 16, 0x20000};
     static const uint32_t sprites[] = {0xef000000, 0, 0xfcffffff, 0xfffcf279, 0x01000000, POINT + 0x100, 0xdf000000, 0};
-    memcpy(n.rdram + NAME, "RSP Gfx ucode S2DEX  ", 21);
+    memcpy(n.rdram + NAME, "RSP Gfx[Safe] S2DEX  ", 21);
     store(n.rdram + POINT + 0x100, object, 6);
     store(n.rdram + LIST + 0x1000, sprites, sizeof sprites / 4);
     store(n.sp_mem + 0xff0, (const uint32_t[]){LIST + 0x1000}, 1);
@@ -558,6 +558,12 @@ static int fast_details(void)
         play(&n, scaled, 12);
         CHECK((int)((v[0].st[0] * 32 - 1.0f / 64) * 32 + 0.5f) == (i ? 0x1000 * 7 / 16 : 0x1000 / 2));
     }
+    /* a number of the finished matrix written over: twice as wide; and the matrix made anew without it (Kirby 64) */
+    const uint32_t wider[] = {0xdb000000, 0x20000, 0xd5000001, 0, 0x01003006, 0x5200, 0x05000204, 0};
+    play(&n, wider, 8);
+    CHECK(asked.high[0] == 320 << 4);
+    play(&n, (const uint32_t[]){0xdb000000, 0x20000, 0x01003006, 0x5200, 0x05000204, 0}, 6);
+    CHECK(asked.high[0] == 480 << 4 && !hle_counted(&n).unknown);
     /* F-Zero X's: alpha by a table, which counts up here, as a normal is along a direction of 16 bits, or against it */
     static const uint32_t shiny[12] = {0, 0, 0, 0x007f0000, 0x10000, 0, 0, 0x00007f00, 1, 0, 0, 0x00800000}, up[4] = {0, 0, 0x4000};
     memcpy(n.rdram + 0x1000, "RSP Gfx ucode F3DFLX.Rej  fifo 2.03F", 37);

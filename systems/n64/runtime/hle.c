@@ -535,7 +535,7 @@ static uint8_t input(hle *h, unsigned x, unsigned c, unsigned k, bool alpha)
     } else {
         return HLE_ONE;
     }
-    unknown(h, 0xfc000000 | k << 8 | x);                         /* shortcut: chroma keys, when a game has them */
+    unknown(h, 0xfc000000 | k << 8 | x);                         /* shortcut: chroma keys, when a game sets one; it is 0 till then */
     return HLE_ZERO;
 }
 
@@ -1274,14 +1274,15 @@ static bool nearer(const hle *h, unsigned i, uint32_t z)
     return p->out & OUT_NEAR || p->at[2] / p->at[3] * (1024 * 65536.0f) < (float)(int32_t)z;
 }
 
-/* By its name, as "RSP Gfx ucode F3DEX.NoN   fifo 2.08  Yoshitaka Yasumoto 1999 Nintendo." Those with
- * .NoN or .Rej do not cut off what is before the view; the latter cuts nothing, but leaves out triangles that reach far beyond it. */
+/* By its name, as "RSP Gfx ucode F3DEX.NoN   fifo 2.08  Yoshitaka Yasumoto 1999 Nintendo.", or "RSP Gfx[Safe] S2DEX ..." (Ocarina of
+ * Time). Those with .NoN or .Rej do not cut off what is before the view; the latter cuts nothing, but leaves out triangles that reach
+ * far beyond it. */
 static int ucode_at(hle *h, uint32_t data)
 {
     enum { TITLE = 14, NAME = 12, KIND = 5, LONG = TITLE + NAME + KIND + 2 };
     const uint8_t *p = ram(h, data & 0xffffff, 0x800);
     for (unsigned i = 0; p && i < 0x800 - LONG; ++i) {
-        if (p[i] != 'R' || memcmp(p + i, "RSP Gfx ucode ", TITLE)) continue;
+        if (p[i] != 'R' || (memcmp(p + i, "RSP Gfx ucode ", TITLE) && memcmp(p + i, "RSP Gfx[Safe] ", TITLE))) continue;
         const char *name = (const char *)p + i + TITLE, *kind = name + NAME;
         if (!memcmp(kind - 1, "fifo", 4)) --kind;                /* "F3DEX.NoN'/fifo 2.05", Jeremy McGrath Supercross 2000 */
         if ((memcmp(kind, "fifo ", KIND) && memcmp(kind, "xbus ", KIND)) || memcmp(kind + KIND, "2.", 2)) return UNKNOWN;
@@ -1352,8 +1353,8 @@ static void run_list(hle *h, uint32_t pc, uint32_t end)
         case 0x109: case 0x10a: background(h, address(h, w[1]), c == 0x109); break;
         case 0x10b: h->edges = w[1]; break;
         case 0x1dc: load_object_matrix(h, w[0] & 0xffff, address(h, w[1])); break;
-        case 0xd5:                                               /* the matrices anew; or so many commands of another list (Cruis'n Exotica) */
-            if (!(w[0] & 0xffff)) { h->mvp_old = true; break; }
+        case 0xd5:                                               /* the finished matrix anew; or, in Cruis'n Exotica's, so many commands from there */
+            if (!w[1]) { h->mvp_old = true; break; }
             if (deep == LISTS) return;
             if (!ends) back[deep].pc = pc, back[deep++].left = left;
             pc = address(h, w[1]);
