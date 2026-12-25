@@ -1,7 +1,8 @@
 """core/frontend/shaders: each shader's compiled files were made from its
 source as it is (tools/gen/shaders.py records the source's hash in the
 folder's shader.sha256), every folder has the files CMake embeds and the page's, and
-CMake and shaders.h list the same shaders. The same for the N64's RDP."""
+CMake and shaders.h list the same shaders. The same for the N64's RDP and
+its fast graphics."""
 import hashlib
 import os
 import re
@@ -31,6 +32,18 @@ class TestRdp(unittest.TestCase):
                 self.assertIn("kernel void %s(" % entry, f.read())
             with open(os.path.join(folder, entry + ".wgsl")) as f:  # and rdp_web.js
                 self.assertRegex(f.read(), r"fn\s+%s\(" % entry)
+
+    def test_fast_graphics(self):
+        folder = os.path.join(ROOT, "systems", "n64", "gpu")
+        with open(os.path.join(folder, "hle.hlsl"), "rb") as f:
+            digest = hashlib.sha256(f.read().replace(b"\r\n", b"\n")).hexdigest()
+        with open(os.path.join(folder, "hle.sha256")) as f:
+            self.assertEqual(f.read(), digest + "  hle.hlsl\n", "hle.hlsl changed: run python tools/gen/shaders.py")
+        for entry in ("corner", "place", "pixel", "paint", "plain", "shown"):
+            for ext in ("spv", "dxil", "msl"):
+                self.assertGreater(os.path.getsize(os.path.join(folder, "hle_%s.%s" % (entry, ext))), 0, entry + "." + ext)
+            with open(os.path.join(folder, "hle_%s.msl" % entry)) as f:  # the name hle_gpu.c asks for
+                self.assertRegex(f.read(), r"(vertex|fragment) \w+ %s\(" % entry)
 
 
 class TestShaders(unittest.TestCase):

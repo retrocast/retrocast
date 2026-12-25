@@ -31,7 +31,7 @@ typedef struct hle_vertex {
 enum { HLE_COMBINED, HLE_TEXEL, HLE_TEXEL1, HLE_SHADE, HLE_PRIM, HLE_ENV, HLE_ONE = 8, HLE_LOD, HLE_PRIM_LOD, HLE_NOISE, HLE_K4, HLE_K5,
        HLE_ALPHA = 16, HLE_ZERO = 255 };
 
-/* What a card does with a pixel; one shader does all of them, which web/hle_web.js knows */
+/* What a card does with a pixel; one shader does all of them, which web/hle_web.js and gpu/hle_gpu.c feed */
 typedef struct hle_pipeline {
     uint8_t color[2][4], alpha[2][4];   /* the combiner's steps, (a - b) * c + d */
     uint8_t blend[2][4];            /* and the blender's, p * a + m * b, as the RDP numbers them; a 4: 1; both other colours are the vertices' `fog` */

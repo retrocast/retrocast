@@ -1,5 +1,6 @@
 """Compile the window's display shaders (core/frontend/shaders/<name>/shader.hlsl)
-and the N64's RDP (systems/n64/gpu/rdp.hlsl, compute: WGSL, no GLSL)
+and the N64's RDP (systems/n64/gpu/rdp.hlsl, compute: WGSL, no GLSL) and fast
+graphics (hle.hlsl beside it, for the window alone)
 for SDL's GPU API: SPIR-V (Vulkan) and DXIL (Direct3D 12) with DXC,
 MSL (Metal) from the SPIR-V with SPIRV-Cross, as SDL_shadercross does; and
 GLSL for the browser page's WebGL 2 (core/frontend/web), the same way. The
@@ -31,6 +32,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 DIR = os.path.join(ROOT, "core", "frontend", "shaders")
 RDP = os.path.join(ROOT, "systems", "n64", "gpu")
 RDP_SOURCES, RDP_ENTRIES = ("rdp.hlsl", "layout.h"), ("spans", "draw", "cells", "filters", "scan")
+HLE_ENTRIES = {"corner": "vs", "place": "vs", "pixel": "ps", "paint": "ps", "plain": "ps", "shown": "ps"}
 
 DXC_VERSION = "1.10.2611.19"  # as dxc --version names it
 DXC_RELEASE = "https://github.com/microsoft/DirectXShaderCompiler/releases/download/v1.10.2611/"
@@ -138,6 +140,19 @@ def rdp(run, dxc, cross, tint):
     print("rdp")
 
 
+def hle(run, dxc, cross):
+    source = os.path.join(RDP, "hle.hlsl")
+    for entry, stage in HLE_ENTRIES.items():
+        out = os.path.join(RDP, "hle_" + entry)
+        flags = ("-HV", "2021", "-T", stage + "_6_0", "-E", entry)
+        run(dxc, *flags, "-spirv", "-fspv-target-env=vulkan1.0", "-Fo", out + ".spv", source)
+        run(dxc, *flags, "-Fo", out + ".dxil", source)
+        run(cross, out + ".spv", "--msl", "--msl-version", "20100", "--msl-decoration-binding", "--output", out + ".msl")
+        unix(out + ".msl")
+    record(os.path.join(RDP, "hle.sha256"), RDP, ["hle.hlsl"])
+    print("hle")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--dxc", default=default(DXC, "dxc"))
@@ -163,6 +178,7 @@ def main():
         record(stem + ".sha256", os.path.join(DIR, name), ["shader.hlsl"])
         print(name)
     rdp(run, a.dxc, a.spirv_cross, a.tint)
+    hle(run, a.dxc, a.spirv_cross)
 
 
 if __name__ == "__main__":

@@ -124,8 +124,8 @@ the interpreter and the blocks handle the same way.
 Games bring their own RSP microcode, and some change the common
 microcodes. A high-level emulation of display lists (as RT64 does)
 needs a model of every microcode and does not match the console's pixels.
-So the player stays at low level. The browser page alone has the other way
-as an option, for phones that are too slow: *Fast graphics*, below.
+So the player stays at low level. The other way is an option, for phones
+and computers that are too slow: *Fast graphics*, below.
 
 - **The RSP beside the CPU**: it runs on its own clock, at most 128 CPU
   cycles behind; an access of the CPU to the RCP catches it up first. The
@@ -161,11 +161,14 @@ as an option, for phones that are too slow: *Fast graphics*, below.
   SYNC_FULL falls at the sum. The RDP takes its commands at once, though.
 - **VI**: the video interface's resampling, anti-aliasing and dither
   filter, as the console outputs them.
-- **Fast graphics** (`runtime/hle.c`, `web/`; the page's `graphics`): the display
+- **Fast graphics** (`runtime/hle.c`; the setting `graphics`): the display
   lists of F3DEX2, L3DEX2 and S2DEX2 are read as those microcodes read them, and
-  WebGL 2 draws their triangles; the RSP is left with the sound. One shader does
+  a graphics card draws their triangles; the RSP is left with the sound. `hle_card`
+  (`runtime/hle.h`) is what a card has to do: `web/hle_web.js` does it with WebGL 2 for the
+  browser page, `gpu/hle_gpu.c` with SDL's GPU API for the window. One shader does
   all that the combiner and the blender can be set to, by numbers, so none is made
-  while a game plays, which would stop a phone for a moment. A picture stays on the card
+  while a game plays, which would stop a phone for a moment. The page's is GLSL, the
+  window's `gpu/hle.hlsl`: a change to one belongs in the other too. A picture stays on the card
   until the CPU, a DMA or the RDP reads or writes its place in RDRAM; it is put there first.
   A card that the browser takes away, as a phone may behind another app, is opened anew once
   it is back.

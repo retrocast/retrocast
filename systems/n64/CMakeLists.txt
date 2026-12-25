@@ -15,7 +15,7 @@ add_library(n64_recomp_none STATIC runtime/recomp_none.c)
 target_include_directories(n64_recomp_none PRIVATE runtime)
 target_link_libraries(n64_recomp_none PUBLIC vr4300)  # not n64core: that needs this one, so it links after it
 
-# The scaled pass on a graphics card, for the window: docs/renderer.md
+# The scaled pass and fast graphics on a graphics card, for the window: docs/renderer.md, docs/approach.md
 if(COMMAND embed_file)
     set(shaders "")
     foreach(entry spans draw cells filters scan)
@@ -24,7 +24,13 @@ if(COMMAND embed_file)
             list(APPEND shaders ${GEN_DIR}/rdp_${entry}_${format}.c)
         endforeach()
     endforeach()
-    add_library(n64_gpu STATIC gpu/rdp_gpu.c gpu/rdp_pack.c ${shaders})
+    foreach(entry corner place pixel paint plain shown)  # fast graphics'
+        foreach(format spv dxil msl)
+            embed_file(${CMAKE_CURRENT_SOURCE_DIR}/gpu/hle_${entry}.${format} hle_${entry}_${format})
+            list(APPEND shaders ${GEN_DIR}/hle_${entry}_${format}.c)
+        endforeach()
+    endforeach()
+    add_library(n64_gpu STATIC gpu/hle_gpu.c gpu/rdp_gpu.c gpu/rdp_pack.c ${shaders})
     target_include_directories(n64_gpu PUBLIC gpu)
     target_compile_definitions(n64_gpu PUBLIC N64_GPU)  # frontend.c asks it for a card
     target_link_libraries(n64_gpu PUBLIC n64core SDL3::SDL3-static)
@@ -140,6 +146,11 @@ if(TESTS OR BUILD_TESTING)
         target_link_libraries(n64_rdp_gpu_test PRIVATE n64_gpu n64core n64_recomp_none)
         add_test(NAME n64_rdp_gpu COMMAND n64_rdp_gpu_test)
         set_tests_properties(n64_rdp_gpu PROPERTIES SKIP_RETURN_CODE 77)
+        # and fast graphics' card for the window
+        add_executable(n64_hle_gpu_test tests/hle_gpu_test.c)
+        target_link_libraries(n64_hle_gpu_test PRIVATE n64_gpu n64core n64_recomp_none)
+        add_test(NAME n64_hle_gpu COMMAND n64_hle_gpu_test)
+        set_tests_properties(n64_hle_gpu PROPERTIES SKIP_RETURN_CODE 77)
     endif()
 
     # Random code, recompiled from its trace and run beside the interpreter

@@ -2,6 +2,48 @@
 
 Newest first.
 
+## 2026-12-25 · Fast graphics in the window, and on four phones
+
+`graphics=fast` is in the window too, for the same 185 games: `gpu/hle_gpu.c` draws with SDL's GPU API what the page's
+`web/hle_web.js` draws with WebGL 2. Windows 11, an RTX 4080 and the Radeon in a Ryzen 9 9950X.
+
+- **Pictures:** all 455 ROMs with an ID on the list, beside the accurate machine as the page's sweep below: 1,440 fields, a picture every
+  120, 1x. In each of the 5,460 pictures the distance from the accurate one is the page's (within 0.75 points of the blocks far
+  apart, 1.5 of 255 on average), with Direct3D 12 and with Vulkan. The Radeon with Vulkan, which has another format for the depth: 76 ROMs, the same.
+- **The card's test** (`n64_hle_gpu_test`): Direct3D 12 and Vulkan on both cards, and Mesa's Vulkan on the processor in Linux with ASan and
+  UBSan. 22 faults put into the card one at a time, each found with Direct3D 12, and all but one with Vulkan, where that one is none.
+- **`retrocast` itself**, without a window (`--headless --set graphics=fast`): Super Smash Bros. at 1x and 4x, Majora's Mask (Europe) at 2x;
+  a state saved either way loads in the other. And 600 frames of Kirby 64 with SDL's dummy display. Mario Tennis is accurate, and says so.
+- **Speed**, 1,800 fields with random buttons, Direct3D 12, the RTX; ms a field, all of the machine's work included:
+
+| Game | 2 cores: accurate | fast | fast at 4x | 16 cores: accurate | fast |
+|---|---|---|---|---|---|
+| Kirby 64 | 2.1 | 0.9 | 1.3 | 1.4 | 0.9 |
+| Ocarina of Time | 4.3 | 1.4 | 1.9 | 2.7 | 1.4 |
+| Banjo-Tooie | 4.0 | 1.8 | 2.5 | 2.8 | 1.8 |
+| Super Smash Bros. | 4.8 | 2.0 | 2.8 | 3.1 | 2.0 |
+| Mario Golf | 8.3 | 6.3 | 8.2 | 6.8 | 5.7 |
+| Dr. Mario 64 | 8.1 | 6.4 | 8.1 | 6.6 | 6.2 |
+
+- **Long fields:** the first version made each texture by itself, 0.3 ms with Direct3D 12, and sent each small drawing alone: 39 ms for a new
+  scene in Ocarina of Time, 103 for one in Mario Golf. Now textures of one size share one, and small drawings go together: 7 to 17, and 28 to 37.
+  In a few games a field of 17 to 37 ms is left now and then, a picture shown late.
+- **Phones**, over the home network from a test page: 16 games and Kirby 64, each from a saved heavy moment, 600 fields as fast as it can and
+  300 as played. No run failed, and all of the pictures compared, 10 a run, are those of this PC (the most that a picture's blocks differ
+  is 0.4 of 255 on average).
+
+| Phone | 16 games at 2x: at 95% speed or more | The slowest | Kirby 64's intro: accurate at 1x | fast at 4x |
+|---|---|---|---|---|
+| iPhone, Safari 27.2 | 16 | 99% | 100% | 100% |
+| Galaxy A56 (Xclipse 540), Chrome 159 | 11 | 60%, Dr. Mario 64 | 65% | 100% |
+| Redmi 2312DRA50G (Adreno 710), Chrome 159 | 10 | 32%, Mario Golf | 49% | 100% |
+| Mi 6 of 2017 (Adreno 540), Chrome 138 | 0 | 12%, Dr. Mario 64 | 19% | 50% |
+
+  The Mi 6 with Firefox 163, 7 runs: no faster. The slowest on all three Android phones are Dr. Mario 64, Mario Golf, Choro Q 64 2 and All-Star
+  Baseball 2000.
+- Not checked: the window on Linux with a real card, on a Mac (Metal: the shaders are made, nobody ran them) or on an Intel card; a card
+  that fails while a game runs; a person playing in the window.
+
 ## 2026-12-25 · Fast graphics for the games of Kirby 64's kind
 
 `runtime/hle.c` and `web/` now read every F3DEX2 (F3DLX, F3DZEX and F-Zero X's F3DFLX too, each with `.NoN` and `.Rej`), L3DEX2

@@ -6,22 +6,21 @@ In order of importance: the first item is the next one to do.
 
 | # | What | Why it matters |
 |---|---|---|
-| 1 | Speed in the browser page: the CPU, compiled in the browser as the RSP's code is | with that, Kirby 64's heaviest scene takes 11 of a field's 16.7 ms on a fast desktop: slower computers and mid-range phones still fall behind (a Redmi: 39 ms, of which the CPU 10 and drawing 13), and the sound crackles. With fast graphics the CPU is most of what is left |
-| 2 | Fast graphics for the microcodes before F3DEX2: F3DEX 1.x and Fast3D | some 220 more games on phones that are too slow for the accurate way, such as Super Mario 64, Mario Kart 64 and GoldenEye |
+| 1 | Speed in the browser page: the CPU, compiled in the browser as the RSP's code is | with fast graphics it is most of what is left. Recent mid-range phones play most games at full speed then, but not the heaviest (Mario Golf, Dr. Mario 64, Choro Q 64 2, All-Star Baseball 2000); phones of 2017 play none so, and the sound crackles |
+| 2 | Fast graphics for the microcodes before F3DEX2: F3DEX 1.x and Fast3D | some 220 more games on phones and computers that are too slow for the accurate way, such as Super Mario 64, Mario Kart 64 and GoldenEye |
 | 3 | Fast graphics: rain, stars and sparks thinner than a pixel, which the console draws faint; the halo of a light, which a game draws only after it has read the depth buffer; parts of a picture used as textures, copied on the card instead of read back | at 1x such rain is bright dashes, as in Castlevania; the torches of both Zeldas and the sun's flare have no halo; Mario Tennis takes up to 110 such parts for a picture, so it stays accurate |
 | 4 | The Rumble Pak, a Controller Pak for players 2 to 4, and the clock chip of one game (Doubutsu no Mori) | rumble in many games; the rest rarely |
 | 5 | Wayne Gretzky's 3D Hockey '98 (Europe): no picture. Its sound thread's first turn comes 0.65 ms before its music is ready | the one release sold in shops that stays blank; how long a console takes there is not known |
 | 6 | The Transfer Pak, the mouse, the VRU and the 64DD | few games each |
-| 7 | Maybe: fast graphics in the window too, or for a single recompiled game | speed on computers without room to spare; the page alone has them |
-| 8 | Code the pipeline has fetched before it is changed, and RDRAM slowed by the VI | n64-systemtest's cycle set and 3 of its timing tests; no game is known to need them |
-| 9 | The RDP reading its list at its own pace (DPC_CURRENT, and its busy counters, which read 0), and console times for triangles, fills and texture loads | how long an RSP task waits for room in its buffer; needs a test on a console |
-| 10 | Overlays loaded at varying addresses matched with their relocations masked | recompiled coverage of Ocarina of Time; measured to be worth 1 to 3% of the time at most, and nothing in Majora's Mask |
+| 7 | Code the pipeline has fetched before it is changed, and RDRAM slowed by the VI | n64-systemtest's cycle set and 3 of its timing tests; no game is known to need them |
+| 8 | The RDP reading its list at its own pace (DPC_CURRENT, and its busy counters, which read 0), and console times for triangles, fills and texture loads | how long an RSP task waits for room in its buffer; needs a test on a console |
+| 9 | Overlays loaded at varying addresses matched with their relocations masked | recompiled coverage of Ocarina of Time; measured to be worth 1 to 3% of the time at most, and nothing in Majora's Mask |
 
 ## Done
 
 | Milestone | Content | Exit test |
 |---|---|---|
-| Fast graphics in the browser page | the display lists of F3DEX2, L3DEX2 and S2DEX2 read without the RSP and drawn with WebGL 2, as an option for over 180 games | the pictures of 227 games beside the accurate ones; Kirby 64 played on two phones |
+| Fast graphics | the display lists of F3DEX2, L3DEX2 and S2DEX2 read without the RSP and drawn by the graphics card (WebGL 2 in the browser page, SDL's GPU API in the window), as an option for over 180 games | the pictures of 227 games beside the accurate ones, in both; 16 games and Kirby 64 on four phones |
 | The RSP's code compiled in the browser | what a game's microcode ran becomes WebAssembly while it plays, put together from the interpreter's own compiled instructions | 67 ROMs with the same states and sound as the interpreter; random microcode with overlays in CI |
 | P8 · release | in the default `SYSTEMS`, the release kit, the browser page and the site; n64-systemtest in CI | the kit recompiles a test ROM, in lockstep with the interpreter; the library's 1,102 ROMs run and are compared with Mupen64Plus-Next |
 | Threads in the browser page | the drawing on up to 8 threads; a service worker adds the headers they need, and a program without threads is there where they are not allowed | the same pictures and sound with and without in 14 games; the page from a first visit in Edge and Firefox |
