@@ -12,6 +12,8 @@ Newest first.
   apart, 1.5 of 255 on average), with Direct3D 12 and with Vulkan. The Radeon with Vulkan, which has another format for the depth: 76 ROMs, the same.
 - **The card's test** (`n64_hle_gpu_test`): Direct3D 12 and Vulkan on both cards, and Mesa's Vulkan on the processor in Linux with ASan and
   UBSan. 22 faults put into the card one at a time, each found with Direct3D 12, and all but one with Vulkan, where that one is none.
+- **A Mac** (CI's, Metal): the test found that textures came out scrambled. SDL ignores `pixels_per_row` with Metal, and the rows were padded as
+  Direct3D 12 wants them. Now only Direct3D 12's are, and the test passes there; Vulkan's are packed as Metal's, and its 455 ROMs again gave the same pictures, byte for byte.
 - **`retrocast` itself**, without a window (`--headless --set graphics=fast`): Super Smash Bros. at 1x and 4x, Majora's Mask (Europe) at 2x;
   a state saved either way loads in the other. And 600 frames of Kirby 64 with SDL's dummy display. Mario Tennis is accurate, and says so.
 - **Speed**, 1,800 fields with random buttons, Direct3D 12, the RTX; ms a field, all of the machine's work included:
@@ -41,7 +43,7 @@ Newest first.
 
   The Mi 6 with Firefox 163, 7 runs: no faster. The slowest on all three Android phones are Dr. Mario 64, Mario Golf, Choro Q 64 2 and All-Star
   Baseball 2000.
-- Not checked: the window on Linux with a real card, on a Mac (Metal: the shaders are made, nobody ran them) or on an Intel card; a card
+- Not checked: the window on Linux with a real card, on a Mac with a game (only the test ran with Metal) or on an Intel card; a card
   that fails while a game runs; a person playing in the window.
 
 ## 2026-12-25 · Fast graphics for the games of Kirby 64's kind
