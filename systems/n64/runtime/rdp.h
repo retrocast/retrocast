@@ -8,6 +8,10 @@
 
 struct N64;
 
+/* DPC_STATUS */
+enum { DPC_XBUS = 1, DPC_FREEZE = 2, DPC_FLUSH = 4, DPC_GCLK = 8, DPC_TMEM = 16, DPC_PIPE = 32,
+       DPC_CMD = 64, DPC_READY = 128, DPC_END_VALID = 512, DPC_START_VALID = 1024 };
+
 typedef struct rdp_tile {
     uint32_t fmt, size, line, addr, palette;    /* line and addr in bytes of TMEM */
     bool clamp_s, clamp_t, mirror_s, mirror_t;
@@ -54,5 +58,6 @@ void n64_rdp_sync(struct N64 *n);
 
 /* vi.c: the field as the VI's registers and filters show it, into n->picture. */
 void vi_scanout(struct N64 *n);
+void vi_ahead(struct N64 *n);          /* what it would show now, for fast graphics (hle_ahead) */
 
 #endif

@@ -35,7 +35,26 @@ struct corner_in
 vertex corner_out corner(corner_in in [[stage_in]], constant type_Corner& Corner [[buffer(0)]])
 {
     corner_out out = {};
-    out.gl_Position = float4((in.in_var_TEXCOORD0.x * Corner.size.x) - in.in_var_TEXCOORD0.w, in.in_var_TEXCOORD0.w - (in.in_var_TEXCOORD0.y * Corner.size.y), in.in_var_TEXCOORD0.z + (Corner.nearer * in.in_var_TEXCOORD0.w), in.in_var_TEXCOORD0.w);
+    float _51 = in.in_var_TEXCOORD0.z / in.in_var_TEXCOORD0.w;
+    int _65;
+    if (_51 < 0.5)
+    {
+        _65 = 16;
+    }
+    else
+    {
+        int _64;
+        if (_51 < 0.75)
+        {
+            _64 = 8;
+        }
+        else
+        {
+            _64 = (_51 < 0.875) ? 4 : 1;
+        }
+        _65 = _64;
+    }
+    out.gl_Position = float4((in.in_var_TEXCOORD0.x * Corner.size.x) - in.in_var_TEXCOORD0.w, in.in_var_TEXCOORD0.w - (in.in_var_TEXCOORD0.y * Corner.size.y), in.in_var_TEXCOORD0.z + ((Corner.nearer * float(_65)) * in.in_var_TEXCOORD0.w), in.in_var_TEXCOORD0.w);
     out.out_var_TEXCOORD0 = in.in_var_TEXCOORD1;
     out.out_var_TEXCOORD1 = in.in_var_TEXCOORD2 * in.in_var_TEXCOORD0.w;
     out.out_var_TEXCOORD2 = in.in_var_TEXCOORD0.w;

@@ -21,6 +21,6 @@ EM_JS(int, hle_web_back, (void), { return Module.hle.back; })
 
 hle_card *hle_web(unsigned times, unsigned lines)
 {
-    static hle_card card = {hle_js_pipeline, hle_js_texture, hle_js_image, hle_js_read, hle_js_draws, hle_js_show, hle_js_shown, hle_js_closed};
+    static hle_card card = {hle_js_pipeline, hle_js_texture, hle_js_image, hle_js_read, hle_js_draws, hle_js_show, hle_js_shown, hle_js_closed, NULL};
     return hle_js_open(times, lines) ? &card : NULL;
 }

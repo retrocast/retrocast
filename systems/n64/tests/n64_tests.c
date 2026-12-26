@@ -313,6 +313,7 @@ static struct {
     unsigned triangles, levels, sum, filled, over, empty, first;     /* over: pixels that others drew; empty, first: of them */
     hle_vertex corner[3];
     hle_draw last;
+    unsigned shown, seen;                                        /* the width of the image that the VI shows; how many triangles there were then */
     unsigned cleared[2];                                         /* the depth's rows, of an image 64 wide and of others */
     uint8_t red[8];                                              /* of the last texture's first rows, their first texels' */
     int low[3], high[3];                                         /* of the last call's vertices: across and down in 16ths of a pixel, depth in 1024ths */
@@ -347,6 +348,12 @@ static void ask_read(hle_card *c, unsigned id, uint8_t *rgba)   /* red goes acro
     const unsigned width = asked.width[id];
     for (unsigned i = 0; i < width * asked.height[id]; ++i, rgba += 4) rgba[0] = (uint8_t)(i % width), rgba[1] = (uint8_t)(i / width), rgba[2] = 0, rgba[3] = i % width == 1 ? 0 : 255;
 }
+static void ask_depth(hle_card *c, unsigned id, uint8_t *rgba)  /* column 0 is far, 1 in the middle, the others near */
+{
+    (void)c;
+    asked.bad |= !asked.image[id];
+    for (unsigned i = 0; i < asked.width[id] * asked.height[id]; ++i, rgba += 4) memset(rgba, i % asked.width[id] ? 0 : 255, 3), rgba[2] = i % asked.width[id] == 1 ? 128 : rgba[2];
+}
 static void ask_draw(hle_card *c, const hle_draw *d, unsigned draws, const hle_vertex *v, unsigned vertices)
 {
     (void)c;
@@ -372,10 +379,10 @@ static void ask_draw(hle_card *c, const hle_draw *d, unsigned draws, const hle_v
         }
     }
 }
-static void ask_show(hle_card *c, unsigned image, const hle_view *v) { (void)c; asked.bad |= v && !asked.image[image]; }
+static void ask_show(hle_card *c, unsigned image, const hle_view *v) { (void)c; asked.seen = asked.triangles; asked.bad |= v && !asked.image[image], asked.shown = v ? asked.width[image] : 0; }
 static void ask_picture(hle_card *c, const uint32_t *rgb, unsigned width, unsigned height) { (void)c, (void)rgb, (void)width, (void)height; }
 static void ask_close(hle_card *c) { (void)c; ++closed; }
-static hle_card asked_card = {ask_pipeline, ask_texture, ask_image, ask_read, ask_draw, ask_show, ask_picture, ask_close};
+static hle_card asked_card = {ask_pipeline, ask_texture, ask_image, ask_read, ask_draw, ask_show, ask_picture, ask_close, ask_depth};
 
 static void store(uint8_t *to, const uint32_t *w, unsigned count)
 {
@@ -472,14 +479,18 @@ static int fast_graphics(void)
     for (unsigned i = SMALL; i < ANY; i += 2) store(n.rdram + i, (const uint32_t[]){(uint32_t)(rnd(7) - 3) << 16}, 1);  /* vertices near the view */
     for (unsigned i = ANY + 64; i < END; ++i) n.rdram[i] = (uint8_t)rnd(256);
     store(n.rdram, (const uint32_t[]){0xdf000000, 0}, 2);        /* where `half` starts */
+    n.rdp.z_addr = ANY;
+    static uint8_t kept[ANY + 64];                               /* a segment may bring an image there */
+    memcpy(kept, n.rdram, sizeof kept);
     for (unsigned i = 0; i < 600; ++i) {
+        memcpy(n.rdram, kept, sizeof kept);
         const uint32_t from = ANY + rnd(END - ANY);              /* the CPU writes there, now and then all of it */
         for (unsigned k = i % 8 ? 1 : 300; k--; ) vr4300_ram_written(&n.cpu, from, 1 << 16);
         for (unsigned k = 0; k < 1 << 16; k += 97) n.rdram[from + k] = (uint8_t)rnd(256);
         for (unsigned k = 0; k < OF_LISTS * LONG; ++k) {
             const uint32_t c = commands[rnd(sizeof commands)], some = 1 + rnd(32), a = rnd(32) * 2, b = rnd(32) * 2, d = rnd(32) * 2;
             const uint32_t to[] = {SMALL + rnd(0x3c00), ANY + rnd(END - ANY), LISTS_AT + rnd(OF_LISTS) * LONG * 8, MATRIX, VIEW, rnd(1 << 16) << 16 | rnd(1 << 16), rnd(2) ? NAME : ANY};
-            uint32_t w[2] = {c << 24 | rnd(1 << 12) << 12 | rnd(1 << 12), to[c == 0xde ? 2 : c == 0xff ? 1 : c == 0xe1 ? 6 : c == 1 ? 0 : c < 16 || c == 0xda || c == 0xdc || c > 0xfc ? rnd(5) : 5]};
+            uint32_t w[2] = {c << 24 | rnd(1 << 12) << 12 | rnd(1 << 12), to[c == 0xde ? 2 : c >= 0xfe ? 1 : c == 0xe1 ? 6 : c == 1 ? 0 : c < 16 || c == 0xda || c == 0xdc || c > 0xfc ? rnd(5) : 5]};
             if (c == 1) w[0] = c << 24 | some << 12 | (some + rnd(33 - some)) << 1;
             if (c >= 5 && c <= 7) w[0] = c << 24 | a << 16 | b << 8 | d, w[1] = d << 16 | a << 8 | rnd(32) * 2;
             store(n.rdram + LISTS_AT + k * 8, w, 2);
@@ -568,6 +579,7 @@ static int fast_older(void)
     for (unsigned i = 0; i < 40; ++i) packet[2 * i] = i == 39 ? 0xb3000000 : i & 1 ? 0xb2000000 : 0xb4000000;
     packet[1] = 0xce800140;
     packet[5] = 100 << 16;
+    packet[7] = 0xfffec000;                                     /* 1.25 to the left each row: it ends at the long edge */
     packet[17] = 0x00100020;
     packet[19] = 0x003000ff;
     packet[35] = 0x00010000;
@@ -577,10 +589,28 @@ static int fast_older(void)
     hle_start(&n);
     CHECK(asked.triangles == 5 && !asked.bad && !hle_counted(&n).unknown);
     CHECK(asked.corner[1].at[0] == 100 && asked.corner[2].at[1] == 80 && asked.corner[2].shade[2] == 128);
+    /* Cut at the view's edges it is a rectangle, between the long edge and the upper short one. */
+    packet[1] = 0xce800140;
+    packet[3] = 80 << 18;
+    packet[13] = 100 << 16;
+    store(n.rdram + 0x4000, packet, 84);
+    hle_start(&n);
+    CHECK(asked.triangles == 7 && !asked.bad && asked.low[0] == 0 && asked.high[0] == 1600 && asked.low[1] == 0 && asked.high[1] == 1280);
+    asked.triangles = 5;
     packet[2] = 0xb8000000;
     store(n.rdram + 0x4000, packet, 84);
     hle_start(&n);
     CHECK(asked.triangles == 5 && !hle_counted(&n).unknown);
+    /* Killer Instinct Gold has a list for the RDP alone, with the same rectangle as a triangle of its own. */
+    uint32_t alone[42] = {0};
+    for (unsigned i = 0; i < 40; ++i) alone[i] = packet[2 * i + 1];
+    alone[0] = 0x0e800140;                                       /* the RDP reads 6 bits of the command */
+    alone[1] = 80 << 18;
+    alone[40] = 0xe9000000;
+    store(n.rdram + 0x4000, alone, 42);
+    hle_list(&n, 0x4000, 0x40a8);
+    CHECK(asked.triangles == 7 && !asked.bad && asked.high[0] == 1600 && asked.high[1] == 1280 && !hle_counted(&n).unknown);
+    asked.triangles = 5;
 
     /* Wave Race uses five units per vertex and a different load count. */
     memcpy(n.rdram + 0x1000, cases[2].name, strlen(cases[2].name) + 1);
@@ -848,6 +878,11 @@ static int fast_details(void)
     const hle_pipeline *key = &asked.pipeline[asked.last.pipeline];
     CHECK(asked.texture[asked.last.texture].width == 32 && asked.texture[asked.last.texture].height == 32 && asked.last.sampling == HLE_CLAMP);
     CHECK(n.rdp.mode[1] == 0x20552078 && key->color[1][1] == HLE_K4 && key->color[1][2] == HLE_K5 && key->k4 == 0x80 && key->k5 == 0xff);
+    /* a decal does not write its depth, though told to: another may lie on it (Kirby 64's shadows on leaves) */
+    for (unsigned i = 0; i < 2; ++i) {
+        play(&n, (const uint32_t[]){0xe200001f, i ? 0x20552078 : 0x20552c78, 0x01003006, 0x5230, 0x05000204, 0}, 6);
+        CHECK((asked.last.depth & 7) == (HLE_Z_TEST | (i ? HLE_Z_WRITE : HLE_Z_DECAL)));
+    }
     /* a rectangle of 19x16 texels, of tiles that say 1024: its textures are not much larger (Mario Tennis' power shots) */
     const uint32_t shot[] = {0xef100000, 0, 0xfc117fff, 0xfffffc38, 0xf5100a00, 0, 0xf2000000, 0xffcffc, 0xf5100b00, 0x01000401, 0xf2000000, 0x01ffcffc,
                              0xe404c040, 0, 0xe1000000, 0, 0xf1000000, 0x04000400};
@@ -865,6 +900,14 @@ static int fast_details(void)
                                 0xe3000a01, 0}, 14);
     const float high = (float)asked.texture[asked.last.texture].height;
     CHECK(high >= 8 && fabsf(v[0].st[1] * high - 8) < 0.05f && fabsf(v[2].st[1] * high) < 0.05f && !hle_counted(&n).unknown);
+    /* a triangle through all six sides of the view makes 12 new corners, and is there (the ground of a scene in Kirby 64) */
+    static const uint32_t deep[16] = {0x10000, 0, 1, 0, 0, 0x10001, 0, 0xfb1e0000, 0, 0, 0, 0, 0, 0x80000000};
+    static const uint32_t ground[12] = {0x09c49a70, 0xf5740000, 0, 0xffffffff, 0x8eb800c8, 0x18380000, 0, 0xffffffff, 0x0a8c3e80, 0x07d00000, 0, 0xffffffff};
+    store(n.rdram + 0x5100, deep, 16);
+    store(n.rdram + 0x5200, ground, 12);
+    const unsigned others = asked.triangles;
+    play(&n, (const uint32_t[]){0xda380003, 0x5100, 0xd9000000, 0x200005, 0xdb040004, 1, 0x01003006, 0x5200, 0x05000204, 0}, 10);
+    CHECK(asked.triangles > others && !asked.bad && !hle_counted(&n).unknown);
     /* a list in circles is given up, but does not keep the game waiting */
     n.dp_done = 0;
     play(&n, (const uint32_t[]){0xde010000, 0x4000}, 2);
@@ -894,6 +937,22 @@ static int fast_details(void)
     /* the depth's memory, cleared as 10 rows of 320 pixels, is that of 50 rows of 64 too (Mario Tennis' figures) */
     play(&n, (const uint32_t[]){0xef300000, 0, 0xff10003f, 0x200000, 0xf60fc0fc, 0, 0xfe000000, 0x300000, 0xff10013f, 0x300000, 0xf7000000, 0xfffcfffc, 0xf64fc024, 0}, 14);
     CHECK(asked.cleared[0] == 50 && asked.cleared[1] == 10);
+    /* and it may be cleared before it is named the depth image: once, for the first that is drawn with it (Ocarina of Time's Link) */
+    asked.cleared[0] = asked.cleared[1] = 0;
+    uint32_t early[] = {0xef300000, 0, 0xed000000, 0x1001c0, 0xff10003f, 0x380000, 0xf7000000, 0xfffcfffc, 0xf60fc1bc, 0, 0xff10003f, 0x200000, 0xf60fc1bc, 0,
+                        0xfe000000, 0x380000, 0xef000000, 0x30, 0xd9000000, 0x200005, 0x01003006, 0x5230, 0x05000204, 0};
+    play(&n, early, 24);
+    CHECK(asked.cleared[0] == 112 && !asked.cleared[1]);
+    /* and the game looks there, where RDRAM has nothing: it gets the card's depths, once (the halos of its flames) */
+    const uint32_t looks = hle_counted(&n).reads, behind = 0x380000 + 50 * 128;
+    hle_fetch(&n, behind, behind + 2);
+    hle_fetch(&n, behind, behind + 2);
+    CHECK(hle_counted(&n).reads == looks + 1 && !asked.bad);
+    CHECK(n.rdram[behind] == 0xff && n.rdram[behind + 1] == 0xfc && n.rdram[behind + 2] == 0x20 && !n.rdram[behind + 3] && !n.rdram[behind + 4] && !n.rdram[behind + 5]);
+    asked.cleared[0] = 0;
+    early[8] = 0xe7000000;                                       /* not cleared again */
+    play(&n, early, 24);
+    CHECK(!asked.cleared[0]);
 
     /* a game clips at 480 rows: of a usual screen no more than PAL's; of one of 449 all, though none was shown yet (Duke Nukem) */
     uint32_t clips[] = {0xef300000, 0, 0xed000000, 0x500780, 0xff10013f, 0x500000, 0xf64fc77c, 0, 0xed000000, 0x5003c0};
@@ -948,6 +1007,33 @@ static int fast_details(void)
     n.vi[VI_ORIGIN] = FIRST + 120 * 640;
     vi_scanout(&n);
     CHECK(hle_counted(&n).reads == shown + 2 && n.rdram[LAST] == 0x3f && n.rdram[SECOND + 641] == 1 && n.picture[300]);
+    /* the screen is not a small picture that starts at the same place (Ocarina of Time's Link) */
+    play(&n, both, 8);
+    for (unsigned i = 0; i < 12; ++i) play(&n, (const uint32_t[]){0xef300000, 0, 0xed000000, 0x1001c0, 0xff10003f, FIRST, 0xf60fc1bc, 0}, 8);
+    n.vi[VI_ORIGIN] = FIRST + 640;
+    vi_scanout(&n);
+    CHECK(asked.shown == 320);
+    /* a task that draws into the picture shown is not seen until it is done (Banjo-Kazooie) */
+    n.hle_due = n.dp_done = 0;
+    const unsigned were = asked.triangles;
+    play(&n, corner, 10);
+    n.vi[VI_ORIGIN] = SCREEN + 640;
+    play(&n, corner, 10);
+    CHECK(n.hle_due && asked.triangles == were + 2 && asked.shown == 320);
+    vi_scanout(&n);
+    CHECK(asked.seen == were + 1);
+    n.hle_due = n.dp_done = 0;
+    vi_scanout(&n);
+    CHECK(asked.seen == were + 2);
+    n.rdp.status |= DPC_FREEZE;                                  /* nor while the game holds the RDP for it */
+    play(&n, (const uint32_t[]){0xed000000, 0x5003c0, 0xff10013f, SCREEN, 0xd9000000, 0x200004, 0x01003006, 0x5230, 0x05000204, 0, 0xe9000000, 0}, 12);
+    n.hle_due = n.dp_done = 0;
+    vi_scanout(&n);
+    CHECK(asked.triangles == were + 3 && asked.seen == were + 2);
+    n.rdp.status &= ~(uint32_t)DPC_FREEZE;
+    hle_go_on(&n);
+    vi_scanout(&n);
+    CHECK(asked.seen == were + 3);
     CHECK(!n.rdram[SECOND + HLE_IMAGES * 0x30000 + 641] && hle_open(&n, NULL, false) && n.rdram[SECOND + HLE_IMAGES * 0x30000 + 641] == 1);
     CHECK(closed == 1 && !asked.bad);
     n64_free(&n);

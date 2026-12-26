@@ -84,6 +84,7 @@ typedef struct hle_card {
     void (*show)(struct hle_card *c, unsigned image, const hle_view *v);  /* v NULL: black */
     void (*picture)(struct hle_card *c, const uint32_t *rgb, unsigned width, unsigned height);  /* one that the VI made of RDRAM */
     void (*close)(struct hle_card *c);
+    void (*depth)(struct hle_card *c, unsigned id, uint8_t *rgba);  /* as `read`, an image's depths: 24 bits, the lowest first. NULL: it cannot */
 } hle_card;
 
 /* What the tasks held, all together: for measuring */
@@ -105,5 +106,7 @@ void hle_go_on(struct N64 *n);
 /* A field's picture (vi_job.h), no lines: a blank one. True: it was the card's. False: hle_picture, when n->picture is it. */
 bool hle_show(struct N64 *n, const struct scan *c, int start, unsigned height);
 void hle_picture(struct N64 *n);
+/* The same before a task is drawn, which is all at once: the VI shows this one as long as the task would still take. */
+void hle_ahead(struct N64 *n, const struct scan *c, int start, unsigned height);
 
 #endif

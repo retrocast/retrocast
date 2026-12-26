@@ -24,6 +24,7 @@ enum { MOST_WORK = 1 << 18 };       /* of a task, in commands: a list may never 
 enum { PAGE = 4096, PAGE_WRITTEN = PAGE / 16 * 2 };     /* a page written once, as the CPU counts */
 enum { UNIT = 64, UNITS = N64_RDRAM / UNIT };   /* an image starts at a multiple */
 enum { VERTICES = 3 << 13, DRAWS = 2048, TEXELS = 1 << 20, BUCKETS = 1024 };   /* TEXELS: a tile's most */
+enum { DEPTH = HLE_IMAGES };
 enum { NO_TILE = 8, IMAGE_PAGES = 640 * 576 * 4 / PAGE + 1 };
 static const uint8_t opaque[4] = {0, 4, 0, 3};                   /* a blender's step: all of the pixel, nothing of the image */
 
@@ -42,6 +43,7 @@ typedef struct image {
     uint32_t addr, width, size, height;     /* size: a pixel's bytes */
     uint32_t rows, columns, used;           /* as far down and to the right as the scissor lets */
     uint32_t span[2], fresh[2];             /* the rows drawn to: ever, and since the last `claim` */
+    hle_draw cleared;                       /* its last fill, as one of a depth image, till something is drawn on it; or no width */
     uint32_t seen[IMAGE_PAGES];             /* the CPU's count of writes to each page, at the last look */
 } image;
 typedef struct texture { uint64_t key; uint32_t used; uint16_t next; } texture;  /* next: in its bucket, + 1 */
@@ -101,8 +103,11 @@ typedef struct hle {
     uint64_t rcp;
 
     bool shown;
+    enum { NONE, AHEAD, SEEN } ahead;   /* the card has the picture from before the last task, shown or not */
+    uint32_t ahead_at;              /* and its address */
     uint32_t time;                  /* counts what `used` is compared with */
-    image image[HLE_IMAGES];
+    image image[HLE_IMAGES + 1];    /* and DEPTH: the depth image, if the card can read its own */
+    unsigned depth_of;              /* the image it was drawn with */
     uint32_t aside;                 /* the RDP's colour image starts so many pixels to the right in the one `image_id` gave */
     uint8_t owner[UNITS];           /* of each unit of RDRAM: the image drawn there that it has not got, + 1 */
     texture texture[HLE_TEXTURES];
@@ -242,7 +247,7 @@ static uint32_t image_end(const image *m, uint32_t rows)
 /* What this task drew is the images' now: RDRAM has not got it */
 static void claim(hle *h)
 {
-    for (unsigned id = 0; id < HLE_IMAGES; ++id) {
+    for (unsigned id = DEPTH + 1; id--; ) {                      /* where a colour is too, that is what counts */
         image *m = &h->image[id];
         const uint32_t row = m->width * m->size, used = m->columns < m->width ? m->columns * m->size : row;
         const uint32_t end = image_end(m, m->fresh[1]);
@@ -267,6 +272,24 @@ static void release(hle *h, uint32_t page, unsigned id)
     if (!any) h->n->cpu.written[page] &= ~VR4300_AWAY;
 }
 
+/* The depth image is another one, or the card has it no more */
+static void forget_depth(hle *h)
+{
+    image *z = &h->image[DEPTH];
+    for (uint32_t page = z->addr / PAGE; z->width && page * PAGE < image_end(z, z->span[1]); ++page) release(h, page, DEPTH);
+    *z = (image){.addr = 0};
+}
+
+/* A depth from the card, in 24 bits, as the depth image keeps it: z_compress in rdp.c. shortcut: without its steepness, the last
+ * 4 bits; if a game ever looks at that */
+static uint32_t stored_depth(const uint8_t *p)
+{
+    const uint32_t z = (p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16) >> 6;
+    unsigned e = 0;
+    while (e < 7 && z >= 0x40000u - (0x20000u >> e)) ++e;
+    return e << 13 | (z >> (e < 6 ? 6 - e : 0) & 0x7ff) << 2;
+}
+
 /* RDRAM gets what an image has for it */
 static void deliver(hle *h, unsigned id)
 {
@@ -283,11 +306,12 @@ static void deliver(hle *h, unsigned id)
                 have = true;
                 ++h->counts.reads;
                 flush(h);
-                h->card->read(h->card, id, h->rgba);
+                if (id == DEPTH) h->card->depth(h->card, h->depth_of, h->rgba);
+                else h->card->read(h->card, id, h->rgba);
                 h->sheet.from = NULL;
             }
             const uint8_t *pixel = h->rgba + (a - m->addr) / m->size * 4, covered = pixel[3] >> 7;
-            const uint32_t v = (uint32_t)(pixel[0] >> 3 << 11 | pixel[1] >> 3 << 6 | pixel[2] >> 3 << 1 | covered);
+            const uint32_t v = id == DEPTH ? stored_depth(pixel) : (uint32_t)(pixel[0] >> 3 << 11 | pixel[1] >> 3 << 6 | pixel[2] >> 3 << 1 | covered);
             if (m->size == 4) memcpy(rdram + a, pixel, 3), rdram[a + 3] = covered ? 0xe0 : 0;
             else if (m->size == 1) rdram[a] = pixel[0];
             else rdram[a] = (uint8_t)(v >> 8), rdram[a + 1] = (uint8_t)v;
@@ -307,7 +331,7 @@ static void deliver(hle *h, unsigned id)
 static void take_back(hle *h, uint32_t from, uint32_t end)
 {
     bool any = false;
-    for (unsigned id = 0; id < HLE_IMAGES; ++id) any |= from < image_end(&h->image[id], h->image[id].span[1]) && end > h->image[id].addr;
+    for (unsigned id = 0; id <= DEPTH; ++id) any |= from < image_end(&h->image[id], h->image[id].span[1]) && end > h->image[id].addr;
     if (!any || h->beside) return;                               /* beside: the RDP drew it there */
     claim(h);
     for (uint32_t unit = from / UNIT; unit < UNITS && unit * UNIT < end; ++unit)
@@ -361,6 +385,7 @@ static unsigned image_id(hle *h)
     flush(h);
     image *m = &h->image[id];
     claim(h);
+    if (id == h->depth_of) forget_depth(h);
     if (!h->beside) deliver(h, id);                              /* the one that it replaces: a game may load it still */
     *m = (image){.addr = r->color_addr, .width = width, .size = 1u << r->color_size >> 1, .height = rows > least_rows ? rows : least_rows, .rows = rows, .columns = columns, .used = h->time};
     h->card->image(h->card, id, width, m->height);
@@ -593,6 +618,14 @@ static float kept_depth(uint32_t z)
     return (float)(z >> lost << lost) / 262144.0f;
 }
 
+/* The depth that a fill with `v` leaves: 14 bits of an 18-bit one: z_decompress in rdp.c */
+static uint32_t filled_depth(uint32_t v)
+{
+    v = v >> 2 & 0x3fff;
+    const uint32_t e = v >> 11;
+    return ((v & 0x7ff) << (e < 6 ? 6 - e : 0)) + 0x40000 - (0x40000 >> e);
+}
+
 /* `now`, for a primitive with the registers as they are. levels: of its texture, but the first. how: TRIANGLE: of a microcode,
  * with its geometry mode; SHARP: a texel for each pixel, which no filter is to blur at any resolution; EXACT: `extents`. */
 static void prepare(hle *h, unsigned tile, unsigned levels, unsigned how)
@@ -640,7 +673,18 @@ static void prepare(hle *h, unsigned tile, unsigned levels, unsigned how)
             memset(p.color[0], HLE_ZERO, 4);
             memset(p.alpha[0], HLE_ZERO, 4);
         }
-        d.depth = (m->z_compare ? HLE_Z_TEST : 0) | (m->z_update ? HLE_Z_WRITE : 0) | (m->z_compare && m->z_mode == 3 ? HLE_Z_DECAL : 0);
+        const bool decal = m->z_compare && m->z_mode == 3;
+        /* A decal keeps the depth of what it lies on: the card draws it nearer, and with that depth stored, one on it (a shadow on
+         * a leaf) would win or lose by rounding. */
+        d.depth = (m->z_compare ? HLE_Z_TEST : 0) | (m->z_update && !decal ? HLE_Z_WRITE : 0) | (decal ? HLE_Z_DECAL : 0);
+        /* Its depth image may have been cleared as a picture, before it was named one: Ocarina of Time's Link on the pause screen */
+        for (unsigned k = 0; d.depth && r->z_addr != r->color_addr && k < HLE_IMAGES; ++k) {
+            image *z = &h->image[k];
+            if (!z->cleared.width || z->addr != r->z_addr || z->width != h->image[d.image].width) continue;
+            z->cleared.image = d.image;
+            send(h, &z->cleared);
+            z->cleared.width = z->fresh[0] = z->fresh[1] = 0;    /* RDRAM is to have the depths, not that picture */
+        }
         if (h->no_near || fabsf(h->view[5] - h->view[2]) > 1.0f / 64) d.depth |= HLE_Z_CLAMP;  /* or the near plane is not at 0 */
     }
     unsigned inputs = 0;                                         /* a bit for each that is used */
@@ -701,12 +745,30 @@ static void touch(image *m, uint32_t top, uint32_t bottom)
     }
 }
 
+/* The depth image has these rows of `now`'s. Ocarina of Time looks there for what is before a flame, and gives it a halo if nothing is.
+ * shortcut: the last one alone, and none for a picture that starts within another; if a game reads those */
+static void deepen(hle *h, uint32_t top, uint32_t bottom)
+{
+    image *z = &h->image[DEPTH];
+    const image *m = &h->image[h->now.image];
+    if (!h->card->depth || h->beside || h->aside || h->r->z_addr == h->r->color_addr) return;
+    if (z->addr != h->r->z_addr || z->width != m->width || z->height != m->height) {
+        forget_depth(h);
+        *z = (image){.addr = h->r->z_addr, .width = m->width, .size = 2, .height = m->height};
+    }
+    h->depth_of = h->now.image;
+    z->columns = m->columns;
+    touch(z, top, bottom);
+}
+
 static void drawn(hle *h, float top, float bottom, float pixels)
 {
     ++h->primitives;
     h->lines += (uint32_t)(bottom - top) + 1;
     h->pixels += (uint32_t)pixels;
     touch(&h->image[h->now.image], (uint32_t)top, (uint32_t)ceilf(bottom));
+    if (h->now.depth & HLE_Z_WRITE) deepen(h, (uint32_t)top, (uint32_t)ceilf(bottom));
+    h->image[h->now.image].cleared.width = 0;
 }
 
 static int32_t clamped(int64_t v) { return (int32_t)(v < INT32_MIN ? INT32_MIN : v > INT32_MAX ? INT32_MAX : v); }
@@ -772,9 +834,10 @@ static unsigned cut(const hle *h, const point *p[3 + PLANES], point made[2 * PLA
         count = 0;
         for (unsigned i = 0; i < had; ++i) {
             const point *a = was[(i ? i : had) - 1], *b = was[i];
-            if (count + 2 > 3 + PLANES || more == 2 * PLANES) return 0;  /* so thin that its corners are not in order */
-            if ((a->cut ^ b->cut) & bit) p[count++] = a->cut & bit ? between(h, b, a, plane, &made[more++]) : between(h, a, b, plane, &made[more++]);
-            if (!(b->cut & bit)) p[count++] = b;
+            const bool crosses = (a->cut ^ b->cut) & bit, stays = !(b->cut & bit);
+            if (count + crosses + stays > 3 + PLANES || (crosses && more == 2 * PLANES)) return 0;  /* so thin that its corners are not in order */
+            if (crosses) p[count++] = a->cut & bit ? between(h, b, a, plane, &made[more++]) : between(h, a, b, plane, &made[more++]);
+            if (stays) p[count++] = b;
         }
     }
     return count;
@@ -923,9 +986,9 @@ static void fill(hle *h, int32_t x0, int32_t y0, int32_t x1, int32_t y1)
     if (x0 >= x1 || y0 >= y1) return;
     hle_draw d = {.kind = HLE_FILL_COLOR, .x = (uint32_t)x0, .y = (uint32_t)y0, .width = (uint32_t)(x1 - x0), .height = (uint32_t)(y1 - y0)};
     if (r->color_addr == r->z_addr) {
-        const uint32_t v = r->fill >> 2 & 0x3fff, e = v >> 11;   /* 14 bits of an 18-bit depth: z_decompress in rdp.c */
         d.kind = HLE_FILL_DEPTH;
-        d.first = ((v & 0x7ff) << (e < 6 ? 6 - e : 0)) + 0x40000 - (0x40000 >> e);
+        d.first = filled_depth(r->fill);
+        if (h->image[DEPTH].addr == r->z_addr && h->image[DEPTH].width == r->color_width) touch(&h->image[DEPTH], d.y, d.y + d.height);
         /* The card has a depth buffer for each size of image; a new one starts clear. Here all have the same memory: Mario Tennis
          * clears 11 rows of 384 for figures of 64x64 */
         for (unsigned k = 0; k < HLE_IMAGES; ++k) {
@@ -959,7 +1022,12 @@ static void fill(hle *h, int32_t x0, int32_t y0, int32_t x1, int32_t y1)
         d.x += h->aside;
         d.first = c[0] | (uint32_t)c[1] << 8 | (uint32_t)c[2] << 16 | (c[3] >> 7) * 0xff000000u;
         send(h, &d);
-        touch(&h->image[d.image], d.y, d.y + d.height);
+        image *m = &h->image[d.image];
+        touch(m, d.y, d.y + d.height);
+        m->cleared = d;
+        m->cleared.kind = HLE_FILL_DEPTH;
+        m->cleared.first = filled_depth(r->fill);
+        if (r->color_addr == r->z_addr) m->cleared.width = 0;    /* that is done */
     }
     ++h->primitives;
     h->rcp += ((uint64_t)(d.width * d.height) << r->color_size >> 4) + 12 * d.height;
@@ -1573,9 +1641,64 @@ static float coefficient(const uint32_t *p, unsigned i)
     return (float)(int16_t)(p[0] >> shift) + (float)(p[4] >> shift & 0xffff) / 65536;
 }
 
-/* GoldenEye's sky comes as a shaded, textured RDP triangle split
- * into 40 half commands. Recover the corners from the long edge and
- * the start of the lower short edge, and evaluate the gradients there. */
+/* A corner of an RDP triangle: its gradients at (x, y), from the long edge's start */
+static hle_vertex raw_corner(const hle *h, const uint32_t w[40], float x, float y, float dy, float edge)
+{
+    float a[7];
+    for (unsigned j = 0; j < 7; ++j) {
+        const uint32_t *base = w + (j < 4 ? 8 : 24);
+        a[j] = coefficient(base, j % 4) + dy * coefficient(base + 8, j % 4) + (x - edge) * coefficient(base + 2, j % 4);
+    }
+    hle_vertex v = h->same;
+    const float scale = h->modes.perspective && w[0] >> 25 & 1 ? 32768 / most(1, a[6]) : 1;
+    v.at[0] = (x + (float)h->aside) * scale;
+    v.at[1] = y * scale;
+    v.at[2] = 0;
+    v.at[3] = scale;
+    for (unsigned j = 0; j < 4; ++j) v.shade[j] = (uint8_t)least(255, most(0, a[j]));
+    for (unsigned j = 0; j < 2; ++j) v.st[j] = a[4 + j] * scale * h->st[j][0] + h->st[j][1];
+    return v;
+}
+
+/* A triangle as the RDP has it: its edges, then 16 words of shade and 16 of texture (0 if it has none). Games that make their own
+ * cut it at the view's edges: its top and bottom may be flat, up to a whole rectangle. So it is two parts, above and below the
+ * short edges' meeting, each between the long edge and one short edge. */
+static void raw_triangle(hle *h, const uint32_t w[40])
+{
+    const float y[3] = {(float)((int32_t)(w[1] << 18) >> 18) / 4, (float)((int32_t)(w[1] << 2) >> 18) / 4,
+                        (float)((int32_t)(w[0] << 18) >> 18) / 4};
+    if (y[2] <= y[0] || y[1] < y[0] || y[1] > y[2]) return;
+    float x[3], slope[3];                                        /* the lower short edge, the long one, the upper short one */
+    for (unsigned i = 0; i < 3; ++i) {
+        x[i] = (float)((int32_t)(w[2 + 2 * i] << 4) >> 4) / 65536;
+        slope[i] = (float)(int32_t)w[3 + 2 * i] / 65536;
+    }
+    const float first = floorf(y[0]);
+    prepare(h, w[0] >> 25 & 1 ? w[0] >> 16 & 7 : NO_TILE, w[0] >> 19 & 7, TRIANGLE);
+    ++h->triangles;
+    for (unsigned part = 0; part < 2; ++part) {
+        const unsigned side = part ? 0 : 2;
+        const float from = part ? y[1] : first;
+        hle_vertex v[2][2];                                      /* above and below; on the long edge and the short one */
+        float width[2];
+        for (unsigned i = 0; i < 2; ++i) {
+            const float at = y[part + i], edge = x[1] + (at - first) * slope[1], other = x[side] + (at - from) * slope[side];
+            v[i][0] = raw_corner(h, w, edge, at, at - first, edge);
+            v[i][1] = raw_corner(h, w, other, at, at - first, edge);
+            width[i] = fabsf(other - edge);
+        }
+        const float top = most(y[part], (float)h->r->sylo / 4), bottom = least(y[part + 1], (float)h->r->syhi / 4);
+        if (bottom <= top) continue;
+        for (unsigned i = 0; i < 2; ++i) {
+            if (width[i] < 0.25f) continue;                      /* the edges meet here */
+            drawn(h, top, bottom, least(width[i], 1024) * (bottom - top) / 2);
+            hle_vertex *to = append(h, 3);
+            to[0] = v[i][0], to[1] = v[i][1], to[2] = v[!i][i];
+        }
+    }
+}
+
+/* GoldenEye's sky: a shaded, textured triangle split into 40 half commands */
 static bool sky(hle *h, uint32_t pc)
 {
     const uint8_t *p = ram(h, pc, 40 * 8);
@@ -1585,34 +1708,25 @@ static bool sky(hle *h, uint32_t pc)
         if (*p != (i == 39 ? 0xb3 : i & 1 ? 0xb2 : 0xb4)) return false;
         w[i] = be32(p + 4);
     }
-    const float y[3] = {(float)((int32_t)(w[1] << 18) >> 18) / 4, (float)((int32_t)(w[1] << 2) >> 18) / 4,
-                        (float)((int32_t)(w[0] << 18) >> 18) / 4};
-    const float top = most(y[0], (float)h->r->sylo / 4), bottom = least(y[2], (float)h->r->syhi / 4);
-    if (bottom <= top || y[1] < y[0] || y[1] > y[2]) return true;
-    const float xh = (float)((int32_t)(w[4] << 4) >> 4) / 65536, slope = (float)(int32_t)w[5] / 65536;
-    const float xl = (float)((int32_t)(w[2] << 4) >> 4) / 65536;
-    const float width = fabsf(xl - xh - slope * (y[1] - floorf(y[0])));
-    prepare(h, w[0] >> 16 & 7, w[0] >> 19 & 7, TRIANGLE);
-    drawn(h, top, bottom, least(width, 1024) * (bottom - top) / 2);
-    hle_vertex *v = append(h, 3);
-    for (unsigned i = 0; i < 3; ++i, ++v) {
-        const float dy = y[i] - floorf(y[0]), edge = xh + dy * slope;
-        const float x = i == 1 ? xl : edge;
-        float a[7];
-        for (unsigned j = 0; j < 7; ++j) {
-            const uint32_t *base = w + (j < 4 ? 8 : 24);
-            a[j] = coefficient(base, j % 4) + dy * coefficient(base + 8, j % 4) + (x - edge) * coefficient(base + 2, j % 4);
-        }
-        *v = h->same;
-        const float scale = h->modes.perspective ? 32768 / most(1, a[6]) : 1;
-        v->at[0] = (x + (float)h->aside) * scale;
-        v->at[1] = y[i] * scale;
-        v->at[2] = 0;
-        v->at[3] = scale;
-        for (unsigned j = 0; j < 4; ++j) v->shade[j] = (uint8_t)least(255, most(0, a[j]));
-        for (unsigned j = 0; j < 2; ++j) v->st[j] = a[4 + j] * scale * h->st[j][0] + h->st[j][1];
-    }
+    raw_triangle(h, w);
     return true;
+}
+
+/* One in a list for the RDP itself: Killer Instinct Gold's sky. Returns its length after the first 8 bytes. */
+static uint32_t listed_triangle(hle *h, uint32_t pc, unsigned c)
+{
+    const uint32_t shade = c & 4 ? 64 : 0, texture = c & 2 ? 64 : 0, length = 24 + shade + texture + (c & 1 ? 16 : 0);
+    const uint8_t *p = ram(h, pc - 8, 8 + length);
+    if (!p || c & 1) {                                           /* shortcut: none with a depth of its own, when a game has one */
+        unknown(h, c << 24);
+        return length;
+    }
+    uint32_t w[40] = {0};
+    for (unsigned i = 0; i < 8; ++i) w[i] = be32(p + 4 * i);
+    for (unsigned i = 0; i < shade / 4; ++i) w[8 + i] = be32(p + 32 + 4 * i);
+    for (unsigned i = 0; i < texture / 4; ++i) w[24 + i] = be32(p + 32 + shade + 4 * i);
+    raw_triangle(h, w);
+    return length;
 }
 
 /* Before F3DEX2 the two cull bits and smooth shading were elsewhere. */
@@ -1757,7 +1871,6 @@ static void run_list(hle *h, uint32_t pc, uint32_t end)
             pc += 39 * 8;
             h->work += 39;
             h->commands += 39;
-            ++h->triangles;
             c = 0;
         } else if (h->ucode >= F3DEX && h->ucode != S2DEX && h->ucode != FAST3D_H && c == 0x09) c = 0;  /* theirs does nothing (WCW Nitro) */
         else if (h->ucode >= F3DEX && c < 0xe4) c = older(h, c, w);
@@ -1856,8 +1969,8 @@ static void run_list(hle *h, uint32_t pc, uint32_t end)
             set(h, w);
             break;
         default:
-            unknown(h, w[0]);
-            if (h->ucode == PLAIN_RDP && c < 0xd0) pc += 24 + (c & 4 ? 64 : 0) + (c & 2 ? 64 : 0) + (c & 1 ? 16 : 0);  /* shortcut: its triangles */
+            if (h->ucode == PLAIN_RDP && c >= 0xc8 && c < 0xd0) pc += listed_triangle(h, pc, c);
+            else unknown(h, w[0]);
         }
         if (ends) {
             if (!deep) return;
@@ -1928,6 +2041,7 @@ void hle_start(N64 *n)
         ++h->counts.unrecognized;
         return;
     }
+    vi_ahead(n);
     begin(h, ucode);
     h->glows = glowing(h, be32(task + 0x10));
     h->stack = be32(task + 0x24);
@@ -1948,18 +2062,24 @@ bool hle_list(N64 *n, uint32_t from, uint32_t to)
     return !h->beside;
 }
 
-bool hle_show(N64 *n, const scan *c, int start, unsigned height)
+/* Whether a task is not over yet: its RSP, its RDP, or one that is frozen till the pictures change (Banjo-Kazooie again); beside
+ * the machine, whose RSP does it, any task */
+static bool working(const N64 *n)
 {
-    hle *h = n->hle;
-    h->shown = true;
-    if (!c->lines) return h->card->show(h->card, 0, NULL), !h->beside;
+    return n->hle_due || n->dp_done || (n->hle->held && n->rdp.status & DPC_FREEZE) || (n->hle->beside && !(n->sp_status & 1));
+}
+
+/* The card's image for a field; false: RDRAM has it, or some of it */
+static bool show(hle *h, const scan *c, int start, unsigned height)
+{
     const uint32_t origin = (uint32_t)c->from.line, size = c->from.size;
     /* The image it starts in; of several the one used last, but of those in use together the one that starts last: rows are a guess */
     unsigned id = HLE_IMAGES;
     for (unsigned i = 0; i < HLE_IMAGES; ++i) {
         const image *m = &h->image[i], *best = &h->image[id % HLE_IMAGES];
         if (!m->width || m->size != size || origin < m->addr || origin >= m->addr + m->width * m->rows * size) continue;
-        if ((uint32_t)c->from.step % (m->width * size)) continue;  /* another screen's */
+        /* another screen's; one that is interlaced skips every other row, but no more (Ocarina of Time draws Link, 64 wide, where the screen will be) */
+        if ((uint32_t)c->from.step % (m->width * size) || (uint32_t)c->from.step > 2 * m->width * size) continue;
         const uint32_t column = (origin - m->addr) / size % m->width;
         if (column >= m->columns && column + 16 < m->width) continue;  /* two side by side (Lode Runner 3-D) */
         if (id == HLE_IMAGES || m->used > best->used + 8 || (m->used + 8 >= best->used && m->addr > best->addr)) id = i;
@@ -1973,7 +2093,7 @@ bool hle_show(N64 *n, const scan *c, int start, unsigned height)
         const uint32_t row = m->width * size;
         whole = next->width != m->width || next->size != size || next->addr < m->addr + m->rows * row || next->addr + 8 * row >= end;
     }
-    if (!whole) return take_back(h, origin, end), h->shown = false;
+    if (!whole) return false;
     look(h, id);
     const uint32_t pixel = (origin - m->addr) / size;
     float x = (float)(pixel % m->width), y = (float)(pixel / m->width);
@@ -1985,7 +2105,30 @@ bool hle_show(N64 *n, const scan *c, int start, unsigned height)
          (x * 1024 + (float)((c->last - c->hstart) * c->xadd + c->xs)) / across, (y * 1024 + (float)(c->ys + c->lines * c->yadd) * rows) / down},
         {(float)c->first / WIDTH, (float)start / (float)height, (float)c->last / WIDTH, (float)(start + c->lines) / (float)height},
         size == 2 ? 248 / 255.0f : 1, c->from.control & 8 ? c->from.control & 4 ? 3 : 1 : 0});  /* the VI shows 5 bits as 8 with three zeros */
-    return !h->beside;
+    return true;
+}
+
+bool hle_show(N64 *n, const scan *c, int start, unsigned height)
+{
+    hle *h = n->hle;
+    const uint32_t origin = (uint32_t)c->from.line;
+    h->shown = true;
+    if (!c->lines) return h->ahead = NONE, h->card->show(h->card, 0, NULL), !h->beside;
+    /* A task that still runs may be drawing into it: Banjo-Kazooie begins just before the VI goes on to the next picture */
+    if (h->ahead && h->ahead_at == origin && working(n)) return h->ahead = SEEN, !h->beside;
+    h->ahead = NONE;
+    if (show(h, c, start, height)) return !h->beside;
+    take_back(h, origin, origin + (uint32_t)((c->ys + c->lines * c->yadd) >> 10) * (uint32_t)c->from.step);
+    return h->shown = false;
+}
+
+void hle_ahead(N64 *n, const scan *c, int start, unsigned height)
+{
+    hle *h = n->hle;
+    const uint32_t origin = (uint32_t)c->from.line;
+    if (h->ahead == AHEAD && h->ahead_at == origin && working(n)) return;  /* two tasks for a picture: from before the first */
+    h->ahead = show(h, c, start, height) ? AHEAD : NONE;
+    h->ahead_at = origin;
 }
 
 void hle_picture(N64 *n)

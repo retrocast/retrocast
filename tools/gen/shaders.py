@@ -32,7 +32,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 DIR = os.path.join(ROOT, "core", "frontend", "shaders")
 RDP = os.path.join(ROOT, "systems", "n64", "gpu")
 RDP_SOURCES, RDP_ENTRIES = ("rdp.hlsl", "layout.h"), ("spans", "draw", "cells", "filters", "scan")
-HLE_ENTRIES = {"corner": "vs", "place": "vs", "pixel": "ps", "paint": "ps", "plain": "ps", "shown": "ps"}
+HLE_ENTRIES = {"corner": "vs", "place": "vs", "pixel": "ps", "paint": "ps", "plain": "ps", "shown": "ps", "deep": "ps"}
 
 DXC_VERSION = "1.10.2611.19"  # as dxc --version names it
 DXC_RELEASE = "https://github.com/microsoft/DirectXShaderCompiler/releases/download/v1.10.2611/"

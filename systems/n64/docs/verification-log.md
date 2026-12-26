@@ -2,6 +2,33 @@
 
 Newest first.
 
+## 2026-12-26 · Fast graphics: the halos of Ocarina of Time's flames
+
+A player saw the two flames on the castle's wall, in the opening, with a halo that comes and goes with accurate graphics, and none
+with fast. Mupen64Plus-Next with angrylion's renderer has it come and go too. The game reads the depth image to see whether
+something is before a flame, and fast graphics had the depths on the card alone: filled with "far" by hand, every halo was there.
+Now the window's card gives them back when RDRAM is read there, as it does with pictures, one time for each picture.
+
+- The halos come and go in 65 pictures, 4 fields apart; not in the same ones as with the accurate machine, whose game goes at
+  other times. The pause screen, whose depth is first cleared as a picture, is as before.
+- Zelda's opening, 600 fields on an RTX 4080: 4.6 ms a field before, 5.1 now; at 4x 5.1 and 5.6.
+- `n64_tests` has a check for what the game reads, `n64_hle_gpu_test` for what the card gives, with Direct3D 12 and Vulkan.
+  The lists of nonsense get their vertices anew each time, as a depth image may now be written over them.
+
+The first release of each of the 393 games with fast graphics alone, scripted for 1,440 fields, before and after: 83 read depths,
+most of them a few times. Two pictures are right now that were not: Beetle Adventure Racing's menu has its sky, which was black, and
+King Hill 64 its sun with the lens' rings. Donkey Kong 64 gets there a moment later. The others are the same but for noise. The most
+it costs is 1.0 ms a field (Donkey Kong 64, 4.3 to 5.3, twelve games at once).
+
+The same opening, a minute on: a tree's root is cut shorter in some pictures with accurate graphics, and in the reference in the same
+ones; with fast graphics it stands still. A line of sky shows between a hill and a fence: a gap in the game's landscape, which the
+console's large pixels hide. Fast graphics has it at any resolution, accurate only at 4x. Not changed.
+
+Star Fox 64's engine start is grainy with accurate graphics as the picture goes white, and smooth with fast. The reference has the
+grain too: it is the RDP's dithering, which fast graphics leaves out.
+
+Not checked: other places with such lights, Majora's Mask in play, Metal. The browser page's card does not give depths back.
+
 ## 2026-12-26 · Sound: cuts in Banjo-Kazooie and others, and a hiss
 
 A player heard a rustling behind Banjo-Kazooie's music. Its first 40 seconds, beside Mupen64Plus-Next's (the RSP by parallel-rsp):
@@ -22,6 +49,59 @@ after: all run, and none has a blank end that it did not have before. 4,093 pict
 31 before: 5 of the 8 more were Killer Instinct Gold's, another stage with a fault of its own (fixed, the entry below).
 
 Not checked: the games without fast graphics with the new timing, the remaining cuts, the sound on phones.
+
+## 2026-12-26 · Fast graphics: a missing ground, shadows and noise in Kirby 64, Quake's menu, GoldenEye's sky, Ocarina of Time's pause screen, Banjo-Kazooie's flicker, and Killer Instinct Gold's sky
+
+Found by playing v1.1.0-rc.2 at 4x. Reproduced from save states, with the accurate machine beside.
+
+- **A scene's ground was black** (Waddle Dee and the crystal). A triangle that crosses all six sides of the view makes 12 new
+  corners, for which there is room; but the check for too many gave up at 12 even with none to come. So the largest triangles,
+  a floor close to the eye, were left out. Now all 12 pictures of the scene's first shot match.
+- **A spider's shadow went behind a leaf and back** as the view moved. Both are decals: the card draws them a little nearer than
+  they are, and stored that depth, so rounding decided between two of them. A decal now leaves the depth of what it lies on. 20 of
+  20 pictures match, walking right and left.
+
+- **An easel's shadow was missing, and grew in** as the view moved. A decal may be further from what it lies on than we let it:
+  2^-11 of the depth for the nearer half, then 2^-12 and 2^-13, and 2^-15 only from 7/8 on; and where it is steep, by the step
+  from one of the console's pixels to the next, which at 4x was taken as the card's, a quarter. Both shaders. All 8 pictures match.
+- **Noise was the same in every picture**, with stripes at 4x: dots that grow on a canvas stood still. Now as the accurate
+  RDP's, new for each draw, in both shaders. It also cleans Quake's main menu, which was left full of holes by its fade.
+- **Half of GoldenEye's sky was black**, and the other half with the next picture (the Dam's opening). The game cuts the sky at the
+  view's edges itself, and one RDP triangle with a flat top and bottom is then a whole rectangle; we drew three of its corners. Now
+  both parts of the shape are drawn. No block of 8x8 is off by more than 24 in 6 pictures of the opening's flight and 128 in first
+  person: looking up and down, turning, walking and shooting.
+- **Link was black on Ocarina of Time's pause screen** when he put something on. The game draws him into a picture of 64x112, and
+  clears that one's depth before it names it the depth image: we took it for a picture, and he was behind himself as he was drawn
+  before. A picture now remembers its last fill, for when it is used as depth.
+- **The same pause screen was at the console's resolution**, not 4x: his picture starts where the screen does, and was taken for
+  it. The VI steps five of its rows a line; more than two (interlaced) is now another picture's.
+- **Banjo-Kazooie's opening flickered**: each second field showed the next picture, then the last one again. The game begins to draw
+  into the picture that is shown, just before the VI goes on to the other. The console takes most of two fields for that; we draw
+  it at once. Now the card makes the picture before a task, and that one is shown while the task would still run. It shows with fast
+  graphics alone, where tasks begin at slightly other times; also while the game holds the RDP frozen for that. Fields that go back to the picture before the last, of the first 900:
+  171 before, now none, as with the accurate machine; and 291 of 291 fields match that one's.
+- **Killer Instinct Gold's sky was missing** in some stages, with old pixels in its place. The game has a list for the RDP alone,
+  with the sky as one triangle, and we left those out. It is now drawn as GoldenEye's. Found by the sweep below for the sound's
+  timing, which brought the game to another stage. One with a depth of its own is still left out; none of the 393 games has it.
+
+`n64_tests` has a check for each of the first two, both skies and the three between, and `n64_hle_gpu_test` for how far a decal may be,
+at 1x and 4x.
+
+The first release of each of the 393 games, scripted for 1,440 fields beside the accurate machine: the first two change none of
+4,716 pictures, for both faults take play. The shadow's reach and the noise change 37, in 17 games: Quake's menu is now right, and the rest were
+looked at where they differ most: noise, which no two runs share, and single pixels at edges. The sky and the pause
+screen's two change one picture, GoldenEye's, whose sky is now whole. Killer Instinct Gold's changes only that game: 5 of its
+pictures had a flag, now none.
+
+Fields that go back to the picture before the last, in all 393 with fast graphics alone, 1,440 fields: Banjo-Kazooie has none more
+than the accurate machine, Killer Instinct Gold 112 to its 137 (457 before its sky). 35 others have 4 or more above it, the most
+Lode Runner 3-D, which is interlaced (796 to 369), then 80 and less; those were not looked at one by one.
+
+12 of 12 CTest and the N64's
+Python tests pass on Windows, and with AddressSanitizer and UBSan in WSL. Browser page, in Edge at 4x: six pictures of Kirby 64's
+opening as the window's.
+
+Not checked: these scenes in the browser page (it refuses the window's states), phones, more of Kirby 64.
 
 ## 2026-12-26 · 36 more games with fast graphics, and what the older microcodes do at the edges
 

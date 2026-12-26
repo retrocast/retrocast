@@ -170,6 +170,7 @@ and computers that are too slow: *Fast graphics*, below.
   while a game plays, which would stop a phone for a moment. The page's is GLSL, the
   window's `gpu/hle.hlsl`: a change to one belongs in the other too. A picture stays on the card
   until the CPU, a DMA or the RDP reads or writes its place in RDRAM; it is put there first.
+  So are the depths it was drawn with, in the window: Ocarina of Time reads them to see whether a flame is hidden.
   A card that the browser takes away, as a phone may behind another app, is opened anew once
   it is back.
   The earlier lists use different matrix flags, geometry bits, vertex numbers and

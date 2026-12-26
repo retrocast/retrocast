@@ -5,7 +5,7 @@
 #include <stddef.h>
 #include <SDL3/SDL.h>
 
-#define ENTRIES(X) X(corner) X(place) X(pixel) X(paint) X(plain) X(shown)
+#define ENTRIES(X) X(corner) X(place) X(pixel) X(paint) X(plain) X(shown) X(deep)
 #define EMBEDDED(name) \
     extern const unsigned char hle_##name##_spv[], hle_##name##_dxil[], hle_##name##_msl[]; \
     extern const unsigned hle_##name##_spv_size, hle_##name##_dxil_size, hle_##name##_msl_size;
@@ -14,7 +14,7 @@ ENTRIES(EMBEDDED)
 enum { ENTRIES(NUMBER) SHADERS };
 
 /* Pipelines: PIXELS + HLE_Z_...'s bits + BLENDS; DECALS the same, after MARK */
-enum { BLENDS = 16, PIXELS = 0, DECALS = 32, MARK = 64, PAINT, FILL_COLOR, FILL_DEPTH, SHOW, PIPELINES };
+enum { BLENDS = 16, PIXELS = 0, DECALS = 32, MARK = 64, PAINT, FILL_COLOR, FILL_DEPTH, SHOW, DEEP, PIPELINES };
 /* hle.hlsl's `w`: a combiner's step has 27 vectors, three for each of its inputs' colour and alpha, and three for a colour made of an alpha */
 enum { STEP = 27, BLEND = 2 * STEP, FLAGS = BLEND + 6, WEIGHTS = FLAGS + 4 };
 enum { STAGING = 16 << 20, VERTEX_BYTES = (3 << 13) * sizeof(hle_vertex), DEPTHS = 2 * HLE_IMAGES };
@@ -259,34 +259,29 @@ static void set_image(hle_card *is, unsigned id, unsigned width, unsigned height
     }
     if (fresh) {
         drop(g, &d->texture);
-        *d = (depths){make(g, width * g->times, height * g->times, g->depth_format, SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET, 0, 1), width, height, 0};
+        *d = (depths){make(g, width * g->times, height * g->times, g->depth_format, SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET | (g->is.depth ? SDL_GPU_TEXTUREUSAGE_SAMPLER : 0), 0, 1), width, height, 0};
     }
     i->depth = d;
     if (d->texture) i->texture = make(g, width * g->times, height * g->times, SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM, SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER, 0, 1);
     drawing(g, i, fresh ? 7 : 1);
 }
 
-/* What waits for the card */
-static void read_image(hle_card *is, unsigned id, uint8_t *rgba)
+/* `small`, as large as an image */
+static bool shrink(hle_gpu_card *g, const image *i)
 {
-    hle_gpu_card *g = (hle_gpu_card *)is;
-    const image *i = &g->image[id];
-    const uint32_t size = i->width * i->height * 4;
-    memset(rgba, 0, size);
-    if (!i->texture || !recording(g)) return;
-    SDL_GPUTexture *from = i->texture;
-    if (g->times > 1) {
-        end_pass(g);
-        if (g->small.width != i->width || g->small.height != i->height) {
-            drop(g, &g->small.texture);
-            g->small.texture = make(g, i->width, i->height, SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM, SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER, 0, 1);
-            g->small.width = i->width, g->small.height = i->height;
-        }
-        if (!g->small.texture) return;
-        SDL_BlitGPUTexture(g->commands, &(SDL_GPUBlitInfo){.source = {.texture = from, .w = i->width * g->times, .h = i->height * g->times},
-            .destination = {.texture = g->small.texture, .w = i->width, .h = i->height}, .load_op = SDL_GPU_LOADOP_DONT_CARE, .filter = SDL_GPU_FILTER_LINEAR});
-        from = g->small.texture;
+    end_pass(g);
+    if (g->small.width != i->width || g->small.height != i->height) {
+        drop(g, &g->small.texture);
+        g->small.texture = make(g, i->width, i->height, SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM, SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER, 0, 1);
+        g->small.width = i->width, g->small.height = i->height;
     }
+    return g->small.texture != NULL;
+}
+
+/* What waits for the card: a texture of an image's size in the console's pixels */
+static void bring(hle_gpu_card *g, const image *i, SDL_GPUTexture *from, uint8_t *rgba)
+{
+    const uint32_t size = i->width * i->height * 4;
     SDL_GPUTransferBuffer *down = SDL_CreateGPUTransferBuffer(g->device, &(SDL_GPUTransferBufferCreateInfo){.usage = SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD, .size = size});
     if (!ok(g, down != NULL) || !copying(g)) return;
     SDL_DownloadFromGPUTexture(g->copy, &(SDL_GPUTextureRegion){.texture = from, .w = i->width, .h = i->height, .d = 1}, &(SDL_GPUTextureTransferInfo){.transfer_buffer = down});
@@ -295,6 +290,36 @@ static void read_image(hle_card *is, unsigned id, uint8_t *rgba)
     const void *pixels = wait(g, &fence) ? SDL_MapGPUTransferBuffer(g->device, down, false) : NULL;
     if (ok(g, pixels != NULL)) memcpy(rgba, pixels, size), SDL_UnmapGPUTransferBuffer(g->device, down);
     SDL_ReleaseGPUTransferBuffer(g->device, down);
+}
+
+static void read_image(hle_card *is, unsigned id, uint8_t *rgba)
+{
+    hle_gpu_card *g = (hle_gpu_card *)is;
+    const image *i = &g->image[id];
+    memset(rgba, 0, i->width * i->height * 4);
+    if (!i->texture || !recording(g)) return;
+    SDL_GPUTexture *from = i->texture;
+    if (g->times > 1) {
+        if (!shrink(g, i)) return;
+        SDL_BlitGPUTexture(g->commands, &(SDL_GPUBlitInfo){.source = {.texture = from, .w = i->width * g->times, .h = i->height * g->times},
+            .destination = {.texture = g->small.texture, .w = i->width, .h = i->height}, .load_op = SDL_GPU_LOADOP_DONT_CARE, .filter = SDL_GPU_FILTER_LINEAR});
+        from = g->small.texture;
+    }
+    bring(g, i, from, rgba);
+}
+
+static void read_depth(hle_card *is, unsigned id, uint8_t *rgba)
+{
+    hle_gpu_card *g = (hle_gpu_card *)is;
+    const image *i = &g->image[id];
+    memset(rgba, 0, i->width * i->height * 4);
+    if (!i->texture || !recording(g) || !shrink(g, i)) return;
+    if (!ok(g, (g->render = SDL_BeginGPURenderPass(g->commands, &(SDL_GPUColorTargetInfo){.texture = g->small.texture, .load_op = SDL_GPU_LOADOP_DONT_CARE,
+                                                                                   .store_op = SDL_GPU_STOREOP_STORE}, 1, NULL)) != NULL)) return;
+    use(g, DEEP);
+    SDL_BindGPUFragmentSamplers(g->render, 0, &(SDL_GPUTextureSamplerBinding){i->depth->texture, g->sampler[HLE_CLAMP | HLE_CLAMP << 2]}, 1);
+    cover(g, DEEP, WHOLE, WHOLE, 0, (float[4]){0}, 16);
+    bring(g, i, g->small.texture, rgba);
 }
 
 static void triangles(hle_gpu_card *g, const hle_draw *d, image *to)
@@ -306,14 +331,14 @@ static void triangles(hle_gpu_card *g, const hle_draw *d, image *to)
     if (!first->in) first = blank;
     if (!second->in) second = blank;
     const float times = (float)g->times;                         /* the console's pixels are what is measured */
-    const float u[12] = {d->st1[0], d->st1[1], d->st1[2], d->st1[3], d->lod[0] * times, d->lod[1] * times, d->lod[2], d->lod[3], (float)first->layer, (float)second->layer};
+    const float u[12] = {d->st1[0], d->st1[1], d->st1[2], d->st1[3], d->lod[0] * times, d->lod[1] * times, d->lod[2], d->lod[3], (float)first->layer, (float)second->layer, (float)(to->version & 0xffff)};
     SDL_PushGPUFragmentUniformData(g->commands, 1, u, sizeof u);
     const SDL_GPUTextureSamplerBinding textures[2] = {{first->in->texture, g->sampler[d->sampling & 31]}, {second->in->texture, g->sampler[p->second ? d->sampling1 & 31 : 0]}};
     const unsigned blends = p->blends ? BLENDS : 0;
     for (int pass = d->depth & HLE_Z_DECAL ? 0 : 2; pass < 3; pass += 1 + (pass == 1)) {
         /* A decal lies on what is there: on nothing nearer and nothing farther. So first a mark where it is not nearer than that: a
-         * new number for each draw, as its triangles may lie on each other. As for the RDP, up to 2^-15 of the depth, and more
-         * where it is steep, is no difference. */
+         * new number for each draw, as its triangles may lie on each other. As for the RDP, up to 2^-15 of the depth, 16 times
+         * that near the eye, and more where it is steep, is no difference. */
         use(g, pass == 0 ? MARK : (pass == 1 ? DECALS : PIXELS) + (d->depth & 15) + blends);
         const float corner[4] = {2 / (float)to->width, 2 / (float)to->height, pass == 0 ? 1 / 32768.0f : pass == 1 ? -1 / 32768.0f : 0};
         if (memcmp(corner, g->corner, sizeof corner)) SDL_PushGPUVertexUniformData(g->commands, 0, corner, sizeof corner);
@@ -450,13 +475,14 @@ static bool make_pipelines(hle_gpu_card *g)
     SDL_GPUShader *s[SHADERS];
 #define SHADER(name, vertex, samplers, uniforms) \
     s[SHADER_##name] = shader(g, #name, hle_##name##_spv, hle_##name##_spv_size, hle_##name##_dxil, hle_##name##_dxil_size, hle_##name##_msl, hle_##name##_msl_size, vertex, samplers, uniforms);
-    SHADER(corner, true, 0, 1) SHADER(place, true, 0, 1) SHADER(pixel, false, 2, 2) SHADER(paint, false, 1, 1) SHADER(plain, false, 0, 1) SHADER(shown, false, 1, 1)
+    SHADER(corner, true, 0, 1) SHADER(place, true, 0, 1) SHADER(pixel, false, 2, 2) SHADER(paint, false, 1, 1) SHADER(plain, false, 0, 1) SHADER(shown, false, 1, 1) SHADER(deep, false, 1, 0)
     bool made = true;
     for (unsigned i = 0; i < SHADERS; ++i) made &= s[i] != NULL;
 #define PART(at, name, type) {.location = at, .offset = offsetof(hle_vertex, name), .format = SDL_GPU_VERTEXELEMENTFORMAT_##type}
     static const SDL_GPUVertexAttribute parts[] = {PART(0, at, FLOAT4), PART(1, st, FLOAT2), PART(2, shade, UBYTE4_NORM), PART(3, prim, UBYTE4_NORM), PART(4, env, UBYTE4_NORM),
                                                    PART(5, fog, UBYTE4_NORM), PART(6, test, UBYTE4_NORM)};
     static const SDL_GPUVertexBufferDescription buffer = {.pitch = sizeof(hle_vertex), .input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX};
+    const float steep = 2.0f * (float)g->times;                  /* from one of the console's pixels to the next */
     for (unsigned i = 0; i < PIPELINES && made; ++i) {
         const bool corners = i <= MARK, decals = i >= DECALS && i < MARK, marks = i == MARK;
         const unsigned depth = marks ? 0 : i < MARK ? i % BLENDS : i == FILL_DEPTH ? HLE_Z_WRITE : 0;
@@ -470,14 +496,14 @@ static bool make_pipelines(hle_gpu_card *g)
                                                marks ? SDL_GPU_COMPAREOP_ALWAYS : SDL_GPU_COMPAREOP_EQUAL};
         const SDL_GPUGraphicsPipelineCreateInfo info = {
             .vertex_shader = s[corners ? SHADER_corner : SHADER_place],
-            .fragment_shader = s[corners ? SHADER_pixel : i == PAINT ? SHADER_paint : i == SHOW ? SHADER_shown : SHADER_plain],
+            .fragment_shader = s[corners ? SHADER_pixel : i == PAINT ? SHADER_paint : i == SHOW ? SHADER_shown : i == DEEP ? SHADER_deep : SHADER_plain],
             .vertex_input_state = {&buffer, corners, parts, corners ? SDL_arraysize(parts) : 0},
             .primitive_type = corners ? SDL_GPU_PRIMITIVETYPE_TRIANGLELIST : SDL_GPU_PRIMITIVETYPE_TRIANGLESTRIP,
-            .rasterizer_state = {.enable_depth_clip = corners && !marks && !(depth & HLE_Z_CLAMP), .enable_depth_bias = marks || decals, .depth_bias_slope_factor = marks ? 2.0f : decals ? -2.0f : 0},
+            .rasterizer_state = {.enable_depth_clip = corners && !marks && !(depth & HLE_Z_CLAMP), .enable_depth_bias = marks || decals, .depth_bias_slope_factor = marks ? steep : decals ? -steep : 0},
             .depth_stencil_state = {.compare_op = marks ? SDL_GPU_COMPAREOP_GREATER_OR_EQUAL : decals ? SDL_GPU_COMPAREOP_LESS_OR_EQUAL : depth & HLE_Z_TEST ? SDL_GPU_COMPAREOP_LESS : SDL_GPU_COMPAREOP_ALWAYS,
                                     .back_stencil_state = stencil, .front_stencil_state = stencil, .compare_mask = 255, .write_mask = 255,
                                     .enable_depth_test = marks || decals || depth & (HLE_Z_TEST | HLE_Z_WRITE), .enable_depth_write = depth & HLE_Z_WRITE, .enable_stencil_test = marks || decals},
-            .target_info = {.color_target_descriptions = &color, .num_color_targets = 1, .depth_stencil_format = g->depth_format, .has_depth_stencil_target = i != SHOW}};
+            .target_info = {.color_target_descriptions = &color, .num_color_targets = 1, .depth_stencil_format = g->depth_format, .has_depth_stencil_target = i < SHOW}};
         made = (g->pipeline[i] = SDL_CreateGPUGraphicsPipeline(g->device, &info)) != NULL;
     }
     for (unsigned i = 0; i < SHADERS; ++i) if (s[i]) SDL_ReleaseGPUShader(g->device, s[i]);
@@ -495,7 +521,7 @@ hle_card *hle_gpu(unsigned times, unsigned lines, const char *driver)
         if (device) SDL_DestroyGPUDevice(device);
         return SDL_QuitSubSystem(SDL_INIT_VIDEO), NULL;
     }
-    g->is = (hle_card){set_pipeline, set_texture, set_image, read_image, draw, show, picture, close_card};
+    g->is = (hle_card){set_pipeline, set_texture, set_image, read_image, draw, show, picture, close_card, read_depth};
     g->device = device;
     g->times = times;
     g->lines = lines;
@@ -503,6 +529,7 @@ hle_card *hle_gpu(unsigned times, unsigned lines, const char *driver)
     g->padding = SDL_strcmp(SDL_GetGPUDeviceDriver(device), "direct3d12") ? 0 : 63;
     g->depth_format = SDL_GPU_TEXTUREFORMAT_D24_UNORM_S8_UINT;   /* every card has this one or the other */
     if (!SDL_GPUTextureSupportsFormat(device, g->depth_format, SDL_GPU_TEXTURETYPE_2D, SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET)) g->depth_format = SDL_GPU_TEXTUREFORMAT_D32_FLOAT_S8_UINT;
+    if (!SDL_GPUTextureSupportsFormat(device, g->depth_format, SDL_GPU_TEXTURETYPE_2D, SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER)) g->is.depth = NULL;
     static const SDL_GPUSamplerAddressMode wraps[4] = {SDL_GPU_SAMPLERADDRESSMODE_REPEAT, SDL_GPU_SAMPLERADDRESSMODE_MIRRORED_REPEAT, SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE};
     for (unsigned i = 0; i < SDL_arraysize(g->sampler); ++i) {
         const SDL_GPUFilter filter = i & HLE_SMOOTH ? SDL_GPU_FILTER_LINEAR : SDL_GPU_FILTER_NEAREST;

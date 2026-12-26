@@ -34,6 +34,7 @@ Module.hle = (() => {
 
   /* The RDP's shade is linear on the screen: times w (k) here, and divided by it there */
   const CORNER = `uniform vec2 size;
+uniform highp float nearer;                    // added to the depth: a decal's, for what is far
 in vec4 at, shade, prim, env, fog, more;
 in vec2 st;
 out highp vec2 v_st;
@@ -41,7 +42,8 @@ out highp vec4 v_shade;
 out highp float v_k;
 out mediump vec4 v_prim, v_env, v_fog, v_more;
 void main() {
-  gl_Position = vec4(at.xy * size - at.w, at.z * 2. - at.w, at.w);
+  highp float z = at.z / at.w, much = nearer * (z < .5 ? 16. : z < .75 ? 8. : z < .875 ? 4. : 1.);  // as rdp.c's depth_test
+  gl_Position = vec4(at.xy * size - at.w, (at.z + much * at.w) * 2. - at.w, at.w);
   v_k = at.w;
   v_st = st, v_shade = shade * v_k, v_prim = prim, v_env = env, v_fog = fog, v_more = more;
 }`;
@@ -52,6 +54,7 @@ void main() {
 uniform mediump sampler2D picture, picture1;
 uniform vec4 w[${WEIGHTS}];
 uniform highp vec4 st1, lod;
+uniform highp float seed;                      // another for each draw's noise
 in highp vec2 v_st;
 in highp vec4 v_shade;
 in highp float v_k;
@@ -67,10 +70,17 @@ vec4 step_of(int i, vec4 c, vec4 texel, vec4 texel1, vec4 shade) {
   return vec4((rgb(m, i) - rgb(m, i + 6)) * (rgb(m, i + 12) + alpha(a, i + 24)) * LESS + rgb(m, i + 18),
               (alpha(a, i + 3) - alpha(a, i + 9)) * alpha(a, i + 15) * LESS + alpha(a, i + 21));
 }
+/* As rdp.c's: new for each draw, or a shape that grows through it would show a pattern that stands still (Kirby 64) */
+float grain(highp uint x, highp uint y, highp uint p) {
+  for (int i = 0; i < 3; ++i) {
+    highp uint a = (x >> 8 ^ y) * 1103515245u, b = (y >> 8 ^ p) * 1103515245u, c = (p >> 8 ^ x) * 1103515245u;
+    x = a, y = b, p = c;
+  }
+  return float(x >> 16 & 255u) / 256.;
+}
 void main() {
   vec4 shade = v_shade / v_k, texel1 = vec4(0), c = vec4(0), flags = w[${FLAGS}], texel;
-  highp float grain = dot(gl_FragCoord.xy, vec2(12.9898, 78.233));
-  float noise = flags.w > 0. ? fract(sin(grain) * 43758.5453) : 0.;
+  float noise = flags.w > 0. ? grain(uint(gl_FragCoord.x), uint(gl_FragCoord.y), uint(seed)) : 0.;
   numbers = vec4(1. / LESS, 0, v_more.y, noise);
   highp vec2 at = v_st - .5 * v_more.z * (dFdx(v_st) + dFdy(v_st)), at1 = at * st1.xy + st1.zw;  // a corner's (hle_vertex), or its middle's
 #ifdef LOD
@@ -128,7 +138,7 @@ void main() {
       if (k !== 3) w[from + (k ? 7 : 3)] = 1;
     }
     w.set([two, second, bits === 1 ? 255 / 248 : 1, noise, test === 1, cut / 8, test === 2, dither ? 1 : 31 / 32, lod & 2, lod & 4, lod & 8 ? 1 : 0, bits === 2 ? .04 : 0], FLAGS * 4);
-    return {w, blends, second, lod, program: programs[(test || cut ? 1 : 0) | (lod ? 2 : 0)]};
+    return {w, blends, second, lod, noise, program: programs[(test || cut ? 1 : 0) | (lod ? 2 : 0)]};
   }
 
   /* So that each state is set only when it changes */
@@ -142,16 +152,17 @@ void main() {
     if (clamps) enable(clamps.DEPTH_CLAMP_EXT, d & 8);
   });
   /* A decal lies on what is there: on nothing nearer and nothing farther. So first a mark where it is not nearer than that: a new
-   * number for each draw, as its triangles may lie on each other. As for the RDP, up to 2^-15 of the depth (512 of its 24 bits),
-   * and more where it is steep, is no difference. */
-  function decal(depth, first, count, marks) {
+   * number for each draw, as its triangles may lie on each other. As for the RDP, up to 2^-15 of the depth, 16 times
+   * that near the eye, and more where it is steep (from one of the console's pixels to the next), is no difference. */
+  function decal(by, depth, first, count, marks) {
     if (++marks.last > 255) marks.last = 1, gl.disable(gl.SCISSOR_TEST), gl.clear(gl.STENCIL_BUFFER_BIT), gl.enable(gl.SCISSOR_TEST);
-    gl.colorMask(false, false, false, false), gl.depthMask(false), gl.depthFunc(gl.GEQUAL), gl.polygonOffset(2, 512);
+    gl.colorMask(false, false, false, false), gl.depthMask(false), gl.depthFunc(gl.GEQUAL), gl.polygonOffset(2 * times, 0), gl.uniform1f(by.nearer, 1 / 32768);
     gl.stencilFunc(gl.ALWAYS, marks.last, 255), gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
     gl.drawArrays(gl.TRIANGLES, first, count);
-    gl.colorMask(true, true, true, true), gl.depthMask(!!(depth & 2)), gl.depthFunc(gl.LEQUAL), gl.polygonOffset(-2, -512);
+    gl.colorMask(true, true, true, true), gl.depthMask(!!(depth & 2)), gl.depthFunc(gl.LEQUAL), gl.polygonOffset(-2 * times, 0), gl.uniform1f(by.nearer, -1 / 32768);
     gl.stencilFunc(gl.EQUAL, marks.last, 255), gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
     gl.drawArrays(gl.TRIANGLES, first, count);
+    gl.uniform1f(by.nearer, 0);
   }
   const useBlend = b => set('blend', b, () => enable(gl.BLEND, b));
   const useProgram = p => set('program', p, () => gl.useProgram(p));
@@ -221,7 +232,7 @@ void main() {
       const made = link([...['', '#define DROPS\n', '#define LOD\n', '#define DROPS\n#define LOD\n'].map(kind => [CORNER, kind + PIXEL]), paint, show]);
       const places = (p, names) => Object.fromEntries([['program', p], ...names.map(n => [n, gl.getUniformLocation(p, n)])]);
       shows = {...places(made.pop(), ['from', 'to', 'white', 'row', 'how']), picture: gl.createTexture()}, paints = places(made.pop(), ['from', 'to']);
-      programs = made.map(p => places(p, ['size', 'w', 'st1', 'lod', 'picture1']));
+      programs = made.map(p => places(p, ['size', 'nearer', 'w', 'st1', 'lod', 'seed', 'picture1']));
       gl.enable(gl.SCISSOR_TEST), gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1), gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
       /* Some cards finish a program only when it first draws, for each way to blend: here, not in the game */
@@ -233,7 +244,7 @@ void main() {
       card.image(0, 1, 1), useTexture(blank);                    // not the image's own, or nothing is drawn
       for (const program of programs) {
         useProgram(program.program), gl.uniform1i(program.picture1, 1);
-        for (const blends of [0, 1]) useBlend(blends), useDepth(3), gl.drawArrays(gl.TRIANGLES, 0, 3), decal(7, 0, 3, images[0].marks), now.depth = null;
+        for (const blends of [0, 1]) useBlend(blends), useDepth(3), gl.drawArrays(gl.TRIANGLES, 0, 3), decal(program, 7, 0, 3, images[0].marks), now.depth = null;
       }
       cover(paints, 2 | 2 << 2, [0, 0, 1, 1], [0, 1, 1, 0]), present(canvas.width, canvas.height, blank, [0, 0, 1, 1], [0, 0, 1, 1], 1, 0);
       gl.finish();
@@ -295,11 +306,12 @@ void main() {
             gl.activeTexture(gl.TEXTURE1), gl.bindTexture(gl.TEXTURE_2D, textures[texture1]), gl.bindSampler(1, samplers[sampling1]);
             gl.activeTexture(gl.TEXTURE0), gl.uniform4fv(p.program.st1, HEAPF32.slice(at + 14, at + 18));
           }
+          if (p.noise) gl.uniform1f(p.program.seed, to.version & 0xffff);
           if (p.lod) {                                           // the console's pixels are what is measured
             const [s, t, last, least] = HEAPF32.subarray(at + 18, at + 22);
             gl.uniform4f(p.program.lod, s * times, t * times, last, least);
           }
-          if (depth & 4) decal(depth, first, n, to.marks), now.depth = null;
+          if (depth & 4) decal(p.program, depth, first, n, to.marks), now.depth = null;
           else gl.drawArrays(gl.TRIANGLES, first, n);
         }
       }
