@@ -38,7 +38,7 @@ enum { SP_IDLE, SP_LOAD, SP_SAVE };
 
 /* The save chip in the cartridge */
 enum { SAVE_NONE, SAVE_EEPROM, SAVE_SRAM, SAVE_FLASH };
-enum { N64_SAVE = 128 << 10, N64_PAK = 32 << 10, N64_SOUND_RATE = 48000 };
+enum { N64_SAVE = 128 << 10, N64_PAK = 32 << 10, N64_SOUND_RATE = 48000, N64_SOUND_TAPS = 24 };
 
 /* FlashRAM's state (save.c); at: where the bus is, SRAM's too */
 typedef struct n64_flash {
@@ -125,6 +125,8 @@ typedef struct N64 {
     /* sound: 16-bit stereo samples at N64_SOUND_RATE, appended field by field; the owner takes them */
     int16_t *sound;
     size_t sound_length, sound_cap;
+    int16_t ai_past[2][2 * N64_SOUND_TAPS];  /* the last samples played, left and right, each twice: a ring; and where the last is */
+    uint32_t ai_at, ai_taken;       /* taken: of the playing buffer's, so many are in it */
 } N64;
 
 /* The program's recompiled code, or NULL (recomp_none.c) */

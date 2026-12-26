@@ -154,6 +154,7 @@ int n64_state_load(N64 *n, const char *path, char *err, size_t errlen)
             memcpy(n->rdram, copy->rdram, N64_RDRAM);
             for (size_t i = 0; i < HIDDEN; ++i) n->hidden[i] = copy->hidden[i] & 3;
             n->sound_length = 0;
+            n->ai_taken = 0;
         }
     }
     free(memory);

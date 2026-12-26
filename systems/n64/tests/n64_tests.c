@@ -1169,7 +1169,7 @@ static int saves(N64 *n, uint8_t *rom)
     return 0;
 }
 
-/* A second of a 24 kHz ramp at 48 kHz: each sample, and the middle between it and the next. */
+/* A second of a 24 kHz ramp at 48 kHz: each sample, and the middle between it and the next, 12 late. */
 static int sound(N64 *n)
 {
     memset(n, 0, sizeof *n);
@@ -1191,8 +1191,28 @@ static int sound(N64 *n)
     for (int i = 0; i < 60; ++i) n64_run_frame(n);
     size_t second = (size_t)(n->cpu.cycles * 8 / 15625);
     CHECK(n->sound_length / 2 >= second && n->sound_length / 2 <= second + 1 && second > 47000 && second < 49000);
-    CHECK(abs(n->sound[2 * 200] - 800) <= 1 && abs(n->sound[2 * 201] - 804) <= 1 && n->sound[2 * 200 + 1] == 0);
+    CHECK(abs(n->sound[2 * 200] - 704) <= 2 && abs(n->sound[2 * 201] - 708) <= 2 && n->sound[2 * 200 + 1] == 0);
     CHECK(n->sound[2 * 3000] == 0);                              /* the buffer has ended */
+    /* 60 fields of 263 lines are as long as the VI's clock says, though each line begins late: what sound a game makes for a
+     * field would run out (Banjo-Kazooie). And two buffers in a row have no gap. */
+    static const uint32_t slow[] = {0x0062001a, 0x00002012, 0x0062001a, 0x00002012, 0x1000fffb, 0};  /* divisions: an event waits for one's end */
+    for (int i = 0; i < 24; ++i) n->rdram[0x4000 + i] = (uint8_t)(slow[i / 4] >> (24 - 8 * (i % 4)));
+    n->cpu.pc = 0xffffffff80004000ull, n->cpu.next = n->cpu.pc + 4;
+    n->vi[VI_CONTROL] = 2, n->vi[VI_V_SYNC] = 525, n->vi[VI_H_SYNC] = 3093, n->vi[VI_V_START] = 0x250000;
+    n64_run_frame(n);
+    n64_run_frame(n);
+    const uint64_t from = n->cpu.cycles;
+    for (int i = 0; i < 60; ++i) n64_run_frame(n);
+    CHECK(llabs((long long)(n->cpu.cycles - from) - (long long)(60ull * 263 * 3094 * N64_CLOCK / 48681818)) < 200);
+    for (int i = 0; i < 1000; ++i) n->rdram[0x1000 + i * 4] = 0x10, n->rdram[0x1001 + i * 4] = 0;
+    n->ai_count = 2, n->ai_len[0] = n->ai_len[1] = 2000, n->ai_addr[0] = n->ai_addr[1] = 0x1000;
+    n->ai_started = n->cpu.cycles, n->ai_next = n->cpu.cycles + N64_CLOCK / 24005 * 500, n->ai_taken = 0, n->sound_length = 0;
+    for (int i = 0; i < 600; ++i) {                              /* an end is late by a hundredth of a sample */
+        n64_run_frame(n);
+        n->ai_count = 2, n->ai_len[1] = 2000, n->ai_addr[1] = 0x1000;
+    }
+    CHECK(n->sound_length / 2 > 470000);
+    for (int i = 100; i < 470000; ++i) CHECK(abs(n->sound[2 * i] - 0x1000) <= 1);
     n64_free(n);
     return 0;
 }

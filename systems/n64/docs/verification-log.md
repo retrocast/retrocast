@@ -2,6 +2,27 @@
 
 Newest first.
 
+## 2026-12-26 · Sound: cuts in Banjo-Kazooie and others, and a hiss
+
+A player heard a rustling behind Banjo-Kazooie's music. Its first 40 seconds, beside Mupen64Plus-Next's (the RSP by parallel-rsp):
+
+- **24 cuts a second, of a sample or two.** The game queues 736 samples for each two fields, 33.46 ms, and has them queued just in
+  time: a console's two fields are 33.43 ms. Ours were 33.49, as each of the VI's lines began when the CPU got to it, about 11
+  cycles late, and the next was counted from there. Lines are now counted from when they were due, and so is a buffer of the AI.
+- **A hiss above what the game has**, 11 kHz: 39 dB below the whole, from the straight line between two samples when they are made
+  48,000 a second. Now a windowed sinc of 24 samples: 67 dB. The reference has 70.
+- Where both play the same notes, below 9 kHz: a correlation of up to 0.9998 (0.9987 before), at a constant distance in time.
+
+Cuts to silence in 57 games (each seventh of 393), 1,200 fields with input: 605 before, 148 now. Excitebike 64 had 145, now 5.
+What is left was not looked at: a sound's own end counts too. `n64_tests` has a check for a field's length and one for 600 buffers
+in a row. The machine's time changes a little by this, so sound and states are not those of builds before; saved states load.
+
+The first release of each of the 393 games with fast graphics, scripted for 1,440 fields beside the accurate machine, before and
+after: all run, and none has a blank end that it did not have before. 4,093 pictures show something, 4,091 before. 39 have a flag,
+31 before: 5 of the 8 more were Killer Instinct Gold's, another stage with a fault of its own (fixed, the entry below).
+
+Not checked: the games without fast graphics with the new timing, the remaining cuts, the sound on phones.
+
 ## 2026-12-26 · 36 more games with fast graphics, and what the older microcodes do at the edges
 
 Fast graphics for 393 IDs, from 357. Windows, MinGW GCC 16.2 Release, SDL GPU at 1x. The sampling
