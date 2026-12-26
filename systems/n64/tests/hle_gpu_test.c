@@ -1,10 +1,12 @@
 /* The window's card for fast graphics (gpu/hle_gpu.c): drawings whose colours are known, in the console's pixels, at 1x and 4x.
- * The pictures of games were compared by hand (docs/verification-log.md). Without a GPU it is skipped (77), or fails with RETROCAST_STRICT=1. */
+ * With a ROM, compare pictures beside the accurate machine. Without a GPU it is skipped (77), or fails with RETROCAST_STRICT=1. */
 #include <SDL3/SDL.h>
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "file.h"
 #include "hle_gpu.h"
+#include "n64_play.h"
 
 enum { W = 64, H = 48, RED = 0xff0000ff, GREEN = 0xff00ff00, BLUE = 0xffff0000, FAR = 0x3ffff };  /* a colour as bytes: RGBA */
 static hle_card *c;
@@ -222,11 +224,69 @@ static void drawings(unsigned times)
     CHECK(!hle_gpu_picture(c, rgb) && !hle_gpu_failed(c));
 }
 
-int main(void)
+/* Compare averages of 8x8 blocks so that a sharper edge counts little. */
+static bool compare(const uint32_t *fast, const uint32_t *accurate, unsigned height, unsigned field)
+{
+    unsigned far = 0;
+    double sum = 0;
+    for (unsigned y = 0; y < height; y += 8)
+        for (unsigned x = 0; x < 640; x += 8) {
+            int diff[3] = {0};
+            for (unsigned j = 0; j < 8; ++j)
+                for (unsigned i = 0; i < 8; ++i) {
+                    const unsigned at = (y + j) * 640 + x + i;
+                    for (unsigned k = 0; k < 3; ++k)
+                        diff[k] += (int)(fast[at] >> (8 * k) & 255) - (int)(accurate[at] >> (8 * k) & 255);
+                }
+            const double distance = (abs(diff[0]) + abs(diff[1]) + abs(diff[2])) / 192.0;
+            sum += distance;
+            far += distance > 24;
+        }
+    const unsigned blocks = 640 * height / 64;
+    printf("field %u: mean %.2f, %.2f%% of blocks over 24\n", field, sum / blocks, 100.0 * far / blocks);
+    return sum >= 12 * blocks || far * 100 >= 4 * blocks;
+}
+
+static int game(const char *path, bool buttons)
+{
+    static N64 n;
+    static uint32_t fast[640 * 288];
+    size_t size;
+    uint8_t *rom = file_read(path, &size);
+    char err[200];
+    if (!rom) return fprintf(stderr, "cannot read %s\n", path), 2;
+    const int failed = n64_load(&n, rom, size, err, sizeof err);
+    free(rom);
+    if (failed) return fprintf(stderr, "%s\n", err), 2;
+    const unsigned height = n.pal ? 288 : 240;
+    c = hle_gpu(1, height, SDL_getenv("RETROCAST_GPU_DRIVER"));
+    if (!c || !hle_open(&n, c, true)) {
+        n64_free(&n);
+        return fprintf(stderr, "cannot open the graphics card: %s\n", SDL_GetError()), 2;
+    }
+    unsigned pictures = 0, flagged = 0;
+    for (unsigned f = 0; f < 1440; ++f) {
+        if (buttons) play(&n, f);
+        n64_run_frame(&n);
+        if ((f + 1) % 120 || !hle_gpu_picture(c, fast)) continue;
+        ++pictures;
+        flagged += compare(fast, n.picture, height, f + 1);
+    }
+    const hle_counts a = hle_counted(&n);
+    const bool lost = hle_gpu_failed(c);
+    printf("%u tasks, %u unrecognized, %u unknown commands (last %08x), %u/%u pictures flagged\n",
+           a.tasks, a.unrecognized, a.unknown, a.last_unknown, flagged, pictures);
+    n64_free(&n);
+    return lost || !a.tasks || a.unrecognized || a.unknown || !pictures || flagged;
+}
+
+int main(int argc, char **argv)
 {
 #if !defined(_WIN32) && !defined(__APPLE__)
     SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "offscreen");             /* Vulkan without a display */
 #endif
+    if (argc == 2 || (argc == 3 && !SDL_strcmp(argv[2], "--play"))) return game(argv[1], argc == 3);
+    if (argc != 1) return fprintf(stderr, "usage: n64_hle_gpu_test [ROM [--play]]\n"), 2;
     for (unsigned times = 1; times <= 4; times *= 4) {
         c = hle_gpu(times, 240, SDL_getenv("RETROCAST_GPU_DRIVER"));
         if (!c) {

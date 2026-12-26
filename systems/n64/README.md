@@ -53,7 +53,7 @@ heaviest scenes may need `graphics` set to `fast`.
   - `graphics` (when the game is opened again): `accurate`, or `fast`, which lets the
     graphics card draw a game's triangles its own way. That is far less work for a phone
     or a slow computer, at `4x` too, but edges are sharper, thin rain and stars brighter,
-    and some lights have no halo. Over 180 games have it, those of Kirby 64's kind whose
+    and some lights have no halo. Over 390 games have it, those whose
     pictures were compared; the title then says `N64, fast`. Others stay accurate, and
     so does a computer without a graphics card for it (WebGL 2 in the browser page).
 - **Saves:** `ROM.sav` holds the cartridge's EEPROM, SRAM or FlashRAM, and

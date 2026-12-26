@@ -162,7 +162,7 @@ and computers that are too slow: *Fast graphics*, below.
 - **VI**: the video interface's resampling, anti-aliasing and dither
   filter, as the console outputs them.
 - **Fast graphics** (`runtime/hle.c`; the setting `graphics`): the display
-  lists of F3DEX2, L3DEX2 and S2DEX2 are read as those microcodes read them, and
+  lists of Fast3D, F3DEX, F3DEX2, L3DEX2, S2DEX and S2DEX2 are read as those microcodes read them, and
   a graphics card draws their triangles; the RSP is left with the sound. `hle_card`
   (`runtime/hle.h`) is what a card has to do: `web/hle_web.js` does it with WebGL 2 for the
   browser page, `gpu/hle_gpu.c` with SDL's GPU API for the window. One shader does
@@ -172,6 +172,20 @@ and computers that are too slow: *Fast graphics*, below.
   until the CPU, a DMA or the RDP reads or writes its place in RDRAM; it is put there first.
   A card that the browser takes away, as a phone may behind another app, is opened anew once
   it is back.
+  The earlier lists use different matrix flags, geometry bits, vertex numbers and
+  rectangle commands. The reader translates these before the common drawing code.
+  GoldenEye packs four triangles into one command and sends the sky as RDP triangles
+  in half commands. Wave Race shares Fast3D's name but has its own vertex loader.
+  Fast3D 2.0H also draws Sprite2D pictures from RAM, including parts of a
+  larger image and palettes supplied by the game. L3DEX 1.x draws lines where
+  F3DEX draws quads. A few early tasks lack a name, so the reader checks a
+  fingerprint of the first 2 KiB of code.
+  They also differ in what they do at the edges. The earlier ones cut triangles at the
+  view's edges, F3DEX2 at twice that distance; a corner made by such a cut gets its fog
+  from its own depth, where F3DEX2 takes the mean of the two ends; and a matrix is not
+  pushed when the task's stack is full. The depth image keeps fewer bits than the RDP
+  compares, so triangles that lie flat are rounded as it would.
+  The frontend selects fast graphics by game ID. An unrecognized task runs on the RSP.
   A task's time is estimated from its commands, vertices, triangles and pixels, so
   that the game goes on as fast. For tests both ways run beside each other, the game
   going by the accurate one (`hle_open`'s `beside`), so that their pictures are of the

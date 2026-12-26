@@ -92,7 +92,9 @@ float4 pixel(Inside v) : SV_Target {
         if (flags.y > 0) texel1 = picture1.SampleLevel(sampling1, float3(at1, layers.y), 0);
     }
     if (flags.x > 0) c = step_of(0, v, c, texel, texel1, shade);
-    c = saturate(step_of(STEP, v, c, texel, texel1, shade));
+    c = step_of(STEP, v, c, texel, texel1, shade);
+    /* 9 bits of the RDP's: below -128 it is all, from 384 on nothing. Mischief Makers fades to white with 0 - 255 + a dark texel */
+    c = saturate(c + 4 * step(c, -.504) - 4 * step(1.504, c));
     if (w[FLAGS + 3].y > 0) {
         const float grit = least.w < 1 ? .002 : .0157;  // alpha's dither, 0 to 7 of 255, comes before the test: here its mean
         if (c.a < max(v.more.x * least.x - grit, least.y) || c.a < noise * least.z) discard;
