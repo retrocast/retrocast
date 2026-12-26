@@ -2,6 +2,23 @@
 
 Newest first.
 
+## 2026-12-27 · The library again, after the sound's timing
+
+The sound fix moves every game's timing a little, so the whole library ran again as on 2026-12-24, with accurate graphics.
+
+- **With input** (`site_data.py`), 1,102 ROMs: 1,065 boot, 24 stay blank, 13 are refused; no game's result changed (512 of 520 boot).
+- **Beside Mupen64Plus-Next** (`n64_mupen_sweep.py`), no input, fields 600 and 1200, up to 180 fields away: 1,067 ROMs compared, 936
+  of them at 95% or more, as before. The 132 that were below 95% or had lost over 3 points again with up to 590 fields, then the 55
+  releases still below 90% at 700 and 1200 with up to 600: 960 have a picture at 95% or more (952 before), 1,051 at 75% (1,044).
+  More ROMs had the wide search this time, so part of the gain is that.
+- **By game** 42 of the 520 have another match, most by less than 2 points. The largest losses are San Francisco Rush (92.6 to 53.6%),
+  NASCAR 99 (100 to 82.9%) and Pokemon Snap Station (100 to 90.6%); the largest gains Jikuu Senshi Turok (42.5 to 87.1%) and Super Smash
+  Bros. (83.3 to 100%).
+- **By eye**, 13 ROMs, 12 of them those that lost most, beside the reference's closest picture: the same scene a moment apart, or with other
+  random choices (Wave Race 64's waves, Super Smash Bros.' fighters). No fault of the picture.
+
+`compatibility.md` is made anew from both. Not checked: the library with fast graphics (its own 393 games are below), sound by ear.
+
 ## 2026-12-26 · Fast graphics: the halos of Ocarina of Time's flames
 
 A player saw the two flames on the castle's wall, in the opening, with a halo that comes and goes with accurate graphics, and none
