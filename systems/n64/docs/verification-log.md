@@ -24,6 +24,11 @@ The same opening, a minute on: a tree's root is cut shorter in some pictures wit
 ones; with fast graphics it stands still. A line of sky shows between a hill and a fence: a gap in the game's landscape, which the
 console's large pixels hide. Fast graphics has it at any resolution, accurate only at 4x. Not changed.
 
+Tried for it, and taken back: each solid triangle once more, half a console pixel larger all round, where nothing else is. It closes
+the line but for a few dots and costs no time at 4x (seven scenes). But of the 393 games' sampled pictures at 1x, 944 changed, and 686
+of them are farther from the accurate ones, 211 nearer: logos and flat shapes get thicker (Banjo-Kazooie's puzzle, the Crave logo).
+In the 56 games it changed most, a quarter of a pixel does neither good nor harm, but leaves about 30% of the line, an eighth about half.
+
 Star Fox 64's engine start is grainy with accurate graphics as the picture goes white, and smooth with fast. The reference has the
 grain too: it is the RDP's dithering, which fast graphics leaves out.
 
