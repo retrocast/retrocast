@@ -248,16 +248,15 @@ static void send_picture(N64 *n, const scan *c, int start, int height)
 
 static void farthest(scan *c) { c->count = min(((c->xs + (c->last - c->hstart) * c->xadd) >> 10) + 2, LINE); }
 
-void vi_scanout(N64 *n)
-{
-    if (!gamma[sizeof gamma - 1]) vi_gamma(gamma);
-    uint32_t control = n->vi[VI_CONTROL];
-    bool pal = (n->vi[VI_V_SYNC] & 0x3ff) > 550;
-    int height = pal ? 288 : 240, left = pal ? 128 : 108, top = pal ? 44 : 34;
-    n->width = WIDTH;
-    n->height = (unsigned)height;
-    memset(n->picture, 0, (size_t)(WIDTH * height) * sizeof *n->picture);
+static int screen_lines(const N64 *n) { return (n->vi[VI_V_SYNC] & 0x3ff) > 550 ? 288 : 240; }
 
+/* What the VI's registers say it shows, from line *start on; false: nothing */
+static bool window(N64 *n, scan *c, int *start)
+{
+    const uint32_t control = n->vi[VI_CONTROL];
+    const int height = screen_lines(n);
+    const bool pal = height == 288;
+    int left = pal ? 128 : 108, top = pal ? 44 : 34;
     int xs = (int)(n->vi[VI_X_SCALE] >> 16 & 0xfff), xadd = (int)(n->vi[VI_X_SCALE] & 0xfff);
     int ys = (int)(n->vi[VI_Y_SCALE] >> 16 & 0xfff), yadd = (int)(n->vi[VI_Y_SCALE] & 0xfff);
     int hstart = (int)(n->vi[VI_H_START] >> 16 & 0x3ff) - left, hend = (int)(n->vi[VI_H_START] & 0x3ff) - left;
@@ -275,26 +274,48 @@ void vi_scanout(N64 *n)
         first = hstart = 0;
     }
     if (hend > WIDTH) last = hend = WIDTH;
-    if (!(control & 2) || !(n->vi[VI_ORIGIN] & 0xffffff) || first >= last || lines <= 0) {
-        if (n->scaled.on) send_picture(n, &(scan){0}, 0, height);
-        if (n->hle) hle_show(n, &(scan){0}, 0, (unsigned)height);
-        return;
-    }
+    if (!(control & 2) || !(n->vi[VI_ORIGIN] & 0xffffff) || first >= last || lines <= 0) return false;
 
     const unsigned size = (control & 3) == 3 ? 4 : 2;
     const int32_t step = (int32_t)(n->vi[VI_WIDTH] & 0xfff) * (int32_t)size;
     const uint32_t origin = n->vi[VI_ORIGIN] & 0xffffff & ~(size - 1);
-    scan c = {{{n->rdram, n->hidden, 0xffffff, N64_RDRAM, 0}, control, origin, step, step, 0, size}, (uint32_t)n->frames, WIDTH, 0, lines, xs, xadd, ys, yadd,
+    *c = (scan){{{n->rdram, n->hidden, 0xffffff, N64_RDRAM, 0}, control, origin, step, step, 0, size}, (uint32_t)n->frames, WIDTH, 0, lines, xs, xadd, ys, yadd,
               hstart, first, last, n->picture + vstart * WIDTH};
-    farthest(&c);
+    farthest(c);
+    *start = vstart;
+    return true;
+}
+
+void vi_ahead(N64 *n)
+{
+    scan c;
+    int start;
+    if (window(n, &c, &start)) hle_ahead(n, &c, start, (unsigned)screen_lines(n));
+}
+
+void vi_scanout(N64 *n)
+{
+    if (!gamma[sizeof gamma - 1]) vi_gamma(gamma);
+    const int height = screen_lines(n);
+    n->width = WIDTH;
+    n->height = (unsigned)height;
+    memset(n->picture, 0, (size_t)(WIDTH * height) * sizeof *n->picture);
+    scan c;
+    int vstart;
+    if (!window(n, &c, &vstart)) {
+        if (n->scaled.on) send_picture(n, &(scan){0}, 0, height);
+        if (n->hle) hle_show(n, &(scan){0}, 0, (unsigned)height);
+        return;
+    }
     if (n->hle && hle_show(n, &c, vstart, (unsigned)height)) return;
     show(&machine_pool, &c);
     if (n->hle) hle_picture(n);
     if (!n->scaled.on) return;
 
     /* the same from the scaled copy: 2^log2 times the dots and lines, at the same steps */
-    const unsigned log2 = n->scaled.plane.log2;
-    const uint32_t end = origin + (uint32_t)(((ys + lines * yadd) >> 10) + 2) * (uint32_t)step;
+    const unsigned log2 = n->scaled.plane.log2, size = (unsigned)c.from.size;
+    const int32_t step = c.from.step;
+    const uint32_t origin = (uint32_t)c.from.line, end = origin + (uint32_t)(((c.ys + c.lines * c.yadd) >> 10) + 2) * (uint32_t)step;
     uint32_t base, row;
     if (!scaled_rows(n, origin + (end - origin) / 2, size, &base, &row) || !step || (uint32_t)step % row) {  /* not drawn by the RDP, or for other rows */
         base = origin;

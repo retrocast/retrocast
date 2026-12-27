@@ -33,9 +33,6 @@
 #include "pool.h"
 #include "rdp_job.h"
 
-enum { DPC_XBUS = 1, DPC_FREEZE = 2, DPC_FLUSH = 4, DPC_GCLK = 8, DPC_TMEM = 16, DPC_PIPE = 32,
-       DPC_CMD = 64, DPC_READY = 128, DPC_END_VALID = 512, DPC_START_VALID = 1024 };
-
 static int32_t rcp_base[65];            /* 1/w: 64 segments */
 static uint8_t blend_divide[0x8000];    /* the blender's divider: divisor << 11 | dividend */
 

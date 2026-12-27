@@ -13,6 +13,7 @@ struct type_Draw
     float4 st1;
     float4 lod;
     float2 layers;
+    float seed;
 };
 
 struct pixel_out
@@ -35,282 +36,299 @@ fragment pixel_out pixel(pixel_in in [[stage_in]], constant type_Pipeline& Pipel
 {
     pixel_out out = {};
     float4 _139 = in.in_var_TEXCOORD1 / float4(in.in_var_TEXCOORD2);
-    float _156;
+    float _182;
     if (Pipeline.w[60].w > 0.0)
     {
-        _156 = fract(sin(dot(gl_FragCoord.xy, float2(12.98980045318603515625, 78.233001708984375))) * 43758.546875);
+        uint _156 = uint(gl_FragCoord.y);
+        uint _159 = uint(Draw.seed);
+        uint _166;
+        _166 = uint(gl_FragCoord.x);
+        uint _161 = _159;
+        uint _164 = _156;
+        int _168 = 0;
+        for (; _168 < 3; )
+        {
+            uint _173 = (_166 >> 8u) ^ _164;
+            uint _175 = (_164 >> 8u) ^ _161;
+            _161 = ((_161 >> 8u) ^ _166) * 1103515245u;
+            _164 = _175 * 1103515245u;
+            _166 = _173 * 1103515245u;
+            _168++;
+            continue;
+        }
+        _182 = float((_166 >> 16u) & 255u) * 0.00390625;
     }
     else
     {
-        _156 = 0.0;
+        _182 = 0.0;
     }
-    float2 _157 = dfdx(in.in_var_TEXCOORD0);
-    float2 _158 = dfdy(in.in_var_TEXCOORD0);
-    float2 _164 = in.in_var_TEXCOORD0 - ((_157 + _158) * (0.5 * in.in_var_TEXCOORD6.z));
-    float2 _170 = (_164 * Draw.st1.xy) + Draw.st1.zw;
-    float4 _173 = float4(1.00392162799835205078125, 0.0, in.in_var_TEXCOORD6.y, _156);
-    float4 _354;
-    float4 _355;
-    float4 _356;
+    float2 _183 = dfdx(in.in_var_TEXCOORD0);
+    float2 _184 = dfdy(in.in_var_TEXCOORD0);
+    float2 _190 = in.in_var_TEXCOORD0 - ((_183 + _184) * (0.5 * in.in_var_TEXCOORD6.z));
+    float2 _196 = (_190 * Draw.st1.xy) + Draw.st1.zw;
+    float4 _199 = float4(1.00392162799835205078125, 0.0, in.in_var_TEXCOORD6.y, _182);
+    float4 _380;
+    float4 _381;
+    float4 _382;
     if (Pipeline.w[63].x > 0.0)
     {
-        float2 _184 = abs(_157) * Draw.lod.xy;
-        float2 _186 = abs(_158) * Draw.lod.xy;
-        float _194 = floor(precise::max(precise::max(_184.x, _184.y), precise::max(_186.x, _186.y)));
-        bool _195 = _194 < 32.0;
-        bool _199 = (Pipeline.w[62].y + Pipeline.w[62].z) > 0.0;
-        float _207;
-        if (_195)
+        float2 _210 = abs(_183) * Draw.lod.xy;
+        float2 _212 = abs(_184) * Draw.lod.xy;
+        float _220 = floor(precise::max(precise::max(_210.x, _210.y), precise::max(_212.x, _212.y)));
+        bool _221 = _220 < 32.0;
+        bool _225 = (Pipeline.w[62].y + Pipeline.w[62].z) > 0.0;
+        float _233;
+        if (_221)
         {
-            _207 = 0.0;
+            _233 = 0.0;
         }
         else
         {
-            _207 = floor(log2(_194 * 0.03125) + 0.0005000000237487256526947021484375);
+            _233 = floor(log2(_220 * 0.03125) + 0.0005000000237487256526947021484375);
         }
-        bool _217;
-        if (_195)
+        bool _243;
+        if (_221)
         {
-            _217 = Draw.lod.z == 0.0;
+            _243 = Draw.lod.z == 0.0;
         }
         else
         {
-            _217 = _207 >= Draw.lod.z;
+            _243 = _233 >= Draw.lod.z;
         }
-        bool _225;
-        if ((isunordered(_194, 16384.0) || _194 < 16384.0))
+        bool _251;
+        if ((isunordered(_220, 16384.0) || _220 < 16384.0))
         {
-            bool _224;
-            if (_217)
+            bool _250;
+            if (_243)
             {
-                _224 = !_199;
+                _250 = !_225;
             }
             else
             {
-                _224 = false;
+                _250 = false;
             }
-            _225 = _224;
+            _251 = _250;
         }
         else
         {
-            _225 = true;
+            _251 = true;
         }
-        float _246;
-        if (_225)
+        float _272;
+        if (_251)
         {
-            _246 = 1.0;
+            _272 = 1.0;
         }
         else
         {
-            float _245;
-            if (_195)
+            float _271;
+            if (_221)
             {
-                float _240;
-                if (_199)
+                float _266;
+                if (_225)
                 {
-                    _240 = (precise::max(_194, Draw.lod.w) * 0.03125) - Pipeline.w[62].z;
+                    _266 = (precise::max(_220, Draw.lod.w) * 0.03125) - Pipeline.w[62].z;
                 }
                 else
                 {
-                    _240 = 0.0;
+                    _266 = 0.0;
                 }
-                _245 = _240;
+                _271 = _266;
             }
             else
             {
-                _245 = ((_194 * 0.03125) / exp2(_207)) - 1.0;
+                _271 = ((_220 * 0.03125) / exp2(_233)) - 1.0;
             }
-            _246 = _245;
+            _272 = _271;
         }
-        float4 _247 = _173;
-        _247.y = _246;
-        float _252;
-        if (_217)
+        float4 _273 = _199;
+        _273.y = _272;
+        float _278;
+        if (_243)
         {
-            _252 = Draw.lod.z;
+            _278 = Draw.lod.z;
         }
         else
         {
-            _252 = _207;
+            _278 = _233;
         }
-        float4 _329;
-        float4 _330;
+        float4 _355;
+        float4 _356;
         if (Pipeline.w[62].x > 0.0)
         {
-            bool _261;
-            if (_195)
+            bool _287;
+            if (_221)
             {
-                _261 = Pipeline.w[62].y > 0.0;
+                _287 = Pipeline.w[62].y > 0.0;
             }
             else
             {
-                _261 = false;
+                _287 = false;
             }
-            float4 _283;
-            if (_261)
+            float4 _309;
+            if (_287)
             {
-                float3 _271 = float3(_164, Draw.layers.x);
-                _283 = picture.sample(sampling, _271.xy, uint(rint(_271.z)), level(0.0));
+                float3 _297 = float3(_190, Draw.layers.x);
+                _309 = picture.sample(sampling, _297.xy, uint(rint(_297.z)), level(0.0));
             }
             else
             {
-                float3 _280 = float3(_170, Draw.layers.y);
-                _283 = picture1.sample(sampling1, _280.xy, uint(rint(_280.z)), level(_252));
+                float3 _306 = float3(_196, Draw.layers.y);
+                _309 = picture1.sample(sampling1, _306.xy, uint(rint(_306.z)), level(_278));
             }
-            float3 _290 = float3(_170, Draw.layers.y);
-            bool _298;
-            if (!_217)
+            float3 _316 = float3(_196, Draw.layers.y);
+            bool _324;
+            if (!_243)
             {
-                bool _297;
-                if (_195)
+                bool _323;
+                if (_221)
                 {
-                    _297 = Pipeline.w[62].z == 0.0;
+                    _323 = Pipeline.w[62].z == 0.0;
                 }
                 else
                 {
-                    _297 = false;
+                    _323 = false;
                 }
-                _298 = _297;
+                _324 = _323;
             }
             else
             {
-                _298 = true;
+                _324 = true;
             }
-            float _303;
-            if (_298)
+            float _329;
+            if (_324)
             {
-                _303 = _252;
+                _329 = _278;
             }
             else
             {
-                _303 = _252 + 1.0;
+                _329 = _278 + 1.0;
             }
-            _329 = picture1.sample(sampling1, _290.xy, uint(rint(_290.z)), level(_303));
-            _330 = _283;
+            _355 = picture1.sample(sampling1, _316.xy, uint(rint(_316.z)), level(_329));
+            _356 = _309;
         }
         else
         {
-            float3 _312 = float3(_164, Draw.layers.x);
-            float4 _328;
+            float3 _338 = float3(_190, Draw.layers.x);
+            float4 _354;
             if (Pipeline.w[60].y > 0.0)
             {
-                float3 _325 = float3(_170, Draw.layers.y);
-                _328 = picture1.sample(sampling1, _325.xy, uint(rint(_325.z)), level(0.0));
+                float3 _351 = float3(_196, Draw.layers.y);
+                _354 = picture1.sample(sampling1, _351.xy, uint(rint(_351.z)), level(0.0));
             }
             else
             {
-                _328 = float4(0.0);
+                _354 = float4(0.0);
             }
-            _329 = _328;
-            _330 = picture.sample(sampling, _312.xy, uint(rint(_312.z)), level(0.0));
+            _355 = _354;
+            _356 = picture.sample(sampling, _338.xy, uint(rint(_338.z)), level(0.0));
         }
-        _354 = _247;
-        _355 = _329;
-        _356 = _330;
+        _380 = _273;
+        _381 = _355;
+        _382 = _356;
     }
     else
     {
-        float3 _337 = float3(_164, Draw.layers.x);
-        float4 _353;
+        float3 _363 = float3(_190, Draw.layers.x);
+        float4 _379;
         if (Pipeline.w[60].y > 0.0)
         {
-            float3 _350 = float3(_170, Draw.layers.y);
-            _353 = picture1.sample(sampling1, _350.xy, uint(rint(_350.z)), level(0.0));
+            float3 _376 = float3(_196, Draw.layers.y);
+            _379 = picture1.sample(sampling1, _376.xy, uint(rint(_376.z)), level(0.0));
         }
         else
         {
-            _353 = float4(0.0);
+            _379 = float4(0.0);
         }
-        _354 = _173;
-        _355 = _353;
-        _356 = picture.sample(sampling, _337.xy, uint(rint(_337.z)), level(0.0));
+        _380 = _199;
+        _381 = _379;
+        _382 = picture.sample(sampling, _363.xy, uint(rint(_363.z)), level(0.0));
     }
-    float4 _529;
+    float4 _555;
     if (Pipeline.w[60].x > 0.0)
     {
-        float4x4 _361 = float4x4(float4(0.0), _356, _355, _139);
-        float4 _365 = float4(0.0, _356.w, _355.w, _139.w);
-        float3 _442 = ((((((_361 * Pipeline.w[0]).xyz + (in.in_var_TEXCOORD3.xyz * Pipeline.w[1].x)) + (in.in_var_TEXCOORD4.xyz * Pipeline.w[1].y)) + float3(dot(_354, Pipeline.w[2]))) - ((((_361 * Pipeline.w[6]).xyz + (in.in_var_TEXCOORD3.xyz * Pipeline.w[7].x)) + (in.in_var_TEXCOORD4.xyz * Pipeline.w[7].y)) + float3(dot(_354, Pipeline.w[8])))) * (((((_361 * Pipeline.w[12]).xyz + (in.in_var_TEXCOORD3.xyz * Pipeline.w[13].x)) + (in.in_var_TEXCOORD4.xyz * Pipeline.w[13].y)) + float3(dot(_354, Pipeline.w[14]))) + float3(((dot(_365, Pipeline.w[24]) + (in.in_var_TEXCOORD3.w * Pipeline.w[25].x)) + (in.in_var_TEXCOORD4.w * Pipeline.w[25].y)) + dot(_354, Pipeline.w[26])))) * 0.99609375;
-        float4 _528 = float4(_442 + ((((_361 * Pipeline.w[18]).xyz + (in.in_var_TEXCOORD3.xyz * Pipeline.w[19].x)) + (in.in_var_TEXCOORD4.xyz * Pipeline.w[19].y)) + float3(dot(_354, Pipeline.w[20]))), ((((((dot(_365, Pipeline.w[3]) + (in.in_var_TEXCOORD3.w * Pipeline.w[4].x)) + (in.in_var_TEXCOORD4.w * Pipeline.w[4].y)) + dot(_354, Pipeline.w[5])) - (((dot(_365, Pipeline.w[9]) + (in.in_var_TEXCOORD3.w * Pipeline.w[10].x)) + (in.in_var_TEXCOORD4.w * Pipeline.w[10].y)) + dot(_354, Pipeline.w[11]))) * (((dot(_365, Pipeline.w[15]) + (in.in_var_TEXCOORD3.w * Pipeline.w[16].x)) + (in.in_var_TEXCOORD4.w * Pipeline.w[16].y)) + dot(_354, Pipeline.w[17]))) * 0.99609375) + (((dot(_365, Pipeline.w[21]) + (in.in_var_TEXCOORD3.w * Pipeline.w[22].x)) + (in.in_var_TEXCOORD4.w * Pipeline.w[22].y)) + dot(_354, Pipeline.w[23])));
-        _529 = _528;
+        float4x4 _387 = float4x4(float4(0.0), _382, _381, _139);
+        float4 _391 = float4(0.0, _382.w, _381.w, _139.w);
+        float3 _468 = ((((((_387 * Pipeline.w[0]).xyz + (in.in_var_TEXCOORD3.xyz * Pipeline.w[1].x)) + (in.in_var_TEXCOORD4.xyz * Pipeline.w[1].y)) + float3(dot(_380, Pipeline.w[2]))) - ((((_387 * Pipeline.w[6]).xyz + (in.in_var_TEXCOORD3.xyz * Pipeline.w[7].x)) + (in.in_var_TEXCOORD4.xyz * Pipeline.w[7].y)) + float3(dot(_380, Pipeline.w[8])))) * (((((_387 * Pipeline.w[12]).xyz + (in.in_var_TEXCOORD3.xyz * Pipeline.w[13].x)) + (in.in_var_TEXCOORD4.xyz * Pipeline.w[13].y)) + float3(dot(_380, Pipeline.w[14]))) + float3(((dot(_391, Pipeline.w[24]) + (in.in_var_TEXCOORD3.w * Pipeline.w[25].x)) + (in.in_var_TEXCOORD4.w * Pipeline.w[25].y)) + dot(_380, Pipeline.w[26])))) * 0.99609375;
+        float4 _554 = float4(_468 + ((((_387 * Pipeline.w[18]).xyz + (in.in_var_TEXCOORD3.xyz * Pipeline.w[19].x)) + (in.in_var_TEXCOORD4.xyz * Pipeline.w[19].y)) + float3(dot(_380, Pipeline.w[20]))), ((((((dot(_391, Pipeline.w[3]) + (in.in_var_TEXCOORD3.w * Pipeline.w[4].x)) + (in.in_var_TEXCOORD4.w * Pipeline.w[4].y)) + dot(_380, Pipeline.w[5])) - (((dot(_391, Pipeline.w[9]) + (in.in_var_TEXCOORD3.w * Pipeline.w[10].x)) + (in.in_var_TEXCOORD4.w * Pipeline.w[10].y)) + dot(_380, Pipeline.w[11]))) * (((dot(_391, Pipeline.w[15]) + (in.in_var_TEXCOORD3.w * Pipeline.w[16].x)) + (in.in_var_TEXCOORD4.w * Pipeline.w[16].y)) + dot(_380, Pipeline.w[17]))) * 0.99609375) + (((dot(_391, Pipeline.w[21]) + (in.in_var_TEXCOORD3.w * Pipeline.w[22].x)) + (in.in_var_TEXCOORD4.w * Pipeline.w[22].y)) + dot(_380, Pipeline.w[23])));
+        _555 = _554;
     }
     else
     {
-        _529 = float4(0.0);
+        _555 = float4(0.0);
     }
-    float4x4 _530 = float4x4(_529, _356, _355, _139);
-    float _534 = _139.w;
-    float4 _535 = float4(_529.w, _356.w, _355.w, _534);
-    float3 _612 = ((((((_530 * Pipeline.w[27]).xyz + (in.in_var_TEXCOORD3.xyz * Pipeline.w[28].x)) + (in.in_var_TEXCOORD4.xyz * Pipeline.w[28].y)) + float3(dot(_354, Pipeline.w[29]))) - ((((_530 * Pipeline.w[33]).xyz + (in.in_var_TEXCOORD3.xyz * Pipeline.w[34].x)) + (in.in_var_TEXCOORD4.xyz * Pipeline.w[34].y)) + float3(dot(_354, Pipeline.w[35])))) * (((((_530 * Pipeline.w[39]).xyz + (in.in_var_TEXCOORD3.xyz * Pipeline.w[40].x)) + (in.in_var_TEXCOORD4.xyz * Pipeline.w[40].y)) + float3(dot(_354, Pipeline.w[41]))) + float3(((dot(_535, Pipeline.w[51]) + (in.in_var_TEXCOORD3.w * Pipeline.w[52].x)) + (in.in_var_TEXCOORD4.w * Pipeline.w[52].y)) + dot(_354, Pipeline.w[53])))) * 0.99609375;
-    float4 _698 = float4(_612 + ((((_530 * Pipeline.w[45]).xyz + (in.in_var_TEXCOORD3.xyz * Pipeline.w[46].x)) + (in.in_var_TEXCOORD4.xyz * Pipeline.w[46].y)) + float3(dot(_354, Pipeline.w[47]))), ((((((dot(_535, Pipeline.w[30]) + (in.in_var_TEXCOORD3.w * Pipeline.w[31].x)) + (in.in_var_TEXCOORD4.w * Pipeline.w[31].y)) + dot(_354, Pipeline.w[32])) - (((dot(_535, Pipeline.w[36]) + (in.in_var_TEXCOORD3.w * Pipeline.w[37].x)) + (in.in_var_TEXCOORD4.w * Pipeline.w[37].y)) + dot(_354, Pipeline.w[38]))) * (((dot(_535, Pipeline.w[42]) + (in.in_var_TEXCOORD3.w * Pipeline.w[43].x)) + (in.in_var_TEXCOORD4.w * Pipeline.w[43].y)) + dot(_354, Pipeline.w[44]))) * 0.99609375) + (((dot(_535, Pipeline.w[48]) + (in.in_var_TEXCOORD3.w * Pipeline.w[49].x)) + (in.in_var_TEXCOORD4.w * Pipeline.w[49].y)) + dot(_354, Pipeline.w[50])));
-    float4 _705 = fast::clamp((_698 + (step(_698, float4(-0.504000008106231689453125)) * 4.0)) - (step(float4(1.5039999485015869140625), _698) * 4.0), float4(0.0), float4(1.0));
+    float4x4 _556 = float4x4(_555, _382, _381, _139);
+    float _560 = _139.w;
+    float4 _561 = float4(_555.w, _382.w, _381.w, _560);
+    float3 _638 = ((((((_556 * Pipeline.w[27]).xyz + (in.in_var_TEXCOORD3.xyz * Pipeline.w[28].x)) + (in.in_var_TEXCOORD4.xyz * Pipeline.w[28].y)) + float3(dot(_380, Pipeline.w[29]))) - ((((_556 * Pipeline.w[33]).xyz + (in.in_var_TEXCOORD3.xyz * Pipeline.w[34].x)) + (in.in_var_TEXCOORD4.xyz * Pipeline.w[34].y)) + float3(dot(_380, Pipeline.w[35])))) * (((((_556 * Pipeline.w[39]).xyz + (in.in_var_TEXCOORD3.xyz * Pipeline.w[40].x)) + (in.in_var_TEXCOORD4.xyz * Pipeline.w[40].y)) + float3(dot(_380, Pipeline.w[41]))) + float3(((dot(_561, Pipeline.w[51]) + (in.in_var_TEXCOORD3.w * Pipeline.w[52].x)) + (in.in_var_TEXCOORD4.w * Pipeline.w[52].y)) + dot(_380, Pipeline.w[53])))) * 0.99609375;
+    float4 _724 = float4(_638 + ((((_556 * Pipeline.w[45]).xyz + (in.in_var_TEXCOORD3.xyz * Pipeline.w[46].x)) + (in.in_var_TEXCOORD4.xyz * Pipeline.w[46].y)) + float3(dot(_380, Pipeline.w[47]))), ((((((dot(_561, Pipeline.w[30]) + (in.in_var_TEXCOORD3.w * Pipeline.w[31].x)) + (in.in_var_TEXCOORD4.w * Pipeline.w[31].y)) + dot(_380, Pipeline.w[32])) - (((dot(_561, Pipeline.w[36]) + (in.in_var_TEXCOORD3.w * Pipeline.w[37].x)) + (in.in_var_TEXCOORD4.w * Pipeline.w[37].y)) + dot(_380, Pipeline.w[38]))) * (((dot(_561, Pipeline.w[42]) + (in.in_var_TEXCOORD3.w * Pipeline.w[43].x)) + (in.in_var_TEXCOORD4.w * Pipeline.w[43].y)) + dot(_380, Pipeline.w[44]))) * 0.99609375) + (((dot(_561, Pipeline.w[48]) + (in.in_var_TEXCOORD3.w * Pipeline.w[49].x)) + (in.in_var_TEXCOORD4.w * Pipeline.w[49].y)) + dot(_380, Pipeline.w[50])));
+    float4 _731 = fast::clamp((_724 + (step(_724, float4(-0.504000008106231689453125)) * 4.0)) - (step(float4(1.5039999485015869140625), _724) * 4.0), float4(0.0), float4(1.0));
     if (Pipeline.w[63].y > 0.0)
     {
-        float _714 = _705.w;
-        float _721 = precise::max((in.in_var_TEXCOORD6.x * Pipeline.w[61].x) - ((Pipeline.w[61].w < 1.0) ? 0.0019999998621642589569091796875 : 0.01569999940693378448486328125), Pipeline.w[61].y);
-        bool _728;
-        if ((isunordered(_714, _721) || _714 >= _721))
+        float _740 = _731.w;
+        float _747 = precise::max((in.in_var_TEXCOORD6.x * Pipeline.w[61].x) - ((Pipeline.w[61].w < 1.0) ? 0.0019999998621642589569091796875 : 0.01569999940693378448486328125), Pipeline.w[61].y);
+        bool _754;
+        if ((isunordered(_740, _747) || _740 >= _747))
         {
-            _728 = _714 < (_156 * Pipeline.w[61].z);
+            _754 = _740 < (_182 * Pipeline.w[61].z);
         }
         else
         {
-            _728 = true;
+            _754 = true;
         }
-        if (_728)
+        if (_754)
         {
             discard_fragment();
         }
     }
-    float4 _736;
-    _736 = float4(_705.xyz, 0.0);
-    float4 _737;
-    for (int _739 = 54; _739 < 60; _736 = _737, _739 += 3)
+    float4 _762;
+    _762 = float4(_731.xyz, 0.0);
+    float4 _763;
+    for (int _765 = 54; _765 < 60; _762 = _763, _765 += 3)
     {
-        bool _744 = _739 > 54;
-        bool _749;
-        if (_744)
+        bool _770 = _765 > 54;
+        bool _775;
+        if (_770)
         {
-            _749 = _705.w > 0.99800002574920654296875;
+            _775 = _731.w > 0.99800002574920654296875;
         }
         else
         {
-            _749 = false;
+            _775 = false;
         }
-        float _760;
-        if (_749)
+        float _786;
+        if (_775)
         {
-            _760 = 1.0;
+            _786 = 1.0;
         }
         else
         {
-            float _758;
-            if (_744)
+            float _784;
+            if (_770)
             {
-                _758 = Pipeline.w[61].w;
+                _784 = Pipeline.w[61].w;
             }
             else
             {
-                _758 = 0.96875;
+                _784 = 0.96875;
             }
-            _760 = _705.w * _758;
+            _786 = _731.w * _784;
         }
-        float _769 = dot(float4(_760, in.in_var_TEXCOORD5.w * 0.96875, _534 * 0.96875, 1.0), Pipeline.w[_739 + 2]);
-        int _774 = _739 + 1;
-        _737 = (((_736 * Pipeline.w[_739].x) + float4(in.in_var_TEXCOORD5.xyz * Pipeline.w[_739].z, Pipeline.w[_739].y)) * _769) + (((_736 * Pipeline.w[_774].x) + float4(in.in_var_TEXCOORD5.xyz * Pipeline.w[_774].z, Pipeline.w[_774].y)) * (((1.0 - _769) * Pipeline.w[_739].w) + Pipeline.w[_774].w));
+        float _795 = dot(float4(_786, in.in_var_TEXCOORD5.w * 0.96875, _560 * 0.96875, 1.0), Pipeline.w[_765 + 2]);
+        int _800 = _765 + 1;
+        _763 = (((_762 * Pipeline.w[_765].x) + float4(in.in_var_TEXCOORD5.xyz * Pipeline.w[_765].z, Pipeline.w[_765].y)) * _795) + (((_762 * Pipeline.w[_800].x) + float4(in.in_var_TEXCOORD5.xyz * Pipeline.w[_800].z, Pipeline.w[_800].y)) * (((1.0 - _795) * Pipeline.w[_765].w) + Pipeline.w[_800].w));
     }
-    float4 _819;
-    if (_736.w < Pipeline.w[62].w)
+    float4 _845;
+    if (_762.w < Pipeline.w[62].w)
     {
-        float4 _818 = _736;
-        _818.w = _736.w * precise::min(_736.x, precise::min(_736.y, _736.z));
-        _819 = _818;
+        float4 _844 = _762;
+        _844.w = _762.w * precise::min(_762.x, precise::min(_762.y, _762.z));
+        _845 = _844;
     }
     else
     {
-        _819 = _736;
+        _845 = _762;
     }
-    out.out_var_SV_Target = float4(_819.xyz * Pipeline.w[60].z, 1.0 - _819.w);
+    out.out_var_SV_Target = float4(_845.xyz * Pipeline.w[60].z, 1.0 - _845.w);
     return out;
 }
 

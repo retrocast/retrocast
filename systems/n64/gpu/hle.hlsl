@@ -5,7 +5,7 @@
 
 cbuffer Corner : register(b0, space1) {
     float2 size;                                 // 2 / the image's, in the console's pixels
-    float nearer;                                // added to the depth: a decal's
+    float nearer;                                // added to the depth: a decal's, for what is far
 };
 struct Vertex {
     float4 at : TEXCOORD0;
@@ -21,8 +21,9 @@ struct Inside {
 };
 Inside corner(Vertex v) {
     Inside o;
-    const float w = v.at.w;
-    o.position = float4(v.at.x * size.x - w, w - v.at.y * size.y, v.at.z + nearer * w, w);
+    const float w = v.at.w, z = v.at.z / w;
+    const float much = nearer * (z < .5 ? 16 : z < .75 ? 8 : z < .875 ? 4 : 1);  // as rdp.c's depth_test
+    o.position = float4(v.at.x * size.x - w, w - v.at.y * size.y, v.at.z + much * w, w);
     o.st = v.st;
     o.shade = v.shade * w;
     o.k = w;
@@ -51,7 +52,7 @@ SamplerState sampling1 : register(s1, space2);
 /* One shader for all that the combiner and the blender can do: their inputs are sums, and `w` says how much of what (hle_gpu.c's `weights`) */
 static const int STEP = 27, BLEND = 54, FLAGS = 60;
 cbuffer Pipeline : register(b0, space3) { float4 w[64]; };
-cbuffer Draw : register(b1, space3) { float4 st1, lod; float2 layers; };
+cbuffer Draw : register(b1, space3) { float4 st1, lod; float2 layers; float seed; };  // seed: another for each draw's noise
 static float4 numbers;                           // 1, the levels' fraction, the primitive's, noise
 static const float LESS = 255. / 256, MOST = 31. / 32;  // the RDP multiplies by 256ths, and its blender by 32nds, of which 255 are too few
 
@@ -64,9 +65,18 @@ float4 step_of(int i, Inside v, float4 c, float4 texel, float4 texel1, float4 sh
                   (alpha(a, v, i + 3) - alpha(a, v, i + 9)) * alpha(a, v, i + 15) * LESS + alpha(a, v, i + 21));
 }
 
+/* As rdp.c's: new for each draw, or a shape that grows through it would show a pattern that stands still (Kirby 64) */
+float grain(uint x, uint y, uint p) {
+    for (int i = 0; i < 3; ++i) {
+        const uint a = (x >> 8 ^ y) * 1103515245u, b = (y >> 8 ^ p) * 1103515245u, c = (p >> 8 ^ x) * 1103515245u;
+        x = a, y = b, p = c;
+    }
+    return float(x >> 16 & 255) / 256;
+}
+
 float4 pixel(Inside v) : SV_Target {
     const float4 shade = v.shade / v.k, flags = w[FLAGS], least = w[FLAGS + 1], kind = w[FLAGS + 2];  // least: alpha at least the vertices', a number, noise; kind: levels, detail, sharpen
-    const float noise = flags.w > 0 ? frac(sin(dot(v.position.xy, float2(12.9898, 78.233))) * 43758.5453) : 0;
+    const float noise = flags.w > 0 ? grain(uint(v.position.x), uint(v.position.y), uint(seed)) : 0;
     const float2 across = ddx(v.st), down = ddy(v.st);
     const float2 at = v.st - .5 * v.more.z * (across + down), at1 = at * st1.xy + st1.zw;  // a corner's (hle_vertex), or its middle's
     float4 texel, texel1 = 0, c = 0;
@@ -126,4 +136,10 @@ float4 shown(Placed p) : SV_Target {
     const float over = floor(p.st.x);
     const float3 c = image.SampleLevel(sampling, p.st + float2(-over, over * row), 0).rgb * (p.st.y < 1 + row ? white : 0);
     return float4(gamma ? sqrt(c + (gamma == 3 ? .002 : 0)) : c, 0);
+}
+
+/* Depths for the processor, in 24 bits: `image` is a depth buffer */
+float4 deep(Placed p) : SV_Target {
+    const uint z = uint(min(image.SampleLevel(sampling, p.st, 0).r * 16777215. + .5, 16777215.));  // the farthest would be rounded to one more
+    return float4(z & 255, z >> 8 & 255, z >> 16 & 255, 255) / 255;
 }

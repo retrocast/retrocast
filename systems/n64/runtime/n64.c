@@ -19,6 +19,7 @@
  * OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE. */
 #include "n64.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -191,7 +192,10 @@ static void vi_line(N64 *n)
         }
     }
     uint64_t scaled = (uint64_t)cycles * N64_CLOCK + n->vi_fraction;
-    n->vi_next = now(n) + scaled / video_clock(n);
+    /* From when this line was due: from now, each a few cycles late, fields are 0.2% too long. Banjo-Kazooie's sound, made for two
+     * fields at a time, then ran out 24 times a second. */
+    const uint64_t length = scaled / video_clock(n);
+    n->vi_next = (n->vi_next + length > now(n) ? n->vi_next : now(n)) + length;
     n->vi_fraction = scaled % video_clock(n);
 }
 
@@ -222,22 +226,64 @@ unsigned n64_ai_rate(const N64 *n)
 }
 
 /* A buffer starts playing: its end is the next AI event. */
-static void ai_start(N64 *n)
+static void ai_start(N64 *n, uint64_t at)
 {
     uint64_t samples = n->ai_len[0] / 4;
-    n->ai_started = now(n);
-    n->ai_next = now(n) + (samples * N64_CLOCK) / n64_ai_rate(n) + 1;
+    n->ai_started = at;
+    n->ai_next = at + (samples * N64_CLOCK) / n64_ai_rate(n) + 1;
+    n->ai_taken = 0;
 }
 
-/* The sound up to now, at N64_SOUND_RATE: a line between the two samples of
- * the playing buffer each moment falls between, silence with none playing.
+/* A low pass at 0.9 of half the game's rate, by the time since a sample, in PHASES of one: a windowed sinc. A straight line
+ * between two samples leaves a hiss above what the game has, 35 dB below it. */
+enum { TAPS = N64_SOUND_TAPS, PHASES = 64 };
+static int16_t taps[PHASES + 1][TAPS];                           /* a phase's add up to 32768 */
+
+static double bessel(double x)                                   /* I0, for Kaiser's window */
+{
+    double sum = 1, term = 1;
+    for (int k = 1; k < 24; ++k) sum += term *= x * x / (4.0 * k * k);
+    return sum;
+}
+
+static void make_taps(void)
+{
+    for (int p = 0; p <= PHASES; ++p) {
+        double w[TAPS], all = 0;
+        for (int k = 0; k < TAPS; ++k) {
+            const double at = k - (TAPS / 2 - 1) - (double)p / PHASES, x = 0.9 * 3.14159265358979323846 * at, edge = 1 - at * at * 4 / (TAPS * TAPS);
+            all += w[k] = (x ? sin(x) / x : 1) * bessel(6 * sqrt(edge > 0 ? edge : 0));
+        }
+        int rest = 32768;
+        for (int k = 0; k < TAPS; ++k) rest -= taps[p][k] = (int16_t)lround(w[k] / all * 32768);
+        taps[p][TAPS / 2 - 1 + p * 2 / PHASES] += (int16_t)rest;
+    }
+}
+
+static void take_sample(N64 *n, int16_t left, int16_t right)
+{
+    n->ai_at = (n->ai_at + 1) % TAPS;
+    for (unsigned twice = 0; twice < 2; ++twice) n->ai_past[0][n->ai_at + twice * TAPS] = left, n->ai_past[1][n->ai_at + twice * TAPS] = right;
+}
+
+/* The playing buffer's samples before `end` */
+static void take_samples(N64 *n, uint64_t end)
+{
+    for (; n->ai_taken < end; ++n->ai_taken) {
+        const uint8_t *p = n->rdram + ((n->ai_addr[0] + n->ai_taken * 4) & (N64_RDRAM - 1));
+        take_sample(n, (int16_t)get_be(p, 2), (int16_t)get_be(p + 2, 2));
+    }
+}
+
+/* The sound up to a time, at N64_SOUND_RATE, half of TAPS of the game's samples late; silence with no buffer playing.
  * Called before anything about the buffers changes.
- * shortcut: no filter above the line, when a game's low sample rate rings */
-static void sound_run(N64 *n)
+ * shortcut: the buffers are read when they play, not by a DMA before. */
+static void sound_to(N64 *n, uint64_t time)
 {
     enum { TICKS = N64_CLOCK / 6000 };                           /* a sample lasts TICKS / 8 cycles */
-    const uint64_t unit = (uint64_t)N64_CLOCK * 8, rate = n64_ai_rate(n), end = now(n) * 8, started = n->ai_started * 8;
+    const uint64_t unit = (uint64_t)N64_CLOCK * 8, rate = n64_ai_rate(n), end = time * 8, started = n->ai_started * 8;
     const bool on = n->ai_count && (n->ai_control & 1);
+    if (!taps[0][TAPS / 2 - 1]) make_taps();
     for (uint64_t t; (t = n->sound_at * TICKS) < end; ++n->sound_at) {
         if (n->sound_length + 2 > n->sound_cap) {
             size_t cap = n->sound_cap ? n->sound_cap * 2 : 8192;
@@ -246,32 +292,41 @@ static void sound_run(N64 *n)
             n->sound = p;
             n->sound_cap = cap;
         }
-        int16_t *out = n->sound + n->sound_length;
-        out[0] = out[1] = 0;
-        n->sound_length += 2;
-        if (!on || t < started) continue;
-        uint64_t played = (t - started) * rate, i = played / unit, last = n->ai_len[0] / 4;
-        if (i >= last) continue;
-        int32_t part = (int32_t)((played % unit) * 32768 / unit);
-        uint32_t a = n->ai_addr[0] + (uint32_t)i * 4, b = i + 1 < last ? a + 4 : n->ai_count > 1 ? n->ai_addr[1] : a;
+        const uint64_t played = on && t >= started ? (t - started) * rate : 0, i = played / unit;
+        int32_t part = 0;                                        /* of a phase, in 32768ths */
+        const int16_t *a = taps[0];
+        if (on && t >= started && i < n->ai_len[0] / 4) {
+            take_samples(n, i + 1);
+            const uint32_t phase = (uint32_t)((played % unit) * (PHASES * 32768ull) / unit);
+            a = taps[phase >> 15];
+            part = phase & 0x7fff;
+        } else {
+            take_sample(n, 0, 0);
+        }
+        const int16_t *b = part ? a + TAPS : a;
         for (unsigned side = 0; side < 2; ++side) {
-            int32_t from = (int16_t)get_be(n->rdram + ((a + side * 2) & (N64_RDRAM - 1)), 2);
-            int32_t to = (int16_t)get_be(n->rdram + ((b + side * 2) & (N64_RDRAM - 1)), 2);
-            out[side] = (int16_t)(from + (to - from) * part / 32768);
+            const int16_t *past = n->ai_past[side] + n->ai_at + 1;  /* the oldest first */
+            int64_t sum = 1 << 29;
+            for (unsigned k = 0; k < TAPS; ++k) sum += (int64_t)past[k] * (a[k] * 32768 + (b[k] - a[k]) * part);
+            sum >>= 30;
+            n->sound[n->sound_length++] = (int16_t)(sum < -32768 ? -32768 : sum > 32767 ? 32767 : sum);
         }
     }
 }
+static void sound_run(N64 *n) { sound_to(n, now(n)); }
 
 static void ai_done(N64 *n)
 {
+    const uint64_t at = n->ai_next - 1;                          /* the next begins just then, however late this is */
     n->ai_next = NEVER;
     if (!n->ai_count) return;
-    sound_run(n);
+    sound_to(n, at);
+    take_samples(n, n->ai_len[0] / 4);
     if (--n->ai_count) {
         n->ai_addr[0] = n->ai_addr[1];
         n->ai_len[0] = n->ai_len[1];
         mi_raise(n, MI_AI);
-        ai_start(n);
+        ai_start(n, at);
     } else {
         n->ai_len[0] = 0;
     }
@@ -300,7 +355,7 @@ static void ai_write(N64 *n, unsigned r, uint32_t v)
             n->ai_len[n->ai_count] = v & 0x3fff8;
             if (n->ai_count++ == 0) {
                 mi_raise(n, MI_AI);
-                ai_start(n);
+                ai_start(n, now(n));
             }
         }
         break;
@@ -889,6 +944,8 @@ void n64_reset(N64 *n)
     memset(n->rdram, 0, N64_RDRAM);
     memset(n->hidden, 3, N64_RDRAM / 2);
     n->sound_length = 0;
+    n->ai_taken = 0;
+    memset(n->ai_past, 0, sizeof n->ai_past);
     n->hle_due = NEVER;
     boot(n);
     n->cpu.code = code;                                          /* its code is checked again: every page was just written */

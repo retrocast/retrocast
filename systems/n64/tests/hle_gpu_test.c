@@ -65,6 +65,16 @@ static void drawings(unsigned times)
     CHECK(is(at(5, 5), 0xff000000));                             /* a new image is black */
     c->pipeline(c, 0, &shaded);
 
+    /* its depths come back: a rectangle's, and a fill's beside it */
+    if (c->depth) {
+        layer(0x3ffff, HLE_Z_TEST | HLE_Z_WRITE, 0.75f, GREEN);
+        c->depth(c, 0, rgba);
+        const uint8_t *in = at(31, 23), *out = at(32, 23);
+        CHECK(SDL_abs((in[0] | in[1] << 8 | in[2] << 16) - 0xc00000) < 4 && out[0] == 255 && out[1] == 255 && out[2] == 255);
+    } else {
+        SDL_Log("this card does not give its depths back");
+    }
+
     /* a fill's edges, and a triangle's behind it, which a scissor cuts */
     corners(v, 32, 0.5f, GREEN);
     const hle_draw first[] = {fill(HLE_FILL_COLOR, RED, 0, 0, W, H), fill(HLE_FILL_COLOR, BLUE, 40, 30, 8, 8), {.kind = HLE_TRIANGLES, .count = 6, .x = 4, .y = 3, .width = 20, .height = H}};
@@ -79,14 +89,30 @@ static void drawings(unsigned times)
     CHECK(is(layer(FAR / 4, HLE_Z_TEST, 0.5f, GREEN), RED));
     CHECK(is(layer(FAR, HLE_Z_WRITE, 1.5f, GREEN), RED));
     CHECK(is(layer(FAR, HLE_Z_WRITE | HLE_Z_CLAMP, 1.5f, GREEN), GREEN));
-    /* a decal lies on what is there, or less than 2^-15 from it, and on nothing else; also when the 255 marks have been used up */
-    CHECK(is(layer(FAR / 2, HLE_Z_DECAL, 0.5f + 1 / 50000.0f, GREEN), GREEN));
-    CHECK(is(layer(FAR / 2, HLE_Z_DECAL, 0.5f - 1 / 50000.0f, GREEN), GREEN));
-    CHECK(is(layer(FAR / 2, HLE_Z_DECAL, 0.5f + 1 / 10000.0f, GREEN), RED));
-    CHECK(is(layer(FAR / 2, HLE_Z_DECAL, 0.5f, GREEN), GREEN));
+    /* a decal lies on what is there, or less than 2^-12 from it here and 2^-15 far away, and on nothing else; also when the 255 marks have been used up */
+    const uint32_t middle = FAR / 8 * 5, far = FAR / 16 * 15;
+    const float at_middle = (float)middle / FAR, at_far = (float)far / FAR;
+    for (int side = -1; side < 2; side += 2) {
+        CHECK(is(layer(middle, HLE_Z_DECAL, at_middle + (float)side / 5000, GREEN), GREEN));
+        CHECK(is(layer(middle, HLE_Z_DECAL, at_middle + (float)side / 3000, GREEN), RED));
+        CHECK(is(layer(far, HLE_Z_DECAL, at_far + (float)side / 50000, GREEN), GREEN));
+        CHECK(is(layer(far, HLE_Z_DECAL, at_far + (float)side / 10000, GREEN), RED));
+    }
+    CHECK(is(layer(middle, HLE_Z_DECAL, at_middle, GREEN), GREEN));
     bool none = true;
-    for (int i = 0; i < 256; ++i) none &= is(layer(FAR / 2, HLE_Z_DECAL, 0.5f - 1 / 10000.0f, GREEN), RED);
+    for (int i = 0; i < 256; ++i) none &= is(layer(middle, HLE_Z_DECAL, at_middle - 1 / 3000.0f, GREEN), RED);
     CHECK(none);
+    /* more where it is steep, at any resolution as from one of the console's pixels to the next, here 1/2000 */
+    for (int side = -1; side < 2; ++side) {
+        corners(v, 32, 0.9f, RED);
+        corners(v + 6, 32, 0.9f + (float)side / 2500, GREEN);
+        for (unsigned i = 0; i < 12; ++i) v[i].at[2] += v[i].at[0] / 2000;
+        const hle_draw steep[] = {fill(HLE_FILL_DEPTH, FAR, 0, 0, W, H), {.kind = HLE_TRIANGLES, .count = 6, .depth = HLE_Z_TEST | HLE_Z_WRITE, .width = W, .height = H},
+                                  {.kind = HLE_TRIANGLES, .first = 6, .count = 6, .depth = HLE_Z_DECAL, .width = W, .height = H}};
+        c->draw(c, steep, 3, v, 12);
+        c->read(c, 0, rgba);
+        CHECK(is(at(16, 12), GREEN) && is(at(2, 20), GREEN) && is(at(30, 3), GREEN));
+    }
     /* a clear of the depth leaves the colours, and what follows it is where it was */
     corners(v, 32, 0.5f, GREEN);
     const hle_draw cleared[] = {fill(HLE_FILL_COLOR, BLUE, 0, 0, W, H), {.kind = HLE_TRIANGLES, .count = 3, .width = W, .height = H}, fill(HLE_FILL_DEPTH, FAR, 0, 0, W, H),

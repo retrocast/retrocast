@@ -24,7 +24,7 @@ if(COMMAND embed_file)
             list(APPEND shaders ${GEN_DIR}/rdp_${entry}_${format}.c)
         endforeach()
     endforeach()
-    foreach(entry corner place pixel paint plain shown)  # fast graphics'
+    foreach(entry corner place pixel paint plain shown deep)  # fast graphics'
         foreach(format spv dxil msl)
             embed_file(${CMAKE_CURRENT_SOURCE_DIR}/gpu/hle_${entry}.${format} hle_${entry}_${format})
             list(APPEND shaders ${GEN_DIR}/hle_${entry}_${format}.c)
