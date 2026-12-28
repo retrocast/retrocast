@@ -19,7 +19,7 @@ for tests and scripts. Every game tested:
 | Super FX | ✅ works | Star Fox, Yoshi's Island, Stunt Race FX, Doom, Star Fox 2 and the others; its own code is interpreted, not recompiled |
 | Cx4 | ✅ works | Mega Man X2 and X3; no dump needed |
 | S-DD1 | ✅ works | Star Ocean, Street Fighter Alpha 2 |
-| Games | ✅ works | 2,244 of 2,363 titles boot, compared with bsnes 115 frame by frame: [tests.md](docs/tests.md) |
+| Games | ✅ works | 2,266 of 2,363 titles boot, compared with bsnes 115 frame by frame: [tests.md](docs/tests.md) |
 | Other coprocessors | ❌ missing | SPC7110, DSP-2/3/4, ST01x, OBC-1, S-RTC |
 | Recompiler | ✅ works | `snesrecomp`: the code a traced run executed to guarded C blocks, by address and M/X mode, checked in lockstep with the interpreter |
 | Window | ✅ works | in `retrocast`: the picture, 32 kHz stereo, two pads, battery saves |

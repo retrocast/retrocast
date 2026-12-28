@@ -1,6 +1,6 @@
 # SNES / Super Famicom compatibility
 
-Made 2026-12-22 by `tools/release/site_data.py`: each game runs up to 1200 frames and longer while the screen stays blank.
+Made 2026-12-29 by `tools/release/site_data.py`: each game runs up to 1200 frames and longer while the screen stays blank.
 **Automatic**: boots (a picture, the CPU running), partial (runs, blank screen), not yet (fails to load or halts).
 **Match**: the share of the last frame that agrees with bsnes 115 at frame 600 (libretro default viewport and palette, within 8 levels per channel).
 **Status** and **Notes**: from players' reports (the game report issue form); empty until someone reports.
@@ -381,8 +381,8 @@ Made 2026-12-22 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Dino Dini's Soccer! (Europe) | ✅ boots | 100.0% |  |  |
 | DinoCity (USA, Europe) | ✅ boots | 100.0% |  |  |
 | Dinowars - Kyouryuu Oukoku e no Daibouken (Japan) | ✅ boots | 100.0% |  |  |
-| Dirt Racer (Europe) | ❌ not yet |  |  |  |
-| Dirt Trax FX (USA, Europe) | ❌ not yet |  |  |  |
+| Dirt Racer (Europe) | ✅ boots | 100.0% |  |  |
+| Dirt Trax FX (USA, Europe) | ✅ boots | 99.6% |  |  |
 | Dokapon 3-2-1 - Arashi o Yobu Yuujou (Japan) | ✅ boots | 100.0% |  |  |
 | Dokapon Gaiden - Honoo no Audition (Japan) | ✅ boots | 100.0% |  |  |
 | Dokuritsu Sensou - Liberty or Death (Japan) | ✅ boots | 100.0% |  |  |
@@ -396,7 +396,7 @@ Made 2026-12-22 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Donkey Kong Country - Competition Cartridge (USA) | ✅ boots | 100.0% |  |  |
 | Donkey Kong Country 2 - Diddy's Kong Quest (USA, Europe, Germany) | ✅ boots | 100.0% |  |  |
 | Donkey Kong Country 3 - Dixie Kong's Double Trouble! (USA, Europe) | ✅ boots | 100.0% |  |  |
-| Doom (USA, Europe, Japan) | ❌ not yet |  |  |  |
+| Doom (USA, Europe, Japan) | ✅ boots | 75.5% |  |  |
 | Doom Troopers (USA) | ✅ boots | 100.0% |  |  |
 | Doomsday Warrior (USA) | ✅ boots | 100.0% |  |  |
 | Doraemon - Nobita to Yousei no Kuni (Japan) | ✅ boots | 100.0% |  |  |
@@ -1099,8 +1099,8 @@ Made 2026-12-22 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Mega Man 7 (USA, Europe) | ✅ boots | 100.0% |  |  |
 | Mega Man Soccer (USA) | ✅ boots | 100.0% |  |  |
 | Mega Man X (World, USA, Europe) | ✅ boots | 100.0% |  |  |
-| Mega Man X2 (World, USA, Europe) | ❌ not yet |  |  |  |
-| Mega Man X3 (World, USA, Europe) | ❌ not yet |  |  |  |
+| Mega Man X2 (World, USA, Europe) | ✅ boots | 100.0% |  |  |
+| Mega Man X3 (World, USA, Europe) | ✅ boots | 100.0% |  |  |
 | Mega-lo-Mania (Europe) | ✅ boots | 100.0% |  |  |
 | Melfand Stories (Japan) | ✅ boots | 100.0% |  |  |
 | Mer Wars (USA) | ❌ not yet |  |  |  |
@@ -1406,7 +1406,7 @@ Made 2026-12-22 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Power Piggs of the Dark Age (USA, Europe) | ✅ boots | 100.0% |  |  |
 | Power Rangers (Europe) | ✅ boots | 100.0% |  |  |
 | Power Rangers Zeo - Battle Racers (USA, Europe) | ✅ boots | 100.0% |  |  |
-| Power Slide (Europe) | ❌ not yet |  |  |  |
+| Power Slide (Europe) | ✅ boots | 100.0% |  |  |
 | Power Soukoban (Japan) | ✅ boots | 100.0% |  |  |
 | PowerFest 94 (USA) | ❌ not yet |  |  |  |
 | PowerMonger (Europe) | ✅ boots | 100.0% |  |  |
@@ -1507,8 +1507,8 @@ Made 2026-12-22 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Rockman & Forte (Japan) | ✅ boots | 100.0% |  |  |
 | Rockman 7 - Shukumei no Taiketsu! (Japan) | ✅ boots | 100.0% |  |  |
 | Rockman X (World, Japan) | ✅ boots | 100.0% |  |  |
-| Rockman X2 (World, Japan) | ❌ not yet |  |  |  |
-| Rockman X3 (World, Japan) | ❌ not yet |  |  |  |
+| Rockman X2 (World, Japan) | ✅ boots | 100.0% |  |  |
+| Rockman X3 (World, Japan) | ✅ boots | 100.0% |  |  |
 | Rockman's Soccer (Japan) | ✅ boots | 100.0% |  |  |
 | Rocko's Modern Life - Spunky's Dangerous Day (USA) | ✅ boots | 100.0% |  |  |
 | Rocky Rodent (USA, Europe) | ✅ boots | 100.0% |  |  |
@@ -1720,24 +1720,24 @@ Made 2026-12-22 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | ST011 (Japan) | ❌ not yet |  |  |  |
 | ST018 (Japan) | ❌ not yet |  |  |  |
 | Stable Star - Kyuusha Monogatari (Japan) | ✅ boots | 100.0% |  |  |
-| Star Fox (USA, Japan) | ❌ not yet |  |  |  |
-| Star Fox 2 (USA, Europe, Japan) | ❌ not yet |  |  |  |
-| Star Glider (Japan) | ❌ not yet |  |  |  |
-| Star Ocean (Japan) | ❌ not yet |  |  |  |
+| Star Fox (USA, Japan) | ✅ boots | 98.7% |  |  |
+| Star Fox 2 (USA, Europe, Japan) | ✅ boots | 39.2% |  |  |
+| Star Glider (Japan) | ✅ boots | 100.0% |  |  |
+| Star Ocean (Japan) | ✅ boots | 100.0% |  |  |
 | Star Trek - Deep Space Nine - Crossroads of Time (USA, Europe) | ✅ boots | 100.0% |  |  |
 | Star Trek - Starfleet Academy - Starship Bridge Simulator (USA, Europe, Germany) | ✅ boots | 100.0% |  |  |
 | Star Trek - The Next Generation - Future's Past (USA, Europe) | ✅ boots | 100.0% |  |  |
 | Stardust Suplex (Japan) | ✅ boots | 100.0% |  |  |
 | Stargate (USA, Europe, Japan) | ✅ boots | 100.0% |  |  |
-| Starwing (Europe, Germany) | ❌ not yet |  |  |  |
-| Starwing - Competition (Europe, Germany) | ❌ not yet |  |  |  |
+| Starwing (Europe, Germany) | ✅ boots | 98.3% |  |  |
+| Starwing - Competition (Europe, Germany) | ✅ boots | 100.0% |  |  |
 | Stealth (Japan) | ✅ boots | 100.0% |  |  |
 | Steel Talons (USA) | ✅ boots | 100.0% |  |  |
 | Sterling Sharpe - End 2 End (USA) | ✅ boots | 100.0% |  |  |
 | Steven Seagal Is The Final Option (USA) | ✅ boots | 100.0% |  |  |
 | Stone Protectors (USA, Japan) | ✅ boots | 100.0% |  |  |
 | Street Combat (USA, Europe) | ✅ boots | 100.0% |  |  |
-| Street Fighter Alpha 2 (USA, Europe) | ❌ not yet |  |  |  |
+| Street Fighter Alpha 2 (USA, Europe) | ✅ boots | 100.0% |  |  |
 | Street Fighter II (USA, Europe, Japan) | ✅ boots | 96.1% |  |  |
 | Street Fighter II Turbo (USA, Europe, Japan) | ✅ boots | 100.0% |  |  |
 | Street Fighter Zero 2 (Japan) | ✅ boots | 100.0% |  |  |
@@ -1747,7 +1747,7 @@ Made 2026-12-22 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Street Sports - Street Hockey '95 (USA) | ✅ boots | 100.0% |  |  |
 | Strike Gunner S.T.G (USA, Japan) | ✅ boots | 100.0% |  |  |
 | Striker (Europe) | ✅ boots | 100.0% |  |  |
-| Stunt Race FX (USA, Europe) | ❌ not yet |  |  |  |
+| Stunt Race FX (USA, Europe) | ✅ boots | 100.0% |  |  |
 | Sufami Turbo (Japan) | 🟡 partial | 100.0% |  |  |
 | Sugoi Hebereke (Japan) | ✅ boots | 100.0% |  |  |
 | Sugoro Quest++ - Dicenics (Japan) | ✅ boots | 100.0% |  |  |
@@ -1913,7 +1913,7 @@ Made 2026-12-22 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Super Mahjong 2 - Honkaku 4-nin Uchi! (Japan) | ✅ boots | 100.0% |  |  |
 | Super Mahjong 3 - Karakuchi (Japan) | ✅ boots | 100.0% |  |  |
 | Super Mahjong Taikai (Japan) | ✅ boots | 100.0% |  |  |
-| Super Mario - Yoshi Island (Japan) | ❌ not yet |  |  |  |
+| Super Mario - Yoshi Island (Japan) | ✅ boots | 100.0% |  |  |
 | Super Mario All-Stars (USA, Europe) | ✅ boots | 100.0% |  |  |
 | Super Mario All-Stars + Super Mario World (USA) | ✅ boots | 100.0% |  |  |
 | Super Mario All-Stars and Super Mario World (Europe) | ✅ boots | 100.0% |  |  |
@@ -1923,7 +1923,7 @@ Made 2026-12-22 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Super Mario RPG - Legend of the Seven Stars (USA, Europe) | ✅ boots | 100.0% |  |  |
 | Super Mario World (USA, Europe, Japan) | ✅ boots | 100.0% |  |  |
 | Super Mario World - Super Mario Bros. 4 (Japan) | ✅ boots | 100.0% |  |  |
-| Super Mario World 2 - Yoshi's Island (USA, Europe) | ❌ not yet |  |  |  |
+| Super Mario World 2 - Yoshi's Island (USA, Europe) | ✅ boots | 100.0% |  |  |
 | Super Metroid (USA, Europe, Japan) | ✅ boots | 100.0% |  |  |
 | Super MIDI Pak (World) | ✅ boots | 100.0% |  |  |
 | Super Moero!! Pro Yakyuu (Japan) | ✅ boots | 100.0% |  |  |
@@ -1996,7 +1996,7 @@ Made 2026-12-22 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Super Solitaire (USA, Europe) | ✅ boots | 100.0% |  |  |
 | Super Soukoban (Japan) | ✅ boots | 100.0% |  |  |
 | Super Stadium (Japan) | ✅ boots | 100.0% |  |  |
-| Super Star Fox Weekend (USA) | ❌ not yet |  |  |  |
+| Super Star Fox Weekend (USA) | ✅ boots | 100.0% |  |  |
 | Super Star Wars (USA, Europe, Japan) | ✅ boots | 100.0% |  |  |
 | Super Star Wars - Jedi no Fukushuu (Japan) | ✅ boots | 100.0% |  |  |
 | Super Star Wars - Return of the Jedi (USA, Europe) | ✅ boots | 100.0% |  |  |
@@ -2230,7 +2230,7 @@ Made 2026-12-22 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Virtual Soccer (USA, Europe) | ✅ boots | 100.0% |  |  |
 | Virtual Wars (Japan) | ✅ boots | 100.0% |  |  |
 | Volleyball Twin (Japan) | ✅ boots | 100.0% |  |  |
-| Vortex (USA, Europe, Japan) | ❌ not yet |  |  |  |
+| Vortex (USA, Europe, Japan) | ✅ boots | 100.0% |  |  |
 | Vs. Collection (Japan) | ✅ boots | 100.0% |  |  |
 | Wacky Races (Europe) | 🟡 partial | 100.0% |  |  |
 | Wagyan Paradise (Japan) | ✅ boots | 100.0% |  |  |
@@ -2258,7 +2258,7 @@ Made 2026-12-22 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Whizz (USA, Europe) | ✅ boots | 100.0% |  |  |
 | Wild Guns (USA, Europe, Japan) | ✅ boots | 100.0% |  |  |
 | Wild Snake (USA) | ✅ boots | 100.0% |  |  |
-| Wild Trax (Japan) | ❌ not yet |  |  |  |
+| Wild Trax (Japan) | ✅ boots | 100.0% |  |  |
 | Wile E's Revenge (Europe) | ✅ boots | 100.0% |  |  |
 | Williams Arcade's Greatest Hits (USA, Europe) | ✅ boots | 100.0% |  |  |
 | Wing Commander (USA, Europe, Japan, Germany) | ✅ boots | 100.0% |  |  |
@@ -2267,7 +2267,7 @@ Made 2026-12-22 by `tools/release/site_data.py`: each game runs up to 1200 frame
 | Winning Post (Japan) | ✅ boots | 100.0% |  |  |
 | Winning Post 2 (Japan) | ✅ boots | 100.0% |  |  |
 | Winning Post 2 - Program '96 (Japan) | ✅ boots | 100.0% |  |  |
-| Winter Gold (Europe) | ❌ not yet |  |  |  |
+| Winter Gold (Europe) | ✅ boots | 100.0% |  |  |
 | Winter Olympic Games - Lillehammer '94 (USA) | ✅ boots | 96.0% |  |  |
 | Winter Olympics - Lillehammer '94 (Europe) | ✅ boots | 95.9% |  |  |
 | Wizap! - Ankoku no Ou (Japan) | ✅ boots | 100.0% |  |  |

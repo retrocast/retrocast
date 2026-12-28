@@ -2,6 +2,27 @@
 
 What was checked, how, and the result. Newest first.
 
+## 2026-12-29 · The library with the three new chips
+
+Main eccc60a against the branch with Super FX, Cx4 and S-DD1, MinGW GCC
+16.2.
+
+- A hash of the picture, the stereo samples, WRAM, cartridge RAM and APU RAM
+  over 600 frames, with Start held on frames 300 to 309: all 3,845 games
+  that main plays are identical. 75 images are new; both refuse the other
+  203.
+- Speed, best of four runs of 2,000 frames: Super Mario World 966 to 984
+  FPS, Super Metroid 1,154 to 1,189, Super Mario RPG 600 to 598, Donkey Kong
+  Country 1,085 to 1,097.
+- Compatibility page: 2,266 of 2,363 titles boot, 17 are partial, 80 not yet
+  (2,244, 17 and 102 before). The 22 new ones are the three chips' titles.
+  Their match is from the sweeps below; the other titles keep theirs, as
+  their pictures did not change.
+- GCC's ASan and UBSan in WSL: the C tests, 400 frames of `--play` in
+  eleven games of the three chips, and 40 frames of 450 cartridges with
+  random chip programs and registers. No finding.
+- One zipped game of each chip opened in `retrocast --headless`.
+
 ## 2026-12-29 · S-DD1
 
 - Added the S-DD1 (`runtime/sdd1.c`): fixed DMA from the channels it is

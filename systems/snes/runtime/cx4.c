@@ -308,7 +308,7 @@ static void put(snes_cx4 *c, unsigned n, uint32_t value)
 static uint32_t flags(snes_cx4 *c, uint32_t value)
 {
     value &= MASK;
-    c->negative = value >> 23;
+    c->negative = (uint8_t)(value >> 23);
     c->zero = !value;
     return value;
 }

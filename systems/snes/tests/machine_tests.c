@@ -843,6 +843,6 @@ int main(void)
         !test_sa1_interrupts() || !test_sa1_timer_wrap() || !test_superfx() || !test_cx4() || !test_sdd1() ||
         !test_dma_clocks() || !test_hdma_enabled_in_the_frame() || !test_automatic_pad_read())
         return 1;
-    puts("SNES machine: 20 checks passed");
+    puts("SNES machine: 23 checks passed");
     return 0;
 }
