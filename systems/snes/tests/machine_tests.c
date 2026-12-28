@@ -640,6 +640,55 @@ static bool test_cx4(void)
     return true;
 }
 
+static bool test_sdd1(void)
+{
+    static const uint8_t packed[11] = {0x93, 0xd5, 0x26, 0x7e, 0x08, 0xf1, 0x5c, 0xa7, 0x3d, 0x60, 0x9e};
+    static const uint8_t expected[4][16] = {  /* one for each layout of bit planes, from ares's decompressor */
+        {0xd9, 0x50, 0xc9, 0x2a, 0x99, 0x94, 0x85, 0x42, 0x0f, 0x25, 0xff, 0x1d, 0xff, 0x02, 0xff, 0x81},
+        {0xd8, 0x50, 0xd1, 0x23, 0x12, 0x24, 0x54, 0x6d, 0x54, 0xac, 0x80, 0x15, 0xaa, 0x00, 0xaa, 0x00},
+        {0xd9, 0x50, 0xce, 0x2a, 0xac, 0x81, 0x72, 0x50, 0xdc, 0xa8, 0x3a, 0x42, 0xf5, 0x29, 0xeb, 0x24},
+        {0x89, 0x7c, 0xaa, 0x67, 0xb9, 0xdb, 0x7b, 0xa4, 0x7a, 0x1f, 0x83, 0x2c, 0xe0, 0xc6, 0x2a, 0xb5},
+    };
+    make_rom(false);
+    rom[0x7fd5] = 0x32;
+    rom[0x7fd6] = 0x45;
+    memset(rom + 0x4000, 0, 0x1000);
+    for (unsigned kind = 0; kind < 4; ++kind) {
+        rom[0x4000] = (uint8_t)(kind << 6 | kind << 4 | 11);
+        memcpy(rom + 0x4001, packed, sizeof packed);
+        CHECK(snes_power(&s, rom, sizeof rom) && s.has_sdd1 && s.battery && s.sram_size == 2048);
+        /* fixed DMA of 16 bytes on channel 2 from $C0:4000 to the WRAM port, then on channel 3 undecompressed */
+        const uint8_t dma[] = {0x08, 0x80, 0x00, 0x40, 0xc0, 16, 0};
+        for (unsigned i = 0; i < sizeof dma; ++i) {
+            snes_write(&s, 0x4320 + i, dma[i]);
+            snes_write(&s, 0x4330 + i, dma[i]);
+        }
+        snes_write(&s, 0x4800, 4);
+        snes_write(&s, 0x4801, 4);
+        snes_write(&s, 0x420b, 0x0c);
+        snes_frame(&s);
+        CHECK(!memcmp(s.wram, expected[kind], 16));
+        CHECK(s.wram[16] == rom[0x4000] && s.wram[31] == rom[0x4000]);
+        CHECK(snes_read(&s, 0x4801) == 0 && snes_read(&s, 0x4800) == 4);
+    }
+    CHECK(snes_read(&s, 0xc00000) == rom[0] && snes_read(&s, 0xc12345) == rom[0x12345]);
+    snes_write(&s, 0x4805, 0);              /* $D0 shows the first megabyte too */
+    CHECK(snes_read(&s, 0xd12345) == rom[0x12345]);
+    snes_write(&s, 0x306001, 0x5a);
+    CHECK(snes_read(&s, 0x700001) == 0x5a && snes_read(&s, 0x806001) == 0x5a);
+
+    static uint8_t large[0x600000];         /* over 4 MB: this board only */
+    memcpy(large, rom, sizeof rom);
+    large[0x500000] = 0xa5;
+    CHECK(snes_power(&s, large, sizeof large));
+    snes_write(&s, 0x4807, 5);
+    CHECK(snes_read(&s, 0xf00000) == 0xa5);
+    large[0x7fd5] = 0x20;
+    large[0x7fd6] = 0;
+    CHECK(!snes_power(&s, large, sizeof large));
+    return true;
+}
+
 /* DMA waits for the eight-clock grid and gives the CPU back after a whole number of its cycles. */
 static bool test_dma_clocks(void)
 {
@@ -791,7 +840,7 @@ int main(void)
         !test_line_shortened_under_the_clock() ||
         !test_dsp1_core() || !test_dsp1_board(false) || !test_dsp1_board(true) ||
         !test_dsp1_lorom_sram_boards() || !test_sa1_memory() || !test_sa1_program() ||
-        !test_sa1_interrupts() || !test_sa1_timer_wrap() || !test_superfx() || !test_cx4() ||
+        !test_sa1_interrupts() || !test_sa1_timer_wrap() || !test_superfx() || !test_cx4() || !test_sdd1() ||
         !test_dma_clocks() || !test_hdma_enabled_in_the_frame() || !test_automatic_pad_read())
         return 1;
     puts("SNES machine: 20 checks passed");

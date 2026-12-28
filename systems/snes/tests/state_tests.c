@@ -129,7 +129,29 @@ int main(int argc, char **argv)
     oracle.cx4.page = 2;
     CHECK(snes_state_save(&oracle, path) == 0);
     CHECK(snes_state_load(&restored, path, error, sizeof error) != 0 && restored.cx4.page < 2);
+
+    /* And with an S-DD1, in the middle of a decompression longer than a frame. */
+    rom[0x7fd5] = 0x32;
+    rom[0x7fd6] = 0x45;
+    for (unsigned i = 0; i < 0x1000; ++i) rom[0x4000 + i] = (uint8_t)(i * 37 ^ i >> 3);
+    CHECK(snes_power(&oracle, rom, sizeof rom) && snes_power(&restored, rom, sizeof rom));
+    CHECK(snes_state_load(&restored, path, error, sizeof error) != 0 && restored.has_sdd1);
+    static const uint8_t dma[] = {0x08, 0x80, 0x00, 0x40, 0xc0, 0x00, 0xf0};
+    for (unsigned i = 0; i < sizeof dma; ++i) snes_write(&oracle, 0x4300 + i, dma[i]);
+    snes_write(&oracle, 0x4800, 1);
+    snes_write(&oracle, 0x4801, 1);
+    snes_write(&oracle, 0x420b, 1);
+    snes_frame(&oracle);
+    CHECK(oracle.sdd1.started);
+    CHECK(snes_state_save(&oracle, path) == 0);
+    CHECK(snes_state_load(&restored, path, error, sizeof error) == 0);
+    snes_frame(&oracle);
+    snes_frame(&restored);
+    CHECK(!restored.sdd1.started && !memcmp(restored.wram, oracle.wram, sizeof oracle.wram));
+    oracle.sdd1.status[3] = 33;
+    CHECK(snes_state_save(&oracle, path) == 0);
+    CHECK(snes_state_load(&restored, path, error, sizeof error) != 0 && restored.sdd1.status[3] < 33);
     remove(path);
-    puts("SNES state: SA-1, Super FX, Cx4, DSP handshake, SRAM, deterministic resume and invalid payload rejection passed");
+    puts("SNES state: SA-1, Super FX, Cx4, S-DD1, DSP handshake, SRAM, deterministic resume and invalid payload rejection passed");
     return 0;
 }

@@ -21,6 +21,11 @@ bool snes_cart_sa1(const uint8_t *header)
     return header[21] == 0x23 && header[22] >> 4 == 3;
 }
 
+bool snes_cart_sdd1(const uint8_t *header)
+{
+    return header[21] == 0x32 && (header[22] == 0x43 || header[22] == 0x45);
+}
+
 bool snes_cart_superfx(const uint8_t *header)
 {
     unsigned type = header[22];
@@ -38,7 +43,7 @@ static int header_score(const uint8_t *rom, size_t size, size_t at, bool hi)
     if (at + 64 > size) return -100;
     const uint8_t *h = rom + at;
     unsigned map = snes_cart_map_mode(h) & 15, pc = read16(h + 60);
-    if (!hi && snes_cart_sa1(h)) map = 0;  /* its header is where a LoROM cartridge's is */
+    if (!hi && (snes_cart_sa1(h) || snes_cart_sdd1(h))) map = 0;  /* their header is where a LoROM cartridge's is */
     if (pc < 0x8000 || map != (hi ? 1u : 0u)) return -100;
     unsigned entry = hi ? pc : pc & 32767;
     if (entry >= size) return -100;
@@ -61,10 +66,11 @@ const uint8_t *snes_cart_header(const uint8_t **image, size_t *length, bool *hir
         rom += 512;
         size -= 512;
     }
-    if (size < 32768 || size > 4194304) return NULL;
+    if (size < 32768 || size > SNES_ROM_LIMIT - 512) return NULL;
     int lo = header_score(rom, size, 0x7fc0, false);
     int hi = header_score(rom, size, 0xffc0, true);
     if (lo <= 0 && hi <= 0) return NULL;
+    if (size > 4194304 && (hi > lo || !snes_cart_sdd1(rom + 0x7fc0))) return NULL;
     *image = rom;
     *length = size;
     *hirom = hi > lo;
@@ -385,6 +391,7 @@ static void io_write(snes_machine *s, unsigned address, uint8_t data)
         return;
     }
     if (address >= 0x4300 && address <= 0x437f) {
+        if (s->has_sdd1) snes_sdd1_dma_write(s, address, data);
         s->dma[(address >> 4) & 7][address & 15] = data;
         return;
     }
@@ -441,20 +448,23 @@ static bool chip_maps(const snes_machine *s, unsigned bank, unsigned address)
     if (s->has_superfx)
         return !system_bank(bank) || address >= 0x6000 || (address >= 0x3000 && address < 0x3500);
     if (s->has_cx4) return !system_bank(bank) || address >= 0x6000;
+    if (s->has_sdd1) return !system_bank(bank) || address >= 0x6000 || (address >= 0x4800 && address < 0x4810);
     return false;
 }
 
 static uint8_t chip_read(snes_machine *s, unsigned bank, unsigned address)
 {
     return s->has_sa1 ? snes_sa1_cpu_read(s, bank, address) :
-           s->has_superfx ? snes_superfx_cpu_read(s, bank, address) : snes_cx4_cpu_read(s, bank, address);
+           s->has_superfx ? snes_superfx_cpu_read(s, bank, address) :
+           s->has_cx4 ? snes_cx4_cpu_read(s, bank, address) : snes_sdd1_cpu_read(s, bank, address);
 }
 
 static void chip_write(snes_machine *s, unsigned bank, unsigned address, uint8_t data)
 {
     if (s->has_sa1) snes_sa1_cpu_write(s, bank, address, data);
     else if (s->has_superfx) snes_superfx_cpu_write(s, bank, address, data);
-    else snes_cx4_cpu_write(s, bank, address, data);
+    else if (s->has_cx4) snes_cx4_cpu_write(s, bank, address, data);
+    else snes_sdd1_cpu_write(s, bank, address, data);
 }
 
 uint8_t snes_read(snes_machine *s, uint32_t full)
@@ -748,8 +758,8 @@ snes_cart_result snes_power_cart(snes_machine *s, const uint8_t *rom, size_t siz
     if (!h) return SNES_CART_UNSUPPORTED;
     const uint8_t *firmware = NULL;
     bool sa1 = !high && snes_cart_sa1(h), superfx = !high && snes_cart_superfx(h);
-    bool cx4 = !high && snes_cart_cx4(h);
-    if (h[22] > 2 && !sa1 && !superfx && !cx4) {
+    bool cx4 = !high && snes_cart_cx4(h), sdd1 = !high && snes_cart_sdd1(h);
+    if (h[22] > 2 && !sa1 && !superfx && !cx4 && !sdd1) {
         /* NEC boards share the type byte. Use the internal title to distinguish these cartridges. */
         if ((h[22] != 3 && h[22] != 5) || !memcmp(h, "DUNGEON MASTER", 14) ||
             !memcmp(h, "SD\xb6\xde\xdd\xc0\xde\xd1GX", 10) ||
@@ -783,7 +793,9 @@ snes_cart_result snes_power_cart(snes_machine *s, const uint8_t *rom, size_t siz
     }
     s->has_cx4 = cx4;
     if (cx4) snes_cx4_power(s);
-    s->plain_rom = !firmware && !sa1 && !superfx && !cx4;
+    s->has_sdd1 = sdd1;
+    if (sdd1) snes_sdd1_power(s);
+    s->plain_rom = !firmware && !sa1 && !superfx && !cx4 && !sdd1;
     memset(s->sram, 255, sizeof s->sram);  /* unsaved RAM: zeros pass for a save in some games */
     /* This game reads RAM it never set, and freezes on some values, on a console too. */
     if (superfx && !memcmp(h, "DIRT RACER ", 11)) memset(s->wram, 255, sizeof s->wram);

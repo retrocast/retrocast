@@ -8,10 +8,11 @@
 #include "recompiled.h"
 #include "cx4.h"
 #include "sa1.h"
+#include "sdd1.h"
 #include "superfx.h"
 
 enum { SNES_WIDTH = 512, SNES_HEIGHT = 478, SNES_SAMPLE_RATE = 32040,  /* as consoles measure, not the nominal 32000 */
-       SNES_ROM_LIMIT = 4194304 + 512 };
+       SNES_ROM_LIMIT = 6291456 + 512 };  /* over 4 MB: an S-DD1 cartridge (Star Ocean) */
 
 typedef struct {
     uint8_t reg[64], vram[65536], oam[544];
@@ -47,12 +48,13 @@ typedef struct snes_machine {
     uint32_t clocks, hdma_raised;  /* master clocks since power-on; they wrap */
     uint64_t apu_phase;
     unsigned dsp1_phase;
-    bool has_dsp1, has_sa1, has_superfx, has_cx4;
+    bool has_dsp1, has_sa1, has_superfx, has_cx4, has_sdd1;
     bool superfx_oscillator;    /* its own; the first Super FX runs on the console's clock */
     bool plain_rom;             /* no chip answers in the ROM's addresses, or runs beside the S-CPU */
     snes_sa1 sa1;               /* its BW-RAM is sram */
     snes_superfx superfx;       /* so is its RAM */
     snes_cx4 cx4;
+    snes_sdd1 sdd1;
     uint32_t bus_address;       /* the S-CPU's last access, which the SA-1 waits for */
     uint8_t mdr, nmitimen, memsel, wrio, multiplicand, nmi_flag, irq_flag;
     uint16_t dividend, quotient, product, htimer, vtimer;
@@ -82,6 +84,7 @@ unsigned snes_cart_map_mode(const uint8_t *header);
 bool snes_cart_sa1(const uint8_t *header);
 bool snes_cart_superfx(const uint8_t *header);
 bool snes_cart_cx4(const uint8_t *header);
+bool snes_cart_sdd1(const uint8_t *header);
 bool snes_recompiled_matches(const snes_machine *s, const snes_recompiled *code);
 uint64_t snes_rom_hash(const snes_machine *s);
 void snes_frame_recompiled(snes_machine *s, const snes_recompiled *code);

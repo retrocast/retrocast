@@ -10,7 +10,8 @@ static int cartridge_score(const uint8_t *data, size_t size)
     bool hirom;
     const uint8_t *h = snes_cart_header(&data, &size, &hirom);
     if (!h) return 0;
-    bool normal_mode = (snes_cart_map_mode(h) & 0xef) == (hirom ? 0x21 : 0x20) || (!hirom && snes_cart_sa1(h));
+    bool normal_mode = (snes_cart_map_mode(h) & 0xef) == (hirom ? 0x21 : 0x20) ||
+                       (!hirom && (snes_cart_sa1(h) || snes_cart_sdd1(h)));
     unsigned printable = 0, letters = 0;
     for (unsigned i = 0; i < 21; ++i) {
         unsigned c = h[i];
@@ -23,7 +24,7 @@ static int cartridge_score(const uint8_t *data, size_t size)
     if (letters < 3) return 0;
     if (printable >= 15 && checksum && checksum != 65535 && (checksum ^ inverse) == 65535)
         return normal_mode && printable >= 19 ? DETECT_SURE : 70;
-    return normal_mode && printable >= 19 && h[23] >= 5 && h[23] <= 12 &&
+    return normal_mode && printable >= 19 && h[23] >= 5 && h[23] <= 13 &&
         h[24] <= 7 && h[25] <= 20 ? 50 : 0;
 }
 

@@ -2,6 +2,25 @@
 
 What was checked, how, and the result. Newest first.
 
+## 2026-12-29 · S-DD1
+
+- Added the S-DD1 (`runtime/sdd1.c`): fixed DMA from the channels it is
+  told to watch gets decompressed bytes, and the four megabytes at $C0-$FF
+  can show any part of the ROM. Cartridges up to 6 MB are accepted for this
+  board only (Star Ocean), in the C and the CMake detector.
+- The decompressor and ares's original, compiled beside it, gave the same
+  12,899,121 bytes for 400 random streams of every layout.
+- Star Ocean and Street Fighter Alpha 2 (three regions) against bsnes 115
+  at frames 120, 600, 1,200, 1,800, 2,400 and 3,000: 23 of 24 pictures are
+  identical. The other, Street Fighter Zero 2 at 3,000, is a flash of the
+  intro's lightning shown a little apart, after a loading screen.
+- `snes_machine_tests` decompresses a short stream of each layout by DMA;
+  `snes_state_tests` saves and loads in the middle of one.
+- Star Ocean and Street Fighter Alpha 2 (USA): 900 frames recompiled, in
+  lockstep with the interpreter, identical. Interpreter speed over 3,600
+  frames: 857 and 926 FPS.
+- Not checked: any game to its end, sound against bsnes, a cartridge.
+
 ## 2026-12-29 · Cx4
 
 - Added the Cx4 (`runtime/cx4.c`): the HG51B169's instructions, its two

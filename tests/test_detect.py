@@ -175,7 +175,7 @@ def snes(hirom=False, checksum=True, copier=False, title=b"RETROCAST TEST GAME  
 def zipped(name, data):
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w") as z:
-        z.writestr(name, data)
+        z.writestr(name, data, zipfile.ZIP_DEFLATED)
     return out.getvalue()
 
 
@@ -192,6 +192,10 @@ SNES_CASES = [
     ("game.smc", snes(copier=True, board=b"\x23\x34"), "snes"),
     ("game.sfc", snes(checksum=False, board=b"\x20\x13"), "snes"),  # Super FX
     ("game.sfc", snes(checksum=False, board=b"\x20\xf3"), "snes"),  # Cx4
+    ("game.sfc", snes(checksum=False, board=b"\x32\x43"), "snes"),  # S-DD1
+    ("ocean.sfc", snes(board=b"\x32\x45") + bytes(0x5F0000), "snes"),  # 6 MB, on this board only
+    ("ocean.zip", zipped("ocean.sfc", snes(board=b"\x32\x45") + bytes(0x5F0000)), "snes"),
+    ("ocean.sfc", snes() + bytes(0x5F0000), None),
     ("game.sfc", snes(checksum=False, board=b"\x23\x00"), None),
     ("game.sfc", snes(title=b"RETROCAST TEST GAME  S"), None),
     ("game.sfc", bytes(0x10000), None),

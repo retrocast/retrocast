@@ -122,6 +122,7 @@ def games(out):
     # SA-1: LDA #$90; STA $2204; STZ $2200 starts it at $9000: INC $00; LDA $2302; BRA -7
     # Super FX: LDA #$18; STA $303A; LDA #$90; STA $301F starts it at $9000: INC R0; PLOT; BRA -4
     # Cx4: LDA #$90; STA $7F4A; STZ $7F4F starts it at $9000: LD A,reg $2E; WRRAM; INC MAR; JMP 0
+    # S-DD1: LDA #1; STA $4800; STA $4801, then a decompressing DMA from $C0:1000 to $2180
     for name, board, code, chip in (
             ("game.sfc", b"\x20\x00\x05\x00", b"\x78\x80\xfe", b""),
             ("sa1.sfc", b"\x23\x35\x05\x03", b"\xa9\x90\x8d\x04\x22\x9c\x00\x22\x80\xfe",
@@ -129,7 +130,11 @@ def games(out):
             ("superfx.sfc", b"\x20\x15\x05\x00", b"\xa9\x18\x8d\x3a\x30\xa9\x90\x8d\x1f\x30\x80\xfe",
              b"\xd0\x4c\x05\xfc\x01"),
             ("cx4.sfc", b"\x20\xf3\x05\x00", b"\xa9\x90\x8d\x4a\x7f\x9c\x4f\x7f\x80\xfe",
-             b"\x2e\x60\x00\xe8\x00\x40\x00\x08")):
+             b"\x2e\x60\x00\xe8\x00\x40\x00\x08"),
+            ("sdd1.sfc", b"\x32\x45\x05\x03",
+             b"\xa9\x01\x8d\x00\x48\x8d\x01\x48\xa9\x08\x8d\x00\x43\xa9\x80\x8d\x01\x43"
+             b"\x9c\x02\x43\xa9\x10\x8d\x03\x43\xa9\xc0\x8d\x04\x43\x8d\x05\x43"
+             b"\xa9\x01\x8d\x0b\x42\x80\xfe", b"\x4b\x93\xd5\x26\x7e\x08\xf1\x5c\xa7\x3d\x60\x9e")):
         rom = bytearray(0x8000)
         rom[0:len(code)], rom[0x1000:0x1000 + len(chip)] = code, chip
         rom[0x7FBF:0x7FD5] = b"\x10RETROCAST TEST GAME  "  # $10: which custom chip, the Cx4

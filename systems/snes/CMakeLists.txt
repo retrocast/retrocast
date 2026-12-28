@@ -44,7 +44,7 @@ target_include_directories(snes_apu PUBLIC runtime)
 target_link_libraries(snes_apu PUBLIC spc700)
 
 add_library(snes_machine STATIC runtime/snes.c runtime/ppu.c runtime/dsp1.c runtime/sa1.c runtime/superfx.c
-            runtime/cx4.c)
+            runtime/cx4.c runtime/sdd1.c)
 target_link_libraries(snes_machine PUBLIC snes_apu cpu65816)
 add_executable(snes_headless tests/headless.c)
 target_link_libraries(snes_headless PRIVATE snes_machine)

@@ -17,7 +17,8 @@ typedef struct {
 static StateIdentity identity(const snes_machine *s)
 {
     StateIdentity id = {.rom = snes_rom_hash(s), .chips = s->apu.has_ipl | (s->has_dsp1 << 1) | (s->has_sa1 << 2) |
-                                                        (s->has_superfx << 3) | (s->has_cx4 << 4)};
+                                                        (s->has_superfx << 3) | (s->has_cx4 << 4) |
+                                                        (s->has_sdd1 << 5)};
     if (s->apu.has_ipl) id.ipl = zip_crc32(s->apu.ipl, sizeof s->apu.ipl);
     if (s->has_dsp1) {
         id.dsp_program = zip_crc32((const uint8_t *)s->dsp1.program, sizeof s->dsp1.program);
@@ -96,6 +97,11 @@ static bool valid(const snes_machine *s, const snes_machine *live)
     if (g->source > 15 || g->target > 15 || g->credit > 0 || g->credit < -4096 || g->paid > 4096 ||
         g->phase >= 21477272u || g->blocked)
         return false;
+    const snes_sdd1 *z = &s->sdd1;
+    CHECK_BOOLS(&s->has_sdd1, &z->started, &z->second_ready);
+    if (z->bit > 7 || z->planes > 3 || z->context_kind > 3 || z->plane > 7) return false;
+    for (unsigned i = 0; i < 32; ++i)
+        if (z->status[i] > 32 || z->likely[i] > 1) return false;
     for (unsigned i = 0; i < 8; ++i) {
         const sdsp_voice *v = &d->voice[i];
         CHECK_BOOLS(&v->end, &v->looped, &s->hdma_transfer[i]);
@@ -118,7 +124,8 @@ static bool valid(const snes_machine *s, const snes_machine *live)
             if (queues[q]->write[i].port > 3) return false;
     }
     if (s->has_dsp1 != live->has_dsp1 || s->has_sa1 != live->has_sa1 ||
-        s->has_superfx != live->has_superfx || s->has_cx4 != live->has_cx4 || s->superfx_oscillator != live->superfx_oscillator ||
+        s->has_superfx != live->has_superfx || s->has_cx4 != live->has_cx4 ||
+        s->has_sdd1 != live->has_sdd1 || s->superfx_oscillator != live->superfx_oscillator ||
         s->plain_rom != live->plain_rom || a->has_ipl != live->apu.has_ipl ||
         c->wrap_indirect_x != live->cpu.wrap_indirect_x) return false;
     for (unsigned i = 0; i < 2; ++i) {
