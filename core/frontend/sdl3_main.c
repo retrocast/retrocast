@@ -299,17 +299,24 @@ typedef struct {
     uint64_t second_start, last_frame, slowest;
     int frames_in_second;
     PixelGrid grid;
+    bool drawn;  /* the menu is on the screen as it is: draw again after an event only */
 } Screen;
 
 /* Draw it and present it; 0 when there was nothing new to draw. */
 static int draw(Screen *s) {
     SDL_Renderer *ren = s->ren;
     if (!s->emu) {
+        if (s->drawn) return 0;
         SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
         SDL_RenderClear(ren);
         menu_draw(s->menu, ren);
-        SDL_RenderPresent(ren);
+        s->drawn = SDL_RenderPresent(ren);
         return 1;
+    }
+    if (s->message_until && SDL_GetTicks() > s->message_until) {
+        SDL_SetWindowTitle(s->win, s->heading);
+        s->message_until = 0;
+        s->drawn = false;
     }
     static uint32_t fb[MAX_W * MAX_H];
     SDL_LockMutex(s->emu->lock);
@@ -318,7 +325,7 @@ static int draw(Screen *s) {
     SDL_strlcpy(halt, s->emu->halt, sizeof halt);
     if (fresh) SDL_memcpy(fb, s->emu->fb, (size_t)info.width * info.height * sizeof fb[0]), s->emu->fb_new = 0;
     SDL_UnlockMutex(s->emu->lock);
-    if (!fresh && !s->menu->open) return 0;
+    if (!fresh && (!s->menu->open || s->drawn)) return 0;
     if (fresh) {  /* the stats, once a second */
         const uint64_t now = SDL_GetTicksNS();
         if (s->last_frame) s->slowest = SDL_max(s->slowest, now - s->last_frame);
@@ -345,11 +352,7 @@ static int draw(Screen *s) {
         pixel_grid_follow(&s->grid, fb, info.width, (info.width - s->cols) / 2, (info.height - s->lines) / 2, s->cols, s->lines, info.block);
     present(ren, s->tex, s->cfg->scale, s->cfg->shader, s->grid.grid, s->width, s->cols, s->lines, n || halt[0] ? banner : NULL);
     if (s->menu->open) menu_draw(s->menu, ren);
-    SDL_RenderPresent(ren);
-    if (s->message_until && SDL_GetTicks() > s->message_until) {
-        SDL_SetWindowTitle(s->win, s->heading);
-        s->message_until = 0;
-    }
+    s->drawn = SDL_RenderPresent(ren);
     return 1;
 }
 
@@ -357,13 +360,18 @@ static int draw(Screen *s) {
  * Windows (resized on macOS): SDL sends this event on a timer instead, for
  * the program to draw in. */
 static bool draw_live(void *screen, SDL_Event *e) {
-    if (e->type == SDL_EVENT_WINDOW_EXPOSED && e->window.data1) draw(screen);
+    if (e->type == SDL_EVENT_WINDOW_EXPOSED && e->window.data1) ((Screen *)screen)->drawn = false, draw(screen);
     return true;
 }
 static bool poll_event(SDL_Event *e, Screen *s) {
     SDL_AddEventWatch(draw_live, s);
     const bool got = SDL_PollEvent(e);
     SDL_RemoveEventWatch(draw_live, s);
+    /* anything may change the menu, but for what a pad sends all the time: a stick at rest, its sensors, the end of an update */
+    const bool idle = got && ((e->type >= SDL_EVENT_JOYSTICK_AXIS_MOTION && e->type <= SDL_EVENT_JOYSTICK_UPDATE_COMPLETE) ||
+                              (e->type == SDL_EVENT_GAMEPAD_AXIS_MOTION && e->gaxis.value <= MENU_TRIGGER_HELD) ||
+                              e->type == SDL_EVENT_GAMEPAD_SENSOR_UPDATE || e->type == SDL_EVENT_GAMEPAD_UPDATE_COMPLETE);
+    if (got && !idle) s->drawn = false;
     return got;
 }
 
@@ -532,7 +540,7 @@ static int ask_system(SDL_Renderer *ren, const char *path, const int *cands, int
             if (code == SDLK_ESCAPE) return -1;  /* as Cancel */
             if (code && menu_key(&m, code) == MENU_PICK) return m.picked < 0 ? -1 : cands[m.picked];
         }
-        draw(&screen);
+        if (!draw(&screen)) SDL_Delay(10);
     }
 }
 
@@ -672,7 +680,7 @@ static const char *start_screen(SDL_Window *win, SDL_Renderer *ren) {
         }
         if (dialog && SDL_GetAtomicInt(&pick_state) == 1) game = picked;
         if (dialog && SDL_GetAtomicInt(&pick_state) == 2) dialog = 0;
-        draw(&screen);
+        if (!draw(&screen)) SDL_Delay(10);
     }
     for (int i = 0; i < nadded; i++) SDL_PushEvent(&added[i]);
     return game;
@@ -943,8 +951,7 @@ next_game:
         SDL_SetAtomicInt(&emu.sticks, (int)(stick[0] | stick[1] << 16));
         SDL_SetAtomicInt(&emu.sticks34, (int)(stick[2] | stick[3] << 16));
 
-        if (!draw(&screen)) SDL_Delay(1);
-        else if (menu.open) SDL_Delay(10);  /* the menu over a still picture: no need to draw at full speed */
+        if (!draw(&screen)) SDL_Delay(menu.open ? 10 : 1);
     }
     SDL_SetAtomicInt(&emu.quit, 1);
     SDL_WaitThread(thread, NULL);
