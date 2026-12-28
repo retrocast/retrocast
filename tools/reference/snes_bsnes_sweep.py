@@ -19,8 +19,9 @@ BSNES_GAMMA = [int(32767 * (v * 257 / 32767) ** 1.5) >> 8 if v < 128 else v
                for v in range(256)] * 3
 # Its default lets a coprocessor ignore the S-CPU's use of the bus: an SA-1 then runs too fast.
 # Its default power-on memory is random, so a picture could differ from run to run.
+# Its default also replaces the Cx4 and DSP programs by hand-written ones, without their time.
 ACCURATE = ["--option", "bsnes_coprocessor_delayed_sync=OFF",
-            "--option", "bsnes_entropy=None"]
+            "--option", "bsnes_entropy=None", "--option", "bsnes_coprocessor_prefer_hle=OFF"]
 
 
 def run(command, cwd):

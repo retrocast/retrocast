@@ -539,6 +539,51 @@ static bool test_sa1_interrupts(void)
     return true;
 }
 
+static bool test_superfx(void)
+{
+    make_rom(false);
+    rom[0x7fbd] = 6;     /* 64 KB of RAM */
+    rom[0x7fd6] = 0x15;
+    rom[0x7fda] = 0x33;
+    static const uint8_t code[] = {
+        0x02,                       /* CACHE: from here it runs too fast for a store to end */
+        0xa0, 0x0c, 0x4e,           /* IBT R0,#12; COLOR */
+        0xa1, 5, 0xa2, 3, 0x4c,     /* plot at 5,3 */
+        0xa1, 5, 0xa0, 0,
+        0x3d, 0x4c,                 /* RPIX to R0 */
+        0xf5, 0, 2, 0x35,           /* STW (R5): its second byte is still on the way at STOP */
+        0x00, 0x01,
+    };
+    memcpy(rom + 0x1000, code, sizeof code);
+    for (unsigned taken = 0; taken < 2; ++taken) {
+        CHECK(snes_power(&s, rom, sizeof rom));
+        CHECK(s.has_superfx && s.superfx_oscillator && s.battery && s.sram_size == 65536);
+        s.cpu.stopped = true;
+        snes_write(&s, 0x3038, 4);  /* the picture at $1000, 4 bits a pixel */
+        snes_write(&s, 0x303a, taken ? 0x11 : 0x19);
+        snes_write(&s, 0x301e, 0);
+        snes_write(&s, 0x301f, 0x90);
+        CHECK(snes_read(&s, 0xffea) == 8 && snes_read(&s, 0xffeb) == 1);  /* the chip has the ROM */
+        snes_frame(&s);
+        if (taken) {                /* the S-CPU has the RAM: the chip waits, and nothing is lost */
+            CHECK((snes_read(&s, 0x3030) & 0x20) && !s.cpu.irq && snes_read(&s, 0x700201) == 0xff);
+            snes_write(&s, 0x303a, 0x19);
+            s.mdr = 0x77;
+            CHECK(snes_read(&s, 0x700201) == 0x77);
+            snes_frame(&s);
+        }
+        CHECK(!(snes_read(&s, 0x3030) & 0x20) && s.cpu.irq);
+        CHECK((snes_read(&s, 0x3031) & 0x80) && !s.cpu.irq);
+        CHECK(snes_read(&s, 0x700200) == 12 && snes_read(&s, 0x6201) == 0);
+        CHECK(snes_read(&s, 0x701006) == 0xfb && snes_read(&s, 0x701007) == 0xfb &&
+              snes_read(&s, 0x701016) == 0xff && snes_read(&s, 0x701017) == 0xff);
+        CHECK(snes_read(&s, 0x408000) == rom[0x8000] && snes_read(&s, 0x9000) == 2);
+    }
+    rom[0x7fda] = 1;                /* no longer header: the first chip, on the console's clock */
+    CHECK(snes_power(&s, rom, sizeof rom) && !s.superfx_oscillator && s.sram_size == 32768);
+    return true;
+}
+
 /* DMA waits for the eight-clock grid and gives the CPU back after a whole number of its cycles. */
 static bool test_dma_clocks(void)
 {
@@ -690,7 +735,7 @@ int main(void)
         !test_line_shortened_under_the_clock() ||
         !test_dsp1_core() || !test_dsp1_board(false) || !test_dsp1_board(true) ||
         !test_dsp1_lorom_sram_boards() || !test_sa1_memory() || !test_sa1_program() ||
-        !test_sa1_interrupts() || !test_sa1_timer_wrap() ||
+        !test_sa1_interrupts() || !test_sa1_timer_wrap() || !test_superfx() ||
         !test_dma_clocks() || !test_hdma_enabled_in_the_frame() || !test_automatic_pad_read())
         return 1;
     puts("SNES machine: 20 checks passed");

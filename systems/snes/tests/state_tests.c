@@ -89,7 +89,27 @@ int main(int argc, char **argv)
     oracle.sa1.credit = 1 << 30;
     CHECK(snes_state_save(&oracle, path) == 0);
     CHECK(snes_state_load(&restored, path, error, sizeof error) != 0 && restored.sa1.credit <= 0);
+
+    /* And as a Super FX cartridge. Its program counts in R0. */
+    rom[0x7fd5] = 0x20;
+    rom[0x7fd6] = 0x15;
+    memcpy(rom + 0x1000, "\xd0\x05\xfd\x01", 4);  /* INC R0, BRA back */
+    CHECK(snes_power(&oracle, rom, sizeof rom) && snes_power(&restored, rom, sizeof rom));
+    CHECK(snes_state_load(&restored, path, error, sizeof error) != 0 && restored.has_superfx);
+    oracle.cpu.stopped = true;
+    snes_write(&oracle, 0x303a, 0x18);
+    snes_write(&oracle, 0x301f, 0x90);
+    snes_frame(&oracle);
+    CHECK(oracle.superfx.r[0]);
+    CHECK(snes_state_save(&oracle, path) == 0);
+    CHECK(snes_state_load(&restored, path, error, sizeof error) == 0);
+    snes_frame(&oracle);
+    snes_frame(&restored);
+    CHECK(!memcmp(&restored.superfx, &oracle.superfx, sizeof oracle.superfx));
+    oracle.superfx.source = 16;
+    CHECK(snes_state_save(&oracle, path) == 0);
+    CHECK(snes_state_load(&restored, path, error, sizeof error) != 0 && restored.superfx.source < 16);
     remove(path);
-    puts("SNES state: SA-1, DSP handshake, SRAM, deterministic resume and invalid payload rejection passed");
+    puts("SNES state: SA-1, Super FX, DSP handshake, SRAM, deterministic resume and invalid payload rejection passed");
     return 0;
 }

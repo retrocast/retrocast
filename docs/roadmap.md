@@ -24,7 +24,7 @@ What is left for each is in its own roadmap.
 | Atari 5200 | [Atari 5200](../systems/atari5200/docs/roadmap.md) | CPU timing against Altirra, the trackball |
 | SG-1000 / SC-3000, ColecoVision | [SG-1000](../systems/sg1000/docs/roadmap.md) | VRAM access timing, the interrupt's place in the line, the MegaCart |
 | MSX | [MSX](../systems/msx/docs/roadmap.md) | the whole keyboard, other special mappers, MSX2 |
-| Super Nintendo / Super Famicom | [Super Nintendo](../systems/snes/docs/roadmap.md) | Super FX and the other coprocessors |
+| Super Nintendo / Super Famicom | [Super Nintendo](../systems/snes/docs/roadmap.md) | Cx4, S-DD1 and the other coprocessors |
 | Nintendo 64 | [Nintendo 64](../systems/n64/docs/roadmap.md) | speed in the browser page, fast graphics for more games, the Rumble Pak |
 | CPS-1 (arcade) | [CPS-1](../systems/cps1/docs/roadmap.md) | the SF2 bootlegs, the Q-Sound DSP |
 | CPS-2 (arcade) | [CPS-2](../systems/cps2/docs/roadmap.md) | late drift in a few sets |

@@ -2,6 +2,48 @@
 
 What was checked, how, and the result. Newest first.
 
+## 2026-12-29 · Super FX
+
+- Added the Super FX (`runtime/superfx.c`): the GSU's instructions with
+  their clocks, the 512-byte cache, the ROM and RAM buffers, the two pixel
+  caches, its registers and the S-CPU's map of the board. An instruction
+  that needs memory the S-CPU holds waits and starts again. The first chip
+  (Star Fox and other cartridges without the longer header) runs on the
+  console's clock, the later ones at 21.44 MHz; bsnes runs all at 21.44.
+- All 56 Super FX images in the library start. Against bsnes 115 at frames
+  120, 600, 1,200 and 1,800, 134 of 224 pictures match (99.95% or more of
+  the pixels) and 19 images match at all four. By eye the others show the
+  same scene a few frames apart, except:
+  - Several Star Fox 2 betas are black or broken in bsnes only: their size is
+    not a power of two, and its ROM mask misses that.
+  - Doom and Dirt Trax FX lose one line (99.62%): the game turns the screen
+    off at clock 1,060 of the line, after its last pixel, and our picture
+    unit draws a line whole at clock 1,096. In the roadmap.
+- Dirt Trax FX showed garbage behind its logo. Its S-CPU copied a picture
+  from the wrong place, told by a byte in the chip's RAM which had stayed
+  in the chip's RAM buffer: the program had stopped, and a stopped chip did
+  not finish its last store. Found by logging register accesses, chip RAM,
+  every chip instruction and then the byte in both emulators. Stunt Race FX
+  at frame 1,800 now matches too.
+- Star Fox (USA) traced for 602 frames with bsnes's clock: the chip's 2,783
+  starts and stops have the same registers and the same chip RAM in both.
+  A program's length differs by at most 12 clocks, as whole instructions
+  run here. The S-CPU polls for the end, so it sometimes sees it a turn
+  earlier or later, and an animation drifts by a frame.
+- Dirt Racer reads work RAM it never set and freezes at its title on some
+  values. Its RAM starts as $FF, as in bsnes.
+- `snes_machine_tests` runs a program on the chip that plots, reads the
+  pixel back, stores and stops, with the RAM free and with the S-CPU
+  holding it. Without the fix above it fails.
+- `snes_state_tests`: a running chip goes on identically after a load, and
+  an impossible register number is refused. Save states made before this
+  version are refused.
+- Yoshi's Island, Doom, Star Fox, Stunt Race FX, Dirt Trax FX and Star Fox
+  2: 900 frames recompiled, in lockstep with the interpreter, identical.
+- Interpreter speed over 3,600 frames: Yoshi's Island 713 FPS, Stunt Race
+  FX 565, Star Fox 553, Dirt Trax FX 510, Star Fox 2 466, Doom 399.
+- Not checked: any game to its end, sound against bsnes, a cartridge.
+
 ## 2026-12-22 · Both speed changes with GCC, over the whole library
 
 Main d36b485 against the branch with both speed changes, built with MinGW

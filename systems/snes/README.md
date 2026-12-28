@@ -16,8 +16,9 @@ for tests and scripts. Every game tested:
 | Cartridges | ✅ works | LoROM and HiROM up to 4 MB, copier headers, battery RAM |
 | DSP-1 | ✅ works | Pilotwings, Super Mario Kart and other DSP-1 games, with your firmware dump |
 | SA-1 | ✅ works | Kirby Super Star, Super Mario RPG, Kirby's Dream Land 3 and the others; its own code is interpreted, not recompiled |
+| Super FX | ✅ works | Star Fox, Yoshi's Island, Stunt Race FX, Doom, Star Fox 2 and the others; its own code is interpreted, not recompiled |
 | Games | ✅ works | 2,244 of 2,363 titles boot, compared with bsnes 115 frame by frame: [tests.md](docs/tests.md) |
-| Other coprocessors | ❌ missing | Super FX, Cx4, S-DD1, SPC7110, DSP-2/3/4, ST01x, OBC-1, S-RTC |
+| Other coprocessors | ❌ missing | Cx4, S-DD1, SPC7110, DSP-2/3/4, ST01x, OBC-1, S-RTC |
 | Recompiler | ✅ works | `snesrecomp`: the code a traced run executed to guarded C blocks, by address and M/X mode, checked in lockstep with the interpreter |
 | Window | ✅ works | in `retrocast`: the picture, 32 kHz stereo, two pads, battery saves |
 | Save states | ✅ works | in `retrocast`, the same bytes from every compiler |
