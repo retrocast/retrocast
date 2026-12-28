@@ -20,6 +20,21 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
 [Nintendo 64](../systems/n64/docs/verification-log.md).
 
 
+## 2026-12-28 · The open menu draws only when something happens
+
+A player saw the graphics card at work while the game was paused: the window drew the same picture and the menu over it up to
+the display's rate, with the shader. The menu over a game, the start screen and the question of which system now draw after an
+event (but a stick at rest, a pad's sensors) and when a message goes.
+
+- **Windows, RTX 4080**, Baku Bomberman 2 with `crt_geom`, 4 seconds each, the card's use and a core's: with the menu open 6.5 to 7.4% and
+  2.5% before, 0.00% and up to 1% now; the start screen 4.9% and 4 to 6% before, 0.00% and up to 1% now. Playing is as before.
+- **By eye**, Direct3D 12 and Vulkan: "state saved" goes after its 2 seconds with the menu open, and the menu is there after another window
+  size and after minimising. With Direct3D 12 it also follows the arrow keys as before, over a game and on the start screen.
+- The Nintendo 64's 12 CTest and its Python tests, `test_headless`, `test_detect` and `test_docs_facts` pass.
+- A gamepad and the mouse in the menu: work, by the player. The browser page needs no change: paused, its loop neither runs nor draws (read, not measured).
+
+Not checked: the file dialog, fullscreen, macOS and Linux.
+
 ## 2026-12-24 · The browser page's sound on slow devices
 
 The page kept 3 frames of sound ahead and, when a scene took longer, was silent for 3 more: the crackle on phones. It
