@@ -121,15 +121,18 @@ def games(out):
     # SNES LoROM, at $8000: SEI; BRA -2
     # SA-1: LDA #$90; STA $2204; STZ $2200 starts it at $9000: INC $00; LDA $2302; BRA -7
     # Super FX: LDA #$18; STA $303A; LDA #$90; STA $301F starts it at $9000: INC R0; PLOT; BRA -4
+    # Cx4: LDA #$90; STA $7F4A; STZ $7F4F starts it at $9000: LD A,reg $2E; WRRAM; INC MAR; JMP 0
     for name, board, code, chip in (
             ("game.sfc", b"\x20\x00\x05\x00", b"\x78\x80\xfe", b""),
             ("sa1.sfc", b"\x23\x35\x05\x03", b"\xa9\x90\x8d\x04\x22\x9c\x00\x22\x80\xfe",
              b"\xe6\x00\xad\x02\x23\x80\xf9"),
             ("superfx.sfc", b"\x20\x15\x05\x00", b"\xa9\x18\x8d\x3a\x30\xa9\x90\x8d\x1f\x30\x80\xfe",
-             b"\xd0\x4c\x05\xfc\x01")):
+             b"\xd0\x4c\x05\xfc\x01"),
+            ("cx4.sfc", b"\x20\xf3\x05\x00", b"\xa9\x90\x8d\x4a\x7f\x9c\x4f\x7f\x80\xfe",
+             b"\x2e\x60\x00\xe8\x00\x40\x00\x08")):
         rom = bytearray(0x8000)
         rom[0:len(code)], rom[0x1000:0x1000 + len(chip)] = code, chip
-        rom[0x7FC0:0x7FD5] = b"RETROCAST TEST GAME  "
+        rom[0x7FBF:0x7FD5] = b"\x10RETROCAST TEST GAME  "  # $10: which custom chip, the Cx4
         rom[0x7FD5:0x7FD9], rom[0x7FD9] = board, 1  # map, chips, 32 KB, RAM; USA
         rom[0x7FFC:0x7FFE] = b"\x00\x80"
         total = sum(rom) + 0x1FE  # the checksum and its complement add 0x1FE

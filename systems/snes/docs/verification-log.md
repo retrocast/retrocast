@@ -2,6 +2,28 @@
 
 What was checked, how, and the result. Newest first.
 
+## 2026-12-29 · Cx4
+
+- Added the Cx4 (`runtime/cx4.c`): the HG51B169's instructions, its two
+  pages of program cache filled a byte at a time beside the S-CPU, its DMA,
+  registers, vectors and interrupt.
+- Its data ROM (1,024 numbers) is six tables of mathematics, each number
+  rounded down. `tools/gen/snes_cx4_rom.py` computes them; the result is
+  byte for byte the dump of the chip. No dump is needed or included.
+- All 15 Cx4 images in the library start. Against bsnes 115 with the
+  chip's own program at frames 120, 600, 1,200 and 1,800, 56 of 60 pictures
+  are identical. The other four are frames 1,200 and 1,800 of two Rockman
+  X2 betas whose header names a DSP: bsnes gives them no Cx4, and their
+  logo never completes there. Here they reach the first stage.
+- `snes_machine_tests` runs a program with products, the data ROM, a wait
+  for the cartridge, a call to the other page and a halt with its interrupt,
+  and a DMA during which the S-CPU finds only the vectors.
+  `snes_state_tests` has the chip too.
+- Mega Man X2 and X3 (USA) and a Rockman X2 beta: 900 frames recompiled, in
+  lockstep with the interpreter, identical. Interpreter speed over 3,600
+  frames: 775 and 817 FPS.
+- Not checked: any game to its end, sound against bsnes, a cartridge.
+
 ## 2026-12-29 · Super FX
 
 - Added the Super FX (`runtime/superfx.c`): the GSU's instructions with

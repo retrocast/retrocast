@@ -6,21 +6,21 @@ In order of importance: the first item is the next one to do.
 
 | # | What | Why it matters |
 |---|---|---|
-| 1 | Cx4 (P5) | Mega Man X2 and X3 |
-| 2 | S-DD1 (P5) | Star Ocean, Street Fighter Alpha 2 |
-| 3 | DSP-2, DSP-3, DSP-4, ST010 and ST011 (P5): the same NEC DSP family as the DSP-1 | one game each (Dungeon Master, SD Gundam GX, Top Gear 3000, F1 ROC II, Morita Shogi) |
-| 4 | SPC7110 with its clock, OBC-1, S-RTC (P5) | Far East of Eden Zero and two Momotarou games, Metal Combat, Daikaijuu Monogatari II |
-| 5 | Audio compared with bsnes sample by sample, DSP-1 timing against a cartridge | not checked |
-| 6 | ST018 (P5): an ARM CPU | one game, Morita Shogi 2 |
-| 7 | The SA-1's and the Super FX's code recompiled, and their cycles interleaved with the S-CPU's inside an instruction | speed and exact timing; they are interpreted, whole instructions at a time |
-| 8 | A register written while a line is drawn changes the rest of that line only | the picture unit draws a line whole, near its end: Doom and Dirt Trax FX lose one line at the edge of their border |
-| 9 | Joushou Mahjong Tenpai's sound program, 16 cycles behind bsnes at frame 316 | one game; the cause is not known |
-| 10 | A DMA's first cycle after the CPU's next one, as on the console, not before it | exact order inside an instruction; the total time is already right. Needs a 65816 core that can pause in an instruction |
+| 1 | S-DD1 (P5) | Star Ocean, Street Fighter Alpha 2 |
+| 2 | DSP-2, DSP-3, DSP-4, ST010 and ST011 (P5): the same NEC DSP family as the DSP-1 | one game each (Dungeon Master, SD Gundam GX, Top Gear 3000, F1 ROC II, Morita Shogi) |
+| 3 | SPC7110 with its clock, OBC-1, S-RTC (P5) | Far East of Eden Zero and two Momotarou games, Metal Combat, Daikaijuu Monogatari II |
+| 4 | Audio compared with bsnes sample by sample, DSP-1 timing against a cartridge | not checked |
+| 5 | ST018 (P5): an ARM CPU | one game, Morita Shogi 2 |
+| 6 | The SA-1's and the Super FX's code recompiled, and their cycles interleaved with the S-CPU's inside an instruction | speed and exact timing; they are interpreted, whole instructions at a time |
+| 7 | A register written while a line is drawn changes the rest of that line only | the picture unit draws a line whole, near its end: Doom and Dirt Trax FX lose one line at the edge of their border |
+| 8 | Joushou Mahjong Tenpai's sound program, 16 cycles behind bsnes at frame 316 | one game; the cause is not known |
+| 9 | A DMA's first cycle after the CPU's next one, as on the console, not before it | exact order inside an instruction; the total time is already right. Needs a 65816 core that can pause in an instruction |
 
 ## Done
 
 | Milestone | Content | Exit test |
 |---|---|---|
+| P5 · Cx4 | the HG51B169 with its two-page program cache, DMA, waits, interrupt and its share of the bus (`runtime/cx4.c`); its data ROM computed, not dumped | `snes_machine_tests`; the 15 cartridges against bsnes; three games in lockstep |
 | P5 · Super FX | the RISC chip with its instruction cache, ROM and RAM buffers, pixel caches, both clocks and its share of the cartridge's bus (`runtime/superfx.c`) | `snes_machine_tests`; the 56 cartridges against bsnes; six games in lockstep |
 | Speed after the exact timing | the sound CPU caught up at port accesses and line ends, idle cycles run up to the next event, cheaper opcode and ROM lookups, SA-1 polling loops and timers | the speed from before the timing work again; every frame's picture, sound and memory the same over the whole library |
 | Timing against bsnes | the sound CPU at 32,040 Hz with each port change on its own cycle; register reads four clocks before the cycle's end; reset, DMA and HDMA on bsnes's clocks; NMI and IRQ four clocks after their flags | every register access of seven games traced against bsnes for 620 frames (six identical); the library sweep; the SA-1 Speed Test's DMA rows |

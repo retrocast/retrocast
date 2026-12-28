@@ -17,7 +17,7 @@ typedef struct {
 static StateIdentity identity(const snes_machine *s)
 {
     StateIdentity id = {.rom = snes_rom_hash(s), .chips = s->apu.has_ipl | (s->has_dsp1 << 1) | (s->has_sa1 << 2) |
-                                                        (s->has_superfx << 3)};
+                                                        (s->has_superfx << 3) | (s->has_cx4 << 4)};
     if (s->apu.has_ipl) id.ipl = zip_crc32(s->apu.ipl, sizeof s->apu.ipl);
     if (s->has_dsp1) {
         id.dsp_program = zip_crc32((const uint8_t *)s->dsp1.program, sizeof s->dsp1.program);
@@ -79,6 +79,12 @@ static bool valid(const snes_machine *s, const snes_machine *live)
                 &s->hdma_seen, &s->dma_seen, &s->dma_active, &s->refresh_early, &s->has_dsp1, &s->has_sa1,
                 &s->has_superfx, &s->superfx_oscillator, &s->plain_rom, &s->joy_strobe,
                 &s->superfx.irq, &s->superfx.stopping, &s->superfx.blocked);
+    const snes_cx4 *x = &s->cx4;
+    CHECK_BOOLS(&s->has_cx4, &x->locked, &x->halted, &x->irq, &x->suspended, &x->preload, &x->preloading,
+                &x->filling, &x->waiting, &x->dma, &x->bus, &x->bus_read, &x->bus_write);
+    if (x->page > 1 || x->page_locked[0] > 1 || x->page_locked[1] > 1 || x->filled > 512 ||
+        (x->filling && x->filled == 512) || x->credit > 0 || x->credit < -4096 || x->phase >= 21477272u)
+        return false;
     const snes_sa1 *a1 = &s->sa1;
     const cpu65816_state *c1 = &a1->cpu;
     CHECK_BOOLS(&c1->e, &c1->waiting, &c1->stopped, &c1->irq, &c1->nmi, &c1->nmi_edge,
@@ -112,7 +118,7 @@ static bool valid(const snes_machine *s, const snes_machine *live)
             if (queues[q]->write[i].port > 3) return false;
     }
     if (s->has_dsp1 != live->has_dsp1 || s->has_sa1 != live->has_sa1 ||
-        s->has_superfx != live->has_superfx || s->superfx_oscillator != live->superfx_oscillator ||
+        s->has_superfx != live->has_superfx || s->has_cx4 != live->has_cx4 || s->superfx_oscillator != live->superfx_oscillator ||
         s->plain_rom != live->plain_rom || a->has_ipl != live->apu.has_ipl ||
         c->wrap_indirect_x != live->cpu.wrap_indirect_x) return false;
     for (unsigned i = 0; i < 2; ++i) {

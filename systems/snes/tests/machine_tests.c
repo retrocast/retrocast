@@ -312,8 +312,6 @@ static bool test_dsp1_board(bool hi)
         CHECK(snes_read(&s, 0x008000) == 0x78);
         memcpy(header, "TOP GEAR 3000", 13);
         CHECK(snes_power_cart(&s, rom, sizeof(rom), firmware, firmware) == SNES_CART_UNSUPPORTED);
-        memcpy(header, "ROCKMAN X2           ", 21);
-        CHECK(snes_power_cart(&s, rom, sizeof(rom), firmware, firmware) == SNES_CART_UNSUPPORTED);
     }
     return true;
 }
@@ -584,6 +582,64 @@ static bool test_superfx(void)
     return true;
 }
 
+static void set16(uint8_t *data, unsigned value)
+{
+    data[0] = (uint8_t)value;
+    data[1] = (uint8_t)(value >> 8);
+}
+
+static bool test_cx4(void)
+{
+    static const uint16_t first[] = {
+        0x6403, 0x9c05, 0x6002, 0xe061,     /* A = 3; times 5; the product to R1 */
+        0xe00c, 0xec04,                     /* its low byte to data RAM 4 */
+        0x7501, 0x6008, 0xe062,             /* data ROM $101, the root of 1, to R2 */
+        0x6058, 0xe013, 0x602e, 0x1c00,     /* read cartridge ROM at $008000, wait for it */
+        0x6003, 0xe063,
+        0x6701, 0x2a00,                     /* call page 1 */
+        0x9401, 0xe065,                     /* A - 1 to R5 */
+        0x8501, 0xe066,                     /* (A << 1) + 1 to R6 */
+        0xfc00,                             /* HALT */
+    };
+    static const uint16_t second[] = {0x6442, 0xe064, 0x3c00};
+    make_rom(false);
+    rom[0x7fbf] = 0x10;
+    rom[0x7fd6] = 0xf3;
+    for (unsigned i = 0; i < sizeof first / 2; ++i) set16(rom + 0x2000 + i * 2, first[i]);
+    for (unsigned i = 0; i < sizeof second / 2; ++i) set16(rom + 0x2200 + i * 2, second[i]);
+    CHECK(snes_power(&s, rom, sizeof rom) && s.has_cx4 && !s.battery);
+    s.cpu.stopped = true;
+    snes_write(&s, 0x7f6e, 0x55);           /* the S-CPU's IRQ vector while the chip has the ROM */
+    snes_write(&s, 0x7f41, 0x80);           /* DMA: four bytes of ROM $008000 to data RAM $10 */
+    snes_write(&s, 0x7f43, 4);
+    snes_write(&s, 0x7f45, 0x10);
+    snes_write(&s, 0x7f46, 0x60);
+    snes_write(&s, 0x7f47, 0);
+    s.mdr = 0x77;
+    CHECK(snes_read(&s, 0x7f5f) == 0xc0 && snes_read(&s, 0x8000) == 0x77 && snes_read(&s, 0xffee) == 0x55);
+    snes_frame(&s);
+    CHECK(snes_read(&s, 0x7f5f) == 0 && snes_read(&s, 0x8000) == rom[0]);
+    CHECK(!memcmp(s.cx4.ram + 0x10, rom, 4) && s.cx4.ram[0x14] == 0 && !s.cpu.irq);
+
+    snes_write(&s, 0x7f4a, 0xa0);           /* the program at $00:A000 */
+    snes_write(&s, 0x7f4f, 0);
+    CHECK(snes_read(&s, 0x7f5f) == 0x40);
+    snes_frame(&s);
+    CHECK(s.cx4.halted && s.cpu.irq && snes_read(&s, 0x7f5f) == 2);
+    CHECK(s.cx4.gpr[1] == 15 && snes_read(&s, 0x6004) == 15 && s.cx4.gpr[2] == 0x100000);
+    CHECK(s.cx4.gpr[3] == rom[0] && s.cx4.gpr[4] == 0x42 && s.cx4.gpr[5] == 0x41 && s.cx4.gpr[6] == 0x83);
+    CHECK(snes_read(&s, 0x7f86) == 0 && snes_read(&s, 0x7f88) == 0x10);  /* R2's bytes */
+    snes_write(&s, 0x7f51, 1);
+    CHECK(!s.cpu.irq && snes_read(&s, 0x7f5f) == 0);
+    snes_write(&s, 0x700010, 0x12);
+    CHECK(snes_read(&s, 0x700010) == 0x12);
+
+    rom[0x7fd6] = 3;                        /* a prototype with a DSP's type byte */
+    memcpy(rom + 0x7fc0, "ROCKMAN X2           ", 21);
+    CHECK(snes_power(&s, rom, sizeof rom) && s.has_cx4);
+    return true;
+}
+
 /* DMA waits for the eight-clock grid and gives the CPU back after a whole number of its cycles. */
 static bool test_dma_clocks(void)
 {
@@ -735,7 +791,7 @@ int main(void)
         !test_line_shortened_under_the_clock() ||
         !test_dsp1_core() || !test_dsp1_board(false) || !test_dsp1_board(true) ||
         !test_dsp1_lorom_sram_boards() || !test_sa1_memory() || !test_sa1_program() ||
-        !test_sa1_interrupts() || !test_sa1_timer_wrap() || !test_superfx() ||
+        !test_sa1_interrupts() || !test_sa1_timer_wrap() || !test_superfx() || !test_cx4() ||
         !test_dma_clocks() || !test_hdma_enabled_in_the_frame() || !test_automatic_pad_read())
         return 1;
     puts("SNES machine: 20 checks passed");

@@ -7,6 +7,8 @@ The latest totals and reference versions are recorded in the
 |---|---|---|---|---|
 | Contra III header | Four US-derived dumps, raw/copier/ZIP inputs for retail | Four booted. Retail reached stage 1 and recompiled in lockstep for 1,800 frames. | bsnes 115 pictures and Retrocast interpreter | 2026-12-17 |
 | SA-1 cartridges, frames 120 / 600 / 1,200 / 1,800 | 51 images | 51 boot, 35 match at all four frames (99.95% or more of the pixels) | bsnes 115 with bus conflicts on and power-on memory constant | 2026-12-21 |
+| Cx4 cartridges, frames 120 / 600 / 1,200 / 1,800 | 15 images | 56 of 60 pictures identical; the other four are two betas whose Cx4 bsnes does not recognize | bsnes 115 running the Cx4's program | 2026-12-29 |
+| Cx4 cartridges in recompiler lockstep, 900 frames | 3 games | 3 of 3 identical | The interpreter, per instruction and per frame | 2026-12-29 |
 | Super FX cartridges, frames 120 / 600 / 1,200 / 1,800 | 56 images | 56 start, 134 of 224 pictures match, 19 images at all four frames | bsnes 115 with bus conflicts on and power-on memory constant | 2026-12-29 |
 | Super FX cartridges in recompiler lockstep, 900 frames | 6 games | 6 of 6 identical | The interpreter, per instruction and per frame | 2026-12-29 |
 | SA-1 cartridges in recompiler lockstep, 600 frames | 8 games | 8 of 8 identical | The interpreter, per instruction and per frame | 2026-12-21 |

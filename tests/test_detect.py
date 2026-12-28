@@ -191,6 +191,7 @@ SNES_CASES = [
     ("game.sfc", snes(checksum=False, board=b"\x23\x35"), "snes"),  # SA-1
     ("game.smc", snes(copier=True, board=b"\x23\x34"), "snes"),
     ("game.sfc", snes(checksum=False, board=b"\x20\x13"), "snes"),  # Super FX
+    ("game.sfc", snes(checksum=False, board=b"\x20\xf3"), "snes"),  # Cx4
     ("game.sfc", snes(checksum=False, board=b"\x23\x00"), None),
     ("game.sfc", snes(title=b"RETROCAST TEST GAME  S"), None),
     ("game.sfc", bytes(0x10000), None),

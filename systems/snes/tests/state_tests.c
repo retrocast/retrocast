@@ -109,7 +109,27 @@ int main(int argc, char **argv)
     oracle.superfx.source = 16;
     CHECK(snes_state_save(&oracle, path) == 0);
     CHECK(snes_state_load(&restored, path, error, sizeof error) != 0 && restored.superfx.source < 16);
+
+    /* And with a Cx4, whose program counts in MAR. */
+    rom[0x7fd6] = 0xf3;
+    rom[0x7fbf] = 0x10;
+    memcpy(rom + 0x2000, "\x00\x40\x00\x08", 4);  /* INC MAR, JMP 0 */
+    CHECK(snes_power(&oracle, rom, sizeof rom) && snes_power(&restored, rom, sizeof rom));
+    CHECK(snes_state_load(&restored, path, error, sizeof error) != 0 && restored.has_cx4);
+    oracle.cpu.stopped = true;
+    snes_write(&oracle, 0x7f4a, 0xa0);
+    snes_write(&oracle, 0x7f4f, 0);
+    snes_frame(&oracle);
+    CHECK(oracle.cx4.mar);
+    CHECK(snes_state_save(&oracle, path) == 0);
+    CHECK(snes_state_load(&restored, path, error, sizeof error) == 0);
+    snes_frame(&oracle);
+    snes_frame(&restored);
+    CHECK(!memcmp(&restored.cx4, &oracle.cx4, sizeof oracle.cx4));
+    oracle.cx4.page = 2;
+    CHECK(snes_state_save(&oracle, path) == 0);
+    CHECK(snes_state_load(&restored, path, error, sizeof error) != 0 && restored.cx4.page < 2);
     remove(path);
-    puts("SNES state: SA-1, Super FX, DSP handshake, SRAM, deterministic resume and invalid payload rejection passed");
+    puts("SNES state: SA-1, Super FX, Cx4, DSP handshake, SRAM, deterministic resume and invalid payload rejection passed");
     return 0;
 }
