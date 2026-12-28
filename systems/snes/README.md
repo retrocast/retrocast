@@ -13,11 +13,14 @@ for tests and scripts. Every game tested:
 | Sound CPU (SPC700) and S-DSP | ✅ works | `cpu/spc700`; SingleStepTests spc700, blargg's SPC tests; the DSP checked against bsnes's |
 | Picture (PPU) | ✅ works | modes 0-7, windows, colour math, mosaic, hi-res and interlace, offset-per-tile |
 | DMA and HDMA | ✅ works | on the console's clocks, checked against bsnes access by access |
-| Cartridges | ✅ works | LoROM and HiROM up to 4 MB, copier headers, battery RAM |
+| Cartridges | ✅ works | LoROM and HiROM up to 4 MB, Star Ocean's 6 MB, copier headers, battery RAM |
 | DSP-1 | ✅ works | Pilotwings, Super Mario Kart and other DSP-1 games, with your firmware dump |
 | SA-1 | ✅ works | Kirby Super Star, Super Mario RPG, Kirby's Dream Land 3 and the others; its own code is interpreted, not recompiled |
-| Games | ✅ works | 2,244 of 2,363 titles boot, compared with bsnes 115 frame by frame: [tests.md](docs/tests.md) |
-| Other coprocessors | ❌ missing | Super FX, Cx4, S-DD1, SPC7110, DSP-2/3/4, ST01x, OBC-1, S-RTC |
+| Super FX | ✅ works | Star Fox, Yoshi's Island, Stunt Race FX, Doom, Star Fox 2 and the others; its own code is interpreted, not recompiled |
+| Cx4 | ✅ works | Mega Man X2 and X3; no dump needed |
+| S-DD1 | ✅ works | Star Ocean, Street Fighter Alpha 2 |
+| Games | ✅ works | 2,266 of 2,363 titles boot, compared with bsnes 115 frame by frame: [tests.md](docs/tests.md) |
+| Other coprocessors | ❌ missing | SPC7110, DSP-2/3/4, ST01x, OBC-1, S-RTC |
 | Recompiler | ✅ works | `snesrecomp`: the code a traced run executed to guarded C blocks, by address and M/X mode, checked in lockstep with the interpreter |
 | Window | ✅ works | in `retrocast`: the picture, 32 kHz stereo, two pads, battery saves |
 | Save states | ✅ works | in `retrocast`, the same bytes from every compiler |

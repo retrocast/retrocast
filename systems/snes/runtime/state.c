@@ -7,7 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { SNES_STATE_VERSION = 4 };
+enum { SNES_STATE_VERSION = 5 };
 
 typedef struct {
     uint64_t rom;
@@ -16,7 +16,9 @@ typedef struct {
 
 static StateIdentity identity(const snes_machine *s)
 {
-    StateIdentity id = {.rom = snes_rom_hash(s), .chips = s->apu.has_ipl | (s->has_dsp1 << 1) | (s->has_sa1 << 2)};
+    StateIdentity id = {.rom = snes_rom_hash(s), .chips = s->apu.has_ipl | (s->has_dsp1 << 1) | (s->has_sa1 << 2) |
+                                                        (s->has_superfx << 3) | (s->has_cx4 << 4) |
+                                                        (s->has_sdd1 << 5)};
     if (s->apu.has_ipl) id.ipl = zip_crc32(s->apu.ipl, sizeof s->apu.ipl);
     if (s->has_dsp1) {
         id.dsp_program = zip_crc32((const uint8_t *)s->dsp1.program, sizeof s->dsp1.program);
@@ -75,7 +77,15 @@ static bool valid(const snes_machine *s, const snes_machine *live)
                 &a->cpu.sleeping, &a->cpu.stopped, &a->has_ipl, &a->dsp_half,
                 &p->color_high, &p->field, &p->h_high, &p->v_high, &p->counter_latched,
                 &p->range_over, &p->time_over, &d->key_sample, &d->echo_readonly,
-                &s->hdma_seen, &s->dma_seen, &s->dma_active, &s->refresh_early, &s->has_dsp1, &s->has_sa1, &s->joy_strobe);
+                &s->hdma_seen, &s->dma_seen, &s->dma_active, &s->refresh_early, &s->has_dsp1, &s->has_sa1,
+                &s->has_superfx, &s->superfx_oscillator, &s->plain_rom, &s->joy_strobe,
+                &s->superfx.irq, &s->superfx.stopping, &s->superfx.blocked);
+    const snes_cx4 *x = &s->cx4;
+    CHECK_BOOLS(&s->has_cx4, &x->locked, &x->halted, &x->irq, &x->suspended, &x->preload, &x->preloading,
+                &x->filling, &x->waiting, &x->dma, &x->bus, &x->bus_read, &x->bus_write);
+    if (x->page > 1 || x->page_locked[0] > 1 || x->page_locked[1] > 1 || x->filled > 512 ||
+        (x->filling && x->filled == 512) || x->credit > 0 || x->credit < -4096 || x->phase >= 21477272u)
+        return false;
     const snes_sa1 *a1 = &s->sa1;
     const cpu65816_state *c1 = &a1->cpu;
     CHECK_BOOLS(&c1->e, &c1->waiting, &c1->stopped, &c1->irq, &c1->nmi, &c1->nmi_edge,
@@ -83,6 +93,15 @@ static bool valid(const snes_machine *s, const snes_machine *live)
                 &a1->overflow, &a1->dma, &a1->convert_dma);
     /* A long debt would stop the SA-1; a long credit would stop the emulator. */
     if (a1->bit > 7 || a1->credit > 0 || a1->credit < -4096) return false;
+    const snes_superfx *g = &s->superfx;
+    if (g->source > 15 || g->target > 15 || g->credit > 0 || g->credit < -4096 || g->paid > 4096 ||
+        g->phase >= 21477272u || g->blocked)
+        return false;
+    const snes_sdd1 *z = &s->sdd1;
+    CHECK_BOOLS(&s->has_sdd1, &z->started, &z->second_ready);
+    if (z->bit > 7 || z->planes > 3 || z->context_kind > 3 || z->plane > 7) return false;
+    for (unsigned i = 0; i < 32; ++i)
+        if (z->status[i] > 32 || z->likely[i] > 1) return false;
     for (unsigned i = 0; i < 8; ++i) {
         const sdsp_voice *v = &d->voice[i];
         CHECK_BOOLS(&v->end, &v->looped, &s->hdma_transfer[i]);
@@ -104,7 +123,10 @@ static bool valid(const snes_machine *s, const snes_machine *live)
         for (unsigned i = 0; i < queues[q]->count; ++i)
             if (queues[q]->write[i].port > 3) return false;
     }
-    if (s->has_dsp1 != live->has_dsp1 || s->has_sa1 != live->has_sa1 || a->has_ipl != live->apu.has_ipl ||
+    if (s->has_dsp1 != live->has_dsp1 || s->has_sa1 != live->has_sa1 ||
+        s->has_superfx != live->has_superfx || s->has_cx4 != live->has_cx4 ||
+        s->has_sdd1 != live->has_sdd1 || s->superfx_oscillator != live->superfx_oscillator ||
+        s->plain_rom != live->plain_rom || a->has_ipl != live->apu.has_ipl ||
         c->wrap_indirect_x != live->cpu.wrap_indirect_x) return false;
     for (unsigned i = 0; i < 2; ++i) {
         const snes_dsp1_flags *f = &s->dsp1.flags[i];

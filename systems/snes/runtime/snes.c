@@ -21,12 +21,29 @@ bool snes_cart_sa1(const uint8_t *header)
     return header[21] == 0x23 && header[22] >> 4 == 3;
 }
 
+bool snes_cart_sdd1(const uint8_t *header)
+{
+    return header[21] == 0x32 && (header[22] == 0x43 || header[22] == 0x45);
+}
+
+bool snes_cart_superfx(const uint8_t *header)
+{
+    unsigned type = header[22];
+    return (header[21] & 0xef) == 0x20 && ((type >= 0x13 && type <= 0x15) || type == 0x1a);
+}
+
+bool snes_cart_cx4(const uint8_t *header)
+{
+    /* Two Rockman X2 prototypes have the type byte of a DSP. */
+    return (header[22] == 0xf3 && header[-1] == 0x10) || (header[22] == 3 && !memcmp(header, "ROCKMAN X2", 10));
+}
+
 static int header_score(const uint8_t *rom, size_t size, size_t at, bool hi)
 {
     if (at + 64 > size) return -100;
     const uint8_t *h = rom + at;
     unsigned map = snes_cart_map_mode(h) & 15, pc = read16(h + 60);
-    if (!hi && snes_cart_sa1(h)) map = 0;  /* its header is where a LoROM cartridge's is */
+    if (!hi && (snes_cart_sa1(h) || snes_cart_sdd1(h))) map = 0;  /* their header is where a LoROM cartridge's is */
     if (pc < 0x8000 || map != (hi ? 1u : 0u)) return -100;
     unsigned entry = hi ? pc : pc & 32767;
     if (entry >= size) return -100;
@@ -49,10 +66,11 @@ const uint8_t *snes_cart_header(const uint8_t **image, size_t *length, bool *hir
         rom += 512;
         size -= 512;
     }
-    if (size < 32768 || size > 4194304) return NULL;
+    if (size < 32768 || size > SNES_ROM_LIMIT - 512) return NULL;
     int lo = header_score(rom, size, 0x7fc0, false);
     int hi = header_score(rom, size, 0xffc0, true);
     if (lo <= 0 && hi <= 0) return NULL;
+    if (size > 4194304 && (hi > lo || !snes_cart_sdd1(rom + 0x7fc0))) return NULL;
     *image = rom;
     *length = size;
     *hirom = hi > lo;
@@ -131,7 +149,8 @@ static void update_nmi(snes_machine *s)
 
 void snes_update_irq(snes_machine *s)
 {
-    cpu65816_set_irq(&s->cpu, s->irq_flag || (s->has_sa1 && snes_sa1_cpu_irq(&s->sa1)));
+    cpu65816_set_irq(&s->cpu, s->irq_flag || (s->has_sa1 && snes_sa1_cpu_irq(&s->sa1)) ||
+                    s->superfx.irq || s->cx4.irq);
 }
 
 static void joy_latch(snes_machine *s)
@@ -236,12 +255,16 @@ static void advance_span(snes_machine *s, unsigned span)
             joy_edge(s, s->clock - (total - at * 128), !(at & 1));
     }
     s->apu_phase += (uint64_t)span * (SNES_SAMPLE_RATE * 768u);
-    if (s->has_dsp1) {
-        uint64_t phase = s->dsp1_phase + (uint64_t)span * SNES_DSP1_CLOCK;
-        if (phase > UINT32_MAX) run_dsp1(s, phase);
-        else s->dsp1_phase = (unsigned)phase;
+    if (!s->plain_rom) {
+        if (s->has_dsp1) {
+            uint64_t phase = s->dsp1_phase + (uint64_t)span * SNES_DSP1_CLOCK;
+            if (phase > UINT32_MAX) run_dsp1(s, phase);
+            else s->dsp1_phase = (unsigned)phase;
+        }
+        if (s->has_sa1) snes_sa1_run(s, span);
+        if (s->has_superfx) snes_superfx_run(s, span);
+        if (s->has_cx4) snes_cx4_run(s, span);
     }
-    if (s->has_sa1) snes_sa1_run(s, span);
     interrupts(s, old, s->clock);
     if (s->clock < 1104) {
         if (s->line || old >= 20 || s->clock < 12) return;
@@ -368,6 +391,7 @@ static void io_write(snes_machine *s, unsigned address, uint8_t data)
         return;
     }
     if (address >= 0x4300 && address <= 0x437f) {
+        if (s->has_sdd1) snes_sdd1_dma_write(s, address, data);
         s->dma[(address >> 4) & 7][address & 15] = data;
         return;
     }
@@ -417,6 +441,32 @@ static uint8_t rom_read(const snes_machine *s, unsigned bank, unsigned address)
     return s->rom[snes_mirror(at, s->rom_size)];
 }
 
+/* The cartridge's part of the S-CPU's map, where the board's chip decodes it. */
+static bool chip_maps(const snes_machine *s, unsigned bank, unsigned address)
+{
+    if (s->has_sa1) return snes_sa1_maps(bank, address);
+    if (s->has_superfx)
+        return !system_bank(bank) || address >= 0x6000 || (address >= 0x3000 && address < 0x3500);
+    if (s->has_cx4) return !system_bank(bank) || address >= 0x6000;
+    if (s->has_sdd1) return !system_bank(bank) || address >= 0x6000 || (address >= 0x4800 && address < 0x4810);
+    return false;
+}
+
+static uint8_t chip_read(snes_machine *s, unsigned bank, unsigned address)
+{
+    return s->has_sa1 ? snes_sa1_cpu_read(s, bank, address) :
+           s->has_superfx ? snes_superfx_cpu_read(s, bank, address) :
+           s->has_cx4 ? snes_cx4_cpu_read(s, bank, address) : snes_sdd1_cpu_read(s, bank, address);
+}
+
+static void chip_write(snes_machine *s, unsigned bank, unsigned address, uint8_t data)
+{
+    if (s->has_sa1) snes_sa1_cpu_write(s, bank, address, data);
+    else if (s->has_superfx) snes_superfx_cpu_write(s, bank, address, data);
+    else if (s->has_cx4) snes_cx4_cpu_write(s, bank, address, data);
+    else snes_sdd1_cpu_write(s, bank, address, data);
+}
+
 uint8_t snes_read(snes_machine *s, uint32_t full)
 {
     unsigned bank = (full >> 16) & 255, address = full & 65535;
@@ -431,7 +481,7 @@ uint8_t snes_read(snes_machine *s, uint32_t full)
     if (system_bank(bank)) {
         if (address < 8192) return s->wram[address];
     }
-    if (s->has_sa1 && snes_sa1_maps(bank, address)) return snes_sa1_cpu_read(s, bank, address);
+    if (chip_maps(s, bank, address)) return chip_read(s, bank, address);
     if (system_bank(bank) && address < 0x6000) return io_read(s, address);
     if (sram_address(s, bank, address, &at)) return s->sram[at];
     if (system_bank(bank) && address < 0x8000) return s->mdr;
@@ -450,8 +500,8 @@ void snes_write(snes_machine *s, uint32_t full, uint8_t data)
         s->wram[((bank & 1) << 16) | address] = data;
     else if (system_bank(bank) && address < 8192)
         s->wram[address] = data;
-    else if (s->has_sa1 && snes_sa1_maps(bank, address))
-        snes_sa1_cpu_write(s, bank, address, data);
+    else if (chip_maps(s, bank, address))
+        chip_write(s, bank, address, data);
     else if (system_bank(bank) && address < 0x6000)
         io_write(s, address, data);
     else if (sram_address(s, bank, address, &at))
@@ -689,7 +739,7 @@ static uint8_t cpu_cycle(void *context, cpu65816_cycle kind, uint32_t address, u
         /* Ordinary cartridge instruction fetches bypass the I/O and SRAM decoders. */
         unsigned bank = address >> 16;
         uint8_t value;
-        if (low >= 0x8000 && !s->has_sa1 && !s->has_dsp1 && bank != 0x7e && bank != 0x7f)
+        if (low >= 0x8000 && s->plain_rom && bank != 0x7e && bank != 0x7f)
             value = rom_read(s, bank, low);
         else value = snes_read(s, address);
         if (hold) advance(s, hold);
@@ -707,15 +757,13 @@ snes_cart_result snes_power_cart(snes_machine *s, const uint8_t *rom, size_t siz
     const uint8_t *h = snes_cart_header(&rom, &size, &high);
     if (!h) return SNES_CART_UNSUPPORTED;
     const uint8_t *firmware = NULL;
-    bool sa1 = !high && snes_cart_sa1(h);
-    if (h[22] > 2 && !sa1) {
-        /* NEC boards share the type byte. Some Rockman X2 prototypes also
-         * use the generic value for their Cx4. Use the internal title to
-         * distinguish these cartridges. */
+    bool sa1 = !high && snes_cart_sa1(h), superfx = !high && snes_cart_superfx(h);
+    bool cx4 = !high && snes_cart_cx4(h), sdd1 = !high && snes_cart_sdd1(h);
+    if (h[22] > 2 && !sa1 && !superfx && !cx4 && !sdd1) {
+        /* NEC boards share the type byte. Use the internal title to distinguish these cartridges. */
         if ((h[22] != 3 && h[22] != 5) || !memcmp(h, "DUNGEON MASTER", 14) ||
             !memcmp(h, "SD\xb6\xde\xdd\xc0\xde\xd1GX", 10) ||
-            !memcmp(h, "TOP GEAR 3000", 13) || !memcmp(h, "PLANETS CHAMP TG3000", 20) ||
-            !memcmp(h, "ROCKMAN X2", 10))
+            !memcmp(h, "TOP GEAR 3000", 13) || !memcmp(h, "PLANETS CHAMP TG3000", 20))
             return SNES_CART_UNSUPPORTED;
         bool original = !memcmp(h, "PILOTWINGS", 10);
         firmware = original ? dsp1 : dsp1b;
@@ -727,13 +775,30 @@ snes_cart_result snes_power_cart(snes_machine *s, const uint8_t *rom, size_t siz
     s->rom_size = size;
     s->hirom = high;
     s->pal = h[25] >= 2 && h[25] <= 12;
-    s->battery = h[22] == 2 || h[22] == 5 || (sa1 && ((h[22] & 15) == 2 || (h[22] & 15) == 5));
+    unsigned parts = h[22] & 15;
+    s->battery = parts == 2 || parts == 5 || h[22] == 0x1a;
     s->has_sa1 = sa1;
     if (sa1) snes_sa1_power(s);
     s->has_dsp1 = firmware != NULL;
     if (firmware) snes_dsp1_power(&s->dsp1, firmware);
     if (h[24] && h[24] <= 7) s->sram_size = (size_t)1024 << h[24];
+    s->has_superfx = superfx;
+    if (superfx) {
+        /* Its RAM's size is in the longer header. Cartridges without one have the first chip and 32 KB. */
+        bool longer = h[26] == 0x33;
+        unsigned size_code = longer ? h[-3] & 15 : 0;
+        s->sram_size = (size_t)1024 << (size_code < 5 ? 5 : size_code > 7 ? 7 : size_code);
+        s->superfx_oscillator = longer;
+        snes_superfx_power(s);
+    }
+    s->has_cx4 = cx4;
+    if (cx4) snes_cx4_power(s);
+    s->has_sdd1 = sdd1;
+    if (sdd1) snes_sdd1_power(s);
+    s->plain_rom = !firmware && !sa1 && !superfx && !cx4 && !sdd1;
     memset(s->sram, 255, sizeof s->sram);  /* unsaved RAM: zeros pass for a save in some games */
+    /* This game reads RAM it never set, and freezes on some values, on a console too. */
+    if (superfx && !memcmp(h, "DIRT RACER ", 11)) memset(s->wram, 255, sizeof s->wram);
     s->ppu.reg[0] = 128;
     s->ppu.width = 256;
     s->ppu.height = 224;
@@ -756,11 +821,12 @@ bool snes_power(snes_machine *s, const uint8_t *rom, size_t size)
 }
 
 /* WAI repeats six-clock idle cycles. Stop at the first cycle that can
- * see an interrupt, HDMA, refresh or a line boundary. SA-1 can signal
- * the CPU at any point, so keep its normal bus polling. */
+ * see an interrupt, HDMA, refresh or a line boundary. SA-1, Super FX and
+ * Cx4 can signal the CPU at any point, so keep its normal bus polling. */
 static bool wait_cycles(snes_machine *s)
 {
-    if (s->cpu.nmi_edge || s->cpu.irq || s->cpu.irq_latched || s->hdma_pending || s->has_sa1)
+    if (s->cpu.nmi_edge || s->cpu.irq || s->cpu.irq_latched || s->hdma_pending ||
+        s->has_sa1 || s->has_superfx || s->has_cx4)
         return false;
     unsigned refresh = s->refresh_early ? 534 : 538;
     unsigned end = s->clock < refresh ? refresh : s->clock < 1104 ? 1104 : line_length(s);
@@ -828,7 +894,8 @@ bool snes_trace_opcode(const snes_machine *s, unsigned *address, unsigned *mode,
         return false;
     unsigned bank = cpu->pbr, pc = cpu->pc;
     if (dsp1_register(s, bank, pc) >= 0) return false;
-    if (s->has_sa1 && !(bank & 0x40) && pc >= 0x2200 && pc < 0x2400) return false;
+    if (chip_maps(s, bank, pc) && system_bank(bank) && pc < 0x6000 && !(s->has_sa1 && pc >= 0x3000))
+        return false;  /* the chip's registers */
     size_t at;
     /* RAM code too (routines a game copies there): a compiled entry checks the opcode it
      * fetches and reads its operands live, so code changed since the trace stays correct. */
@@ -836,7 +903,7 @@ bool snes_trace_opcode(const snes_machine *s, unsigned *address, unsigned *mode,
         *opcode = s->wram[((bank & 1u) << 16) | pc];
     else if (system_bank(bank) && pc < 0x2000)
         *opcode = s->wram[pc];
-    else if (s->has_sa1 && snes_sa1_maps(bank, pc))
+    else if (chip_maps(s, bank, pc))
         *opcode = snes_read((snes_machine *)s, (bank << 16) | pc);
     else if (sram_address(s, bank, pc, &at))
         *opcode = s->sram[at];
