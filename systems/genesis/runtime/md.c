@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "file.h"
 #include "input_log.h"  /* PAD_* */
 #include "recomp_rt.h"
 #include "state_file.h"
@@ -145,6 +146,7 @@ uint8_t z80_irq_ack(Z80 *z) { (void)z; return 0xFF; }
 /* The 16-bit data bus for a read at a (strobe as for wr); byte-wide devices give their byte on both halves. */
 static uint16_t rd(Md *m, uint32_t a, unsigned strobe) {
     a &= 0xFFFFFE;
+    if (m->mcd && (a < 0x400000 || (a & 0xFFFF00) == 0xA12000)) return mcd_read(m->mcd, md_now(m), a, open_bus(m), m->rom);
     if (a < 0x400000) {
         if (m->eeprom.sda_in == 0x380001 && a >= 0x380000)
             return md_eeprom_read(&m->eeprom, 0x380001);
@@ -174,7 +176,7 @@ static uint16_t rd(Md *m, uint32_t a, unsigned strobe) {
         m->radica_bank = (uint8_t)((a >> 1) & 63);
         return 0xFFFF;
     }
-    return open_bus(m);  /* expansion (Mega-CD, $400000-$7FFFFF) and the rest */
+    return open_bus(m);  /* $400000-$7FFFFF and the rest */
 }
 
 /* The Z80's reset line also resets the YM2612. */
@@ -193,6 +195,7 @@ static void z80_reset_line(Md *m, int run) {
 static void wr(Md *m, uint32_t a, uint16_t v, unsigned strobe) {
     a &= 0xFFFFFE;
     uint8_t byte = (uint8_t)(strobe == 1 ? v : v >> 8);  /* a word to a byte device: its upper byte */
+    if (m->mcd && (a < 0x400000 || (a & 0xFFFF00) == 0xA12000)) { mcd_write(m->mcd, md_now(m), a, v, strobe); return; }
     if (a < 0x400000) {
         if (m->eeprom.scl == 0x300001 && a >= 0x300000 && a < 0x380000) {
             md_eeprom_write(&m->eeprom, 0x300001, strobe == 3 ? (uint8_t)v : byte);
@@ -226,7 +229,9 @@ static void wr(Md *m, uint32_t a, uint16_t v, unsigned strobe) {
     }
 }
 
-uint16_t md_read16(Md *m, uint32_t a) { return rd(m, a, 3); }
+uint16_t md_read16(Md *m, uint32_t a) {
+    return m->mcd && a < 0x400000 ? mcd_dma_read(m->mcd, md_now(m), a & 0x3FFFFE, open_bus(m), m->rom) : rd(m, a, 3);
+}
 uint16_t m68k_read(M68k *c, uint32_t a, unsigned fc, unsigned strobe) { (void)fc; return rd(c->bus, a, strobe); }
 void m68k_write(M68k *c, uint32_t a, uint16_t v, unsigned fc, unsigned strobe) { (void)fc; wr(c->bus, a, v, strobe); }
 void m68k_idle(M68k *c, unsigned clocks) { (void)c, (void)clocks; }
@@ -385,7 +390,46 @@ int md_load(Md *m, const uint8_t *rom, size_t size, char *err, size_t errlen) {
     return 0;
 }
 
+int md_load_cd(Md *m, const uint8_t *bios, size_t size, Disc *disc, char *err, size_t errlen) {
+    memset(m, 0, sizeof *m);
+    int bad = !mcd_bios_region(bios, size);
+    if (bad) snprintf(err, errlen, "not a Mega CD BIOS");
+    if (bad || md_load(m, bios, size, err, errlen)) { disc_close(disc); return -1; }
+    m->io[0] &= (uint8_t)~0x20;  /* the expansion unit is there */
+    m->recomp_on = 0;
+    m->mcd = mcd_new(disc, m->pal ? 53203424 : 53693175);
+    if (m->mcd) return 0;
+    disc_close(disc), md_free(m);
+    snprintf(err, errlen, "out of memory");
+    return -1;
+}
+
+int md_open_disc(Md *m, const char *path, const char *const bios[3], char *err, size_t errlen) {
+    static const char LETTER[] = "JUE", *const NAME[] = {"Japanese", "US", "European"}, *const KEY[] = {"bios_jp", "bios_us", "bios_eu"};
+    memset(m, 0, sizeof *m);
+    Disc *disc = disc_open(path, err, errlen);
+    if (!disc) return -1;
+    uint8_t sector[DISC_DATA_SECTOR];
+    disc_read_data(disc, 0, sector);
+    const int region = mcd_disc_region(sector, sizeof sector);
+    if (!region) return disc_close(disc), snprintf(err, errlen, "not a Mega CD disc"), -1;
+    const int i = (int)(strchr(LETTER, region) - LETTER);
+    size_t size = 0;
+    uint8_t *data = file_read_beside(bios[i], path, &size);
+    if (!data || mcd_bios_region(data, size) != region) {
+        free(data);
+        disc_close(disc);
+        snprintf(err, errlen, "This %s disc needs the BIOS of a %s Mega CD (Sega CD): put your dump beside the game or the program as %s, "
+                              "or set %s in retrocast.ini's [genesis].", NAME[i], NAME[i], bios[i], KEY[i]);
+        return -1;
+    }
+    int bad = md_load_cd(m, data, size, disc, err, errlen);
+    free(data);
+    return bad;
+}
+
 void md_reset(Md *m) {
+    if (m->mcd) mcd_run(m->mcd, md_now(m)), mcd_reset(m->mcd);
     m->radica_bank = 0;
     m->z80_busreq = m->tmss_locked = 0;
     z80_reset_line(m, 0);
@@ -399,12 +443,20 @@ uint32_t md_rom_hash(const Md *m) {
 }
 
 enum { STATE_VERSION = 4 };  /* raised when what a state holds changes */
+static uint32_t state_game(const Md *m) { return m->mcd ? md_rom_hash(m) ^ mcd_disc_hash(m->mcd) : md_rom_hash(m); }
+
 int md_state_save(const Md *m, const char *path) {
     static Md copy;  /* without this process's pointers (md_state_load puts them back): the same moment, the same file */
     copy = *m;
     copy.rom = copy.sram = copy.misses = NULL, copy.cpu.bus = copy.z80.bus = NULL;
-    StatePart parts[2] = {{&copy, sizeof copy}, {m->sram, m->sram_size}};
-    return state_file_save(path, "MD", STATE_VERSION, md_rom_hash(m), parts, m->sram ? 2 : 1);
+    StatePart parts[2] = {{&copy, offsetof(Md, mcd)}, {m->sram, m->sram_size}};
+    if (m->mcd) {
+        static Mcd cd;
+        cd = *m->mcd;
+        cd.cpu.bus = cd.disc = NULL;
+        parts[1].data = &cd, parts[1].size = sizeof cd;
+    }
+    return state_file_save(path, "MD", STATE_VERSION, state_game(m), parts, m->sram || m->mcd ? 2 : 1);
 }
 
 /* Why the loaded state s cannot run on m's game, or NULL. A state is the
@@ -450,38 +502,46 @@ static const char *state_bad(const Md *m, Md *s) {
 int md_state_load(Md *m, const char *path, char *err, size_t errlen) {
     Md *s = malloc(sizeof *s);
     uint8_t *sram = m->sram ? malloc(m->sram_size) : NULL;
-    StatePart parts[2] = {{s, sizeof *s}, {sram, m->sram_size}};
-    int ok = s && (sram || !m->sram);
+    Mcd *cd = m->mcd ? malloc(sizeof *cd) : NULL;
+    StatePart parts[2] = {{s, offsetof(Md, mcd)}, {sram, m->sram_size}};
+    if (m->mcd) parts[1].data = cd, parts[1].size = sizeof *cd;
+    const int n = m->sram || m->mcd ? 2 : 1;
+    int ok = s && (sram || !m->sram) && (cd || !m->mcd);
     if (!ok) snprintf(err, errlen, "out of memory");
-    else if (state_file_load(path, "MD", STATE_VERSION, md_rom_hash(m), parts, m->sram ? 2 : 1, err, errlen)) {
+    else if (state_file_load(path, "MD", STATE_VERSION, state_game(m), parts, n, err, errlen)) {
         /* Version 2 stored whole scanlines and had no in-flight raster. */
         char legacy_err[128];
         parts[0].size = offsetof(Md, scan);
-        ok = !state_file_load(path, "MD", 2, md_rom_hash(m), parts, m->sram ? 2 : 1, legacy_err, sizeof legacy_err);
+        ok = !m->mcd && !state_file_load(path, "MD", 2, md_rom_hash(m), parts, n, legacy_err, sizeof legacy_err);
         if (ok) memset(&s->scan, 0, sizeof s->scan);
     }
     const char *bad = ok ? state_bad(m, s) : NULL;
+    if (ok && !bad && cd) bad = mcd_state_bad(cd, md_now(s), m->mcd->master_hz);
     if (bad) ok = 0, snprintf(err, errlen, "a damaged state: %s", bad);
     if (ok) {  /* all but what belongs to this process: the ROM and battery RAM buffers, the CPUs' links,
                 * the recompiled code and the misses being recorded */
         if (sram) memcpy(m->sram, sram, m->sram_size);
-        s->rom = m->rom, s->sram = m->sram;
+        s->rom = m->rom, s->sram = m->sram, s->mcd = m->mcd;
+        if (cd) cd->disc = m->mcd->disc, cd->cpu.bus = m->mcd, *m->mcd = *cd;
         s->recomp_on = m->recomp_on, s->misses = m->misses;
         *m = *s;
         m->cpu.bus = m->z80.bus = m;
     }
     free(s);
     free(sram);
+    free(cd);
     return ok ? 0 : -1;
 }
 
 void md_free(Md *m) {
     free(m->rom);
     free(m->sram);
-    m->rom = m->sram = NULL;
+    mcd_free(m->mcd);
+    m->rom = m->sram = NULL, m->mcd = NULL;
 }
 
 uint8_t *md_battery(Md *m, uint32_t *size) {
+    if (m->mcd) return *size = sizeof m->mcd->bram, m->mcd->bram;
     if (m->eeprom.size) return *size = m->eeprom.size, m->eeprom.mem;
     *size = m->sram ? m->sram_size : 0;
     return m->sram;

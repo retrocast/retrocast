@@ -9,6 +9,17 @@ if(NOT MSVC)
     target_link_libraries(mdcore PUBLIC m)
 endif()
 
+# The Mega CD's own 68000: another copy of the interpreter, so each has its bus called directly. Neither the
+# prefix nor the unit is for mdcore's users: LINK_ONLY.
+m68k_library(sub_m68k sub)
+add_library(mdcd STATIC runtime/mcd.c)
+target_include_directories(mdcd PUBLIC runtime)
+target_link_libraries(mdcd PRIVATE sub_m68k core)
+target_link_libraries(mdcore INTERFACE $<LINK_ONLY:mdcd>)
+if(NOT MSVC)
+    target_link_libraries(mdcd PRIVATE m)
+endif()
+
 # genesisrecomp: the 68000 recompiler, on the instruction templates (cpu/m68k),
 # which also make the interpreter's handlers.
 add_executable(genesisrecomp recomp/main.c)

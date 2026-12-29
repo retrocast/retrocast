@@ -80,15 +80,21 @@ int main(int argc, char **argv) {
     if (replay && input_log_load(replay, &log) != 0) { fprintf(stderr, "%s: not an input recording\n", replay); return 2; }
     if (replay && strcmp(log.system, "md")) { fprintf(stderr, "%s: recorded on another system (%s)\n", replay, log.system); return 2; }
     if (replay && !frames_given) frames = (int)log.count;
+    static Md m;
+    char err[512];
     size_t size;
+    if (!built_in && disc_named(path)) {  /* a Mega CD disc, the BIOSes beside it */
+        static const char *const bios[] = {"bios_CD_J.bin", "bios_CD_U.bin", "bios_CD_E.bin"};
+        if (diff || misses) { fprintf(stderr, "genesis_headless: --diff and --misses are for cartridges\n"); return 2; }
+        if (md_open_disc(&m, path, bios, err, sizeof err)) { fprintf(stderr, "%s: %s\n", path, err); return 2; }
+        goto loaded;
+    }
     uint8_t *rom = built_in ? malloc(size = built_in->rom_size) : file_read(path, &size);
     if (!rom) {
         fprintf(stderr, "%s: cannot read\n", path);
         return 2;
     }
     if (built_in) memcpy(rom, built_in->rom, size);
-    static Md m;
-    char err[128];
     if (md_load(&m, rom, size, err, sizeof err)) {
         fprintf(stderr, "%s: %s\n", path, err);
         return 2;
@@ -100,6 +106,7 @@ int main(int argc, char **argv) {
         if (!m.recomp_on) printf("diff: no recompiled code for this ROM: both machines interpret\n");
     }
     free(rom);
+loaded:
     if (misses && !(m.misses = calloc(md_code_end(&m) / 2 + 1, 1))) { fprintf(stderr, "out of memory\n"); return 2; }
     FILE *w = wav ? capture_wav_open(wav) : NULL;
     if (wav && !w) { fprintf(stderr, "%s: cannot write\n", wav); return 2; }

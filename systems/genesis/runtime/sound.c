@@ -84,6 +84,7 @@ void snd_run(Md *m, uint64_t now) {
         }
         if (steps) psg /= (float)steps;
         ym_sample(s, &l, &r);
+        if (m->mcd) mcd_run(m->mcd, s->next), mcd_mix(m->mcd, &l, &r);
         float in[2] = {l + psg, r + psg};
         for (int k = 0; k < 2; k++) {  /* a one-pole high-pass at about 8 Hz */
             float y = in[k] - s->dc_in[k] + 0.999f * s->dc_out[k];
