@@ -15,7 +15,7 @@ static int score(const uint8_t *d, size_t n) {
     return n && n % 0x2000 == 0 && n <= 0x100000 ? 20 : 0;
 }
 
-const SystemDetector sms_detector = {"sms", "Master System / Mark III", ".sms", score};
+const SystemDetector sms_detector = {"sms", "Master System / Mark III", ".sms", score, NULL};
 
 /* The Game Gear: the same header with region 5-7; without one, .gg decides. */
 static int gg_score(const uint8_t *d, size_t n) {
@@ -27,4 +27,4 @@ static int gg_score(const uint8_t *d, size_t n) {
     return n && n % 0x2000 == 0 && n <= 0x100000 ? 20 : 0;
 }
 
-const SystemDetector gg_detector = {"gg", "Game Gear", ".gg", gg_score};
+const SystemDetector gg_detector = {"gg", "Game Gear", ".gg", gg_score, NULL};

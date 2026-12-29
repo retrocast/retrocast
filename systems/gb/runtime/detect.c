@@ -18,4 +18,4 @@ static int score(const uint8_t *d, size_t n) {
     return x == d[0x14D] ? 100 : 70;  /* the logo alone: a hacked or damaged header */
 }
 
-const SystemDetector gb_detector = {"gb", "Game Boy / Game Boy Color", ".gb .gbc", score};
+const SystemDetector gb_detector = {"gb", "Game Boy / Game Boy Color", ".gb .gbc", score, NULL};

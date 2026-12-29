@@ -270,6 +270,29 @@ class TestDetect(unittest.TestCase):
                 r = subprocess.run([RUNNER, self.write("n64%d" % i, name, data)], capture_output=True, text=True)
                 self.assertEqual((r.returncode, r.stdout.strip()), (1, "") if want is None else (0, want), r.stderr)
 
+    def test_discs(self):  # a .cue sheet: by its first data track, through the .bin files it names
+        built_ids = subprocess.run([RUNNER, "--systems"], capture_output=True, text=True).stdout.split()
+        if "pce" not in built_ids:
+            self.skipTest("needs SYSTEMS=pce")
+        data = bytearray(20 * 2048)
+        data[0x820:0x820 + 23] = b"PC Engine CD-ROM SYSTEM"
+        track = '  TRACK %02d %s\n    INDEX 01 00:00:%02d\n'
+        cooked = 'FILE "a.bin" BINARY\n' + track % (1, "AUDIO", 0) + 'FILE "d.bin" BINARY\n' + track % (2, "MODE1/2048", 0)
+        for i, (name, sheet, d_bin, want) in enumerate([
+                ("game.cue", cooked, bytes(data), "pce"),
+                ("GAME.CUE", cooked, bytes(data), "pce"),
+                ("other.cue", cooked, bytes(len(data)), None),  # another system's
+                ("audio.cue", 'FILE "a.bin" BINARY\n' + track % (1, "AUDIO", 0), b"", None),
+                ("no_file.cue", cooked, None, None)]):
+            path = self.write("disc%d" % i, name, sheet.encode())
+            self.write("disc%d" % i, "a.bin", bytes(2352 * 75))
+            if d_bin is not None:
+                self.write("disc%d" % i, "d.bin", d_bin)
+            with self.subTest(file=name, want=want):
+                r = subprocess.run([RUNNER, path], capture_output=True, text=True)
+                self.assertEqual((r.returncode, r.stdout.strip()), (1, "") if want is None else (0, want), r.stderr)
+                self.assertIn("d.bin" if d_bin is None else "", r.stderr)  # the missing file is named
+
     def test_cps2_program_chip(self):
         built_ids = subprocess.run([RUNNER, "--systems"], capture_output=True, text=True).stdout.split()
         if "cps2" not in built_ids:

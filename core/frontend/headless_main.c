@@ -42,19 +42,9 @@ const System *system_pick(const char *path, const char *wanted, char *err, size_
         snprintf(err, errlen, "--system %s: not a system of this program", wanted);
         return NULL;
     }
-    FILE *f = fopen(path, "rb");
-    if (!f) return snprintf(err, errlen, "%s: cannot open", path), NULL;
-    fseek(f, 0, SEEK_END);
-    long size = ftell(f);
-    fseek(f, 0, SEEK_SET);
-    unsigned char *data = size > 0 ? malloc((size_t)size) : NULL;
-    size_t got = data ? fread(data, 1, (size_t)size, f) : 0;
-    fclose(f);
-    if (!data || got != (size_t)size) return free(data), snprintf(err, errlen, "%s: cannot read", path), NULL;
     const SystemDetector *dets[SYSTEMS_MAX];
     for (int i = 0; i < n && i < SYSTEMS_MAX; i++) dets[i] = system_list[i]->detector;
-    int k = detect_system(dets, n < SYSTEMS_MAX ? n : SYSTEMS_MAX, data, (size_t)size, path, err, errlen);
-    free(data);
+    int k = detect_file(dets, n < SYSTEMS_MAX ? n : SYSTEMS_MAX, path, NULL, err, errlen);
     return k < 0 ? NULL : system_list[k];
 }
 

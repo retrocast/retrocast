@@ -18,7 +18,7 @@ What is left for each is in its own roadmap.
 | Game Boy and Game Boy Color | [Game Boy](../systems/gb/docs/roadmap.md) | DMA and sprite timing, the link cable, Super Game Boy features |
 | Sega Genesis / Mega Drive | [Genesis](../systems/genesis/docs/roadmap.md) | public test ROMs, a sound reference, Mode 4 |
 | Master System, Game Gear | [Master System](../systems/mastersystem/docs/roadmap.md) | a few games blank after the BIOS, public test ROMs, the FM sound unit |
-| PC Engine / TurboGrafx-16 | [PC Engine](../systems/pce/docs/roadmap.md) | the games furthest from Mednafen, CD-ROM², the mouse |
+| PC Engine / TurboGrafx-16 | [PC Engine](../systems/pce/docs/roadmap.md) | the games furthest from Mednafen, a sweep of the CD games, CHD images, the mouse |
 | Atari 2600 | [Atari 2600](../systems/atari2600/docs/roadmap.md) | RAM drift from Stella, DPC+ and CDF |
 | Atari 7800 | [Atari 7800](../systems/atari7800/docs/roadmap.md) | RAM drift from A7800, the light gun, banked-RAM boards |
 | Atari 5200 | [Atari 5200](../systems/atari5200/docs/roadmap.md) | CPU timing against Altirra, the trackball |
@@ -40,7 +40,7 @@ with that CPU (the list: [cpu/README.md](../cpu/README.md)).
 ## Next systems
 
 Sega 32X, Mega CD and CPS-3 (SH-2) ([systems roadmap](https://github.com/retrocast/retrocast/issues/76)).
-Disc systems (Mega CD, CD-ROM²) read raw `.cue`/`.bin` and CHD images.
+The disc systems share `core/disc.c`: `.cue`/`.bin` images now (the PC Engine's CD-ROM² uses it), CHD next.
 
 ## Later
 

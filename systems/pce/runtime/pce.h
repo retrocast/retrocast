@@ -1,4 +1,4 @@
-/* The PC Engine / TurboGrafx-16 with a HuCard: the HuC6280 and its on-chip
+/* The PC Engine / TurboGrafx-16 with a HuCard, or a System Card and a CD: the HuC6280 and its on-chip
  * timer, interrupt controller and I/O port, 8 KB of RAM, the VDC and VCE
  * (video.h). Times are master clocks (21.477 MHz): a CPU cycle is 3 of them
  * at high speed, 12 at low speed; a line 1,365. */
@@ -8,6 +8,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "cd.h"
 #include "huc6280_cpu.h"
 #include "psg.h"
 #include "video.h"
@@ -78,6 +79,7 @@ typedef struct Pce {
         uint8_t vpc[7];
         uint8_t enabled, latched;
     } sgx;
+    PceCd cd;                 /* last: a HuCard's state ends before it */
 } Pce;
 
 /* Takes a copy of the HuCard image (.pce, with or without the 512-byte
@@ -85,6 +87,9 @@ typedef struct Pce {
  * -1 when it is not one. */
 int pce_load_card(Pce *m, const uint8_t *data, size_t size, const char *name);
 int pce_load(Pce *m, const uint8_t *data, size_t size);
+/* The System Card in the slot and a disc in the drive, which the machine then
+ * owns (closed also when this fails). -1: that is no card. */
+int pce_load_cd(Pce *m, const uint8_t *card, size_t size, Disc *disc);
 void pce_reset(Pce *m);
 void pce_frame(Pce *m, uint16_t pad);  /* runs until the frame's last line is drawn */
 void pce_free(Pce *m);
@@ -101,7 +106,7 @@ static inline size_t pce_code_index(unsigned page, uint16_t pc) { return (size_t
 /* The ROM page mapped at address a, or ~0u when that is not ROM. */
 static inline unsigned pce_page_at(const Pce *m, uint16_t a) {
     unsigned b = m->cpu.mpr[a >> 13];
-    return b >= 0x80 || (m->populous && b >= 0x40 && b < 0x44) ? ~0u : (unsigned)((m->cpu.read_map[b] - m->rom) >> 13);
+    return b >= 0x80 || m->cpu.write_map[b] ? ~0u : (unsigned)((m->cpu.read_map[b] - m->rom) >> 13);
 }
 
 /* Moves up to max stereo frames of sound (PSG_RATE, psg.h) to out; returns how many. */

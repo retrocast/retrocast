@@ -248,7 +248,12 @@ region = japan in [pce] makes it a PC Engine; overscan = 1 shows the whole
 picture (the widest games' edges, the top and bottom lines). Saves (the backup RAM) are kept
 in game.pce.sav next to the game; a save state holds them too. Large games
 take a minute or two and up to 1 GB of memory to recompile. SuperGrafx games:
-name them .sgx. No CD-ROM games yet. More: systems/pce/README.md on the project page.
+name them .sgx. More: systems/pce/README.md on the project page.
+
+CD-ROM games: open the .cue sheet, with its .bin files beside it (unpacked; no
+CHD yet). They need a System Card, not included: your dump of the Super
+System Card 3.0 as syscard3.pce next to retrocast or the game, or system_card
+in [pce]. Press Run (Enter) at its screen. The kit does not recompile them.
 
 
 ATARI 7800

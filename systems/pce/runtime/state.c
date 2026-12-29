@@ -18,7 +18,11 @@ static void clear(Pce *m) {
     m->rom = m->misses = NULL;
     m->recomp_on = 0;
     m->cycles_native = m->cycles_interp = 0;
+    m->cd.disc = NULL;
 }
+
+/* A HuCard's state is the machine without the CD unit, as before there was one. */
+static size_t held(const Pce *m) { return m->cd.disc ? sizeof *m : offsetof(Pce, cd); }
 
 /* The fields used as indexes, counts or times hold values the machine can have. */
 static int sane(const Pce *m) {
@@ -43,7 +47,7 @@ int pce_state_save(const Pce *m, const char *path) {
     if (!copy) return -1;
     memcpy(copy, m, sizeof *copy);
     clear(copy);
-    int bad = state_file_save(path, "PCE", STATE_VERSION, m->crc, &(StatePart){copy, sizeof *copy}, 1);
+    int bad = state_file_save(path, "PCE", STATE_VERSION, m->crc, &(StatePart){copy, held(m)}, 1);
     free(copy);
     return bad ? -1 : 0;
 }
@@ -80,15 +84,16 @@ int pce_state_load(Pce *m, const char *path, char *err, size_t errlen) {
     Pce *copy = calloc(1, sizeof *copy);
     int bad = !copy;
     if (bad) snprintf(err, errlen, "out of memory");
-    else if (state_file_load(path, "PCE", STATE_VERSION, m->crc, &(StatePart){copy, sizeof *copy}, 1, err, errlen)) {
+    else if (state_file_load(path, "PCE", STATE_VERSION, m->crc, &(StatePart){copy, held(m)}, 1, err, errlen)) {
         char legacy_err[128];
         StatePart legacy = {copy, offsetof(Pce, sgx)};
-        bad = m->sgx.enabled ||
+        bad = m->sgx.enabled || m->cd.disc ||
               (state_file_load(path, "PCE", 2, m->crc, &legacy, 1, legacy_err, sizeof legacy_err) &&
                load_v1(copy, path, m->crc));
     }
     if (!bad && (copy->sgx.enabled != m->sgx.enabled || copy->crc != m->crc || copy->rom_size != m->rom_size ||
-        copy->populous != m->populous || (m->sf2 ? copy->sf2 < 1 || copy->sf2 > 4 : copy->sf2 != 0) || !sane(copy)))
+        copy->populous != m->populous || (m->sf2 ? copy->sf2 < 1 || copy->sf2 > 4 : copy->sf2 != 0) || !sane(copy) ||
+        (m->cd.disc && !pce_cd_sane(&copy->cd))))
         bad = 1, snprintf(err, errlen, "damaged");
     if (bad) {
         free(copy);
@@ -96,6 +101,7 @@ int pce_state_load(Pce *m, const char *path, char *err, size_t errlen) {
     }
     clear(copy);  /* the loaded pointers: pce_map makes them again */
     copy->rom = m->rom;
+    copy->cd.disc = m->cd.disc;
     copy->misses = m->misses;
     copy->recomp_on = m->recomp_on;
     copy->cycles_native = m->cycles_native;

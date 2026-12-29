@@ -10,4 +10,4 @@ static int score(const uint8_t *d, size_t n) {
     return n == 4096 || n == 8192 || n == 16384 || n == 32768 || n == 40960 ? 10 : 0;
 }
 
-const SystemDetector a52_detector = {"a52", "Atari 5200", ".a52 .5200 .car", score};
+const SystemDetector a52_detector = {"a52", "Atari 5200", ".a52 .5200 .car", score, NULL};

@@ -138,7 +138,7 @@ Controls are saved as `key_<button> = <key>`, `key2_<button>` (player 2),
 `pad_<button> = south` (or `east`, `leftshoulder`, `lefttrigger`, `back`,
 `dpup`, ..., `none`) and `playerN = <pad GUID>`, in lower case with `_` for spaces
 (`key_button_1 = Z`). Each system's own settings are in its README; a few,
-like the Neo Geo's `bios`, can only be set in the file.
+like the Neo Geo's `bios` and the PC Engine's `system_card`, can only be set in the file.
 
 ## States, recordings and crashes
 

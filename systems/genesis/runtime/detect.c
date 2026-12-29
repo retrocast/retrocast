@@ -10,4 +10,4 @@ static int score(const uint8_t *d, size_t n) {
     return !memcmp(d + 0x100, "SEGA", 4) || !memcmp(d + 0x100, " SEGA", 5) || !memcmp(d + 0x100, "ESAG", 4) ? 100 : 0;
 }
 
-const SystemDetector md_detector = {"md", "Genesis / Mega Drive", ".md .gen .bin", score};
+const SystemDetector md_detector = {"md", "Genesis / Mega Drive", ".md .gen .bin", score, NULL};

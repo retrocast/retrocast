@@ -1,5 +1,5 @@
 /* The PC Engine / TurboGrafx-16 behind core/frontend/system.h: a HuCard
- * image, the backup RAM in ROM.sav next to it, up to four pads (A = I,
+ * image, or a CD's .cue sheet with a System Card, the backup RAM in ROM.sav next to it, up to four pads (A = I,
  * B = II, Start = Run; Street Fighter II' gets six-button pads: Y, L, X, R =
  * III-VI) and the picture as the TV shows it, whatever the game's dot clock.
  * A recompiled game plays its embedded ROM when started without one, and
@@ -27,16 +27,21 @@ static const SettingOption SETTINGS[] = {
     {"overscan", "Overscan", "0=Off, as a TV|1=On", "0",
      "0 = what a TV showed, as Mednafen does: 352 dots wide, its lines 4-235\n"
      "(games leave leftovers in the rest); 1 = everything: 376 dots, 240 lines.", 0},
+    {"system_card", NULL, NULL, "syscard3.pce",
+     "The System Card that CD games start from: your own dump, a full path or a\n"
+     "file beside the game or the program. The Super System Card (3.0) runs both CD-ROM\xC2\xB2 and Super CD-ROM\xC2\xB2 games.", 0},
     {NULL, NULL, NULL, NULL, NULL, 0},
 };
 
 static Pce m;
 static int japan, overscan;
+static char card_name[512] = "syscard3.pce";
 static uint8_t bram[sizeof m.bram];  /* as ROM.sav has it */
 static char sav_path[1024], misses_path[1024];
 
 static int sys_setting(const char *key, const char *value) {
     if (!strcmp(key, "overscan")) return settings_bool(value, &overscan);
+    if (!strcmp(key, "system_card")) return strlen(value) < sizeof card_name && (strcpy(card_name, value), 1);
     if (strcmp(key, "region")) return 0;
     if (strcmp(value, "us") && strcmp(value, "japan")) return 0;
     japan = value[0] == 'j';
@@ -54,6 +59,16 @@ static int sys_open(const char *path, const Settings *settings, SysInfo *info, c
         bad = pce_load_card(&m, p->rom, p->rom_size, p->rom_name);
         snprintf(base, sizeof base, "%s%s", file_program_dir(), p->rom_name);
         path = p->rom_name;
+    } else if (disc_named(path)) {
+        Disc *disc = disc_open(path, err, errlen);
+        if (!disc) return 1;
+        uint8_t *card = file_read_beside(card_name, path, &size);
+        bad = card ? pce_load_cd(&m, card, size, disc) : (disc_close(disc), 1);
+        free(card);
+        if (bad)
+            return snprintf(err, errlen, "CD games need a System Card: put your dump of the Super System Card (3.0) beside the game or the "
+                                         "program as %s, or set system_card in retrocast.ini's [pce].", card_name), 1;
+        snprintf(base, sizeof base, "%s", path);
     } else {
         uint8_t *rom = file_read(path, &size);
         if (!rom) return snprintf(err, errlen, "%s: %s", path, strerror(errno)), 1;
@@ -76,7 +91,7 @@ static int sys_open(const char *path, const Settings *settings, SysInfo *info, c
     for (const char *p = path; *p; p++)
         if (*p == '/' || *p == '\\') name = p + 1;
     snprintf(info->name, sizeof info->name, "%s", name);
-    snprintf(info->tag, sizeof info->tag, "%s", m.sgx.enabled ? "SuperGrafx" : japan ? "PC Engine" : "TurboGrafx-16");
+    snprintf(info->tag, sizeof info->tag, "%s", m.cd.disc ? "CD-ROM\xC2\xB2" : m.sgx.enabled ? "SuperGrafx" : japan ? "PC Engine" : "TurboGrafx-16");
     if (snprintf(info->state_path, sizeof info->state_path, "%s.state.png", base) >= (int)sizeof info->state_path)
         return snprintf(err, errlen, "%s: the path is too long", path), 1;
     info->width = PCE_VIDEO_CLOCKS;

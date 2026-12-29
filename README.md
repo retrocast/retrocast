@@ -28,7 +28,7 @@ A hobby, open-source project, built for the challenge. Bring your own games.
 | Game Boy, Game Boy Color | MBC1 to MBC7, HuC1, HuC3, TAMA5, the Pocket Camera | [README](systems/gb/README.md) |
 | Sega Genesis / Mega Drive | 3- and 6-button pads, battery and EEPROM saves | [README](systems/genesis/README.md) |
 | Master System, Game Gear | Sega and Codemasters cartridges, NTSC and PAL | [README](systems/mastersystem/README.md) |
-| PC Engine / TurboGrafx-16 | HuCards, up to 4 players | [README](systems/pce/README.md) |
+| PC Engine / TurboGrafx-16 | HuCards, up to 4 players; CD-ROM² games (`.cue`), which need your System Card | [README](systems/pce/README.md) |
 | Atari 2600 | most cartridge types (Pitfall II's DPC, Supercharger), joysticks and paddles, NTSC and PAL | [README](systems/atari2600/README.md) |
 | Atari 7800 | SuperGame, Absolute, Activision cartridges, NTSC and PAL | [README](systems/atari7800/README.md) |
 | Atari 5200 | 4 to 512 KB cartridges, sticks and keypads; needs your BIOS | [README](systems/atari5200/README.md) |

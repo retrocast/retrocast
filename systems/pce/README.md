@@ -1,6 +1,7 @@
 # PC Engine / TurboGrafx-16
 
-`retrocast game.pce` plays a PC Engine or TurboGrafx-16 HuCard.
+`retrocast game.pce` plays a PC Engine or TurboGrafx-16 HuCard,
+`retrocast game.cue` a CD-ROM² game.
 `pce_headless` runs one without a window, for tests. `pcerecomp` turns one
 into a native program ([recompiling](#recompiling)).
 
@@ -15,7 +16,7 @@ into a native program ([recompiling](#recompiling)).
 | Saves | ✅ works | the CD-ROM unit's 2 KB backup RAM in `game.pce.sav`; save states F2, F4 |
 | Recompiler | ✅ works | all 411 No-Intro HuCards in lockstep for 1,800 frames, a median of 99.999% of cycles recompiled |
 | SuperGrafx | ✅ works | second VDC, HuC6202 priority and 32 KiB of work RAM |
-| CD-ROM² | ❌ missing | |
+| CD-ROM² | 🟡 partial | the drive, CD audio, ADPCM, the fader and the Super System Card's 192 KB; needs your System Card; one game tried so far; its code on the disc runs interpreted |
 
 Speed: Bonk's Adventure runs about 36 times real time recompiled and 27
 interpreted.
@@ -30,6 +31,12 @@ build/retrocast path/to/game.pce
 
 A HuCard has no header, so it needs the `.pce` or `.sgx` extension (or `--system pce`)
 to be recognised. `.7z` and `.zip` files must be unpacked first.
+
+A CD game is a `.cue` sheet with its `.bin` files beside it (not in a ZIP, and
+no CHD yet). It starts from a System Card, which is not included: put your
+own dump of the Super System Card 3.0 beside the game or `retrocast` as
+`syscard3.pce`, or set `system_card`. At the card's screen, press Run.
+Games save to the backup RAM, `game.cue.sav`.
 
 Use `.sgx` to select SuperGrafx hardware, including for enhanced HuCards.
 The five SuperGrafx exclusives also select it by ROM checksum.
@@ -50,6 +57,7 @@ on Y, L, X, R (keyboard A, Q, S, W).
 | Key | Values |
 |---|---|
 | `region` | `us` (a TurboGrafx-16, which US games require and Japanese ones run on), `japan` (a PC Engine) |
+| `system_card` | the System Card for CD games, `syscard3.pce` by default: a file beside the game or the program, or a full path |
 | `overscan` | `0` (the default: what a TV showed, as Mednafen: 352 dots wide, its lines 4-235), `1` (everything: 376 dots, 240 lines) |
 
 ## Recompiling
@@ -63,7 +71,10 @@ See the [root guide](../../docs/recompiling.md). For the PC Engine:
 
 ## Known gaps
 
-- CD-ROM² and mouse support remain open.
+- The mouse is missing.
+- CDs: no CHD images, Arcade Card or Games Express card, and the browser page
+  can't open them. Seek times follow one TurboDuo's measurements, so a scene
+  can load a little later than in Mednafen.
 - The renderer samples horizontal settings once per scanline. Horizontal
   sync registers and changes partway through a scanline remain approximate.
 - Sprite 0 collision sets the VDC's status bit as on hardware, but only at

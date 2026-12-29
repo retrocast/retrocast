@@ -11,4 +11,4 @@ static int score(const uint8_t *data, size_t size) {
     return found ? 100 : 0;
 }
 
-const SystemDetector cps1_detector = {"cps1", "Capcom Play System I", ".zip", score};
+const SystemDetector cps1_detector = {"cps1", "Capcom Play System I", ".zip", score, NULL};

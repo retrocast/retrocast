@@ -405,22 +405,17 @@ static const System *pick_system(const char *rom_path, const char *wanted, char 
     }
     if (n == 1) return system_list[0];
     if (!rom_path) return SDL_snprintf(err, errlen, "usage: %s ROM [--system ID] [--frames N] [--record FILE] [--replay FILE]", APP_NAME), NULL;
-    size_t size;
-    void *data = SDL_LoadFile(rom_path, &size);
-    if (!data) return SDL_snprintf(err, errlen, "%s: %s", rom_path, SDL_GetError()), NULL;
     const SystemDetector *dets[SYSTEMS_MAX];
     for (int i = 0; i < n && i < SYSTEMS_MAX; i++) dets[i] = system_list[i]->detector;
-    int k = detect_system(dets, n < SYSTEMS_MAX ? n : SYSTEMS_MAX, data, size, rom_path, err, errlen);
+    int scores[SYSTEMS_MAX], top = 0;
+    int k = detect_file(dets, n < SYSTEMS_MAX ? n : SYSTEMS_MAX, rom_path, scores, err, errlen);
     if (k < 0) {
-        int scores[SYSTEMS_MAX], top = 0;
-        detect_scores(dets, n < SYSTEMS_MAX ? n : SYSTEMS_MAX, data, size, rom_path, scores);
         for (int i = 0; i < n && i < SYSTEMS_MAX; i++) top = SDL_max(top, scores[i]);
         for (int i = 0; i < n && i < SYSTEMS_MAX; i++)
             if (top >= DETECT_MIN && scores[i] == top) cands[(*ncands)++] = i;
         if (*ncands < 2)  /* nothing fits: any of them */
             for (*ncands = 0; *ncands < n && *ncands < SYSTEMS_MAX; (*ncands)++) cands[*ncands] = *ncands;
     }
-    SDL_free(data);
     if (k < 0) return NULL;
     SDL_Log("%s: %s (--system %s)", rom_path, system_list[k]->detector->name, system_list[k]->detector->id);
     return system_list[k];

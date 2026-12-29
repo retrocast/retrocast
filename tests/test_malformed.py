@@ -111,6 +111,31 @@ class Malformed(unittest.TestCase):
                     # guessed from the bytes too: the detectors read it first
                     self.assertIsNone(failure(self.run_it(path)))
 
+    def test_broken_discs(self):
+        if not self.has("pce"):
+            self.skipTest("this build has no PC Engine")
+        def write(name, data):
+            with open(os.path.join(self.dir, name), "wb") as f:
+                f.write(data)
+        data = bytearray(noise(40 * 2048, 15))
+        data[0x820:0x837] = b"PC Engine CD-ROM SYSTEM"
+        write("d.bin", data)
+        good = b'FILE "d.bin" BINARY\n TRACK 01 MODE1/2048\n  INDEX 01 00:00:00\n'
+        path = os.path.join(self.dir, "game.cue")
+        write("game.cue", good)
+        r = self.run_it(path)
+        self.assertEqual(r.returncode, 1, r.stderr)
+        self.assertIn("System Card", r.stderr)  # none there: said, with where to put it
+        write("syscard3.pce", noise(0x40000, 16))
+        cases = {"noise for a card": good, "empty": b"", "noise": noise(5000, 17), "no such file": good.replace(b"d.bin", b"e.bin"),
+                 "itself": good.replace(b"d.bin", b"game.cue"), "past the file": good.replace(b"00:00:00", b"70:00:00"),
+                 "cut short": good[:30], "a time of letters": good.replace(b"00:00:00", b"aa:bb:cc")}
+        for name, sheet in cases.items():
+            write("game.cue", sheet)
+            for system in ((), ("--system", "pce")):
+                with self.subTest(sheet=name, system=system):
+                    self.assertIsNone(failure(self.run_it(path, *system)))
+
     def test_broken_states_and_recordings(self):  # on a game that runs: the state and recording readers
         if not self.has("nes"):
             self.skipTest("this build has no NES")

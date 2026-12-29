@@ -104,7 +104,7 @@ From the file's bytes, not its name:
 | Genesis | "SEGA" at $100 |
 | Master System | "TMR SEGA" at $1FF0, $3FF0, $7FF0 or $1FFF0 |
 | Atari 2600 | its size and reset vector, with `.a26` to confirm |
-| PC Engine | its size and reset vector, with `.pce` |
+| PC Engine | its size and reset vector, with `.pce`; a CD (`.cue`) by the text at the start of its first data track |
 | Atari 7800 | the A78 header, `.a78`, or the BIOS's check bytes |
 | Atari 5200 | the CART header or `.a52` |
 | SG-1000 | its size, with `.sg` or `.sc` |

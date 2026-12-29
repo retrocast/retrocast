@@ -10,4 +10,4 @@ static int score(const uint8_t *d, size_t n) {
     return !memcmp(d, "\x80\x37\x12\x40", 4) || !memcmp(d, "\x37\x80\x40\x12", 4) || !memcmp(d, "\x40\x12\x37\x80", 4) ? 100 : 0;
 }
 
-const SystemDetector n64_detector = {"n64", "Nintendo 64", ".z64 .n64 .v64", score};
+const SystemDetector n64_detector = {"n64", "Nintendo 64", ".z64 .n64 .v64", score, NULL};
