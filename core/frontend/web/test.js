@@ -15,8 +15,26 @@ for (const more of [20, 200, 600]) {
   for (let i = 1; i < a.length; i++) assert(Math.abs(a[i] - a[i - 1]) < step * 1.1, `a jump at ${i}`);
 }
 assert.equal(longer([new Float32Array(100)], 50)[0].length, 100);  // too short to join
+/* play.js's onDemand(): a disc's track in parts, the same bytes as the file, few parts kept, the next one fetched ahead. */
+const reader = fs.readFileSync(path.join(__dirname, 'play.js'), 'utf8').match(/^const PART[^]*?^}$/m)[0];
+const track = crypto.randomBytes((5 << 20) + 77);
+let waits = 0;
+const file = {size: track.length, slice: (a, b) => ({bytes: track.subarray(a, b), arrayBuffer: async () => new Uint8Array(track.subarray(a, b)).buffer})};
+const read = new Function('readNow', reader + '\nreturn onDemand;')(blob => (waits++, new Uint8Array(blob.bytes)))(file);
+const reads = async () => {
+  const at = async (from, n) => {
+    const to = new Int8Array(n + 8), got = read(null, to, 8, n, from), want = track.subarray(from, from + n);
+    assert(got === want.length && !Buffer.compare(Buffer.from(to.buffer, 8, got), want), `${n} bytes at ${from}`);
+    await new Promise(ok => setImmediate(ok));
+  };
+  for (let from = 0; from < track.length; from += 2352) await at(from, 2352);
+  assert.equal(waits, 1, 'reading on waited');
+  for (let i = 0; i < 300; i++) await at(crypto.randomInt(track.length), crypto.randomInt(1, 300000));
+  await at(track.length, 10), await at(track.length + 5, 10);
+};
 
 (async () => {
+  await reads();
   const run = async flush => {
     const M = await require(path.resolve(build))();
     const str = (f, types = [], args = []) => M.ccall(f, 'string', types, args);

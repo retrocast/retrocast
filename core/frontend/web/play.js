@@ -18,6 +18,7 @@ let M, db, ctx;
 let running = false, paused = false, busy = false;
 let fps, rate, channels;
 let waiting = null;          // a game that did not open: tried again when its BIOS comes
+let waited = [];             // and the files picked with it
 const picked = new Set();    // files the player gave
 let started;                 // when the game was opened: a newer file in DIR is one it wrote
 const held = new Set();
@@ -56,9 +57,59 @@ function keep(names) {
   t.onabort = () => say('Could not store the saves in this browser: ' + t.error);
 }
 const written = () => M.FS.readdir(DIR).filter(n => n !== '.' && n !== '..' && !picked.has(n) && M.FS.stat(DIR + n).mtime >= started);
+/* A disc's track, read as the game asks for it and never loaded whole. The part after the one asked for is fetched
+ * ahead, so music and long loads go on without a wait; a jump elsewhere waits for its part. */
+const PART = 1 << 17, PARTS = 32;  // bytes, and how many are kept
+function onDemand(file) {
+  const parts = new Map(), coming = new Set();
+  const slice = i => file.slice(i * PART, (i + 1) * PART);
+  const put = (i, bytes) => {
+    parts.delete(i), parts.set(i, bytes);  // the newest is last
+    if (parts.size > PARTS) parts.delete(parts.keys().next().value);
+    return bytes;
+  };
+  const ahead = i => {
+    if (i * PART >= file.size || parts.has(i) || coming.has(i)) return;
+    coming.add(i);
+    slice(i).arrayBuffer().then(b => { if (!parts.has(i)) put(i, new Uint8Array(b)); }, () => {}).finally(() => coming.delete(i));
+  };
+  return (stream, to, offset, length, position) => {
+    const end = Math.min(position + length, file.size);
+    for (let at = position; at < end;) {
+      const i = Math.floor(at / PART), bytes = put(i, parts.get(i) ?? readNow(slice(i))).subarray(at - i * PART, end - i * PART);
+      to.set(bytes, offset + at - position);
+      at += bytes.length;
+      ahead(i + 1);
+    }
+    return Math.max(end - position, 0);
+  };
+}
+/* A blob's bytes at once: the emulated drive cannot wait for a promise, and outside a worker only this request can.
+ * It gives text: a byte a character, in the low 8 bits; the space keeps the first bytes from being taken for a BOM. */
+function readNow(blob) {
+  const url = URL.createObjectURL(new Blob([' ', blob])), r = new XMLHttpRequest();
+  try {
+    r.open('GET', url, false);
+    r.overrideMimeType('text/plain; charset=x-user-defined');
+    r.send();
+    if (r.responseText.length !== blob.size + 1) throw new Error('cut short');
+    return Uint8Array.from({length: blob.size}, (_, i) => r.responseText.charCodeAt(i + 1));
+  } catch (e) {
+    console.error(e), say('Could not read the disc. Was its file moved?', 5000);
+    throw new M.FS.ErrnoError(29);  // EIO
+  } finally { URL.revokeObjectURL(url); }
+}
+const tracks = new Set();  // the names in DIR that are read so
+function addTrack(file) {
+  M.FS.writeFile(DIR + file.name, '');
+  const node = M.FS.lookupPath(DIR + file.name).node;
+  node.usedBytes = file.size;
+  node.stream_ops = {...node.stream_ops, read: onDemand(file)};
+  tracks.add(file.name), picked.add(file.name);
+}
 async function forget(name) {  // an earlier game's file, unless stored
   if (db && await request(db.transaction('files').objectStore('files').count(name))) return;
-  if (picked.delete(name)) M.FS.unlink(DIR + name);
+  if (picked.delete(name)) M.FS.unlink(DIR + name), tracks.delete(name);
 }
 
 /* ---- opening ---- */
@@ -82,8 +133,14 @@ async function openFiles(files) {
   try {
     stop();
     started = new Date();
-    const names = [];
+    const names = [], sheet = n => /\.cue$/i.test(n);
+    const given = files.some(f => sheet(f.name)), disc = given || sheet(waiting ?? '');
+    const missing = !given && disc ? M.FS.readFile(DIR + waiting, {encoding: 'utf8'}) : '';
+    const isTrack = f => /\.bin$/i.test(f.name) && (given || missing.includes(f.name));
+    if (files.some(f => /\.bin$/i.test(f.name) && !isTrack(f) && f.size > 64 << 20))  // no cartridge is that large
+      return void ($('error').textContent = 'A CD game: open its .cue file and all its .bin files together.');
     for (const f of files) {
+      if (isTrack(f)) { addTrack(f); continue; }
       M.FS.writeFile(DIR + f.name, new Uint8Array(await f.arrayBuffer()));
       picked.add(f.name);
       const inside = /\.zip$/i.test(f.name) ? unzip(f.name, 0) : [];
@@ -93,29 +150,36 @@ async function openFiles(files) {
     let game = null;
     const why = {};
     const attempt = name => { if (!game && !(why[name] = tryOpen(name))) game = name; };
-    names.forEach(attempt);
-    if (!game)  // a zip with one file of any name: a game or a BIOS
+    names.filter(n => !disc || sheet(n)).forEach(attempt);  // a System Card picked with its game would open too
+    if (!game && !disc)  // a zip with one file of any name: a game or a BIOS
       for (const zip of names.filter(n => /\.zip$/i.test(n))) for (const n of unzip(zip, 1)) names.push(n), attempt(n);
+    const now = [...names];
+    if (disc) names.push(...waited.filter(n => !names.includes(n)));  // a System Card given before a missing track
     if (!game) useAsBios(names, why, attempt);
-    if (!game && files.length === 1 && M.ccall('web_unclear', 'number', ['string'], [DIR + names[0]])) {
+    if (!game && disc && !given) now.filter(n => !sheet(n)).forEach(attempt);  // another game, not the waiting disc's file
+    if (!game && !disc && files.length === 1 && M.ccall('web_unclear', 'number', ['string'], [DIR + names[0]])) {
       const id = await askSystem(names[0]);
       if (id && !(why[names[0]] = tryOpen(names[0], id))) game = names[0];
     }
     if (!game) {
-      const wants = n => /BIOS|\.zip/.test(why[n]);
+      const wants = n => /BIOS|System Card|\.zip/.test(why[n]);
       waiting = names.find(n => n === waiting) || names.find(wants) || names[0];
-      $('error').textContent = why[waiting].replaceAll(DIR, '').replace(' (use --system)', '') +
+      $('error').textContent = why[waiting].replaceAll(DIR, '').replace(' (use --system)', '')
+        .replace('is not beside it', 'was not opened with it: open the .cue file and all its .bin files together') +
         (wants(waiting) ? '\nHere: open that file too. This browser then keeps it.' : '');
+      waited = names;
       return;
     }
-    waiting = null;
+    waiting = null, waited = [];
     current = {name: game, id: text('web_id')};
     await withCard();
     count(...game === DEMO ? ['play/demo', 'The free game'] : ['play/' + current.id, current.id], true);
     /* its BIOS or parent sets: there the next time. Other games picked with it are not kept */
-    const others = names.filter(n => n !== game && (/\.zip$/i.test(n) ? /\.zip$/i.test(game) : M.FS.stat(DIR + n).size <= 65536));
+    const others = names.filter(n => n !== game && !sheet(n) &&
+      (/\.zip$/i.test(n) ? /\.zip$/i.test(game) : n === 'syscard3.pce' || M.FS.stat(DIR + n).size <= 65536));
     keep(others);
-    for (const n of picked) if (n !== game && !others.includes(n)) forget(n);
+    const listed = sheet(game) ? M.FS.readFile(DIR + game, {encoding: 'utf8'}) : '';
+    for (const n of picked) if (n !== game && !others.includes(n) && !(tracks.has(n) && listed.includes(n))) forget(n);
     start();
   } catch (e) {
     crashed(e);
@@ -127,9 +191,9 @@ async function openFiles(files) {
 function useAsBios(names, why, attempt) {
   const late = n => /bios/i.test(n) ? 1 : 0;
   for (const game of [...names].sort((a, b) => late(a) - late(b))) {
-    const as = why[game]?.match(/\b(coleco|msx|disksys)\.rom/)?.[0];
+    const as = why[game]?.match(/\b(?:(?:coleco|msx|disksys)\.rom|syscard3\.pce)/)?.[0];
     if (!as || names.includes(as)) continue;
-    for (const n of names.filter(n => n !== game && M.FS.stat(DIR + n).size <= 65536).sort((a, b) => late(b) - late(a))) {
+    for (const n of names.filter(n => n !== game && M.FS.stat(DIR + n).size <= 262144 + 512).sort((a, b) => late(b) - late(a))) {
       M.FS.writeFile(DIR + as, M.FS.readFile(DIR + n));
       attempt(game);
       if (!why[game]) return void names.push(as);

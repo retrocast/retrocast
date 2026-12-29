@@ -63,7 +63,8 @@ static int sys_open(const char *path, const Settings *settings, SysInfo *info, c
         Disc *disc = disc_open(path, err, errlen);
         if (!disc) return 1;
         uint8_t *card = file_read_beside(card_name, path, &size);
-        bad = card ? pce_load_cd(&m, card, size, disc) : (disc_close(disc), 1);
+        const int is_card = card && size > 74 && !memcmp(card + size - 74, "PC Engine CD-ROM SYSTEM", 23);  /* all of them, 1.0 to 3.0 */
+        bad = is_card ? pce_load_cd(&m, card, size, disc) : (disc_close(disc), 1);
         free(card);
         if (bad)
             return snprintf(err, errlen, "CD games need a System Card: put your dump of the Super System Card (3.0) beside the game or the "
