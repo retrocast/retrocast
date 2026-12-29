@@ -75,6 +75,23 @@ def main(out):
         f.write(forge(2048, 0x4248D3E3))
     games(os.path.join(out, "games"))
     sheets(os.path.join(out, "fuzz_disc"))
+    chds(out)
+
+
+def chds(out):
+    """The images of tests/discs, and the first packed part of each for its decoder."""
+    os.makedirs(os.path.join(out, "fuzz_unpack"), exist_ok=True)
+    for which, codec in enumerate(("cdlz", "cdfl", "cdzs", "cdzl")):  # as fuzz_unpack.c numbers them
+        with open(os.path.join(ROOT, "tests", "discs", codec + ".chd"), "rb") as f:
+            image = f.read()
+        with open(os.path.join(out, "fuzz_disc", codec + ".chd"), "wb") as f:
+            f.write(image)
+        where = int.from_bytes(image[40:48], "big")
+        first = int.from_bytes(image[where + 4:where + 10], "big")
+        size = 8 * 2352
+        part = image[first:first + size] if codec == "cdfl" else image[first + 3:first + 3 + int.from_bytes(image[first + 1:first + 3], "big")]
+        with open(os.path.join(out, "fuzz_unpack", codec), "wb") as f:
+            f.write(bytes([which]) + size.to_bytes(2, "little") + part)
 
 
 def sheets(out):

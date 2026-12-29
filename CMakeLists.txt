@@ -266,7 +266,7 @@ endif()
 
 # After the flags above, which only reach the targets that follow.
 # Shared by every system: input recordings and the pad bits (core/).
-add_library(core STATIC core/input_log.c core/detect.c core/zip.c core/disc.c core/romset.c core/capture.c core/file.c core/state_file.c core/devices/eeprom93c46.c core/audio/fm.c core/audio/opn.c core/audio/qsound.c core/audio/pokey.c core/audio/sn76489.c core/audio/ay8910.c core/devices/tms9918.c)
+add_library(core STATIC core/input_log.c core/detect.c core/zip.c core/disc.c core/chd.c core/unpack.c core/romset.c core/capture.c core/file.c core/state_file.c core/devices/eeprom93c46.c core/audio/fm.c core/audio/opn.c core/audio/qsound.c core/audio/pokey.c core/audio/sn76489.c core/audio/ay8910.c core/devices/tms9918.c)
 target_include_directories(core PUBLIC core core/audio core/devices)
 # Instruction templates for the recompilers (build-time tools).
 add_library(recomp_template STATIC core/recomp/template.c)
@@ -315,9 +315,9 @@ if(TESTS)
     add_executable(settings_test core/frontend/settings_test.c core/frontend/settings.c)  # the menu's ini reads and writes
     target_include_directories(settings_test PRIVATE core/frontend)
     add_test(NAME settings COMMAND settings_test ${CMAKE_CURRENT_BINARY_DIR})
-    add_executable(disc_test core/disc_test.c)  # core/disc.c: tracks, gaps and sector kinds; sheets it must refuse
+    add_executable(disc_test core/disc_test.c)  # core/disc.c: tracks, gaps and sector kinds; sheets it must refuse; CHD images
     target_link_libraries(disc_test PRIVATE core)
-    add_test(NAME disc COMMAND disc_test ${CMAKE_CURRENT_BINARY_DIR})
+    add_test(NAME disc COMMAND disc_test ${CMAKE_CURRENT_BINARY_DIR} ${CMAKE_SOURCE_DIR}/tests/discs)
     add_executable(input_log_test core/input_log_test.c)  # recordings: versions 2-4 written and read back
     target_link_libraries(input_log_test PRIVATE core)
     add_test(NAME input_log COMMAND input_log_test ${CMAKE_CURRENT_BINARY_DIR})
@@ -440,6 +440,7 @@ endif()
 # Fuzz targets (tests/fuzz), with -DFUZZ=ON and the sanitizers (the nightly run): libFuzzer under Clang,
 # else a main() that replays the files it is given (tests/fuzz/run.sh).
 if(TESTS AND SANITIZE AND FUZZ)
+    target_compile_definitions(core PRIVATE FUZZING_BUILD_MODE_UNSAFE_FOR_PRODUCTION)  # a CHD's map is read whatever its CRC (chd.c)
     if(CMAKE_C_COMPILER_ID MATCHES "Clang")
         set(fuzz_driver "")
         set(fuzz_link -fsanitize=fuzzer)
@@ -453,6 +454,9 @@ if(TESTS AND SANITIZE AND FUZZ)
     add_executable(fuzz_disc tests/fuzz/fuzz_disc.c ${fuzz_driver})
     target_link_libraries(fuzz_disc PRIVATE core)
     target_link_options(fuzz_disc PRIVATE ${fuzz_link})
+    add_executable(fuzz_unpack tests/fuzz/fuzz_unpack.c ${fuzz_driver})
+    target_link_libraries(fuzz_unpack PRIVATE core)
+    target_link_options(fuzz_unpack PRIVATE ${fuzz_link})
     add_executable(fuzz_input_log tests/fuzz/fuzz_input_log.c ${fuzz_driver})
     target_link_libraries(fuzz_input_log PRIVATE core)
     target_link_options(fuzz_input_log PRIVATE ${fuzz_link})

@@ -5,11 +5,12 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "chd.h"
 #include "file.h"
 
 enum { CUE_MAX = 1 << 20, STANDARD_GAP = 2 * DISC_RATE, SECTORS_MAX = 100 * 60 * DISC_RATE };
 
-/* Where a track's sectors are: `count` of them from sector `lba` on, at `offset` in `file`. */
+/* Where a track's sectors are: `count` of them from sector `lba` on, at `offset` in `file` (a CHD: its sector). */
 typedef struct {
     int file, size, skip;  /* bytes a sector takes in the file, and those before its data */
     int32_t lba, count;
@@ -18,6 +19,7 @@ typedef struct {
 
 struct Disc {
     int tracks, files;
+    Chd *chd;  /* or NULL: a sheet and its files */
     int32_t end;
     DiscTrack track[DISC_TRACKS_MAX];
     Source source[DISC_TRACKS_MAX];
@@ -152,12 +154,65 @@ static int lay_out(Disc *d, const Sheet *sheet, char *err, size_t errlen) {
     return 0;
 }
 
+/* The tracks of a CHD, as its notes state them. Each starts at a multiple of 4 sectors in the file. */
+static int read_chd(Disc *d, char *err, size_t errlen) {
+    static const struct { const char *name; int kind; } TYPES[] = {
+        {"AUDIO", 0}, {"MODE1", 1}, {"MODE1_RAW", 2}, {"MODE2_FORM1", 3}, {"MODE2", 4}, {"MODE2_FORM_MIX", 4}, {"MODE2_RAW", 5}};
+    int32_t lba = 0, offset = 0;
+    char note[256];
+    for (;; d->tracks++) {
+        int number, count, pregap = 0, postgap = 0, kind = -1;
+        char type[16], pregap_type[16] = "";
+        if (chd_note(d->chd, "CHT2", d->tracks, note, sizeof note) && chd_note(d->chd, "CHTR", d->tracks, note, sizeof note)) break;
+        const int got = sscanf(note, "TRACK:%3d TYPE:%15s SUBTYPE:%*s FRAMES:%7d PREGAP:%7d PGTYPE:%15s PGSUB:%*s POSTGAP:%7d", &number, type, &count,
+                               &pregap, pregap_type, &postgap);
+        if (got < 3 || d->tracks == DISC_TRACKS_MAX || number != (d->tracks ? d->track[d->tracks - 1].number + 1 : number) || number < 1)
+            return snprintf(err, errlen, "its list of tracks is damaged"), -1;
+        for (int i = 0; i < (int)(sizeof TYPES / sizeof *TYPES); i++)
+            if (!strcmp(type, TYPES[i].name)) kind = TYPES[i].kind;
+        if (kind < 0) return snprintf(err, errlen, "track %d is of a kind not read: %s", number, type), -1;
+        const int held = pregap_type[0] == 'V';  /* the gap is in the file, else only stated */
+        if (count < 1 || pregap < 0 || postgap < 0 || count > chd_sectors(d->chd) - offset || (held && pregap >= count) || pregap > SECTORS_MAX || postgap > SECTORS_MAX)
+            return snprintf(err, errlen, "track %d is not in the file", number), -1;
+        DiscTrack *t = &d->track[d->tracks];
+        t->number = number, t->data = KINDS[kind].data, t->pregap = lba;
+        /* the first track's standard gap is before sector 0 */
+        if (!held) lba += d->tracks ? pregap : pregap > STANDARD_GAP ? pregap - STANDARD_GAP : 0;
+        d->source[d->tracks] = (Source){.skip = KINDS[kind].skip, .lba = lba, .count = count, .offset = offset};
+        t->start = lba + (held ? pregap : 0);
+        t->end = lba += count + postgap;
+        offset += (count + 3) / 4 * 4;
+        if (lba > SECTORS_MAX) return snprintf(err, errlen, "it is longer than a CD"), -1;
+    }
+    d->swapped[0] = 1;  /* its audio has the high byte first */
+    d->end = lba;
+    return d->tracks ? 0 : (snprintf(err, errlen, "no CD tracks in it"), -1);
+}
+
+static int is_chd(const char *path) {
+    const char *dot = strrchr(path, '.');
+    return dot && !text_casecmp(dot, ".chd");
+}
 int disc_named(const char *path) {
     const char *dot = strrchr(path, '.');
-    return dot && !text_casecmp(dot, ".cue");
+    return is_chd(path) || (dot && !text_casecmp(dot, ".cue"));
+}
+
+static Disc *open_chd(const char *path, char *err, size_t errlen) {
+    Chd *chd = chd_open(path, err, errlen);
+    if (!chd) return NULL;
+    Disc *d = calloc(1, sizeof *d);
+    char why[128] = "out of memory";
+    if (!d) return chd_close(chd), snprintf(err, errlen, "%s", why), NULL;
+    d->chd = chd;
+    if (!read_chd(d, why, sizeof why)) return d;
+    snprintf(err, errlen, "%s: %s", path, why);
+    disc_close(d);
+    return NULL;
 }
 
 Disc *disc_open(const char *path, char *err, size_t errlen) {
+    if (is_chd(path)) return open_chd(path, err, errlen);
     const long long size = file_size(path);
     if (size > CUE_MAX) return snprintf(err, errlen, "%s: not a .cue sheet", path), NULL;
     char *text = (char *)file_read(path, NULL);
@@ -178,6 +233,7 @@ void disc_close(Disc *d) {
     if (!d) return;
     for (int i = 0; i < DISC_TRACKS_MAX; i++)
         if (d->file[i]) fclose(d->file[i]);
+    chd_close(d->chd);
     free(d);
 }
 
@@ -202,7 +258,7 @@ static int read_sector(Disc *d, int32_t lba, int data, uint8_t *out, size_t size
     const Source *s = &d->source[t - d->track];
     if (lba < s->lba || lba >= s->lba + s->count) return 0;  /* a gap that is not in the file */
     FILE *f = d->file[s->file];
-    if (fseek(f, s->offset + (long)(lba - s->lba) * s->size + s->skip, SEEK_SET) || fread(out, 1, size, f) != size) {
+    if (d->chd ? chd_read(d->chd, (int32_t)s->offset + lba - s->lba, s->skip, out, size) != 0 : fseek(f, s->offset + (long)(lba - s->lba) * s->size + s->skip, SEEK_SET) || fread(out, 1, size, f) != size) {
         memset(out, 0, size);
         return -1;
     }

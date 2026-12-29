@@ -1,6 +1,6 @@
 /* A CD image, read a sector at a time, for every system with a CD drive: a
- * .cue sheet with its .bin files (one per track, or one for all). Nothing is
- * loaded whole. When a sector arrives is the system's affair: its drive
+ * .cue sheet with its .bin files (one per track, or one for all), or a .chd.
+ * Nothing is loaded whole. When a sector arrives is the system's affair: its drive
  * keeps the time in the machine's clocks, and a read here takes none.
  *
  * Sectors are counted as the drives do (LBA): 0 is the first one after the
@@ -23,7 +23,7 @@ typedef struct {
 
 typedef struct Disc Disc;
 
-/* 1 when path has the extension of an image read here (.cue). */
+/* 1 when path has the extension of an image read here (.cue, .chd). */
 int disc_named(const char *path);
 
 /* NULL when it cannot be opened, or is not one we read: why in err. */

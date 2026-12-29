@@ -17,4 +17,4 @@ static int disc(const uint8_t *d, size_t n) {
     return n >= 0x1000 && !memcmp(d + 0x820, "PC Engine CD-ROM SYSTEM", 23) ? 100 : 0;
 }
 
-const SystemDetector pce_detector = {"pce", "PC Engine / TurboGrafx-16", ".pce .sgx .cue", score, disc};
+const SystemDetector pce_detector = {"pce", "PC Engine / TurboGrafx-16", ".pce .sgx .cue .chd", score, disc};

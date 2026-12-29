@@ -202,6 +202,18 @@ SNES_CASES = [
 ]
 
 
+def chd(data):
+    """A CHD, not packed, of one data track (2,048 bytes a sector)."""
+    sectors = len(data) // 2048
+    note = b"TRACK:1 TYPE:MODE1 SUBTYPE:NONE FRAMES:%d PREGAP:0 PGTYPE:MODE1 PGSUB:NONE POSTGAP:0\0" % sectors
+    hunk, words = 2448, lambda n, *v: b"".join(x.to_bytes(n, "big") for x in v)
+    first = 4  # the data's first hunk: the header, the map and the note come before
+    head = b"MComprHD" + words(4, 124, 5, 0, 0, 0, 0) + words(8, sectors * hunk, 124, 1000) + words(4, hunk, hunk) + bytes(60)
+    out = head + words(4, *range(first, first + sectors))
+    out = out.ljust(1000, b"\0") + b"CHT2\x01" + words(3, len(note)) + bytes(8) + note
+    return out.ljust(first * hunk, b"\0") + b"".join(data[i * 2048:(i + 1) * 2048] + bytes(400) for i in range(sectors))
+
+
 N64_CASES = [(name, bytes.fromhex(word) + bytes(size - 4), want) for name, word, size, want in [
     ("game.z64", "80371240", 0x1000, "n64"),
     ("game.v64", "37804012", 0x2000, "n64"),
@@ -292,6 +304,11 @@ class TestDetect(unittest.TestCase):
                 r = subprocess.run([RUNNER, path], capture_output=True, text=True)
                 self.assertEqual((r.returncode, r.stdout.strip()), (1, "") if want is None else (0, want), r.stderr)
                 self.assertIn("d.bin" if d_bin is None else "", r.stderr)  # the missing file is named
+
+        for name, first, want in (("game.chd", bytes(data), "pce"), ("other.chd", bytes(len(data)), None)):
+            with self.subTest(file=name):
+                r = subprocess.run([RUNNER, self.write(name, name, chd(first))], capture_output=True, text=True)
+                self.assertEqual((r.returncode, r.stdout.strip()), (1, "") if want is None else (0, want), r.stderr)
 
     def test_cps2_program_chip(self):
         built_ids = subprocess.run([RUNNER, "--systems"], capture_output=True, text=True).stdout.split()
