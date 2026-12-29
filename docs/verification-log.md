@@ -20,6 +20,21 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
 [Nintendo 64](../systems/n64/docs/verification-log.md).
 
 
+## 2026-12-29 · CD images, the first part: `.cue` and `.bin`
+
+`core/disc.c` reads a CD image a sector at a time, for every system that will have a CD drive. No system uses it yet.
+
+- `disc_test`: a file per track and one for all, sectors of 2,048, 2,336 and 2,352 bytes, gaps in the file and gaps the
+  sheet only states, swapped audio, and 13 sheets that must be refused with their reason. GCC, and Clang with
+  AddressSanitizer and UBSan.
+- `fuzz_disc` (libFuzzer, both sanitizers): 8.8 million sheets in four runs of 50 seconds, no finding. Each disc that
+  opens must have its tracks in order, and the ends of every track are read.
+- Two real discs, every sector read: Prince of Persia (Japan) for the PC Engine (19 tracks, 192,803 sectors) and
+  Mansion of Hidden Souls (USA) for the Mega CD (2 tracks, 260,346). Each system's signature is at its place: the PC
+  Engine's in the second sector of the data track, the Mega CD's in the first.
+
+Not checked: the audio against another program's, a sheet from a program other than Redump's.
+
 ## 2026-12-28 · The open menu draws only when something happens
 
 A player saw the graphics card at work while the game was paused: the window drew the same picture and the menu over it up to

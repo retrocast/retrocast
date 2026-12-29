@@ -74,6 +74,18 @@ def main(out):
     with open(os.path.join(out, "5200.rom"), "wb") as f:
         f.write(forge(2048, 0x4248D3E3))
     games(os.path.join(out, "games"))
+    sheets(os.path.join(out, "fuzz_disc"))
+
+
+def sheets(out):
+    """Two .cue sheets over the file x that fuzz_disc.c puts beside them (500 sectors)."""
+    os.makedirs(out, exist_ok=True)
+    for name, text in (("tracks", "FILE x BINARY\nTRACK 01 AUDIO\nINDEX 01 00:00:00\nTRACK 02 MODE1/2352\nINDEX 00 00:01:00\n"
+                                  "INDEX 01 00:03:00\nTRACK 03 MODE2/2336\nPREGAP 00:02:00\nINDEX 01 00:05:00\nPOSTGAP 00:00:10\n"),
+                       ("files", "CATALOG 0000000000000\r\nFILE \"x\" BINARY\r\n  TRACK 01 MODE1/2048\r\n    INDEX 01 00:00:00\r\n"
+                                 "FILE \"x\" MOTOROLA\r\n  TRACK 02 AUDIO\r\n    INDEX 00 00:00:00\r\n    INDEX 01 00:02:00\r\n")):
+        with open(os.path.join(out, name + ".cue"), "wb") as f:
+            f.write(text.encode())
 
 
 def games(out):

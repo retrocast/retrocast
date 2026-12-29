@@ -21,6 +21,7 @@ retrocast/
     input_log.c      input recordings, pad bits
     detect.c         which system a file is for, from its bytes; system_detect.c: the same as a program
     zip.c, romset.c  zips; MAME sets: chips found by size and CRC, wired into regions
+    disc.c           CD images (.cue with .bin), read a sector at a time; tracks and gaps
     state_file.c     a save state: a PNG of the picture, the state in a chunk
     capture.c, file.c  the headless programs' PPM and WAV; a whole file read
     audio/           sound chips used by two systems or more (fm, opn, qsound, pokey, sn76489, ay8910)
