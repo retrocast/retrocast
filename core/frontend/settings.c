@@ -60,8 +60,8 @@ static const SettingOption TAIL[] = {
 static void write_options(FILE *f, const SettingOption *o) {
     for (; o && o->key; o++) {
         if (setting_is_caption(o)) continue;
-        fprintf(f, "\n# %s: ", o->key);
-        for (const char *h = o->help; *h; h++)
+        if (o->help) fprintf(f, "\n# %s: ", o->key);
+        for (const char *h = o->help ? o->help : ""; *h; h++)
             fputs(*h == '\n' ? "\n# " : (char[2]){*h, 0}, f);
         if (o->choices) {  /* the values as the file spells them */
             fputs("\n# values:", f);
@@ -71,7 +71,7 @@ static void write_options(FILE *f, const SettingOption *o) {
                 c += len + (c[len] == '|');
             }
         }
-        fprintf(f, "\n%s = %s\n", o->key, o->def);
+        fprintf(f, "%s%s = %s\n", o->help ? "\n" : "", o->key, o->def);
     }
 }
 

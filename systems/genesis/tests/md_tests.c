@@ -6,6 +6,7 @@
  * battery RAM, TMSS; the VDP's ports, a DMA, both interrupts and a
  * plane tile and a sprite on screen; save states and the reset button;
  * the PSG's and the YM2612's pitch and level, the release, timer A, the DAC.
+ * And the Mega CD: word RAM's two modes and waits, rotation, the drive, its controller, sounds, states.
  * They check this code against the hardware facts in
  * systems/genesis/docs/roadmap.md, not against a console. Prints each failure;
  * exit code 0 when all pass. */
@@ -655,6 +656,185 @@ static void states(const char *path) {
     CHECK(m.cpu.pc == 0x204 && r16(0xFF0010) == count && !m.z80_run, "reset: pc $%06X", m.cpu.pc);
 }
 
+/* ---- the Mega CD, with a BIOS and a disc made here ---- */
+/* Its 68000 runs these instructions from its reset, then loops, for this many lines of the console. */
+static void sub_code(const uint16_t *code, int n, int lines) {
+    Mcd *cd = m.mcd;
+    static const uint16_t vectors[4] = {0, 0x4000, 0, 0x200};
+    w8(0xA12001, 0);  /* held in reset */
+    memcpy(cd->pram, vectors, sizeof vectors);
+    memcpy(cd->pram + 0x100, code, (size_t)n * 2);
+    cd->pram[0x100 + n] = 0x60FE;  /* BRA.S to itself */
+    w8(0xA12001, 1);
+    while (lines--) md_run_line(&m);
+    r16(0xA12000);  /* it runs when the console looks */
+}
+static void sub_w16(uint32_t a, unsigned v) {
+    sub_code((const uint16_t[]){0x33FC, (uint16_t)v, (uint16_t)(a >> 16), (uint16_t)a}, 4, 2);  /* MOVE.W #v,a */
+}
+static void sub_w8(uint32_t a, unsigned v) {
+    sub_code((const uint16_t[]){0x13FC, (uint16_t)v, (uint16_t)(a >> 16), (uint16_t)a}, 4, 2);  /* MOVE.B #v,a */
+}
+static void cdc_reg(int r, unsigned v) { sub_w8(0xFF8005, (unsigned)r), sub_w8(0xFF8007, v); }
+static void drive_play(int sector) {  /* the ten digits of a command, the last one their checksum */
+    int at = sector + 150, sum = 3;
+    uint8_t c[10] = {3, 0, 0, 0, (uint8_t)(at / 75 / 10), (uint8_t)(at / 75 % 10), (uint8_t)(at % 75 / 10), (uint8_t)(at % 75 % 10)};
+    for (int i = 4; i < 8; i++) sum += c[i];
+    c[9] = ~sum & 15;
+    for (int i = 0; i < 10; i += 2) sub_w16(0xFF8042 + (uint32_t)i, (unsigned)c[i] << 8 | c[i + 1]);
+    for (int i = 0; i < 20; i++) md_run_frame(&m);  /* the seek, then a few sectors */
+    r16(0xA12000);
+}
+/* 60 sectors of data, each byte its sector's number and its place, and 75 of audio, 8192 left and -4096 right */
+static uint8_t disc_byte(int sector, int i) { return (uint8_t)(sector * 7 + i); }
+static Disc *make_disc(const char *path, int first) {
+    char bin[1100], cue[1100], err[256] = "";
+    snprintf(bin, sizeof bin, "%s.bin", path), snprintf(cue, sizeof cue, "%s.cue", path);
+    const char *name = bin;
+    for (const char *p = bin; *p; p++)
+        if (*p == '/' || *p == '\\') name = p + 1;
+    FILE *f = fopen(bin, "wb");
+    if (!f) return NULL;
+    for (int s = 0; s < 60; s++)
+        for (int i = 0; i < 2048; i++) fputc(s ? disc_byte(s, i) : i < 8 ? "SEGADISC"[i] : i == 0x20B ? first : 0, f);
+    for (int i = 0; i < 75 * 588; i++) fwrite("\x00\x20\x00\xF0", 1, 4, f);
+    fclose(f);
+    if (!(f = fopen(cue, "w"))) return NULL;
+    fprintf(f, "FILE \"%s\" BINARY\n TRACK 01 MODE1/2048\n  INDEX 01 00:00:00\n TRACK 02 AUDIO\n  INDEX 01 00:00:60\n", name);
+    fclose(f);
+    Disc *d = disc_open(cue, err, sizeof err);
+    CHECK(d, "the made disc: %s", err);
+    return d;
+}
+static void load_cd(const char *path, int first) {
+    static uint8_t bios[MCD_BIOS_SIZE];
+    char err[128] = "";
+    md_free(&m);
+    make_rom("U", 0);
+    memcpy(bios, rom, sizeof rom), memcpy(bios + 0x180, "BR ", 3);
+    CHECK(md_load_cd(&m, bios, sizeof bios, make_disc(path, first), err, sizeof err) == 0, "load: %s", err);
+}
+static void mega_cd(const char *path) {
+    load_cd(path, 0x7A);
+    if (!m.mcd) return;
+    Mcd *cd = m.mcd;
+    CHECK(r8(0xA10001) == 0x80, "version with the unit $%02X", r8(0xA10001));
+    CHECK(r16(0x000100) == 0x5345 && r16(0x000180) == 0x4252, "the BIOS at 0");
+    w16(0xA12006, 0x1234);
+    CHECK(r16(0x70) == 0xFFFF && r16(0x72) == 0x1234, "the gate array overrides the BIOS H-interrupt vector");
+
+    /* program RAM through the console's 128 KB window, while it has the bus */
+    w8(0xA12003, 0x40), w16(0x020010, 0xABCD);
+    CHECK(r16(0x020010) == 0xABCD && cd->pram[0x10008] == 0xABCD, "program RAM, second bank");
+    w8(0xA12003, 0);
+    CHECK(r16(0x020010) != 0xABCD, "program RAM, first bank");
+
+    /* word RAM is one side's at a time: the 68000 without it waits, for a read as for a write */
+    w16(0x200000, 0x1234), w16(0x200004, 0);
+    static const uint16_t share[] = {
+        0x3039, 0x0008, 0x0000, 0x33C0, 0x0000, 0x1000,  /* MOVE.W $80000,D0; MOVE.W D0,$1000 */
+        0x33FC, 0xBEEF, 0x0008, 0x0002,                  /* MOVE.W #$BEEF,$80002 */
+        0x13FC, 0x0001, 0x00FF, 0x8003,                  /* MOVE.B #1,$FF8003: the console's again */
+        0x33FC, 0xCAFE, 0x0008, 0x0004,                  /* MOVE.W #$CAFE,$80004 */
+        0x33FC, 0x600D, 0x0000, 0x1002};                 /* MOVE.W #$600D,$1002 */
+    cd->pram[0x800] = cd->pram[0x801] = 0;
+    sub_code(share, sizeof share / 2, 20);
+    CHECK(cd->pram[0x800] == 0 && r16(0x200000) == 0x1234, "a read of word RAM the console has did not wait");
+    w8(0xA12003, 2), md_run_line(&m);
+    CHECK((r8(0xA12003) & 3) == 1 && cd->pram[0x800] == 0x1234 && r16(0x200002) == 0xBEEF, "word RAM there and back: $%04X $%04X",
+          cd->pram[0x800], r16(0x200002));
+    CHECK(cd->pram[0x801] == 0 && r16(0x200004) == 0, "a write to word RAM the console has did not wait");
+    w8(0xA12003, 2), md_run_line(&m), r16(0xA12000);
+    CHECK(cd->pram[0x801] == 0x600D && cd->wram[2] == 0xCAFE, "the write after its wait: $%04X", cd->wram[2]);
+
+    /* rotation: a line of eight pixels of stamp 1, then of every second one */
+    for (int half = 0; half < 2; half++) {
+        cd->wram[0x40] = 0x1234, cd->wram[0x41] = 0x5678, cd->wram[0x8000] = 1;
+        static const uint32_t REG[] = {0xFF8058, 0xFF805A, 0xFF805C, 0xFF805E, 0xFF8060, 0xFF8062, 0xFF8064, 0xFF8066};
+        const uint16_t value[] = {0, 0x4000, 0, 0x6000, 0, half ? 4 : 8, 1, 0x7000}, vector[4] = {0, 0, half ? 0x1000 : 0x800, 0};
+        memcpy(cd->wram + 0xE000, vector, sizeof vector);
+        for (int i = 0; i < 8; i++) sub_w16(REG[i], value[i]);
+        CHECK(cd->wram[0xC000] == (half ? 0x1357 : 0x1234) && cd->wram[0xC001] == 0x5678 && !cd->gpu.active, "stamp drawn: $%04X $%04X",
+              cd->wram[0xC000], cd->wram[0xC001]);
+    }
+
+    /* 1 Mbit mode: a bank each, the console's also as columns of cells */
+    sub_w8(0xFF8003, 4);
+    w16(0x200100, 0x4321);
+    CHECK(cd->wram[0x100] == 0x4321 && r16(0x220004) == 0x4321, "word RAM as cells: $%04X", r16(0x220004));
+    sub_w16(0x0C0100, 0x7777);
+    CHECK(cd->wram[0x101] == 0x7777 && r16(0x200100) == 0x4321, "the other bank");
+    sub_w8(0xFF8003, 5);
+    CHECK(r16(0x200100) == 0x7777, "the banks exchanged: $%04X", r16(0x200100));
+
+    /* the drive: data through the controller to program RAM */
+    sub_w8(0xFF8037, 4);
+    cdc_reg(10, 0x84), cdc_reg(1, 2);
+    drive_play(20);
+    cdc_reg(10, 0);
+    const uint16_t from = (uint16_t)((cd->cdc.pointer & 0x3FFE) + 4);
+    const uint8_t *head = cd->cdc.header;
+    const int sector = (head[1] >> 4) * 750 + (head[1] & 15) * 75 + (head[2] >> 4) * 10 + (head[2] & 15) - 150;
+    CHECK(sector > 20 && sector < 60, "sector %d under the laser", sector);
+    sub_w8(0xFF8004, 5), sub_w16(0xFF800A, 0x10000 >> 3);
+    cdc_reg(2, 2047 & 0xFF), cdc_reg(3, 2047 >> 8), cdc_reg(4, from & 0xFF), cdc_reg(5, from >> 8), cdc_reg(6, 0);
+    for (int i = 0; i < 20; i++) md_run_line(&m);
+    CHECK(r8(0xA12004) & 0x80, "the transfer has not ended");
+    int wrong = 0;
+    for (int i = 0; i < 1024; i++) wrong += cd->pram[0x8000 + i] != (disc_byte(sector, 2 * i) << 8 | disc_byte(sector, 2 * i + 1));
+    CHECK(!wrong, "%d words of sector %d wrong", wrong, sector);
+
+    /* CD audio, and a voice of the PCM chip over it */
+    drive_play(70);
+    CHECK(cd->cdd.sample[3][0] == 8192 && cd->cdd.sample[3][1] == -4096, "CD audio: %d %d", cd->cdd.sample[3][0], cd->cdd.sample[3][1]);
+    memset(cd->pcm.ram, 0x80 | 64, sizeof cd->pcm.ram);
+    static const uint8_t voice[][2] = {{7, 0xC0}, {0, 0x80}, {1, 0x0F}, {2, 0}, {3, 8}, {6, 0}, {8, 0xFE}};
+    for (unsigned i = 0; i < sizeof voice / sizeof *voice; i++) sub_w8(0xFF0001 + 2u * voice[i][0], voice[i][1]);
+    CHECK(cd->pcm.out[0] == 64 * 0x80 * 15 >> 5 && cd->pcm.out[1] == 0, "PCM voice: %d %d", cd->pcm.out[0], cd->pcm.out[1]);
+
+    uint32_t size;
+    const uint8_t *battery = md_battery(&m, &size);
+    CHECK(size == 0x2000 && !memcmp(battery + 0x1FE0, "SEGA_CD_ROM", 11), "backup RAM formatted");
+
+    /* a state while the disc plays: the same frames after it */
+    static Mcd after;
+    char err[128] = "";
+    CHECK(md_state_save(&m, path) == 0, "state save");
+    for (int i = 0; i < 3; i++) md_run_frame(&m);
+    r16(0xA12000), after = *cd;
+    CHECK(md_state_load(&m, path, err, sizeof err) == 0 && m.mcd == cd, "state load: %s", err);
+    for (int i = 0; i < 3; i++) md_run_frame(&m);
+    r16(0xA12000);
+    CHECK(!memcmp(cd, &after, sizeof after), "the unit after a loaded state differs");
+    after = *cd;
+    cd->held = 200;
+    CHECK(md_state_save(&m, path) == 0 && (cd->held = 0, md_state_load(&m, path, err, sizeof err)) != 0, "200 kept writes loaded");
+    CHECK(!memcmp(cd, &after, sizeof after), "a refused state changed the unit");
+    CHECK(md_state_save(&m, path) == 0, "state save");
+    md_reset(&m);
+    CHECK(m.mcd == cd && !cd->run && cd->request && !cd->mode_1m && !cd->pcm.enable, "the reset button");
+    sub_w16(0x001000, 0xC0DE);
+    CHECK(cd->pram[0x800] == 0xC0DE, "the sub-CPU can write program RAM after a console reset");
+    /* Stacking the main CPU's address error in word RAM catches up the
+     * running sub-CPU before the main interpreter aborts its instruction. */
+    m.rom[0x0E] = 2;  /* vector 3 points to $200 */
+    m.cpu.pc = 0x204, m.cpu.ir = 0x3010, m.cpu.a[0] = 1;  /* MOVE.W (A0),D0 */
+    m.cpu.stopped = m.cpu.trace = m.cpu.ipl = m.cpu.ipl_late = 0;
+    m.cpu.a[7] = 0x200100;
+    m.cpu.cycles += 200;
+    uint64_t sub_cycles = cd->cpu.cycles;
+    m68k_step(&m.cpu);
+    CHECK(m.cpu.pc == 0x204 && m.cpu.ir == 0x46FC && !m.cpu.group0 && !m.cpu.halted && cd->cpu.cycles > sub_cycles,
+          "the main CPU took an address error while the sub-CPU ran");
+    load_cd(path, 0x64);
+    CHECK(md_state_load(&m, path, err, sizeof err) != 0, "a state loaded with another disc");
+    md_free(&m);
+    remove(path);
+    char file[1100];
+    snprintf(file, sizeof file, "%s.bin", path), remove(file);
+    snprintf(file, sizeof file, "%s.cue", path), remove(file);
+}
+
 /* The YM2612's samples for a fixed program, pinned: moving the operator
  * (core/audio/fm.c) must not change one bit. */
 static void ym_golden(void) {
@@ -730,6 +910,7 @@ int main(int argc, char **argv) {
     ym_ladder();
     ym_golden();
     states(path);
+    mega_cd(path);
     md_free(&m);
     printf(failed ? "%d failed\n" : "all passed\n", failed);
     return failed != 0;

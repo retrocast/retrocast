@@ -9,6 +9,7 @@
 static const SettingOption SYS[] = {
     {"region", "Region", "auto=From the ROM|ntsc=NTSC|pal=PAL", "auto", "The console to run as:\nauto = the ROM's.", 0},
     {"bios", NULL, NULL, "default", "A file name.", 0},
+    {"bios_2", NULL, NULL, "second", NULL, 0},
     {NULL, NULL, NULL, NULL, NULL, 0},
 };
 
@@ -40,7 +41,7 @@ int main(int argc, char **argv) {
     settings_load(&s, path, NULL, SYS, taken);
     CHECK(read_all(path, text, sizeof text) == 0);
     CHECK(strstr(text, "\n# region: The console to run as:\n# auto = the ROM's.\n# values: auto ntsc pal\nregion = auto\n"));
-    CHECK(strstr(text, "\n# bios: A file name.\nbios = default\n"));  /* free text: no values */
+    CHECK(strstr(text, "\n# bios: A file name.\nbios = default\nbios_2 = second\n"));  /* free text: no values */
     CHECK(strstr(text, "\nscale = fit\n") && strstr(text, "\nrecord_misses = 1\n"));
     CHECK(strstr(text, "scale = fit") < strstr(text, "region = auto") &&
           strstr(text, "region = auto") < strstr(text, "record_misses = 1"));  /* the frontend's, the system's, the tail */

@@ -102,7 +102,7 @@ From the file's bytes, not its name:
 |---|---|
 | NES, FDS | their headers |
 | Game Boy | the logo and the header checksum |
-| Genesis | "SEGA" at $100 |
+| Genesis | "SEGA" at $100; a Mega CD disc (`.cue`, `.chd`) by "SEGADISC" or "SEGABOOTDISC" at its start |
 | Master System | "TMR SEGA" at $1FF0, $3FF0, $7FF0 or $1FFF0 |
 | Atari 2600 | its size and reset vector, with `.a26` to confirm |
 | PC Engine | its size and reset vector, with `.pce`; a CD (`.cue`, `.chd`) by the text at the start of its first data track |

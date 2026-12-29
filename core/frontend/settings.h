@@ -37,7 +37,8 @@ typedef struct {
                            * an optional "=Name" the menu shows ("0=Off|1=On");
                            * NULL: free text, only in the file */
     const char *def;      /* the default, as the file spells it */
-    const char *help;     /* what it does: the file's comment and the menu's description ('\n': a new line in the file) */
+    const char *help;     /* what it does: the file's comment and the menu's description ('\n': a new line in the file);
+                           * NULL: the option above says it (free text only) */
     int live;             /* the system's setting() takes it at once; else when the game is opened again */
 } SettingOption;
 /* A heading in the menu's list, grouping the rows under it: no key, nothing in the file. */

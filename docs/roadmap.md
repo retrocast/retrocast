@@ -16,7 +16,7 @@ What is left for each is in its own roadmap.
 |---|---|---|
 | NES and Famicom Disk System | [NES](../systems/nes/docs/roadmap.md) | the last licensed board (555), NMI timing against Mesen2, two test ROMs |
 | Game Boy and Game Boy Color | [Game Boy](../systems/gb/docs/roadmap.md) | DMA and sprite timing, the link cable, Super Game Boy features |
-| Sega Genesis / Mega Drive | [Genesis](../systems/genesis/docs/roadmap.md) | public test ROMs, a sound reference, Mode 4 |
+| Sega Genesis / Mega Drive | [Genesis](../systems/genesis/docs/roadmap.md) | public test ROMs, a sound reference, Mode 4, the Mega CD's RAM cartridge |
 | Master System, Game Gear | [Master System](../systems/mastersystem/docs/roadmap.md) | a few games blank after the BIOS, public test ROMs, the FM sound unit |
 | PC Engine / TurboGrafx-16 | [PC Engine](../systems/pce/docs/roadmap.md) | the games furthest from Mednafen, a sweep of the CD games, the mouse |
 | Atari 2600 | [Atari 2600](../systems/atari2600/docs/roadmap.md) | RAM drift from Stella, DPC+ and CDF |
@@ -39,8 +39,8 @@ with that CPU (the list: [cpu/README.md](../cpu/README.md)).
 
 ## Next systems
 
-Sega 32X, Mega CD and CPS-3 (SH-2) ([systems roadmap](https://github.com/retrocast/retrocast/issues/76)).
-The disc systems share `core/disc.c`: `.cue`/`.bin` and `.chd` images (the PC Engine's CD-ROM² uses it).
+Sega 32X, PlayStation and CPS-3 (SH-2) ([systems roadmap](https://github.com/retrocast/retrocast/issues/76)).
+The disc systems share `core/disc.c`: `.cue`/`.bin` and `.chd` images (the PC Engine's CD-ROM² and the Mega CD use it).
 
 ## Later
 

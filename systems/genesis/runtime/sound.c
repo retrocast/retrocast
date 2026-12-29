@@ -84,11 +84,13 @@ void snd_run(Md *m, uint64_t now) {
         }
         if (steps) psg /= (float)steps;
         ym_sample(s, &l, &r);
+        float cd[2] = {0, 0};  /* the Mega CD's sound joins after the console's filter */
+        if (m->mcd) mcd_run(m->mcd, s->next), mcd_mix(m->mcd, cd, cd + 1);
         float in[2] = {l + psg, r + psg};
         for (int k = 0; k < 2; k++) {  /* a one-pole high-pass at about 8 Hz */
             float y = in[k] - s->dc_in[k] + 0.999f * s->dc_out[k];
             s->dc_in[k] = in[k], s->dc_out[k] = y;
-            y = s->low_out[k] += alpha * (y - s->low_out[k]);
+            y = (s->low_out[k] += alpha * (y - s->low_out[k])) * (m->mcd ? 0.6f : 1.0f) + cd[k];  /* CD music is loud: room for both */
             if (s->n < SND_BUF) s->buf[2 * s->n + k] = y > 1 ? 1 : y < -1 ? -1 : y;
         }
         if (s->n < SND_BUF) s->n++;

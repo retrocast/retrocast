@@ -26,7 +26,7 @@ A hobby, open-source project, built for the challenge. Bring your own games.
 |---|---|---|
 | NES, Famicom Disk System | most mappers, FDS, NTSC, PAL, Dendy | [README](systems/nes/README.md) |
 | Game Boy, Game Boy Color | MBC1 to MBC7, HuC1, HuC3, TAMA5, the Pocket Camera | [README](systems/gb/README.md) |
-| Sega Genesis / Mega Drive | 3- and 6-button pads, battery and EEPROM saves | [README](systems/genesis/README.md) |
+| Sega Genesis / Mega Drive, Mega CD | 3- and 6-button pads, battery and EEPROM saves; Mega CD / Sega CD games (`.cue` or `.chd`), which need your BIOS | [README](systems/genesis/README.md) |
 | Master System, Game Gear | Sega and Codemasters cartridges, NTSC and PAL | [README](systems/mastersystem/README.md) |
 | PC Engine / TurboGrafx-16 | HuCards, up to 4 players; CD-ROM² games (`.cue` or `.chd`), which need your System Card | [README](systems/pce/README.md) |
 | Atari 2600 | most cartridge types (Pitfall II's DPC, Supercharger), joysticks and paddles, NTSC and PAL | [README](systems/atari2600/README.md) |

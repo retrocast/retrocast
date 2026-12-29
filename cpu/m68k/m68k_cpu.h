@@ -26,6 +26,7 @@
 #define m68k_idle M68K_CAT(M68K_PREFIX, m68k_idle)
 #define m68k_aborted M68K_CAT(M68K_PREFIX, m68k_aborted)
 #define m68k_abort M68K_CAT(M68K_PREFIX, m68k_abort)
+#define m68k_abort_target M68K_CAT(M68K_PREFIX, m68k_abort_target)
 #define m68k_iack M68K_CAT(M68K_PREFIX, m68k_iack)
 #define m68k_reset_out M68K_CAT(M68K_PREFIX, m68k_reset_out)
 #define m68k_set_sr M68K_CAT(M68K_PREFIX, m68k_set_sr)
@@ -80,6 +81,11 @@ void m68k_aborted(M68k *c, uint32_t addr, unsigned fc, unsigned strobe, int writ
  * library's); one 68000 instruction runs at a time.
  * shortcut: one emulation thread; make it _Thread_local if 68000s ever run on several. */
 extern jmp_buf m68k_abort;
+#ifdef M68K_NESTED_STEPS
+/* A system that steps another CPU from a bus hook must select a separate
+ * buffer for that CPU and restore the previous target before returning. */
+extern jmp_buf *m68k_abort_target;
+#endif
 /* Interrupt acknowledge: the vector number for the level, or -1 for the
  * autovector (24 + level). */
 int m68k_iack(M68k *c, int level);

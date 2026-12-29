@@ -27,13 +27,22 @@ static const SettingOption SETTINGS[] = {
      "original three-button one, for the few early games that misread a\n"
      "six-button pad.", 0},
     SETTING_CPU_SPEED,
+    {"bios_us", NULL, NULL, "bios_CD_U.bin",
+     "The BIOS each Mega CD (Sega CD) disc starts from, by its region: your own\n"
+     "dumps, a full path or a file beside the game or the program.", 0},
+    {"bios_eu", NULL, NULL, "bios_CD_E.bin", NULL, 0},
+    {"bios_jp", NULL, NULL, "bios_CD_J.bin", NULL, 0},
     {NULL, NULL, NULL, NULL, NULL, 0},
 };
 
 static int six = 1;
+static char bios_names[3][512] = {"bios_CD_J.bin", "bios_CD_U.bin", "bios_CD_E.bin"};  /* MD_BIOS_* */
 
 static int sys_setting(const char *key, const char *val) {
     if (!strcmp(key, "cpu_speed")) return m68k_speed_parse(val, &md_cpu_speed);
+    static const char *const BIOS[] = {"bios_jp", "bios_us", "bios_eu"};
+    for (int i = 0; i < 3; i++)
+        if (!strcmp(key, BIOS[i])) return strlen(val) < sizeof bios_names[i] && (strcpy(bios_names[i], val), 1);
     if (strcmp(key, "pad")) return 0;
     if (!strcmp(val, "6")) return six = 1, 1;
     if (!strcmp(val, "3")) return six = 0, 1;
@@ -43,9 +52,12 @@ static int sys_setting(const char *key, const char *val) {
 static Md md;
 static char sav_path[1024], misses_path[1024];
 
+static uint8_t bram[sizeof ((Mcd *)0)->bram];  /* a Mega CD's, as the .sav has it: no file for a game that saves nothing */
+
 static void save_sav(void) {
     uint32_t size;
     uint8_t *battery = md_battery(&md, &size);
+    if (md.mcd && !memcmp(battery, bram, sizeof bram)) return;
     if (battery && !file_save(sav_path, battery, size)) fprintf(stderr, "%s: %s\n", sav_path, strerror(errno));
 }
 
@@ -58,6 +70,11 @@ static int sys_open(const char *path, const Settings *settings, SysInfo *info, c
         bad = md_load(&md, md_recomp_program->rom, md_recomp_program->rom_size, msg, sizeof msg);
         snprintf(base, sizeof base, "%s%s", file_program_dir(), md_recomp_program->rom_name);
         path = md_recomp_program->rom_name;
+    } else if (disc_named(path)) {
+        const char *const names[] = {bios_names[0], bios_names[1], bios_names[2]};
+        if (md_open_disc(&md, path, names, err, errlen)) return 1;
+        bad = 0;
+        snprintf(base, sizeof base, "%s", path);
     } else {
         size_t size;
         uint8_t *rom = file_read(path, &size);
@@ -80,11 +97,12 @@ static int sys_open(const char *path, const Settings *settings, SysInfo *info, c
     uint8_t *sav = battery ? file_read(sav_path, &n) : NULL;
     if (sav && n == size) memcpy(battery, sav, n);
     free(sav);
+    if (md.mcd) memcpy(bram, md.mcd->bram, sizeof bram);
     const char *name = path;
     for (const char *p = path; *p; p++)
         if (*p == '/' || *p == '\\') name = p + 1;
     snprintf(info->name, sizeof info->name, "%s", name);
-    snprintf(info->tag, sizeof info->tag, "%s", md.pal ? "Mega Drive, PAL" : "Genesis");
+    snprintf(info->tag, sizeof info->tag, "%s", md.mcd ? "Mega CD" : md.pal ? "Mega Drive, PAL" : "Genesis");
     info->width = info->cols = 320;
     info->height = 240;
     info->lines = md.pal ? 240 : 224;  /* PAL shows V30's 240 lines; V28 games get a border */

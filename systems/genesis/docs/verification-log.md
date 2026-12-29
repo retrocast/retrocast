@@ -5,6 +5,162 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-29 · Native library sweep after the shared 68000 and bus changes
+
+Windows MinGW GCC 16.2 Release, default systems. Compared the current
+`mega-cd` build with `ea10ed2` (two interpreters). Both ran through
+`retrocast --headless GAME --system md --frames N --save STATE`.
+
+- All 2,614 local cartridge dumps reached both checkpoints. Save files,
+  including the frame thumbnails, were byte-identical at frame 120 with
+  neutral input and at frame 600 with six-frame button presses at
+  `120:8`, `200:40`, `275:8`, `360:88`, `480:81` and `540:42` (hex buttons).
+- All 25 local Mega CD `.cue` images reached frame 7,000 with Start pressed
+  every 700 frames from frame 600. Save files were byte-identical.
+- All 5,253 pairs completed with matching exit status and console output.
+
+Not checked: per-frame equality between checkpoints, separate audio captures,
+or play beyond the tested frame counts.
+
+## 2026-12-29 · WebAssembly bus access with the shared 68000
+
+Emscripten 7.0.5 Release, default systems, `WERROR=ON`. Compared with
+`ea10ed2` and with the initial shared interpreter. In a pinned Node 24.19
+Sonic 2 rerun, applying just the jump-buffer change to `ea10ed2` cost 0.24%
+throughput. The initial shared build cost 6.58%. Giving the WebAssembly
+linker visibility into the Genesis bus hooks and CPU recovered most of the
+loss (2.53% below baseline); the direct ROM path brought Sonic 2 within
+1.13% and Sonic CD to 1.06% above baseline in Node.
+
+The fast range ends before cartridge SRAM and EEPROM, stays off for banked
+cartridges, and falls back to the gate array for the BIOS H-interrupt vector.
+It is computed when the game opens and preserved across state loads.
+Only the Genesis build enables nested-step recovery, for the Mega CD. The
+WebAssembly 68000 object files for CPS-1, CPS-2, and Neo Geo match those
+from `ea10ed2` byte for byte in both modules.
+
+| Module | `ea10ed2` | Initial shared | Optimized shared |
+|---|---:|---:|---:|
+| `retrocast.wasm` | 5,456,821 B | 4,808,122 B | 5,032,415 B |
+| `retrocast-threads.wasm` | 5,625,416 B | 4,978,197 B | 5,202,560 B |
+
+Headless Microsoft Edge 159 on Windows ran both modules from a local HTTP
+server with cross-origin isolation. Each build warmed up for 3,000 frames,
+then timed four runs of the same 1,500-frame segment (`web_frame` and
+`web_draw`), alternating build order. The noisy first Sonic 2 measurement
+was repeated with one more warm-up segment and six measured runs.
+
+| Game | Single-threaded FPS change | Threaded FPS change |
+|---|---:|---:|
+| Sonic the Hedgehog 2 | -0.03% | -0.92% |
+| Streets of Rage 2 | -0.60% | -1.36% |
+| Sonic CD | +0.88% | -0.17% |
+| Mortal Kombat | +0.85% | +1.29% |
+
+All four games wrote byte-identical save files at both checkpoints in both
+Edge modules. Node checks matched all eight cartridge and disc inputs at
+4,300 frames and after 400 more frames loaded from the baseline save. Both
+modules passed the `tobu.gb` web smoke test. The native GCC Release check
+still matched all 29 save-state comparisons and passed 5 CTest and 9 Python
+checks, including the BIOS H-interrupt vector regression.
+
+Windows MinGW GCC 16.2 Release, four alternating 1,200-frame A/B runs
+per arcade title against `ea10ed2`: Final Fight (CPS-1) -0.16%, Street
+Fighter Alpha 2 (CPS-2) +0.54%, Metal Slug (Neo Geo) -1.22% median
+throughput. All twelve pairs of save files were byte-identical.
+The single-threaded WebAssembly runs for the same three arcade titles also
+matched at 1,200 frames and 400 more frames after loading the baseline save.
+
+Not checked: other browser engines, mobile performance, or unlisted arcade titles.
+
+## 2026-12-29 · Shared Genesis and Mega CD 68000 interpreter
+
+Windows MinGW GCC 16.2 Release, compared with the two-interpreter Mega CD
+build (`ea10ed2`). The interpreter selects the bus from the CPU's context
+and keeps separate address-error recovery when a console access runs the sub-CPU.
+`md_tests` checks the sub-CPU after a console reset and a main-CPU address
+error that runs the sub-CPU while stacking its exception frame.
+
+- With the default systems and the same SDL3, `retrocast.exe` shrank by
+  474,624 bytes, `genesisrecomp.exe` by 474,112, and `genesis_headless.exe`
+  by 474,624, for 1,423,360 bytes saved across the three.
+- `retrocast --headless GAME --frames 4300 --save STATE`, pressing Start
+  every 700 frames from frame 600, wrote byte-identical states for all four
+  benchmark cartridges and 25 Mega CD `.cue` images. Loading the baseline
+  states in both builds for 400 more frames matched on all eight benchmark
+  titles.
+- The GCC Release Genesis test build passed all 5 CTest checks and all 9
+  Python checks in `tests/genesis`, including the 39-cartridge boot sample.
+
+`genesis_headless GAME --frames 3600` used the same Start presses as the
+state checks. The two builds alternated order across four runs per game on
+logical CPU 6. The table shows median wall time per run and the corresponding
+change in frames per second.
+
+| Game | Two interpreters | Shared interpreter | FPS change |
+|---|---:|---:|---:|
+| Sonic the Hedgehog 2 | 2.0045 s | 2.0040 s | +0.02% |
+| Streets of Rage 2 | 1.8177 s | 1.8251 s | -0.40% |
+| Gunstar Heroes | 1.8692 s | 1.8699 s | -0.04% |
+| X-Men | 2.0328 s | 2.0327 s | +0.00% |
+| Sonic CD | 2.7727 s | 2.7724 s | +0.01% |
+| Mortal Kombat | 2.8060 s | 2.8131 s | -0.26% |
+| Road Avenger | 3.2554 s | 3.2366 s | +0.58% |
+| Final Fight CD | 2.5603 s | 2.5556 s | +0.18% |
+
+The WebAssembly release targets were rebuilt before and after the change
+with Emscripten 7.0.5, `Release`, `WERROR=ON` and the default systems.
+`retrocast.wasm` went from 5,456,821 to 4,808,122 bytes and
+`retrocast-threads.wasm` from 5,625,416 to 4,978,197 bytes.
+In Node 24.19.0, both variants wrote byte-identical save files for the eight
+games above after 4,300 frames and after 400 more frames loaded from the old
+build's save. The web smoke test with `tobu.gb` passed for both variants.
+
+For timing in Node, each build and game ran 3,000 warm-up frames, then ran
+the same saved 1,500-frame segment four times with alternating build order
+on logical CPU 6. Each timed frame ran `web_frame` and `web_draw`.
+
+| Game | Single-threaded median, before → after | FPS change | Threaded median, before → after | FPS change |
+|---|---:|---:|---:|---:|
+| Sonic the Hedgehog 2 | 1.111 → 1.196 s | -7.16% | 1.523 → 1.510 s | +0.85% |
+| Streets of Rage 2 | 1.186 → 1.310 s | -9.45% | 1.586 → 1.669 s | -4.97% |
+| Sonic CD | 2.034 → 2.184 s | -6.89% | 2.632 → 2.558 s | +2.88% |
+| Mortal Kombat | 1.808 → 1.937 s | -6.65% | 1.783 → 1.798 s | -0.87% |
+
+All four games lost throughput on the single-threaded module. Threaded
+measurements varied more between runs and showed no consistent direction.
+
+Not checked: live browser timing, other platforms, or titles outside these samples.
+
+## 2026-12-29 · Mega CD
+
+Windows, MinGW GCC 16.2, Release. The reference is Genesis Plus GX (libretro nightly, commit unknown), its RAM cartridge unplugged.
+
+- **25 discs** (12 games, by region) for 7,000 frames with Start pressed eight times (`tools/reference/genesis_cd_sheet.py`): all
+  start, and by eye show what the reference shows, some frames earlier or later, as the seek times are estimates in both. No CPU halted. With other
+  presses to frame 24,000: the same, and Road Avenger (USA) reaches its driving.
+- **BIOS**: the eight dumps of the US, European and Japanese models 1 and 2 and the CDX each start Sonic CD.
+- **A hang found and fixed**: Mortal Kombat (both regions) went black for good after some rounds, as its second 68000 reads
+  word RAM a moment before the console hands it over. Such a read now waits, as a write did.
+- **Sound**: the level of CD audio, PCM and FM, each against the reference's: 2.2 to 2.7 dB lower, so the same balance.
+- **Save states**: 25 discs, saved at frames 2,900 and 4,300: 400 frames on, the picture and the next state are byte for byte those
+  of a run without. A state of another disc is refused.
+- **CHD**: Sonic CD (USA) over 3,500 frames, the same picture and sound as its `.cue`.
+- **Cartridges are unchanged**: 125 games spread over the library, 2,400 frames, picture, sound and clocks as on main (297fe8a); two games
+  over 9,000 frames, three runs each, take the same time (means within 2%).
+- `md_tests` has a made-up BIOS and disc: word RAM's hand-over, its waits and its two modes, a stamp drawn whole and at half size, a
+  sector through the controller to program RAM, CD audio, a PCM voice, a state while the disc plays. Three faults put in on purpose each failed it.
+- WSL, Clang with AddressSanitizer and UBSan: `md_tests` and 2,600 frames of Sonic CD pass; `fuzz_state_genesis` with that disc, from
+  states at five of its moments, ran 23,600 inputs in 12 runs, no finding. `test_malformed` has discs with no, noise, cut and
+  other regions' BIOSes.
+- **Browser page**, headless Edge and Firefox: Sonic CD over 2,500 frames gives the picture and sound of Node with the whole disc in memory; the
+  page's memory stays at 64 MB. Live for 7 seconds, the sound never ran dry. A BIOS under its dump's name is found and kept.
+  `core/frontend/web/test.js` passes with the CHD.
+- **The window**, Windows, with a new settings file: Sonic CD from its `.chd` opens, runs and closes; no save file for a game that saved
+  nothing. Its first run crashed: see the settings in the [shared log](../../../docs/verification-log.md).
+
+Not checked: a real console, a phone, games past their first minutes, saving in a game and loading that save, a stereo recording against a console's.
+
 ## 2026-12-22 · Plane rendering and FM envelope speed
 
 Windows Release headless builds. Main was d691064.

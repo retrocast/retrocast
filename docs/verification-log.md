@@ -20,6 +20,28 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
 [Nintendo 64](../systems/n64/docs/verification-log.md).
 
 
+## 2026-12-29 · Separate 68000 address-error recovery for nested steps
+
+- The interpreter can select a separate jump buffer while the main CPU's
+  bus runs the Mega CD sub-CPU. A Genesis machine test raises a main-CPU
+  address error whose stack writes run the sub-CPU and checks that the
+  main CPU reaches its exception vector.
+- The Windows GCC 16.2 Release checks are in the [Genesis verification log](../systems/genesis/docs/verification-log.md).
+- A GCC Release `cps1;cps2;neogeo` test build passed all 9 CTest checks.
+  The three Python suites passed 15 checks and skipped 15.
+
+Not checked: arcade game checks skipped by the Python suites or other compilers.
+
+## 2026-12-29 · Mega CD discs are recognised
+
+The second system on `core/disc.c`; the machine itself is in the [Genesis log](../systems/genesis/docs/verification-log.md).
+
+- `test_detect` has Mega CD discs as `.cue` and `.chd`, beside the PC Engine's and one of no known system.
+- A setting without a description of its own (the Mega CD's second and third BIOS) crashed the window as it wrote a new
+  `retrocast.ini`. It is now written under the one above it; `settings_test` has the case.
+- All 15 systems build with GCC and warnings as errors; 41 of 42 CTests passed (one needs a firmware file that isn't
+  there), and the shared, Genesis, Master System and PC Engine Python tests.
+
 ## 2026-12-29 · CHD images
 
 `core/disc.c` reads `.chd` files (version 5), with its own decoders for the four CD codecs and for unpacked images.

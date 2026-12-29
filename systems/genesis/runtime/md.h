@@ -11,6 +11,7 @@
 
 #include "eeprom.h"
 #include "m68k_cpu.h"
+#include "mcd.h"
 #include "sound.h"
 #include "vdp.h"
 #include "z80_cpu.h"
@@ -67,12 +68,20 @@ typedef struct Md {
     uint8_t *misses;
     VdpScanline scan;       /* rendered prefix and fetched pixels of the current line */
     uint8_t radica, radica_bank;
+    Mcd *mcd;               /* a Mega CD, `rom` its BIOS; NULL: a cartridge. States end before this field. */
+    uint32_t direct_rom_end; /* initial ROM range with no bank switching, SRAM or EEPROM */
 } Md;
 
 /* Load a ROM (copied): the header picks region and battery RAM; power-on. */
 int md_load(Md *m, const uint8_t *rom, size_t size, char *err, size_t errlen);
+/* The same with a Mega CD: its BIOS (copied) and a disc, owned from then on (closed on failure too). */
+int md_load_cd(Md *m, const uint8_t *bios, size_t size, Disc *disc, char *err, size_t errlen);
+/* The same from files: the disc's region decides which of the three BIOSes it needs, named for J, U and E
+ * (a full path, or a file beside the program or the disc). */
+enum { MD_BIOS_J, MD_BIOS_U, MD_BIOS_E };
+int md_open_disc(Md *m, const char *path, const char *const bios[3], char *err, size_t errlen);
 void md_free(Md *m);
-/* What the game keeps on the cartridge (battery RAM or EEPROM), for a .sav file; NULL if nothing. */
+/* What the game keeps on the cartridge (battery RAM or EEPROM) or in the Mega CD's backup RAM, for a .sav file; NULL if nothing. */
 uint8_t *md_battery(Md *m, uint32_t *size);
 /* The console's reset button: the 68000 restarts, the Z80 is held in
  * reset; RAM, VRAM and the cartridge keep their contents. */

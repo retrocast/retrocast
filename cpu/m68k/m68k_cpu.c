@@ -5,6 +5,13 @@
 
 #include "m68k_handlers.inc"
 
+#ifdef M68K_NESTED_STEPS
+jmp_buf *m68k_abort_target = &m68k_abort;
+#define M68K_ABORT_BUFFER (*m68k_abort_target)
+#else
+#define M68K_ABORT_BUFFER m68k_abort
+#endif
+
 void m68k_set_sr(M68k *c, uint16_t sr) {
     sr &= 0xA71F;
     if ((sr ^ c->sr) & M68K_S) {  /* swap the stack pointers */
@@ -47,7 +54,7 @@ uint32_t m68k_privilege(M68k *c) { return m68k_exception(c, 8, c->pc - 4, 4); }
 void m68k_address_error(M68k *c, uint32_t a, int write, int prog, unsigned strobe) {
     if (c->group0) {  /* a double fault (an odd vector 3 or stack): the CPU halts */
         c->halted = 1;
-        longjmp(m68k_abort, 1);
+        longjmp(M68K_ABORT_BUFFER, 1);
     }
     c->group0 = 1;
     unsigned fc = prog ? fcp(c) : fcd(c);
@@ -74,7 +81,7 @@ void m68k_address_error(M68k *c, uint32_t a, int write, int prog, unsigned strob
     c->ae_adj = -2;
     (void)vector_jump(c, 3);
     c->group0 = 0;
-    longjmp(m68k_abort, 1);
+    longjmp(M68K_ABORT_BUFFER, 1);
 }
 
 void m68k_reset(M68k *c) {
@@ -119,7 +126,7 @@ jmp_buf m68k_abort;
 void m68k_step(M68k *c) {
     if (c->halted) { idle(c, 4); return; }
     c->ae_adj = -2;
-    if (setjmp(m68k_abort)) return;
+    if (setjmp(M68K_ABORT_BUFFER)) return;
     if (c->trace) {  /* T was set at the last instruction */
         c->trace = 0;
         c->op = c->ir;

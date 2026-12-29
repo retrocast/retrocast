@@ -10,4 +10,9 @@ static int score(const uint8_t *d, size_t n) {
     return !memcmp(d + 0x100, "SEGA", 4) || !memcmp(d + 0x100, " SEGA", 5) || !memcmp(d + 0x100, "ESAG", 4) ? 100 : 0;
 }
 
-const SystemDetector md_detector = {"md", "Genesis / Mega Drive", ".md .gen .bin", score, NULL};
+/* A Mega CD disc: the BIOS looks for this at its first sector's start (SEGADISCSYSTEM, SEGABOOTDISC, SEGADISC). */
+static int disc(const uint8_t *d, size_t n) {
+    return n >= 0x800 && (!memcmp(d, "SEGADISC", 8) || !memcmp(d, "SEGABOOTDISC", 12)) ? 100 : 0;
+}
+
+const SystemDetector md_detector = {"md", "Genesis / Mega Drive", ".md .gen .bin .cue .chd", score, disc};
