@@ -12,11 +12,16 @@ In order of importance: the first item is the next one to do.
 | 4 | VDP timing: verify the H32 blanking refresh slots and model the 68000 DMA source bus cycle by cycle | timing-sensitive games |
 | 5 | Mode 4 (Master System mode) | Master System games run in `retrocast` as Master System games |
 | 6 | Recompiled speed | the sound chips and the Z80 take most of the time |
+| 7 | Mega CD: the RAM cartridge | more room for saves than the console's 8 KB |
+| 8 | Mega CD: recompiling the code a game loads from its disc | both 68000s run interpreted; fast enough on a PC |
+| 9 | Mega CD: the time its 68000 loses to the drive's DMA and to refresh | seeks and loads drift by some frames from Genesis Plus GX |
+| 10 | Mega CD: the subcode (CD+G), de-emphasis, the error correction bytes in the CD controller | CD+G discs and hardly any game |
 
 ## Done
 
 | Milestone | Content | Exit test |
 |---|---|---|
+| Mega CD | The second 68000, word RAM, the gate array, rotation, the CD controller and drive on `core/disc.c`, CD audio, PCM, backup RAM, the user's BIOS, save states; in the browser page too | `md_tests`; 25 discs beside Genesis Plus GX |
 | VDP slot timing | H counter positions, byte-wide FIFO writes, fills and VRAM copy on the slot schedule through blanking, the sprite attribute cache, CRAM dots, the 15-level colour DAC | `md_tests`; Arcade Legends, The Lawnmower Man, X-Men and Side Pocket match BlastEm's pictures at frames 120 and 600 |
 | YM2612 details | SSG-EG, CSM key-on, the busy flag, the DAC ladder, the Model 1 low-pass filter | `md_tests` |
 | Cartridge boards | Codemasters' serial EEPROM, Radica's bank latch | `md_tests` 24C16 round trip; Micro Machines 2, Military and Turbo Tournament 96 boot |

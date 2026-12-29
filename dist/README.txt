@@ -222,6 +222,12 @@ kept in game.md.sav next to the game. Code the Z80 runs is always
 interpreted (the 68000 copies it into the Z80's RAM). More:
 systems/genesis/README.md on the project page.
 
+Mega CD / Sega CD games: open the .cue sheet, with its .bin files beside it, or
+a .chd image (not in a zip). They need the console's BIOS, not included: your
+dump as bios_CD_U.bin (USA), bios_CD_E.bin (Europe) or bios_CD_J.bin (Japan),
+the disc's region, next to retrocast or the game, or bios_us, bios_eu, bios_jp
+in [genesis]. Press Start (Enter) at its screen. The kit does not recompile them.
+
 
 MASTER SYSTEM / MARK III
 

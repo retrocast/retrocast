@@ -20,6 +20,16 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
 [Nintendo 64](../systems/n64/docs/verification-log.md).
 
 
+## 2026-12-29 · Mega CD discs are recognised
+
+The second system on `core/disc.c`; the machine itself is in the [Genesis log](../systems/genesis/docs/verification-log.md).
+
+- `test_detect` has Mega CD discs as `.cue` and `.chd`, beside the PC Engine's and one of no known system.
+- A setting without a description of its own (the Mega CD's second and third BIOS) crashed the window as it wrote a new
+  `retrocast.ini`. It is now written under the one above it; `settings_test` has the case.
+- All 15 systems build with GCC and warnings as errors; 41 of 42 CTests passed (one needs a firmware file that isn't
+  there), and the shared, Genesis, Master System and PC Engine Python tests.
+
 ## 2026-12-29 · CHD images
 
 `core/disc.c` reads `.chd` files (version 5), with its own decoders for the four CD codecs and for unpacked images.

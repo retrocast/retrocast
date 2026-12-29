@@ -137,7 +137,7 @@ async function openFiles(files) {
     const lists = n => /\.cue$/i.test(n) ? M.FS.readFile(DIR + n, {encoding: 'utf8'}) : '';
     const given = files.some(f => sheet(f.name)), disc = given || sheet(waiting ?? '');
     const missing = !given && disc ? lists(waiting) : '';
-    const isTrack = f => /\.bin$/i.test(f.name) && (given || missing.includes(f.name));
+    const isTrack = f => /\.bin$/i.test(f.name) && f.size !== 1 << 17 && (given || missing.includes(f.name));  // that size: a Mega CD's BIOS
     if (files.some(f => /\.bin$/i.test(f.name) && !isTrack(f) && f.size > 64 << 20))  // no cartridge is that large
       return void ($('error').textContent = 'A CD game: open its .cue file and all its .bin files together.');
     for (const f of files) {
@@ -178,7 +178,7 @@ async function openFiles(files) {
     count(...game === DEMO ? ['play/demo', 'The free game'] : ['play/' + current.id, current.id], true);
     /* its BIOS or parent sets: there the next time. Other games picked with it are not kept */
     const others = names.filter(n => n !== game && !sheet(n) &&
-      (/\.zip$/i.test(n) ? /\.zip$/i.test(game) : n === 'syscard3.pce' || M.FS.stat(DIR + n).size <= 65536));
+      (/\.zip$/i.test(n) ? /\.zip$/i.test(game) : /^(syscard3\.pce|bios_CD_[UEJ]\.bin)$/.test(n) || M.FS.stat(DIR + n).size <= 65536));
     keep(others);
     const listed = lists(game);
     for (const n of picked) if (n !== game && !others.includes(n) && !(tracks.has(n) && listed.includes(n))) forget(n);
@@ -193,7 +193,7 @@ async function openFiles(files) {
 function useAsBios(names, why, attempt) {
   const late = n => /bios/i.test(n) ? 1 : 0;
   for (const game of [...names].sort((a, b) => late(a) - late(b))) {
-    const as = why[game]?.match(/\b(?:(?:coleco|msx|disksys)\.rom|syscard3\.pce)/)?.[0];
+    const as = why[game]?.match(/\b(?:(?:coleco|msx|disksys)\.rom|syscard3\.pce|bios_CD_[UEJ]\.bin)/)?.[0];
     if (!as || names.includes(as)) continue;
     for (const n of names.filter(n => n !== game && M.FS.stat(DIR + n).size <= 262144 + 512).sort((a, b) => late(b) - late(a))) {
       M.FS.writeFile(DIR + as, M.FS.readFile(DIR + n));

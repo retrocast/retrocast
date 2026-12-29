@@ -148,6 +148,28 @@ class Malformed(unittest.TestCase):
                     self.assertIsNone(failure(r))
                     self.assertIn("chdman copy" if name == "old version" else "", r.stderr)
 
+    def test_mega_cd_discs(self):
+        if not self.has("genesis"):
+            self.skipTest("this build has no Genesis")
+        def write(name, data):
+            with open(os.path.join(self.dir, name), "wb") as f:
+                f.write(data)
+        path = os.path.join(self.dir, "game.cue")
+        write("game.cue", b'FILE "d.bin" BINARY\n TRACK 01 MODE1/2048\n  INDEX 01 00:00:00\n')
+        bios = bytearray(noise(0x20000, 21))
+        bios[0x100:0x104], bios[0x180:0x183], bios[0x1F0:0x1F1] = b"SEGA", b"BR ", b"E"
+        for letter, code in (("U", 0x7A), ("E", 0x64), ("J", 0xA1)):  # none there: said, with the one it wants
+            write("d.bin", b"SEGADISCSYSTEM  ".ljust(0x20B, b"\0") + bytes([code]) + noise(40 * 2048 - 0x20C, 22))
+            for name, data in (("none", None), ("noise", noise(0x20000, 23)), ("short", bytes(bios[:0x1F1])), ("another region's", bytes(bios))):
+                if data:
+                    write("bios_CD_%s.bin" % letter, data)
+                with self.subTest(bios=name, disc=letter):
+                    r = self.run_it(path)
+                    self.assertIsNone(failure(r))
+                    if (name, letter) != ("another region's", "E"):  # there it is the right one, and runs noise
+                        self.assertEqual(r.returncode, 1, r.stderr)
+                        self.assertIn("bios_CD_%s.bin" % letter, r.stderr)
+
     def test_broken_states_and_recordings(self):  # on a game that runs: the state and recording readers
         if not self.has("nes"):
             self.skipTest("this build has no NES")

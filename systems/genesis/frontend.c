@@ -52,9 +52,12 @@ static int sys_setting(const char *key, const char *val) {
 static Md md;
 static char sav_path[1024], misses_path[1024];
 
+static uint8_t bram[sizeof ((Mcd *)0)->bram];  /* a Mega CD's, as the .sav has it: no file for a game that saves nothing */
+
 static void save_sav(void) {
     uint32_t size;
     uint8_t *battery = md_battery(&md, &size);
+    if (md.mcd && !memcmp(battery, bram, sizeof bram)) return;
     if (battery && !file_save(sav_path, battery, size)) fprintf(stderr, "%s: %s\n", sav_path, strerror(errno));
 }
 
@@ -94,6 +97,7 @@ static int sys_open(const char *path, const Settings *settings, SysInfo *info, c
     uint8_t *sav = battery ? file_read(sav_path, &n) : NULL;
     if (sav && n == size) memcpy(battery, sav, n);
     free(sav);
+    if (md.mcd) memcpy(bram, md.mcd->bram, sizeof bram);
     const char *name = path;
     for (const char *p = path; *p; p++)
         if (*p == '/' || *p == '\\') name = p + 1;

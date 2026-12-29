@@ -13,7 +13,9 @@ corrects this list where they disagree.
   - `$000000-$3FFFFF` cartridge ROM, linear (no bank register; the few
     larger games use a mapper at `$A130F3-$A130FF`). Battery RAM, when the
     header says so, is switched in over ROM by `$A130F1`.
-  - `$400000-$7FFFFF` expansion (Mega-CD): not emulated.
+  - `$400000-$7FFFFF` expansion. A Mega CD, with no cartridge, sits at
+    `$000000`: its BIOS, a 128 KB window on its program RAM at `$020000`,
+    word RAM at `$200000`, its registers at `$A12000`.
   - `$A00000-$A0FFFF` the Z80's space as the 68000 sees it (only while
     it holds the Z80 bus).
   - `$A10000-$A1001F` I/O: version register `$A10001`, pad data

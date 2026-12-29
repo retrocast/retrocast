@@ -284,15 +284,19 @@ class TestDetect(unittest.TestCase):
 
     def test_discs(self):  # a .cue sheet: by its first data track, through the .bin files it names
         built_ids = subprocess.run([RUNNER, "--systems"], capture_output=True, text=True).stdout.split()
-        if "pce" not in built_ids:
-            self.skipTest("needs SYSTEMS=pce")
+        if not {"pce", "md"}.issubset(built_ids):
+            self.skipTest("needs SYSTEMS=pce;genesis")
         data = bytearray(20 * 2048)
         data[0x820:0x820 + 23] = b"PC Engine CD-ROM SYSTEM"
+        sega = b"SEGADISCSYSTEM  ".ljust(20 * 2048, b"\0")
         track = '  TRACK %02d %s\n    INDEX 01 00:00:%02d\n'
+        first = 'FILE "d.bin" BINARY\n' + track % (1, "MODE1/2048", 0)
         cooked = 'FILE "a.bin" BINARY\n' + track % (1, "AUDIO", 0) + 'FILE "d.bin" BINARY\n' + track % (2, "MODE1/2048", 0)
         for i, (name, sheet, d_bin, want) in enumerate([
                 ("game.cue", cooked, bytes(data), "pce"),
                 ("GAME.CUE", cooked, bytes(data), "pce"),
+                ("sega.cue", first, sega, "md"),
+                ("boot.cue", first, sega.replace(b"SEGADISCSYSTEM", b"SEGABOOTDISC  "), "md"),
                 ("other.cue", cooked, bytes(len(data)), None),  # another system's
                 ("audio.cue", 'FILE "a.bin" BINARY\n' + track % (1, "AUDIO", 0), b"", None),
                 ("no_file.cue", cooked, None, None)]):
@@ -305,7 +309,7 @@ class TestDetect(unittest.TestCase):
                 self.assertEqual((r.returncode, r.stdout.strip()), (1, "") if want is None else (0, want), r.stderr)
                 self.assertIn("d.bin" if d_bin is None else "", r.stderr)  # the missing file is named
 
-        for name, first, want in (("game.chd", bytes(data), "pce"), ("other.chd", bytes(len(data)), None)):
+        for name, first, want in (("game.chd", bytes(data), "pce"), ("sega.chd", sega, "md"), ("other.chd", bytes(len(data)), None)):
             with self.subTest(file=name):
                 r = subprocess.run([RUNNER, self.write(name, name, chd(first))], capture_output=True, text=True)
                 self.assertEqual((r.returncode, r.stdout.strip()), (1, "") if want is None else (0, want), r.stderr)

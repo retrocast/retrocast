@@ -5,6 +5,35 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-29 · Mega CD
+
+Windows, MinGW GCC 16.2, Release. The reference is Genesis Plus GX (libretro nightly, commit unknown), its RAM cartridge unplugged.
+
+- **25 discs** (12 games, by region) for 7,000 frames with Start pressed eight times (`tools/reference/genesis_cd_sheet.py`): all
+  start, and by eye show what the reference shows, some frames earlier or later, as the seek times are estimates in both. No CPU halted. With other
+  presses to frame 24,000: the same, and Road Avenger (USA) reaches its driving.
+- **BIOS**: the eight dumps of the US, European and Japanese models 1 and 2 and the CDX each start Sonic CD.
+- **A hang found and fixed**: Mortal Kombat (both regions) went black for good after some rounds, as its second 68000 reads
+  word RAM a moment before the console hands it over. Such a read now waits, as a write did.
+- **Sound**: the level of CD audio, PCM and FM, each against the reference's: 2.2 to 2.7 dB lower, so the same balance.
+- **Save states**: 25 discs, saved at frames 2,900 and 4,300: 400 frames on, the picture and the next state are byte for byte those
+  of a run without. A state of another disc is refused.
+- **CHD**: Sonic CD (USA) over 3,500 frames, the same picture and sound as its `.cue`.
+- **Cartridges are unchanged**: 125 games spread over the library, 2,400 frames, picture, sound and clocks as on main (297fe8a); two games
+  over 9,000 frames, three runs each, take the same time (means within 2%).
+- `md_tests` has a made-up BIOS and disc: word RAM's hand-over, its waits and its two modes, a stamp drawn whole and at half size, a
+  sector through the controller to program RAM, CD audio, a PCM voice, a state while the disc plays. Three faults put in on purpose each failed it.
+- WSL, Clang with AddressSanitizer and UBSan: `md_tests` and 2,600 frames of Sonic CD pass; `fuzz_state_genesis` with that disc, from
+  states at five of its moments, ran 23,600 inputs in 12 runs, no finding. `test_malformed` has discs with no, noise, cut and
+  other regions' BIOSes.
+- **Browser page**, headless Edge and Firefox: Sonic CD over 2,500 frames gives the picture and sound of Node with the whole disc in memory; the
+  page's memory stays at 64 MB. Live for 7 seconds, the sound never ran dry. A BIOS under its dump's name is found and kept.
+  `core/frontend/web/test.js` passes with the CHD.
+- **The window**, Windows, with a new settings file: Sonic CD from its `.chd` opens, runs and closes; no save file for a game that saved
+  nothing. Its first run crashed: see the settings in the [shared log](../../../docs/verification-log.md).
+
+Not checked: a real console, a phone, games past their first minutes, saving in a game and loading that save, a stereo recording against a console's.
+
 ## 2026-12-22 · Plane rendering and FM envelope speed
 
 Windows Release headless builds. Main was d691064.
