@@ -77,7 +77,7 @@ Then open `http://localhost:8000` (a web server is needed: opened as a file, the
 For other devices, serve it over **https**: over plain http Safari runs it about ten times slower (`localhost` is exempt).
 The page (`core/frontend/web/`) plays every system, with the keyboard, gamepads or touch, the display shaders, and
 each system's settings and controls. Games, also zipped, stay on the player's device; saves, states, settings and
-BIOS files are kept in the browser's storage. A CD game's `.cue` and `.bin` files are picked together, and the tracks are read
+BIOS files are kept in the browser's storage. A CD game's `.cue` and `.bin` files are picked together, or its `.chd`, and the tracks are read
 in parts as the game asks for them (`onDemand` in `play.js`). It has no recordings, and recompiles nothing but the
 Nintendo 64's RSP code, by itself while a game runs (`systems/n64/web/`).
 On `retrocast.github.io` only, it counts visits and the systems played with GoatCounter (`count` in `play.js`), never a
@@ -105,7 +105,7 @@ From the file's bytes, not its name:
 | Genesis | "SEGA" at $100 |
 | Master System | "TMR SEGA" at $1FF0, $3FF0, $7FF0 or $1FFF0 |
 | Atari 2600 | its size and reset vector, with `.a26` to confirm |
-| PC Engine | its size and reset vector, with `.pce`; a CD (`.cue`) by the text at the start of its first data track |
+| PC Engine | its size and reset vector, with `.pce`; a CD (`.cue`, `.chd`) by the text at the start of its first data track |
 | Atari 7800 | the A78 header, `.a78`, or the BIOS's check bytes |
 | Atari 5200 | the CART header or `.a52` |
 | SG-1000 | its size, with `.sg` or `.sc` |

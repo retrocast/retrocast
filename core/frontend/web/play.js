@@ -57,7 +57,7 @@ function keep(names) {
   t.onabort = () => say('Could not store the saves in this browser: ' + t.error);
 }
 const written = () => M.FS.readdir(DIR).filter(n => n !== '.' && n !== '..' && !picked.has(n) && M.FS.stat(DIR + n).mtime >= started);
-/* A disc's track, read as the game asks for it and never loaded whole. The part after the one asked for is fetched
+/* A disc's track or whole image, read as the game asks for it and never loaded whole. The part after the one asked for is fetched
  * ahead, so music and long loads go on without a wait; a jump elsewhere waits for its part. */
 const PART = 1 << 17, PARTS = 32;  // bytes, and how many are kept
 function onDemand(file) {
@@ -133,14 +133,16 @@ async function openFiles(files) {
   try {
     stop();
     started = new Date();
-    const names = [], sheet = n => /\.cue$/i.test(n);
+    const names = [], sheet = n => /\.(cue|chd)$/i.test(n);  // a disc
+    const lists = n => /\.cue$/i.test(n) ? M.FS.readFile(DIR + n, {encoding: 'utf8'}) : '';
     const given = files.some(f => sheet(f.name)), disc = given || sheet(waiting ?? '');
-    const missing = !given && disc ? M.FS.readFile(DIR + waiting, {encoding: 'utf8'}) : '';
+    const missing = !given && disc ? lists(waiting) : '';
     const isTrack = f => /\.bin$/i.test(f.name) && (given || missing.includes(f.name));
     if (files.some(f => /\.bin$/i.test(f.name) && !isTrack(f) && f.size > 64 << 20))  // no cartridge is that large
       return void ($('error').textContent = 'A CD game: open its .cue file and all its .bin files together.');
     for (const f of files) {
       if (isTrack(f)) { addTrack(f); continue; }
+      if (/\.chd$/i.test(f.name)) { addTrack(f), names.push(f.name); continue; }
       M.FS.writeFile(DIR + f.name, new Uint8Array(await f.arrayBuffer()));
       picked.add(f.name);
       const inside = /\.zip$/i.test(f.name) ? unzip(f.name, 0) : [];
@@ -178,7 +180,7 @@ async function openFiles(files) {
     const others = names.filter(n => n !== game && !sheet(n) &&
       (/\.zip$/i.test(n) ? /\.zip$/i.test(game) : n === 'syscard3.pce' || M.FS.stat(DIR + n).size <= 65536));
     keep(others);
-    const listed = sheet(game) ? M.FS.readFile(DIR + game, {encoding: 'utf8'}) : '';
+    const listed = lists(game);
     for (const n of picked) if (n !== game && !others.includes(n) && !(tracks.has(n) && listed.includes(n))) forget(n);
     start();
   } catch (e) {

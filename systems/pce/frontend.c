@@ -1,5 +1,5 @@
 /* The PC Engine / TurboGrafx-16 behind core/frontend/system.h: a HuCard
- * image, or a CD's .cue sheet with a System Card, the backup RAM in ROM.sav next to it, up to four pads (A = I,
+ * image, or a CD's .cue sheet or .chd with a System Card, the backup RAM in ROM.sav next to it, up to four pads (A = I,
  * B = II, Start = Run; Street Fighter II' gets six-button pads: Y, L, X, R =
  * III-VI) and the picture as the TV shows it, whatever the game's dot clock.
  * A recompiled game plays its embedded ROM when started without one, and

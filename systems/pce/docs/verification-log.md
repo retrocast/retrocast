@@ -2,6 +2,15 @@
 
 What was checked, how, and the result. Newest first.
 
+## 2026-12-29 · CD games from CHD images
+
+- Prince of Persia (Japan) over 9,000 frames of scripted play gives the same picture, sound and save state from a
+  `.chd` as from its `.cue`, in the same time (6.5 seconds); a state saved with the `.cue` goes on the same in the `.chd`.
+- The browser page, headless Edge and Firefox: over 1,500 frames the same picture and sound as Node with the `.cue`; the slowest
+  frame took 8 ms and 4 ms, the page's memory stays at 64 MB. Played live for 7 seconds, the sound never ran dry. The page
+  asks for the System Card when the `.chd` comes alone, and keeps it.
+- Not checked: a CHD on a phone, other games.
+
 ## 2026-12-29 · Discs in the browser page
 
 - The page reads a disc's tracks in parts of 128 KB as the game asks for
