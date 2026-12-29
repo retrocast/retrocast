@@ -68,7 +68,8 @@ typedef struct Md {
     uint8_t *misses;
     VdpScanline scan;       /* rendered prefix and fetched pixels of the current line */
     uint8_t radica, radica_bank;
-    Mcd *mcd;               /* a Mega CD, `rom` its BIOS; NULL: a cartridge. The last field: states hold those before it */
+    Mcd *mcd;               /* a Mega CD, `rom` its BIOS; NULL: a cartridge. States end before this field. */
+    uint32_t direct_rom_end; /* initial ROM range with no bank switching, SRAM or EEPROM */
 } Md;
 
 /* Load a ROM (copied): the header picks region and battery RAM; power-on. */

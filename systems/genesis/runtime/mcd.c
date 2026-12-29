@@ -524,6 +524,10 @@ void mcd_run(Mcd *m, uint64_t master) {
     m->master = master;
     m->target += sum / m->master_hz, m->rest = (uint32_t)(sum % m->master_hz);
     M68k *c = &m->cpu;
+    /* A main-CPU bus access can run the sub-CPU mid-instruction. */
+    jmp_buf abort;
+    jmp_buf *previous = m68k_abort_target;
+    m68k_abort_target = &abort;
     while (c->cycles < m->target) {
         if (m->halt || m->retry || m->held || c->halted || (c->stopped && !c->ipl)) {  /* nothing until a device's next turn */
             uint64_t to = m->next < m->target ? m->next : m->target;
@@ -541,6 +545,7 @@ void mcd_run(Mcd *m, uint64_t master) {
         }
         if (m->next <= c->cycles) devices(m);
     }
+    m68k_abort_target = previous;
 }
 
 /* ---- the 68000's space ---- */
@@ -639,26 +644,20 @@ static void io_write(Mcd *m, uint32_t a, uint16_t v, unsigned strobe) {
     schedule(m);
 }
 
-uint16_t m68k_read(M68k *c, uint32_t a, unsigned fc, unsigned strobe) {
-    (void)fc;
-    Mcd *m = c->bus;
-    a &= 0xFFFFFE;
-    if (a < 0x80000) return m->pram[a >> 1];
+uint16_t mcd_sub_read(Mcd *m, uint32_t a, unsigned strobe) {
     if (a < 0xC0000) {
         if (!m->mode_1m) return m->to_sub ? m->wram[a >> 1 & 0x1FFFF] : (m->retry = 1, 0);
         unsigned two = m->wram[(a >> 1 & 0x1FFFE) | !m->select] >> (a & 2 ? 0 : 8);  /* a pixel a byte */
         return (uint16_t)((two & 0xF0) << 4 | (two & 15));
     }
-    if (a < 0xE0000) return m->mode_1m ? m->wram[(a & 0x1FFFE) | !m->select] : c->irc;
+    if (a < 0xE0000) return m->mode_1m ? m->wram[(a & 0x1FFFE) | !m->select] : m->cpu.irc;
     if (a >= 0xFF8000) return io_read(m, a, strobe);
     uint8_t v = 0xFF;
     if (a >= 0xFF0000) v = pcm_read(m, a >> 1 & 0x1FFF);
     else if (a >= 0xFE0000) v = m->bram[a >> 1 & 0x1FFF];
     return v;
 }
-void m68k_write(M68k *c, uint32_t a, uint16_t v, unsigned fc, unsigned strobe) {
-    (void)fc;
-    Mcd *m = c->bus;
+void mcd_sub_write(Mcd *m, uint32_t a, uint16_t v, unsigned strobe) {
     a &= 0xFFFFFE;
     if (a < 0x80000) {
         if (a >= (uint32_t)m->protect << 9) merge(&m->pram[a >> 1], v, strobe);
@@ -686,10 +685,7 @@ void m68k_write(M68k *c, uint32_t a, uint16_t v, unsigned fc, unsigned strobe) {
         m->bram[a >> 1 & 0x1FFF] = (uint8_t)v;
     }
 }
-void m68k_idle(M68k *c, unsigned clocks) { (void)c, (void)clocks; }
-void m68k_aborted(M68k *c, uint32_t a, unsigned fc, unsigned strobe, int write) { (void)c, (void)a, (void)fc, (void)strobe, (void)write; }
-int m68k_iack(M68k *c, int level) { irq_lower(c->bus, level); return -1; }
-void m68k_reset_out(M68k *c) { (void)c; }
+void mcd_sub_iack(Mcd *m, int level) { irq_lower(m, level); }
 
 /* ---- the console's side ---- */
 /* Where in word RAM the console's address is, or -1: not its now. In 1 Mbit mode the upper half shows the bank as
@@ -809,7 +805,7 @@ void mcd_reset(Mcd *m) {
     M68k *c = &m->cpu;
     uint64_t cycles = c->cycles;
     memset(c, 0, sizeof *c);
-    c->cycles = cycles, c->bus = m;
+    c->cycles = cycles;
     m->run = m->mode_1m = m->to_sub = m->select = m->swap = m->priority = m->bank = m->protect = 0;
     m->request = m->halt = m->reset = 1;
     m->cfm = m->cfs = m->led = m->irq_mask = m->irq = m->timer = m->timer_count = m->retry = m->held = 0;

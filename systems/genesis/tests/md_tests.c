@@ -720,6 +720,8 @@ static void mega_cd(const char *path) {
     Mcd *cd = m.mcd;
     CHECK(r8(0xA10001) == 0x80, "version with the unit $%02X", r8(0xA10001));
     CHECK(r16(0x000100) == 0x5345 && r16(0x000180) == 0x4252, "the BIOS at 0");
+    w16(0xA12006, 0x1234);
+    CHECK(r16(0x70) == 0xFFFF && r16(0x72) == 0x1234, "the gate array overrides the BIOS H-interrupt vector");
 
     /* program RAM through the console's 128 KB window, while it has the bus */
     w8(0xA12003, 0x40), w16(0x020010, 0xABCD);
@@ -811,6 +813,19 @@ static void mega_cd(const char *path) {
     CHECK(md_state_save(&m, path) == 0, "state save");
     md_reset(&m);
     CHECK(m.mcd == cd && !cd->run && cd->request && !cd->mode_1m && !cd->pcm.enable, "the reset button");
+    sub_w16(0x001000, 0xC0DE);
+    CHECK(cd->pram[0x800] == 0xC0DE, "the sub-CPU can write program RAM after a console reset");
+    /* Stacking the main CPU's address error in word RAM catches up the
+     * running sub-CPU before the main interpreter aborts its instruction. */
+    m.rom[0x0E] = 2;  /* vector 3 points to $200 */
+    m.cpu.pc = 0x204, m.cpu.ir = 0x3010, m.cpu.a[0] = 1;  /* MOVE.W (A0),D0 */
+    m.cpu.stopped = m.cpu.trace = m.cpu.ipl = m.cpu.ipl_late = 0;
+    m.cpu.a[7] = 0x200100;
+    m.cpu.cycles += 200;
+    uint64_t sub_cycles = cd->cpu.cycles;
+    m68k_step(&m.cpu);
+    CHECK(m.cpu.pc == 0x204 && m.cpu.ir == 0x46FC && !m.cpu.group0 && !m.cpu.halted && cd->cpu.cycles > sub_cycles,
+          "the main CPU took an address error while the sub-CPU ran");
     load_cd(path, 0x64);
     CHECK(md_state_load(&m, path, err, sizeof err) != 0, "a state loaded with another disc");
     md_free(&m);

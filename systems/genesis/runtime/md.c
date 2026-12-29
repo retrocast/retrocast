@@ -146,6 +146,10 @@ uint8_t z80_irq_ack(Z80 *z) { (void)z; return 0xFF; }
 /* The 16-bit data bus for a read at a (strobe as for wr); byte-wide devices give their byte on both halves. */
 static uint16_t rd(Md *m, uint32_t a, unsigned strobe) {
     a &= 0xFFFFFE;
+    /* The Mega CD gate array can replace the two BIOS H-interrupt vector words. */
+    if (a < m->direct_rom_end && ((a & ~3u) != 0x70 || !m->mcd))
+        return (uint16_t)(m->rom[a] << 8 | m->rom[a + 1]);
+    if (a >= 0xE00000) return (uint16_t)(m->wram[a & 0xFFFF] << 8 | m->wram[(a & 0xFFFF) + 1]);
     if (m->mcd && (a < 0x400000 || (a & 0xFFFF00) == 0xA12000)) return mcd_read(m->mcd, md_now(m), a, open_bus(m), m->rom);
     if (a < 0x400000) {
         if (m->eeprom.sda_in == 0x380001 && a >= 0x380000)
@@ -159,7 +163,6 @@ static uint16_t rd(Md *m, uint32_t a, unsigned strobe) {
         uint32_t o = rom_offset(m, a);
         return o < m->rom_size ? (uint16_t)(m->rom[o] << 8 | m->rom[o + 1]) : open_bus(m);
     }
-    if (a >= 0xE00000) return (uint16_t)(m->wram[a & 0xFFFF] << 8 | m->wram[(a & 0xFFFF) + 1]);
     if (a >= 0xC00000) return vdp_at(a) ? vdp_read(m, a) : open_bus(m);
     if (a >= 0xA00000 && a < 0xA10000) {
         if (z80_has_bus(m)) return open_bus(m);  /* not granted */
@@ -232,11 +235,30 @@ static void wr(Md *m, uint32_t a, uint16_t v, unsigned strobe) {
 uint16_t md_read16(Md *m, uint32_t a) {
     return m->mcd && a < 0x400000 ? mcd_dma_read(m->mcd, md_now(m), a & 0x3FFFFE, open_bus(m), m->rom) : rd(m, a, 3);
 }
-uint16_t m68k_read(M68k *c, uint32_t a, unsigned fc, unsigned strobe) { (void)fc; return rd(c->bus, a, strobe); }
-void m68k_write(M68k *c, uint32_t a, uint16_t v, unsigned fc, unsigned strobe) { (void)fc; wr(c->bus, a, v, strobe); }
+/* The console CPU carries its bus context. A null context selects the sub-CPU,
+ * whose state is the first member of its Mega CD unit. */
+uint16_t m68k_read(M68k *c, uint32_t a, unsigned fc, unsigned strobe) {
+    (void)fc;
+    Md *m = c->bus;
+    if (m) return rd(m, a, strobe);
+    Mcd *cd = (Mcd *)c;
+    a &= 0xFFFFFE;
+    return a < 0x80000 ? cd->pram[a >> 1] : mcd_sub_read(cd, a, strobe);
+}
+void m68k_write(M68k *c, uint32_t a, uint16_t v, unsigned fc, unsigned strobe) {
+    (void)fc;
+    Md *m = c->bus;
+    if (m) wr(m, a, v, strobe);
+    else mcd_sub_write((Mcd *)c, a, v, strobe);
+}
 void m68k_idle(M68k *c, unsigned clocks) { (void)c, (void)clocks; }
 void m68k_aborted(M68k *c, uint32_t a, unsigned fc, unsigned strobe, int write) { (void)c, (void)a, (void)fc, (void)strobe, (void)write; }
-int m68k_iack(M68k *c, int level) { vdp_iack(c->bus, level); return -1; }  /* autovectors */
+int m68k_iack(M68k *c, int level) {
+    Md *m = c->bus;
+    if (m) vdp_iack(m, level);
+    else mcd_sub_iack((Mcd *)c, level);
+    return -1;  /* autovectors */
+}
 void m68k_reset_out(M68k *c) { (void)c; }
 
 /* ---- the timeline ---- */
@@ -382,6 +404,9 @@ int md_load(Md *m, const uint8_t *rom, size_t size, char *err, size_t errlen) {
     m->io[0] |= region(m->rom);  /* version 0: a console before TMSS (early games never write "SEGA") */
     m->pal = m->io[0] >> 6 & 1;
     m->vdp_first_frame = -1;
+    /* Cartridge SRAM and EEPROM start at or above $200000. Banked boards use rd's decoder. */
+    if (!m->radica && m->rom_size <= 0x400000)
+        m->direct_rom_end = m->rom_size < 0x200000 ? m->rom_size : 0x200000;
     m->cpu.bus = m->z80.bus = m;
     z80_reset(&m->z80);  /* held in reset until the 68000 releases it */
     snd_reset(&m->snd);
@@ -398,6 +423,7 @@ int md_load_cd(Md *m, const uint8_t *bios, size_t size, Disc *disc, char *err, s
     m->io[0] &= (uint8_t)~0x20;  /* the expansion unit is there */
     m->recomp_on = 0;
     m->mcd = mcd_new(disc, m->pal ? 53203424 : 53693175);
+    m->direct_rom_end = MCD_BIOS_SIZE;
     if (m->mcd) return 0;
     disc_close(disc), md_free(m);
     snprintf(err, errlen, "out of memory");
@@ -522,7 +548,8 @@ int md_state_load(Md *m, const char *path, char *err, size_t errlen) {
                 * the recompiled code and the misses being recorded */
         if (sram) memcpy(m->sram, sram, m->sram_size);
         s->rom = m->rom, s->sram = m->sram, s->mcd = m->mcd;
-        if (cd) cd->disc = m->mcd->disc, cd->cpu.bus = m->mcd, *m->mcd = *cd;
+        s->direct_rom_end = m->direct_rom_end;
+        if (cd) cd->disc = m->mcd->disc, cd->cpu.bus = NULL, *m->mcd = *cd;
         s->recomp_on = m->recomp_on, s->misses = m->misses;
         *m = *s;
         m->cpu.bus = m->z80.bus = m;

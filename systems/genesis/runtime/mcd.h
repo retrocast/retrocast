@@ -24,7 +24,7 @@ typedef struct {
 } McdVoice;
 
 typedef struct Mcd {
-    M68k cpu;
+    M68k cpu;                   /* first: the shared bus hooks can recover the unit from it */
     uint16_t pram[0x40000];      /* program RAM, as words */
     uint16_t wram[0x20000];      /* word RAM; as two banks of 1 Mbit: even and odd words */
     uint8_t bram[0x2000];        /* backup RAM */
@@ -107,6 +107,9 @@ int mcd_disc_region(const uint8_t *sector, size_t size);
 
 /* Power on, with the disc in the drive (owned from now on). master_hz: the console's clock. NULL: out of memory. */
 Mcd *mcd_new(Disc *disc, uint32_t master_hz);
+uint16_t mcd_sub_read(Mcd *m, uint32_t addr, unsigned strobe);  /* aligned, above program RAM */
+void mcd_sub_write(Mcd *m, uint32_t addr, uint16_t data, unsigned strobe);
+void mcd_sub_iack(Mcd *m, int level);
 void mcd_free(Mcd *m);  /* NULL is fine */
 void mcd_reset(Mcd *m);
 void mcd_run(Mcd *m, uint64_t master);  /* up to this clock of the console */

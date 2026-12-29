@@ -2,22 +2,17 @@
 # are in cpu/m68k and cpu/z80, listed in the root CMakeLists.txt (CPU_genesis).
 
 # The machine: memory maps, I/O, Z80 control, cartridge, timeline (D1); the VDP (D2); sound (D4).
-add_library(mdcore STATIC runtime/md.c runtime/eeprom.c runtime/vdp.c runtime/sound.c runtime/detect.c)
+add_library(mdcore STATIC runtime/md.c runtime/mcd.c runtime/eeprom.c runtime/vdp.c runtime/sound.c runtime/detect.c)
 target_include_directories(mdcore PUBLIC runtime)
 target_link_libraries(mdcore PUBLIC m68k m68k_misses z80 core)
+target_compile_definitions(m68k PUBLIC M68K_NESTED_STEPS)
+if(EMSCRIPTEN)
+    # Let the WebAssembly linker inline the shared interpreter's bus hooks.
+    target_compile_options(mdcore PRIVATE -flto)
+    target_compile_options(m68k PRIVATE -flto)
+endif()
 if(NOT MSVC)
     target_link_libraries(mdcore PUBLIC m)
-endif()
-
-# The Mega CD's own 68000: another copy of the interpreter, so each has its bus called directly. Neither the
-# prefix nor the unit is for mdcore's users: LINK_ONLY.
-m68k_library(sub_m68k sub)
-add_library(mdcd STATIC runtime/mcd.c)
-target_include_directories(mdcd PUBLIC runtime)
-target_link_libraries(mdcd PRIVATE sub_m68k core)
-target_link_libraries(mdcore INTERFACE $<LINK_ONLY:mdcd>)
-if(NOT MSVC)
-    target_link_libraries(mdcd PRIVATE m)
 endif()
 
 # genesisrecomp: the 68000 recompiler, on the instruction templates (cpu/m68k),

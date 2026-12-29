@@ -20,6 +20,18 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
 [Nintendo 64](../systems/n64/docs/verification-log.md).
 
 
+## 2026-12-29 · Separate 68000 address-error recovery for nested steps
+
+- The interpreter can select a separate jump buffer while the main CPU's
+  bus runs the Mega CD sub-CPU. A Genesis machine test raises a main-CPU
+  address error whose stack writes run the sub-CPU and checks that the
+  main CPU reaches its exception vector.
+- The Windows GCC 16.2 Release checks are in the [Genesis verification log](../systems/genesis/docs/verification-log.md).
+- A GCC Release `cps1;cps2;neogeo` test build passed all 9 CTest checks.
+  The three Python suites passed 15 checks and skipped 15.
+
+Not checked: arcade game checks skipped by the Python suites or other compilers.
+
 ## 2026-12-29 · Mega CD discs are recognised
 
 The second system on `core/disc.c`; the machine itself is in the [Genesis log](../systems/genesis/docs/verification-log.md).
