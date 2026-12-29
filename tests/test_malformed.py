@@ -10,7 +10,7 @@ import tempfile
 import unittest
 import zipfile
 
-from tests.games import built
+from tests.games import ROOT, built
 from tests.nes.test_apu import make_rom, sta
 from tests.nes.test_cpu import BUILD
 
@@ -135,6 +135,18 @@ class Malformed(unittest.TestCase):
             for system in ((), ("--system", "pce")):
                 with self.subTest(sheet=name, system=system):
                     self.assertIsNone(failure(self.run_it(path, *system)))
+
+        with open(os.path.join(ROOT, "tests", "discs", "cdlz.chd"), "rb") as f:
+            image = f.read()
+        old = image[:15] + b"\x04" + image[16:]
+        for name, data in {"empty": b"", "noise": noise(5000, 18), "header only": image[:124], "cut in half": image[:len(image) // 2],
+                           "old version": old, "its map noise": image[:200] + noise(len(image) - 200, 19), "whole": image}.items():
+            write("game.chd", data)
+            for system in ((), ("--system", "pce")):
+                with self.subTest(chd=name, system=system):
+                    r = self.run_it(os.path.join(self.dir, "game.chd"), *system)
+                    self.assertIsNone(failure(r))
+                    self.assertIn("chdman copy" if name == "old version" else "", r.stderr)
 
     def test_broken_states_and_recordings(self):  # on a game that runs: the state and recording readers
         if not self.has("nes"):

@@ -1,11 +1,14 @@
-/* disc_test DIR: core/disc.c on small discs written into DIR: a file per track, one file for all, every kind of
- * track, gaps that only the sheet states, and sheets that must be refused; exit 1 on any failure. */
+/* disc_test DIR DISCS: core/disc.c on small discs written into DIR: a file per track, one file for all, every kind of
+ * track, gaps that only the sheet states, and sheets that must be refused; then on the CHD images in DISCS
+ * (tests/discs), whole and damaged; exit 1 on any failure. */
 #include "disc.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "file.h"
+#include "zip.h"
 
 static char dir[512];
 static int failures;
@@ -36,6 +39,40 @@ static void refused(const char *text, const char *why) {
     Disc *d = sheet(text, err, sizeof err);
     if (d || !strstr(err, why)) printf("FAIL: expected \"%s\", got %s \"%s\"\n", why, d ? "a disc" : "", err), failures++;
     disc_close(d);
+}
+
+/* The disc of tests/discs/make.py, each time in another codec. */
+static void chd(const char *discs, const char *codec) {
+    static uint8_t all[190 * DISC_AUDIO_SECTOR];
+    char path[600], err[512] = "";
+    int n;
+    snprintf(path, sizeof path, "%s/%s.chd", discs, codec);
+    Disc *d = disc_open(path, err, sizeof err);
+    if (!d) { printf("FAIL: %s\n", err), failures++; return; }
+    const DiscTrack *t = disc_tracks(d, &n);
+    CHECK(n == 3 && !t[0].data && t[1].data && t[2].data && t[0].end == 10 && t[1].pregap == 10 && t[1].start == 13);
+    CHECK(t[2].pregap == 31 && t[2].start == 181 && disc_end(d) == 190);
+    for (int s = disc_end(d) - 1; s >= 0; s--) {  /* backwards: each hunk is met anew */
+        uint8_t *out = all + s * DISC_AUDIO_SECTOR;
+        CHECK(!(disc_track_at(d, s)->data ? disc_read_data(d, s, out) : disc_read_audio(d, s, out)));
+    }
+    if (zip_crc32(all, sizeof all) != 0xFBC2666C) printf("FAIL: %s: other bytes than the disc's\n", codec), failures++;
+    disc_close(d);
+
+    /* cut short, and a byte wrong here and there: refused, or a sector that says so */
+    size_t size;
+    uint8_t *file = file_read(path, &size);
+    for (int i = 0; file && i < 60; i++) {
+        const size_t at = size / 60 * (size_t)i;
+        file[at] ^= 0x55;
+        CHECK(file_save(in_dir("disc_test.chd"), file, i & 1 ? size : at));
+        file[at] ^= 0x55;
+        if (!(d = disc_open(in_dir("disc_test.chd"), err, sizeof err))) continue;
+        for (int s = 0; s < disc_end(d); s++) disc_read_data(d, s, all), disc_read_audio(d, s, all);
+        disc_close(d);
+    }
+    free(file);
+    remove(in_dir("disc_test.chd"));
 }
 
 int main(int argc, char **argv) {
@@ -92,6 +129,8 @@ int main(int argc, char **argv) {
     refused("FILE disc_test1.bin BINARY\nTRACK 01 AUDIO\nINDEX 01 00:00:00\nTRACK 03 AUDIO\nINDEX 01 00:00:04\n", "out of order");
     refused("FILE disc_test1.bin BINARY\nTRACK 01 AUDIO\nPREGAP 99:59:74\nINDEX 01 00:00:00\nPOSTGAP 00:10:00\n", "longer than a CD");
     refused("FILE disc_test1.bin BINARY\nFILE disc_test2.bin BINARY\nTRACK 01 AUDIO\nINDEX 01 00:00:00\n", "without tracks");
+    for (int i = 0; argc > 2 && i < 4; i++) chd(argv[2], (const char *const[]){"cdlz", "cdzl", "cdfl", "cdzs"}[i]);
+    CHECK(!disc_open(in_dir("no such file.chd"), err, sizeof err) && strstr(err, "no such file"));
     CHECK(!disc_open(in_dir("no such sheet.cue"), err, sizeof err) && strstr(err, "no such sheet"));
 
     for (const char *const *p = (const char *const[]){"disc_test.cue", "disc_test1.bin", "disc_test2.bin", "disc_test3.bin", "disc_test4.bin", NULL}; *p; p++)

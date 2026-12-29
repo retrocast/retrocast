@@ -20,6 +20,22 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
 [Nintendo 64](../systems/n64/docs/verification-log.md).
 
 
+## 2026-12-29 · CHD images
+
+`core/disc.c` reads `.chd` files (version 5), with its own decoders for the four CD codecs and for unpacked images.
+
+- **Against the `.cue`**, every sector and the track list, the CHDs made with MAME's `chdman`: Prince of Persia (Japan) as
+  `cdlz`, `cdzl`, `cdfl`, `cdzs`, unpacked and chdman's own mix, no difference in 192,803 sectors each; Mansion of
+  Hidden Souls (USA, mostly data) as `cdlz`, `cdzl` and `cdzs`, none in 260,346 each. Unpacking 8 sectors takes 0.006 to 0.66 ms, 1.3 ms at worst.
+- `disc_test` has four small images of made-up content (`tests/discs/`, one per codec) and damaged and cut copies of them, all refused or
+  read without a crash. `test_detect` and `test_malformed` have CHDs too: a disc of another system, broken headers and maps.
+- WSL, Clang with AddressSanitizer and UBSan: the disc and PC Engine CD tests pass; `fuzz_unpack` ran some 800,000 inputs and
+  `fuzz_disc` 215,000, no finding.
+- All 15 systems build with GCC and warnings as errors.
+
+The game itself from a CHD: the [PC Engine's log](../systems/pce/docs/verification-log.md).
+Not checked: images made by programs other than chdman 0.289, and a CHD with a parent (refused).
+
 ## 2026-12-29 · CD images are recognised
 
 - A `.cue` is scored by the first 16 sectors of its first data track, and the

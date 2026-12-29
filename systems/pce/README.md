@@ -1,7 +1,7 @@
 # PC Engine / TurboGrafx-16
 
 `retrocast game.pce` plays a PC Engine or TurboGrafx-16 HuCard,
-`retrocast game.cue` a CD-ROM² game.
+`retrocast game.cue` or `game.chd` a CD-ROM² game.
 `pce_headless` runs one without a window, for tests. `pcerecomp` turns one
 into a native program ([recompiling](#recompiling)).
 
@@ -32,12 +32,12 @@ build/retrocast path/to/game.pce
 A HuCard has no header, so it needs the `.pce` or `.sgx` extension (or `--system pce`)
 to be recognised. `.7z` and `.zip` files must be unpacked first.
 
-A CD game is a `.cue` sheet with its `.bin` files beside it (not in a ZIP, and
-no CHD yet). It starts from a System Card, which is not included: put your
+A CD game is a `.cue` sheet with its `.bin` files beside it, or a `.chd` image
+(not in a ZIP). A `.chd` from an old `chdman` is refused: `chdman copy` makes a new one. The game starts from a System Card, which is not included: put your
 own dump of the Super System Card 3.0 beside the game or `retrocast` as
 `syscard3.pce`, or set `system_card`. At the card's screen, press Run.
-Games save to the backup RAM, `game.cue.sav`. In the browser page, pick the
-`.cue`, all its `.bin` files and the System Card (whatever its name) together.
+Games save to the backup RAM, `game.cue.sav` or `game.chd.sav`. In the browser page, pick the
+`.cue` with all its `.bin` files, or the `.chd`, and the System Card (whatever its name) together.
 
 Use `.sgx` to select SuperGrafx hardware, including for enhanced HuCards.
 The five SuperGrafx exclusives also select it by ROM checksum.
@@ -73,7 +73,7 @@ See the [root guide](../../docs/recompiling.md). For the PC Engine:
 ## Known gaps
 
 - The mouse is missing.
-- CDs: no CHD images, Arcade Card or Games Express card. Seek times follow one TurboDuo's measurements, so a scene
+- CDs: no Arcade Card or Games Express card. Seek times follow one TurboDuo's measurements, so a scene
   can load a little later than in Mednafen.
 - The renderer samples horizontal settings once per scanline. Horizontal
   sync registers and changes partway through a scanline remain approximate.

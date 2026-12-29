@@ -16,8 +16,8 @@ threads, where the server does not send the headers for them.
 
 Games stay on the player's device. Saves, states, settings and BIOS files
 are kept in the browser's storage: clearing the site's data deletes them.
-A CD game is opened by picking its .cue and all its .bin files together; the
-page reads the disc as the game asks for it, so it takes little memory.
+A CD game is opened by picking its .cue and all its .bin files together, or
+its .chd; the page reads the disc as the game asks for it, so it takes little memory.
 This copy counts and sends nothing (only the project's own site counts visits).
 
 retrocast is GPL-3.0 (LICENSE); its source: https://github.com/retrocast/retrocast
