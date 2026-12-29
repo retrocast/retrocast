@@ -17,7 +17,7 @@ static int video_irq(const Pce *m) {
 }
 
 static void update_irq(Pce *m) {
-    uint8_t lines = (uint8_t)((video_irq(m) ? HUC_IRQ1 : 0) | (m->timer_irq ? HUC_TIMER : 0));
+    uint8_t lines = (uint8_t)((m->cd.disc && pce_cd_irq(&m->cd) ? HUC_IRQ2 : 0) | (video_irq(m) ? HUC_IRQ1 : 0) | (m->timer_irq ? HUC_TIMER : 0));
     m->cpu.irq = lines & ~m->irq_mask & 7;
 }
 
@@ -30,11 +30,27 @@ static unsigned latch_at(const Pce *m) {
     return a < b ? a : b;
 }
 
-static void tick(Pce *m, unsigned clocks) {
-    m->clock += clocks;
+static void sound(Pce *m, unsigned clocks) {
     m->psg_rest += clocks;
     m->audio_count += pce_psg_run(&m->psg, m->psg_rest / 6, m->audio + m->audio_count * 2, PCE_AUDIO_MAX - m->audio_count);
     m->psg_rest %= 6;
+}
+
+static void tick(Pce *m, unsigned clocks) {
+    m->clock += clocks;
+    if (m->cd.disc) {  /* up to each sample's end, where the unit's sound joins it */
+        for (unsigned left = clocks; left;) {
+            unsigned n = (PSG_CLOCKS_PER_SAMPLE - m->psg.clocks) * 6 - m->psg_rest;
+            if (n > left) n = left;
+            const unsigned before = m->audio_count;
+            pce_cd_run(&m->cd, n);
+            sound(m, n);
+            if (m->audio_count > before) pce_cd_mix(&m->cd, m->audio + before * 2);
+            left -= n;
+        }
+    } else {
+        sound(m, clocks);
+    }
     if (m->timer_on) {
         m->timer_clock += clocks;
         while (m->timer_clock >= TIMER_CLOCKS) {
@@ -125,6 +141,8 @@ static void map_rom(Pce *m) {
     }
     if (m->populous)
         for (unsigned b = 0; b < 4; b++) m->cpu.read_map[0x40 + b] = m->cpu.write_map[0x40 + b] = m->cart_ram + b * 0x2000;
+    if (m->cd.disc)  /* a Super System Card's RAM, whatever the card: an older one never looks for it */
+        for (unsigned b = 0; b < 24; b++) m->cpu.read_map[0x68 + b] = m->cpu.write_map[0x68 + b] = m->cd.super_ram + b * 0x2000;
 }
 
 void pce_map(Pce *m) {
@@ -172,7 +190,31 @@ int pce_load_card(Pce *m, const uint8_t *data, size_t size, const char *name) {
     return 0;
 }
 
+/* The disc's length and tracks and its first program sectors: enough to tell two games apart. */
+static uint32_t disc_crc(Disc *d) {
+    int n;
+    const DiscTrack *t = disc_tracks(d, &n);
+    uint8_t data[DISC_DATA_SECTOR];
+    uint32_t crc = 0;
+    for (int i = 0; i < n; i++) crc = crc * 31 + (uint32_t)t[i].start * 2 + (uint32_t)t[i].data;
+    for (int i = 0; i < n; i++)
+        for (int k = 0; t[i].data && k < 16; k++)
+            if (!disc_read_data(d, t[i].start + k, data)) crc = crc * 31 + zip_crc32(data, sizeof data);
+    return crc;
+}
+
+int pce_load_cd(Pce *m, const uint8_t *card, size_t size, Disc *disc) {
+    if (pce_load_card(m, card, size, NULL)) return disc_close(disc), -1;
+    m->cd.disc = disc;
+    m->crc ^= disc_crc(disc);
+    pce_map(m);
+    pce_reset(m);
+    return 0;
+}
+
 void pce_free(Pce *m) {
+    disc_close(m->cd.disc);
+    m->cd.disc = NULL;
     free(m->rom);
     m->rom = NULL;
 }
@@ -186,6 +228,7 @@ void pce_reset(Pce *m) {
         m->sgx.latched = 0;
     }
     pce_psg_reset(&m->psg);
+    if (m->cd.disc) pce_cd_reset(&m->cd);
     m->timer_on = m->timer_irq = 0;
     m->irq_mask = 0;
     m->bram_locked = 1;
@@ -232,14 +275,17 @@ uint8_t huc6280_read(Huc6280 *c, uint32_t a) {
                 else nibble = m->pad_sel ? pad >> 4 : pad;
             }
             /* bit 7: 1 with no CD-ROM unit, as in Mednafen (the 240p Test Suite reads it; 0 made it report a Duo) */
-            v = m->io_buffer = (uint8_t)(0x80 | (m->japan ? 0x40 : 0) | 0x30 | (~nibble & 15));
+            v = m->io_buffer = (uint8_t)((m->cd.disc ? 0 : 0x80) | (m->japan ? 0x40 : 0) | 0x30 | (~nibble & 15));
         } else if (off < 0x1800) {
             if ((off & 3) == 2) v = m->io_buffer = (uint8_t)((m->io_buffer & 0xF8) | m->irq_mask);
             else if ((off & 3) == 3)
                 v = m->io_buffer = (uint8_t)((m->io_buffer & 0xF8) | (video_irq(m) ? HUC_IRQ1 : 0) | (m->timer_irq ? HUC_TIMER : 0));
             else v = m->io_buffer;
-        } else if (off < 0x1C00) {  /* the CD-ROM interface: only the backup RAM's lock */
-            v = 0;
+        } else if (m->cd.disc && off >= 0x18C0 && off < 0x18D0) {  /* a Super System Card's name and its 192 KB */
+            static const uint8_t name[4] = {0x00, 0xAA, 0x55, 0x03};
+            v = off < 0x18C4 ? name[off & 3] : 0xFF;
+        } else if (off < 0x1C00) {  /* the CD-ROM interface; without one, only the backup RAM's lock */
+            v = m->cd.disc ? pce_cd_read(&m->cd, off & 15) : 0;
             if ((off & 15) == 3) m->bram_locked = 1;
             else if ((off & 15) == 7) v = m->bram_locked ? m->bram_status & 0x7F : m->bram_status | 0x80;
         }
@@ -271,6 +317,7 @@ void huc6280_write(Huc6280 *c, uint32_t a, uint8_t v) {
             if (v & 0x80) m->bram_locked = 0;
             m->bram_status = v;
         }
+        if (m->cd.disc && off >= 0x1800 && off < 0x1C00 && (off & 0xF0) != 0xC0) pce_cd_write(&m->cd, off & 15, v);
         if (off < 0x400) {
             unsigned port = off & 31;
             if (m->sgx.enabled && (port & 8)) {

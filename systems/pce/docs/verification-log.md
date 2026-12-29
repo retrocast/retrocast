@@ -2,6 +2,30 @@
 
 What was checked, how, and the result. Newest first.
 
+## 2026-12-29 · The CD-ROM² unit
+
+- `pce_cd_test` drives the unit by its registers on a disc it writes: the
+  table of contents, reads and their time, DMA, CD audio and its position,
+  the fade, ADPCM, the interrupts, and a save state in the middle of a read
+  and of a tune. It passes with GCC, and with Clang's ASan and UBSan.
+- One game, Prince of Persia (Japan), with the Super System Card 3.0,
+  against Mednafen (libretro): the logo, the title and the story show the
+  same pictures by eye, up to 100 frames apart, because our seeks take the time
+  ares measured on a TurboDuo. With `--play` it goes on for 9,000 frames. A
+  state after 5,000 frames goes on the same for 120.
+- Its CD audio correlates 0.995-0.999 with Mednafen's, at the same level
+  within 1%, outside fades. ADPCM: a small program in the System Card's slot plays
+  the same samples on both; the end comes within 0.25% of the same moment, and
+  its level is set to Mednafen's.
+- The same kind of program logs the bus and the interrupts of a read. Both
+  raise "ready" with each sector's first byte and "done" with the status, and both
+  refuse a read that starts in an audio track. They differ in two places:
+  Mednafen starts a read after a fixed short time, and it keeps the ADPCM's
+  "half" flag at the end, where ours follows ares.
+- The 490 HuCards (with the five SuperGrafx games) give the same picture,
+  sound and state file at frame 900 as v1.1.0, and v1.1.0's states load.
+- Not checked: any other CD game, a real console, a disc in the window.
+
 ## 2026-12-14 · Horizontal placement by HDS
 
 - Mednafen does not centre a narrow picture. Its window opens 32 dots

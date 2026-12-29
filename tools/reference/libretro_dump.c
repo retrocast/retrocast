@@ -7,8 +7,8 @@
  * --replay FILE plays a retrocast --record file's pads instead;
  * --option KEY=VALUE sets one of the core's options. Use
  * --bench to discard the core's output and use OUT only for system files;
- * --pictures leaves the RAM out.
- *   libretro_dump CORE.dll ROM FRAMES(a,b,...) OUT [--bench] [--pictures] [--swap16] [--press F]... [--replay FILE] [--option KEY=VALUE]...
+ * --pictures leaves the RAM out; --sound writes OUT/sound.raw, every sample (16-bit stereo at the core's rate).
+ *   libretro_dump CORE.dll ROM FRAMES(a,b,...) OUT [--bench] [--pictures] [--sound] [--swap16] [--press F]... [--replay FILE] [--option KEY=VALUE]...
  * Built with gcc by the harness (a .dll on Windows, a .so elsewhere);
  * libretro.h's few definitions are below. */
 #include <stdarg.h>
@@ -75,11 +75,12 @@ static void video(const void *px, unsigned w, unsigned h, size_t pitch) {
             frame[y * w + x] = c;
         }
 }
-static void audio(int16_t l, int16_t r) { (void)l; (void)r; }
+static FILE *sound;
+static void audio(int16_t l, int16_t r) { if (sound) fwrite((int16_t[]){l, r}, 2, 2, sound); }
 static void discard_video(const void *px, unsigned w, unsigned h, size_t pitch) {
     (void)px; (void)w; (void)h; (void)pitch;
 }
-static size_t audio_batch(const int16_t *d, size_t n) { (void)d; return n; }
+static size_t audio_batch(const int16_t *d, size_t n) { if (sound) fwrite(d, 4, n, sound); return n; }
 static void poll(void) {}
 static long now, press[64];
 static int npress;
@@ -146,7 +147,11 @@ int main(int argc, char **argv) {
         if (!strcmp(argv[i], "--swap16")) swap = 1;
         else if (!strcmp(argv[i], "--bench")) bench = 1;
         else if (!strcmp(argv[i], "--pictures")) pictures = 1;
-        else if (!strcmp(argv[i], "--press") && i + 1 < argc && npress < 64) press[npress++] = strtol(argv[++i], NULL, 10);
+        else if (!strcmp(argv[i], "--sound")) {
+            char path[1024];
+            snprintf(path, sizeof path, "%s/sound.raw", argv[4]);
+            if (!(sound = fopen(path, "wb"))) { perror(path); return 2; }
+        } else if (!strcmp(argv[i], "--press") && i + 1 < argc && npress < 64) press[npress++] = strtol(argv[++i], NULL, 10);
         else if (!strcmp(argv[i], "--option") && i + 1 < argc && noption < 16) option[noption++] = argv[++i];
         else if (!strcmp(argv[i], "--replay") && i + 1 < argc && load_replay(argv[++i])) return 2;
     dir = argv[4];
@@ -208,5 +213,6 @@ int main(int argc, char **argv) {
         for (unsigned i = 0; i < fw * fh; i++) fputc(frame[i] >> 16 & 255, o), fputc(frame[i] >> 8 & 255, o), fputc(frame[i] & 255, o);
         fclose(o);
     }
+    if (sound) fclose(sound);
     return 0;  /* no retro_deinit: the process ends */
 }

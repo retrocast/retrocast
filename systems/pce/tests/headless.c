@@ -4,6 +4,7 @@
  * frame 300 (0 releases). PCE_EVERY=N: also OUT-<frame>.ppm every N frames.
  * PCE_WAV=PATH: the sound, as a WAV (stereo, PSG_RATE). PCE_REGION=japan:
  * a PC Engine's region bit (default: a TurboGrafx-16's, pce.h).
+ * PCE_CARD=PATH: the System Card, for a ROM that is a disc's .cue sheet.
  * PCE_SIX=1: six-button pads. PCE_RAM=PATH: the work RAM after every frame.
  * ROM "-": the one a recompiled program embeds.
  * OUT.ppm "-": no picture. Anywhere after it: --play (scripted pad: Run and
@@ -46,6 +47,7 @@ static long differs(const Pce *a, const Pce *b) {
         memset(copy[i].cpu.write_map, 0, sizeof copy[i].cpu.write_map);
         copy[i].rom = copy[i].misses = NULL;
         copy[i].cpu.bus = NULL;
+        copy[i].cd.disc = NULL;
         copy[i].recomp_on = 0;
         copy[i].cycles_native = copy[i].cycles_interp = 0;
     }
@@ -53,6 +55,13 @@ static long differs(const Pce *a, const Pce *b) {
     for (size_t k = 0; k < sizeof copy[0]; k++)
         if (x[k] != y[k]) return (long)k;
     return -1;
+}
+
+static int load(Pce *to, const uint8_t *data, size_t size, const char *name) {
+    if (!disc_named(name)) return pce_load_card(to, data, size, name);
+    char err[512];
+    Disc *d = disc_open(name, err, sizeof err);
+    return d ? pce_load_cd(to, data, size, d) : (fprintf(stderr, "%s\n", err), -1);
 }
 
 static void run_on(Pce *s, long f) {
@@ -109,10 +118,10 @@ int main(int argc, char **argv) {
     size_t size;
     const PceRecompProgram *p = pce_recomp_program;
     const int embedded = !strcmp(argv[1], "-") && p && p->rom;
-    uint8_t *data = embedded ? malloc(size = p->rom_size) : file_read(argv[1], &size);
+    uint8_t *data = embedded ? malloc(size = p->rom_size) : file_read(disc_named(argv[1]) && getenv("PCE_CARD") ? getenv("PCE_CARD") : argv[1], &size);
     if (data && embedded) memcpy(data, p->rom, size);
-    if (!data || pce_load_card(&m, data, size, embedded ? p->rom_name : argv[1])) {
-        fprintf(stderr, "%s: not a HuCard image\n", argv[1]);
+    if (!data || load(&m, data, size, embedded ? p->rom_name : argv[1])) {
+        fprintf(stderr, "%s: not a HuCard image, or a disc without its System Card (PCE_CARD)\n", argv[1]);
         return 1;
     }
     const char *misses = NULL;
@@ -128,10 +137,10 @@ int main(int argc, char **argv) {
         else if (argv[i][0] == '-') { fprintf(stderr, "pce_headless: unknown option %s\n", argv[i]); return 2; }
     }
     if (misses && !(m.misses = calloc(pce_code_index((unsigned)(m.rom_size / 0x2000), 0), 1))) { perror("misses"); return 1; }
-    if (state && pce_load_card(&fresh, data, size, embedded ? p->rom_name : argv[1])) return 1;
+    if (state && load(&fresh, data, size, embedded ? p->rom_name : argv[1])) return 1;
     if (diff) {
         if (!m.recomp_on) { fprintf(stderr, "--diff needs recompiled code for this ROM\n"); return 2; }
-        if (pce_load_card(&reference, data, size, embedded ? p->rom_name : argv[1])) return 1;
+        if (load(&reference, data, size, embedded ? p->rom_name : argv[1])) return 1;
         reference.recomp_on = 0;
     }
     free(data);
