@@ -47,8 +47,9 @@ typedef struct Mcd {
     uint8_t irq_mask, irq;               /* bits 1-6: enabled, pending */
     uint8_t timer, timer_count;
     uint16_t stopwatch;
-    /* writes to word RAM this side does not have: the 68000 waits for it */
-    uint8_t held;
+    /* an access to word RAM the console has: this 68000 waits for it. A read's instruction starts again then
+     * (Mortal Kombat reads a moment too early); writes are kept, as what the instruction read may be gone */
+    uint8_t retry, held;
     struct { uint32_t addr; uint16_t data; uint8_t strobe; } hold[40];
 
     /* rotation and scaling */

@@ -480,8 +480,8 @@ static void sound_sample(Mcd *m) {
     for (int i = 0; i < 2; i++) {
         float a = m->cdd.sample[0][i], b = m->cdd.sample[1][i], c = m->cdd.sample[2][i], d = m->cdd.sample[3][i];
         float cd = b + 0.5f * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
-        /* shortcut: the two levels against the Genesis' own are estimates */
-        m->sound[m->sound_w][i] = cd * (0.5f / 32768) + (float)m->pcm.out[i] * (0.4f / 32768);
+        /* the balance of Genesis Plus GX, with sound.c's 0.6 for the Genesis' own */
+        m->sound[m->sound_w][i] = cd * (0.74f / 32768) + (float)m->pcm.out[i] * (0.75f / 32768);
     }
     m->sound_w = next;
 }
@@ -525,14 +525,19 @@ void mcd_run(Mcd *m, uint64_t master) {
     m->target += sum / m->master_hz, m->rest = (uint32_t)(sum % m->master_hz);
     M68k *c = &m->cpu;
     while (c->cycles < m->target) {
-        if (m->halt || m->held || c->halted || (c->stopped && !c->ipl)) {  /* nothing until a device's next turn */
+        if (m->halt || m->retry || m->held || c->halted || (c->stopped && !c->ipl)) {  /* nothing until a device's next turn */
             uint64_t to = m->next < m->target ? m->next : m->target;
             if (to > c->cycles) c->cycles = to;
         } else if (m->reset) {
             m->reset = 0;
             m68k_reset(c);
-        } else {
+        } else if (m->mode_1m || m->to_sub) {
             m68k_step(c);
+        } else {
+            M68k before = *c;
+            const uint8_t irq = m->irq;
+            m68k_step(c);
+            if (m->retry) before.cycles = c->cycles, *c = before, m->held = 0, m->irq |= irq, irq_level(m);
         }
         if (m->next <= c->cycles) devices(m);
     }
@@ -640,7 +645,7 @@ uint16_t m68k_read(M68k *c, uint32_t a, unsigned fc, unsigned strobe) {
     a &= 0xFFFFFE;
     if (a < 0x80000) return m->pram[a >> 1];
     if (a < 0xC0000) {
-        if (!m->mode_1m) return m->to_sub ? m->wram[a >> 1 & 0x1FFFF] : c->irc;
+        if (!m->mode_1m) return m->to_sub ? m->wram[a >> 1 & 0x1FFFF] : (m->retry = 1, 0);
         unsigned two = m->wram[(a >> 1 & 0x1FFFE) | !m->select] >> (a & 2 ? 0 : 8);  /* a pixel a byte */
         return (uint16_t)((two & 0xF0) << 4 | (two & 15));
     }
@@ -762,7 +767,7 @@ void mcd_write(Mcd *m, uint64_t master, uint32_t a, uint16_t v, unsigned strobe)
     switch (a) {
     case 0x0:
         if (strobe & 1) {
-            if (m->run && !(v & 1)) m->reset = 1, m->held = 0, m->cpu.stopped = m->cpu.halted = 0;
+            if (m->run && !(v & 1)) m->reset = 1, m->retry = m->held = 0, m->cpu.stopped = m->cpu.halted = 0;
             m->run = v & 1;
             m->request = m->run ? v >> 1 & 1 : 1;  /* holding it in reset takes its bus too */
             m->halt = m->request;
@@ -774,7 +779,7 @@ void mcd_write(Mcd *m, uint64_t master, uint32_t a, uint16_t v, unsigned strobe)
             if (v & 2) {
                 m->to_sub = 1;
                 for (int i = 0; i < m->held; i++) merge(&m->wram[m->hold[i].addr >> 1 & 0x1FFFF], m->hold[i].data, m->hold[i].strobe);
-                m->held = 0;
+                m->retry = m->held = 0;
             } else {
                 m->swap = 1;
             }
@@ -807,7 +812,7 @@ void mcd_reset(Mcd *m) {
     c->cycles = cycles, c->bus = m;
     m->run = m->mode_1m = m->to_sub = m->select = m->swap = m->priority = m->bank = m->protect = 0;
     m->request = m->halt = m->reset = 1;
-    m->cfm = m->cfs = m->led = m->irq_mask = m->irq = m->timer = m->timer_count = m->held = 0;
+    m->cfm = m->cfs = m->led = m->irq_mask = m->irq = m->timer = m->timer_count = m->retry = m->held = 0;
     m->stopwatch = m->dma_latch = 0;
     memset(m->command, 0, sizeof m->command);
     memset(m->status, 0, sizeof m->status);
