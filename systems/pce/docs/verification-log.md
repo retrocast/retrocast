@@ -2,6 +2,30 @@
 
 What was checked, how, and the result. Newest first.
 
+## 2026-12-29 · Discs in the browser page
+
+- The page reads a disc's tracks in parts of 128 KB as the game asks for
+  them. Prince of Persia (Japan) over 5,000 frames gives the same picture and
+  sound in headless Edge and Firefox as in Node with the whole disc in
+  memory; the page's memory stays at 64 MB. The program with threads gives the
+  same over 1,500 frames.
+- Played live for 7 seconds in both, the sound never ran dry; the slowest frame took 2 ms.
+  Run without pacing, one frame in Edge once took 566 ms (a part read from
+  the disk while the game waited).
+- Also in both: a missing track is named, and adding it alone goes on; the
+  System Card is found whatever its name and is kept for the next time; a
+  `.bin` alone says to pick the `.cue`; another game opens while a disc waits.
+- `core/frontend/web/test.js` checks the reader against 5 MB of random bytes:
+  reading on waits only for the first part.
+- A System Card is now told by its text: six real cards (1.0 to 3.0, Japan and USA)
+  are taken, and the two Games Express cards and a data file are refused.
+- On two phones, the program with threads, the disc copied into the browser's storage, about four
+  minutes each: an iPhone (Safari 27.2) and a Redmi (Chrome 159) kept full speed
+  apart from pauses, start-up and single 2-second readings of 97-98%. A frame took 1.3 ms and 5.1 ms on average. Each waited for the
+  disc 10 times, at most 7 ms and 61 ms at once; the sound ran dry never and
+  twice (one of them around a pause).
+- Not checked: files picked from a phone's own folders or from cloud storage.
+
 ## 2026-12-29 · The CD-ROM² unit
 
 - `pce_cd_test` drives the unit by its registers on a disc it writes: the

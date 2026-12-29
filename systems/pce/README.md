@@ -36,7 +36,8 @@ A CD game is a `.cue` sheet with its `.bin` files beside it (not in a ZIP, and
 no CHD yet). It starts from a System Card, which is not included: put your
 own dump of the Super System Card 3.0 beside the game or `retrocast` as
 `syscard3.pce`, or set `system_card`. At the card's screen, press Run.
-Games save to the backup RAM, `game.cue.sav`.
+Games save to the backup RAM, `game.cue.sav`. In the browser page, pick the
+`.cue`, all its `.bin` files and the System Card (whatever its name) together.
 
 Use `.sgx` to select SuperGrafx hardware, including for enhanced HuCards.
 The five SuperGrafx exclusives also select it by ROM checksum.
@@ -72,8 +73,7 @@ See the [root guide](../../docs/recompiling.md). For the PC Engine:
 ## Known gaps
 
 - The mouse is missing.
-- CDs: no CHD images, Arcade Card or Games Express card, and the browser page
-  can't open them. Seek times follow one TurboDuo's measurements, so a scene
+- CDs: no CHD images, Arcade Card or Games Express card. Seek times follow one TurboDuo's measurements, so a scene
   can load a little later than in Mednafen.
 - The renderer samples horizontal settings once per scanline. Horizontal
   sync registers and changes partway through a scanline remain approximate.
