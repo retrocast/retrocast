@@ -14,4 +14,4 @@ static int score(const uint8_t *d, size_t n) {
     return d[(n >= 10240 && n <= 10496 ? 8192 : n) - 3] & 0x10 ? 20 : 10;
 }
 
-const SystemDetector a26_detector = {"a26", "Atari 2600", ".a26", score};
+const SystemDetector a26_detector = {"a26", "Atari 2600", ".a26", score, NULL};

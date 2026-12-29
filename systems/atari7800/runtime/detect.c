@@ -13,4 +13,4 @@ static int score(const uint8_t *d, size_t n) {
     return d[n - 8] == 0xff && (d[n - 7] & 15) == 7 && d[n - 7] >= 0x40 ? 60 : 10;
 }
 
-const SystemDetector a78_detector = {"a78", "Atari 7800", ".a78", score};
+const SystemDetector a78_detector = {"a78", "Atari 7800", ".a78", score, NULL};

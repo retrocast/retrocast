@@ -11,10 +11,10 @@ static int sg_score(const uint8_t *d, size_t n) {
     return (d[0] == 'A' && d[1] == 'B') || (n > 0x4001 && d[0x4000] == 'A' && d[0x4001] == 'B') ? 45 : 15;
 }
 
-const SystemDetector sg_detector = {"sg", "SG-1000 / SC-3000", ".sg .sc", sg_score};
+const SystemDetector sg_detector = {"sg", "SG-1000 / SC-3000", ".sg .sc", sg_score, NULL};
 
 static int coleco_score(const uint8_t *d, size_t n) {
     return n >= 2 && n <= 0x8000 && ((d[0] == 0xAA && d[1] == 0x55) || (d[0] == 0x55 && d[1] == 0xAA)) ? 80 : 0;  /* as sg_is_coleco */
 }
 
-const SystemDetector coleco_detector = {"col", "ColecoVision", ".col", coleco_score};
+const SystemDetector coleco_detector = {"col", "ColecoVision", ".col", coleco_score, NULL};

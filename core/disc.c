@@ -152,6 +152,11 @@ static int lay_out(Disc *d, const Sheet *sheet, char *err, size_t errlen) {
     return 0;
 }
 
+int disc_named(const char *path) {
+    const char *dot = strrchr(path, '.');
+    return dot && !text_casecmp(dot, ".cue");
+}
+
 Disc *disc_open(const char *path, char *err, size_t errlen) {
     const long long size = file_size(path);
     if (size > CUE_MAX) return snprintf(err, errlen, "%s: not a .cue sheet", path), NULL;

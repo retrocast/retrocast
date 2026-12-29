@@ -20,6 +20,18 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
 [Nintendo 64](../systems/n64/docs/verification-log.md).
 
 
+## 2026-12-29 · CD images are recognised
+
+- A `.cue` is scored by the first 16 sectors of its first data track, and the
+  window, `--headless` and `system_detect` share one function for it
+  (`detect_file`). `test_detect` checks a PC Engine disc, another system's, one
+  of audio only and one whose file is missing (the message names it);
+  `test_malformed` gives the player eight broken sheets and a disc without its
+  System Card. A real Mega CD disc is refused as no known system's.
+- All 15 systems build with GCC and warnings as errors; 41 of 42 CTests
+  passed (one needs a firmware file that isn't there), and the 320 Python tests
+  (34 skipped, one expected failure).
+
 ## 2026-12-29 · CD images, the first part: `.cue` and `.bin`
 
 `core/disc.c` reads a CD image a sector at a time, for every system that will have a CD drive. No system uses it yet.

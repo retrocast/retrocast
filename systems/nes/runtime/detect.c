@@ -11,4 +11,4 @@ static int score(const uint8_t *d, size_t n) {
     return 0;
 }
 
-const SystemDetector nes_detector = {"nes", "NES / Famicom Disk System", ".nes .fds", score};
+const SystemDetector nes_detector = {"nes", "NES / Famicom Disk System", ".nes .fds", score, NULL};

@@ -23,6 +23,9 @@ typedef struct {
 
 typedef struct Disc Disc;
 
+/* 1 when path has the extension of an image read here (.cue). */
+int disc_named(const char *path);
+
 /* NULL when it cannot be opened, or is not one we read: why in err. */
 Disc *disc_open(const char *path, char *err, size_t errlen);
 void disc_close(Disc *d);  /* NULL is fine */

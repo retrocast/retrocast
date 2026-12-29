@@ -29,4 +29,4 @@ static int score(const uint8_t *d, size_t n) {
     return msx_special_mapper(d, n) == MSX_RTYPE ? 60 : 0;
 }
 
-const SystemDetector msx_detector = {"msx", "MSX", ".rom .mx1 .mx2", score};
+const SystemDetector msx_detector = {"msx", "MSX", ".rom .mx1 .mx2", score, NULL};

@@ -28,4 +28,4 @@ static int score(const uint8_t *data, size_t size)
     return found ? 100 : 0;
 }
 
-const SystemDetector neogeo_detector = {"neogeo", "Neo Geo", ".zip", score};
+const SystemDetector neogeo_detector = {"neogeo", "Neo Geo", ".zip", score, NULL};

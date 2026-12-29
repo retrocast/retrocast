@@ -92,4 +92,4 @@ static int score(const uint8_t *data, size_t size)
     return cartridge_score(data, size);
 }
 
-const SystemDetector snes_detector = {"snes", "SNES / Super Famicom", ".sfc .smc .swc .fig .zip", score};
+const SystemDetector snes_detector = {"snes", "SNES / Super Famicom", ".sfc .smc .swc .fig .zip", score, NULL};

@@ -190,7 +190,8 @@ that are its own. The frontend does the rest.
   detectors find a MAME set's chips by size and CRC (`core/romset.c`), and
   the loader picks the set by its name. The best score wins; the extension
   adds 20 (ties, and the Atari); two sure answers or none is an error, and
-  `--system` decides. The build's `ROMS` list uses
+  `--system` decides. A CD image (`.cue`) is scored by the first 16 sectors of its
+  first data track instead. The build's `ROMS` list uses
   `cmake/detect_system.cmake`. The `ROMS` build of a CPS-2 set generates
   its opcode image and compiles the window and headless targets from it.
 - **Several systems on one CPU**: the 6502 runs the NES, the Atari 2600,
