@@ -19,6 +19,19 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
 [Super Nintendo](../systems/snes/docs/verification-log.md),
 [Nintendo 64](../systems/n64/docs/verification-log.md).
 
+## 2026-12-31 · SH-2 interpreter and independent vectors (#73 P1)
+
+- Added the standalone SH-2 interpreter and the checksum-pinned
+  [v1.1.0 corpus](https://github.com/retrocast/sh2-sst/releases/tag/v1.1.0)
+  to the shared CTest and CI test-data workflow.
+- Packed the published archive through `fetch_sst_sh2()` using a scratch data
+  directory. Ran `ctest -R '^sh2_sst$' -V` with `SST_REQUIRED=1` and
+  `RETROCAST_SH2_SST` pointing at the packed file. All 1,748 vectors passed
+  on Windows with MinGW GCC 16.2.0 and in Ubuntu WSL with Clang 21.1.8
+  and ASan/UBSan. The CI selection and build-contract suites passed 17 tests.
+- Not checked: physical SH-2 hardware, timing, peripheral behavior, and
+  console integration.
+
 
 ## 2026-12-29 · Separate 68000 address-error recovery for nested steps
 

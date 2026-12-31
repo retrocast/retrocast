@@ -16,6 +16,7 @@ calls, so every system with the same CPU uses the same code.
 | 65816 | Super Nintendo / Super Famicom (main CPU) | SingleStepTests 65816 | [65816/](65816/) |
 | SPC700 | Super Nintendo / Super Famicom (sound CPU) | SingleStepTests spc700 | [spc700/](spc700/) |
 | VR4300 (MIPS III, with its TLB and FPU) | Nintendo 64 | dillonb n64-tests, n64-systemtest | [vr4300/](vr4300/) |
+| SH-2 | Standalone CPU for 32X and CPS-3 | [SH-2 instruction vectors](sh2/docs/tests.md) | [sh2/](sh2/) |
 
 ## What a CPU folder holds
 - The instruction templates, written once: the opcode table and C per
