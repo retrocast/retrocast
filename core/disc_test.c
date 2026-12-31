@@ -41,6 +41,32 @@ static void refused(const char *text, const char *why) {
     disc_close(d);
 }
 
+static void file_limit(void) {
+    char text[DISC_TRACKS_MAX * 64 + 64], err[512];
+    size_t used = 0;
+    for (int track = 1; track <= DISC_TRACKS_MAX; track++) {
+        int written = snprintf(text + used, sizeof text - used,
+                               "FILE disc_test1.bin BINARY\nTRACK %02d AUDIO\nINDEX 01 00:00:00\n", track);
+        if (written < 0 || (size_t)written >= sizeof text - used) {
+            CHECK(0 && "file-limit sheet fits in its buffer");
+            return;
+        }
+        used += (size_t)written;
+    }
+
+    Disc *d = sheet(text, err, sizeof err);
+    CHECK(d);
+    if (d) {
+        int tracks;
+        disc_tracks(d, &tracks);
+        CHECK(tracks == DISC_TRACKS_MAX);
+        disc_close(d);
+    }
+
+    snprintf(text + used, sizeof text - used, "FILE disc_test1.bin MOTOROLA\n");
+    refused(text, "too many files");
+}
+
 /* The disc of tests/discs/make.py, each time in another codec. */
 static void chd(const char *discs, const char *codec) {
     static uint8_t all[190 * DISC_AUDIO_SECTOR];
@@ -129,6 +155,7 @@ int main(int argc, char **argv) {
     refused("FILE disc_test1.bin BINARY\nTRACK 01 AUDIO\nINDEX 01 00:00:00\nTRACK 03 AUDIO\nINDEX 01 00:00:04\n", "out of order");
     refused("FILE disc_test1.bin BINARY\nTRACK 01 AUDIO\nPREGAP 99:59:74\nINDEX 01 00:00:00\nPOSTGAP 00:10:00\n", "longer than a CD");
     refused("FILE disc_test1.bin BINARY\nFILE disc_test2.bin BINARY\nTRACK 01 AUDIO\nINDEX 01 00:00:00\n", "without tracks");
+    file_limit();
     for (int i = 0; argc > 2 && i < 4; i++) chd(argv[2], (const char *const[]){"cdlz", "cdzl", "cdfl", "cdzs"}[i]);
     CHECK(!disc_open(in_dir("no such file.chd"), err, sizeof err) && strstr(err, "no such file"));
     CHECK(!disc_open(in_dir("no such sheet.cue"), err, sizeof err) && strstr(err, "no such sheet"));

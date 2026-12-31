@@ -52,10 +52,10 @@ static int open_file(Disc *d, const char *cue, char *args, char *err, size_t err
     if (*args == '"' && quote != args) name++, *quote = 0;
     for (char *p = name; *p; p++)
         if (*p == '/' || *p == '\\') name = p + 1;
+    if (d->files == DISC_TRACKS_MAX) return snprintf(err, errlen, "too many files"), -1;
     d->swapped[d->files] = !text_casecmp(type, "MOTOROLA");
     if (text_casecmp(type, "BINARY") && !d->swapped[d->files])
         return snprintf(err, errlen, "its tracks are %.16s files; only BINARY (.bin) ones are read", type), -1;
-    if (d->files == DISC_TRACKS_MAX) return snprintf(err, errlen, "too many files"), -1;
     int folder = 0;
     for (int i = 0; cue[i]; i++)
         if (cue[i] == '/' || cue[i] == '\\') folder = i + 1;
