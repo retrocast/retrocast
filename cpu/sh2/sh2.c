@@ -313,9 +313,11 @@ static bool shift_control(instruction *ins, uint16_t op, unsigned n, unsigned m)
     case 0x0b: cpu->pr = ins->pc + 4; delay_branch(cpu, a); return true;
     case 0x2b: delay_branch(cpu, a); return true;
     case 0x1b: {
+        if (cpu->bus.rmw_lock) cpu->bus.rmw_lock(cpu->bus.context, true);
         uint32_t value = read_data(ins, a, 1) & 0xff;
         set_t(cpu, value == 0);
         write_data(ins, a, 1, value | 0x80);
+        if (cpu->bus.rmw_lock) cpu->bus.rmw_lock(cpu->bus.context, false);
         return true;
     }
     default: break;

@@ -18,7 +18,8 @@ typedef struct {
     char name[80];
     uint32_t opcode_count;
     uint16_t opcodes[MAX_OPCODES];
-    uint32_t irq_before, irq_level, irq_vector, mach_mask, ignore_r1, fault;
+    uint32_t irq_before, irq_level, irq_vector, mach_mask, ignore_regs, fault;
+    uint32_t exception_vector, locked_rmw;
     state initial, final;
     uint32_t access_count;
     access accesses[MAX_ACCESSES];
@@ -29,6 +30,8 @@ typedef struct {
     unsigned fetch_count;
     access accesses[MAX_ACCESSES];
     unsigned access_count;
+    unsigned lock_start, locked_pairs;
+    bool locked, lock_error;
     bool overflow;
 } test_bus;
 
@@ -76,7 +79,7 @@ static void read_state(FILE *file, state *s)
     }
 }
 
-static void read_case(FILE *file, test_case *test)
+static void read_case(FILE *file, test_case *test, bool legacy)
 {
     unsigned length = read_count(file, sizeof test->name - 1);
     read_exact(file, test->name, length);
@@ -87,8 +90,11 @@ static void read_case(FILE *file, test_case *test)
     test->irq_level = read_le(file, 4);
     test->irq_vector = read_le(file, 4);
     test->mach_mask = read_le(file, 4);
-    test->ignore_r1 = read_le(file, 4);
+    uint32_t ignored = read_le(file, 4);
+    test->ignore_regs = legacy ? (ignored ? 1u << 1 : 0) : ignored;
     test->fault = read_le(file, 4);
+    test->exception_vector = legacy ? UINT32_MAX : read_le(file, 4);
+    test->locked_rmw = legacy ? 0 : read_le(file, 4);
     read_state(file, &test->initial);
     read_state(file, &test->final);
     test->access_count = read_count(file, MAX_ACCESSES);
@@ -133,12 +139,35 @@ static uint32_t bus_read(void *context, uint32_t address, unsigned size, bool fe
     uint32_t value = 0;
     for (unsigned i = 0; i < size; ++i) value = (value << 8) | get_byte(&bus->memory, address + i);
     if (fetch) {
+        if (bus->locked) bus->lock_error = true;
         if (bus->fetch_count < MAX_OPCODES) bus->fetched[bus->fetch_count++] = (uint16_t)value;
         else bus->overflow = true;
     } else {
         record(bus, (access){address, size, value, 0});
     }
     return value;
+}
+
+static void bus_lock(void *context, bool acquire)
+{
+    test_bus *bus = context;
+    if (acquire == bus->locked) {
+        bus->lock_error = true;
+        return;
+    }
+    bus->locked = acquire;
+    if (acquire) {
+        bus->lock_start = bus->access_count;
+    } else if (bus->access_count - bus->lock_start != 2) {
+        bus->lock_error = true;
+    } else {
+        access read = bus->accesses[bus->lock_start];
+        access write = bus->accesses[bus->lock_start + 1];
+        if (read.write || !write.write || read.size != 1 || write.size != 1 ||
+            read.address != write.address)
+            bus->lock_error = true;
+        ++bus->locked_pairs;
+    }
 }
 
 static void bus_write(void *context, uint32_t address, unsigned size, uint32_t value)
@@ -162,7 +191,7 @@ static bool run_case(const test_case *test)
     const state *initial = &test->initial, *final = &test->final;
     test_bus bus = {.memory = *initial};
     sh2_cpu cpu;
-    sh2_init(&cpu, (sh2_bus){&bus, bus_read, bus_write, NULL});
+    sh2_init(&cpu, (sh2_bus){.context = &bus, .read = bus_read, .write = bus_write, .rmw_lock = bus_lock});
     memcpy(cpu.r, initial->r, sizeof cpu.r);
     cpu.pc = initial->pc;
     cpu.sr = initial->sr;
@@ -185,7 +214,14 @@ static bool run_case(const test_case *test)
     }
 
     const char *name = test->name;
-    bool ok = compare(name, "exceptions", exceptions, accepts || trap || test->fault);
+    bool explicit_exception = test->exception_vector != UINT32_MAX;
+    bool ok = compare(name, "exceptions", exceptions, accepts || trap || test->fault || explicit_exception);
+    if (explicit_exception && bus.access_count) {
+        access vector_read = bus.accesses[bus.access_count - 1];
+        ok &= compare(name, "exception vector address", vector_read.address,
+                      initial->vbr + test->exception_vector * 4);
+        ok &= compare(name, "exception vector write", vector_read.write, false);
+    }
     ok &= compare(name, "fetch count", bus.fetch_count, fetches);
     for (unsigned i = 0; i < bus.fetch_count && i < fetches; ++i)
         ok &= compare(name, "opcode", bus.fetched[i], test->opcodes[i]);
@@ -198,7 +234,7 @@ static bool run_case(const test_case *test)
     ok &= compare(name, "MACL", cpu.macl, final->macl);
     for (unsigned i = 0; i < 16; ++i) {
         char field[8];
-        if (i == 1 && test->ignore_r1) continue;
+        if (test->ignore_regs & (1u << i)) continue;
         snprintf(field, sizeof field, "R%u", i);
         ok &= compare(name, field, cpu.r[i], final->r[i]);
     }
@@ -215,6 +251,9 @@ static bool run_case(const test_case *test)
         ok &= compare(name, "RAM byte", get_byte(&bus.memory, byte.address), byte.value);
     }
     ok &= compare(name, "bus overflow", bus.overflow, false);
+    ok &= compare(name, "bus lock protocol", bus.locked || bus.lock_error, false);
+    if (test->locked_rmw)
+        ok &= compare(name, "locked read-modify-write pairs", bus.locked_pairs, 1);
     return ok;
 }
 
@@ -234,7 +273,8 @@ int main(int argc, char **argv)
     char magic[4];
     read_exact(file, magic, sizeof magic);
     unsigned count = read_count(file, 100000);
-    if (memcmp(magic, "SH2S", 4) || count == 0) {
+    bool legacy = memcmp(magic, "SH2S", 4) == 0;
+    if ((!legacy && memcmp(magic, "SH2T", 4)) || count == 0) {
         fputs("sh2-sst: invalid corpus header\n", stderr);
         fclose(file);
         return 1;
@@ -242,7 +282,7 @@ int main(int argc, char **argv)
     unsigned passed = 0;
     for (unsigned i = 0; i < count; ++i) {
         test_case test = {0};
-        read_case(file, &test);
+        read_case(file, &test, legacy);
         if (run_case(&test)) ++passed;
     }
     bool complete = fgetc(file) == EOF && !ferror(file);

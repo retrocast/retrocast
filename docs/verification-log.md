@@ -19,6 +19,18 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
 [Super Nintendo](../systems/snes/docs/verification-log.md),
 [Nintendo 64](../systems/n64/docs/verification-log.md).
 
+## 2026-12-31 · Expanded SH-2 vectors
+
+- Pinned [SH-2 SST v1.2.0](https://github.com/retrocast/sh2-sst/releases/tag/v1.2.0)
+  and extended the runner to check explicit exception vectors, register
+  masks and the bus-lock callbacks around `TAS.B`.
+- Ran `ctest -R '^sh2_sst$' -V` with `SST_REQUIRED=1` and the checksum-verified
+  corpus packed in a scratch directory. All 4,515 cases passed on MinGW GCC
+  16.2.0 and on Ubuntu WSL with Clang 21.1.8, ASan and UBSan. The new
+  runner also passed all 1,748 cases from the previous packed corpus.
+- Not checked: physical hardware, pipeline timing, dual-CPU contention,
+  and cache coherency.
+
 ## 2026-12-31 · CUE file-count limit
 
 - Check the file count before storing the byte-order flag. The disc test now
