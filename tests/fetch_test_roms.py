@@ -593,8 +593,8 @@ def fetch_ntr(path):
     return local
 
 
-SH2_SST_SHA = "a7f9a5149883e8eb08df25ff876776233e59e522a28a1736514de1e7935dea42"
-SH2_SST_URL = "https://github.com/retrocast/sh2-sst/releases/download/v1.1.0/sh2-sst-v1.1.0.zip"
+SH2_SST_SHA = "87ead1705571e8dc2379aa9b4042a96a21ac9fc836ad1d8581a999218a49c27e"
+SH2_SST_URL = "https://github.com/retrocast/sh2-sst/releases/download/v1.2.0/sh2-sst-v1.2.0.zip"
 SH2_REGISTERS = ("pc", "sr", "pr", "gbr", "vbr", "mach", "macl")
 SH2_SST_FILE = f"sh2-sst-{SH2_SST_SHA[:12]}.bin"
 
@@ -611,14 +611,17 @@ def _pack_sh2_case(case):
     opcodes = case["opcodes"]
     irq = case.get("interrupt", {})
     mask = case.get("compare_masks", {})
-    ignored = case.get("ignore_final", [])
-    if mask.keys() - {"mach"} or set(ignored) - {"r1"}:
+    ignored = set(case.get("ignore_final", []))
+    registers = [f"r{i}" for i in range(16)]
+    if mask.keys() - {"mach"} or ignored.difference(registers):
         raise ValueError(f"{case['name']}: unsupported partial state")
+    ignored_mask = sum(1 << i for i, register in enumerate(registers) if register in ignored)
     out = struct.pack("<I", len(name)) + name
     out += struct.pack("<I", len(opcodes)) + struct.pack(f"<{len(opcodes)}H", *opcodes)
-    out += struct.pack("<6I", irq.get("before", 0xffffffff), irq.get("level", 0),
+    out += struct.pack("<8I", irq.get("before", 0xffffffff), irq.get("level", 0),
                        irq.get("vector", 0), mask.get("mach", 0xffffffff),
-                       "r1" in ignored, "fault" in case)
+                       ignored_mask, "fault" in case,
+                       case.get("exception_vector", 0xffffffff), case.get("locked_rmw", False))
     out += _pack_sh2_state(case["initial"]) + _pack_sh2_state(case["final"])
     out += struct.pack("<I", len(case["accesses"]))
     return out + b"".join(struct.pack("<4I", address, size, value, ("read", "write").index(kind))
@@ -643,7 +646,7 @@ def fetch_sst_sh2():
     with zipfile.ZipFile(io.BytesIO(archive)) as source:
         members = sorted(name for name in source.namelist() if re.fullmatch(r"v1/[0-9A-F]{4}\.json", name))
         cases = [case for member in members for case in json.loads(source.read(member))]
-    if len(cases) != 1748 or len({case["name"] for case in cases}) != len(cases):
+    if len(cases) != 4515 or len({case["name"] for case in cases}) != len(cases):
         raise ValueError("sh2-sst: unexpected corpus size or duplicate case names")
 
     os.makedirs(ROMS, exist_ok=True)
@@ -651,7 +654,7 @@ def fetch_sst_sh2():
         temporary = packed.name
     try:
         with open(temporary, "wb") as packed:
-            packed.write(b"SH2S" + struct.pack("<I", len(cases)))
+            packed.write(b"SH2T" + struct.pack("<I", len(cases)))
             for case in cases:
                 packed.write(_pack_sh2_case(case))
         os.replace(temporary, path)

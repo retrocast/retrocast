@@ -11,6 +11,8 @@ typedef struct {
     uint32_t (*read)(void *context, uint32_t address, unsigned size, bool fetch);
     void (*write)(void *context, uint32_t address, unsigned size, uint32_t value);
     void (*irq_ack)(void *context, unsigned vector);
+    /* Optional. The machine reserves the bus for TAS.B until release. */
+    void (*rmw_lock)(void *context, bool acquire);
 } sh2_bus;
 
 typedef struct {
