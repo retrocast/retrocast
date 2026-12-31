@@ -19,6 +19,15 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
 [Super Nintendo](../systems/snes/docs/verification-log.md),
 [Nintendo 64](../systems/n64/docs/verification-log.md).
 
+## 2026-12-31 · CUE file-count limit
+
+- Check the file count before storing the byte-order flag. The disc test now
+  opens a sheet at the 99-file limit and checks that one more entry fails
+  with `too many files`.
+- `ctest -R '^disc$' --output-on-failure` passed 1/1 on MinGW GCC 16.2.0
+  and on Ubuntu WSL with Clang 21.1.8, ASan and UBSan.
+- Not checked: full system suites and fuzzing.
+
 ## 2026-12-31 · SH-2 interpreter and independent vectors (#73 P1)
 
 - Added the standalone SH-2 interpreter and the checksum-pinned
