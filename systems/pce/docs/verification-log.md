@@ -2,6 +2,112 @@
 
 What was checked, how, and the result. Newest first.
 
+## 2026-12-30 · CD-DA cue timing and end track
+
+- CD-DA now begins on the next sector tick. Track-addressed $D9 accepts
+  the track immediately after the final track as the end of the range.
+  The CD register test checks both changes, the interrupt at the end of the
+  range, and rejection of an address beyond it. All 11 CTest checks and 11
+  Python checks passed. The Python CPU corpus check skipped.
+- On both retail Emerald Dragon pressings, the first illustration appears
+  at frame 1,387 in native GCC 16.2 Release, and audio begins at 1,392.5
+  versus 1,504 before the patch. In Beetle PCE the illustration is at 1,352
+  and audio starts at 1,357.25. The audio-to-picture timing now differs by
+  a quarter of a frame, about 4 ms. Sampled waveform matches from 26 to 78
+  seconds show a stable offset of 0.587 seconds on the boot timeline, in
+  line with the 35-frame picture offset.
+- The later landscape cue was sampled every two frames in Retrocast and
+  every frame in Beetle PCE. The picture shifts by 124 frames and the
+  waveform by 2.072 seconds, matching within the capture resolution.
+- The Emerald Dragon demo passed its splash and played audio. The splash
+  is seen by frame 434 and audio begins at 446.5. Beetle PCE shows it at 391
+  and starts audio at 403.5. The same end-track handling also restored audio
+  in Sotsugyou II, Tenshi no Uta II and Vasteel in the boot-only check.
+- The native A/B compared 542 CUE images on `dda03c1` and the patched GCC
+  16.2 Release for 3,600 frames each, with the original six Run presses.
+  All pairs completed. 485 had identical pictures at all 30 checkpoints,
+  including 104 with identical PCM. Seven gained audible output and none
+  went silent. Nearby-frame comparisons against the earlier Beetle PCE
+  captures found no new progression stall. Both ROM² Karaoke Volume 1 pressings
+  reached their song menu, and Sotsugyou Rev 1 reached its start menu.
+  These menus were also present in the 9,000-frame follow-ups.
+
+Not checked: original hardware timing, full playthroughs, CHD variants,
+or live desktop and browser audio.
+
+## 2026-12-30 · PC Engine CD audio sweep
+
+- Captured stereo PCM for 3,600 frames per CUE on `dda03c1` (Windows GCC
+  16.2 Release) and Beetle PCE v1.29.0 (`974fe08`). Used the same cards and
+  Run sequence as the video sweep. Measured the first above-threshold audio
+  and compared one-second volume envelopes in emulated video time, searching
+  up to two seconds on either side. The two cores' output sample rates differ.
+  Offsets can include boot, loading and scene-progression differences.
+- Of 542 discs, 480 produced audible output in both cores, 24 stayed silent
+  in both, 29 produced audio only in the reference, and nine had no paired
+  capture because Retrocast did not boot their Games Express card. Of the 480
+  with output in both, 391 had at least three correlated windows and a timing
+  difference to review. The remaining 89 had too few correlated windows.
+  Of the 29 with reference-only audio, 15 were Arcade Card cases, eight
+  had confirmed progression stalls, and six reached corresponding later
+  screens in the video sweep.
+- With only the initial Run press, both retail pressings of Emerald Dragon
+  show the animated intro and start audio at frame 1,504 in Retrocast versus
+  1,357.25 in Beetle PCE. For the original pressing, the first illustration
+  appears at frames 1,387 and 1,352. The audio is therefore about 112 frames
+  (1.87 seconds) later relative to the illustration in Retrocast. Correlating
+  matching waveform segments finds a roughly 2.454-second offset on the shared
+  boot timeline throughout the first track.
+- A CD trace shows the play command issued as the illustration appears, with
+  a 141-sector seek from LBA 8,056 to 192,015 delaying playback by 1.87 seconds.
+  A scratch build with a six-sector audio seek brought the extra delay down
+  to about 70 ms. That A/B is diagnostic.
+- The Emerald Dragon demo stays silent in Retrocast through frame 10,800
+  while Beetle PCE begins audio around frame 404 and advances past the splash.
+  Retrocast repeatedly rejects the demo's track-addressed $D9 command for
+  track 21 on a 20-track disc. Using the disc end for that request in a
+  scratch build starts audio around frame 560 and reaches the title screen.
+- Reran the six reference-only cases whose later screens had matched for
+  7,200 frames with only the BIOS Run press. Baby Jo, Cyber City Oedo 808,
+  and Tengai Makyou II produced audio on both cores in that run. Sotsugyou II,
+  Tenshi no Uta II, and Vasteel stayed silent in Retrocast and made the same
+  end-track request as the Emerald Dragon demo. The scratch end-track change
+  restored audio in all three.
+
+Not checked: hardware timing, full-game waveform or mix parity, and live audio
+output on a desktop or in a browser.
+
+## 2026-12-29 · PC Engine CD library sweep
+
+- Compared `dda03c1` (Windows MinGW GCC 16.2 Release, `SYSTEMS=pce`) with
+  Beetle PCE v1.29.0 (`974fe08`) on 542 local archives, one CUE image each.
+  Each worker extracted one image at a time into a temporary scratch folder. Both cores
+  used the Japanese or US Super System Card 3.0 and took the same six-frame
+  Run presses at frames 180, 850, 1500, 2150, 2750 and 3300.
+- Ran `pce_headless` with `PCE_EVERY=120` and `libretro_dump` with the same
+  checkpoints, through frame 3,600. Compared non-BIOS screens across nearby
+  checkpoints with crop and position alignment, then inspected flagged pairs
+  by eye. Repeated 38 discs through frame 9,000. These are boot and sampled
+  progression checks rather than full playthroughs.
+- 497 discs showed corresponding later screens, and two reached the same
+  accessory or backup-memory prompt. Five advanced on both cores but took
+  different paths or reached different stages of play under the scripted input.
+- 26 discs hit hardware gaps: 15 displayed an Arcade Card requirement, two
+  Ryuuko no Ken pressings also went black with Arcade Card disabled in the
+  reference, and nine ran with Games Express in Beetle PCE while Retrocast
+  refused that card.
+- 12 discs stalled through the extended check while the reference progressed:
+  De-Ja, Emerald Dragon (demo), Lemmings, Mad Stalker (retail and demo),
+  ROM² Karaoke Volume 1 (two pressings), Ryuuko no Ken (FABT and demo),
+  Sotsugyou (Rev 1), Space Invaders, and YaWaRa! 2. De-Ja, Lemmings, both
+  Mad Stalker releases and the two stalled Ryuuko editions also progress in
+  Beetle PCE with Arcade Card disabled.
+- All 11 CTest checks and 11 of 12 Python checks passed. The Python CPU
+  corpus check skipped.
+
+Not checked: full playthroughs, frame-by-frame or audio parity, CHD variants,
+or the browser.
+
 ## 2026-12-29 · CD games from CHD images
 
 - Prince of Persia (Japan) over 9,000 frames of scripted play gives the same picture, sound and save state from a
