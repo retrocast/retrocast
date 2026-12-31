@@ -143,6 +143,21 @@ static void audio(void) {
     CHECK(!CD->fade_length);
 }
 
+static void audio_through_leadout(void) {
+    pce_cd_write(CD, 4, 2), pce_cd_write(CD, 4, 0);
+    command((const uint8_t[]){0xD8, 0, 3, 0, 0, 0, 0, 0, 0, 0x80}, 10);
+    CHECK(finish() == 0);
+    command((const uint8_t[]){0xD9, 2, 5, 0, 0, 0, 0, 0, 0, 0x80}, 10);
+    CHECK(finish() == 1);  /* beyond the lead-out */
+    command((const uint8_t[]){0xD9, 2, 4, 0, 0, 0, 0, 0, 0, 0x80}, 10);
+    CHECK(finish() == 0);
+    CHECK(CD->end == disc_end(CD->disc));
+    pce_cd_run(CD, SECTOR + 10);
+    CHECK(CD->lba == AUDIO1 + DATA + GAP + 1);
+    pce_cd_run(CD, SECTOR * (AUDIO2 - GAP));
+    CHECK(CD->lba == disc_end(CD->disc) && (pce_cd_read(CD, 3) & 0x20));
+}
+
 static void adpcm(void) {
     pce_cd_write(CD, 0xD, 0x80), pce_cd_write(CD, 0xD, 0);
     pce_cd_write(CD, 0xD, 3), pce_cd_write(CD, 0xD, 0);
@@ -196,6 +211,7 @@ int main(int argc, char **argv) {
     CHECK(m.cd.super_ram[5] == 0x42 && m.cpu.read_map[0x68][5] == 0x42 && pce_page_at(&m, 0xE000) == 0);
     bus();
     audio();
+    audio_through_leadout();
     adpcm();
     pce_reset(&m), pce_frame(&m, 0), m.audio_count = 0;
     command((const uint8_t[]){0x08, 0, 0, 35, 9, 0}, 6);

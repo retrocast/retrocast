@@ -42,7 +42,9 @@ static uint32_t distance(const PceCd *c) {
 
 static void seek_then(PceCd *c, int mode) {
     c->mode = SEEKING, c->after_seek = (uint8_t)mode;
-    c->seek = distance(c);
+    /* CD-DA starts on the next sector tick. The data-read seek delay makes
+     * games that start CD-DA on a picture cue miss that cue by up to seconds. */
+    c->seek = mode == READING ? distance(c) : 1;
 }
 
 /* 1 when the drive has reached where it was sent. */
@@ -153,7 +155,13 @@ static void run_command(PceCd *c) {
         break;
     }
     case 0xD9: {  /* audio up to here, and what to do then */
-        const int32_t to = position(c);
+        int32_t to = position(c);
+        if (to < 0 && q[9] >> 6 == 2) {
+            const DiscTrack *tracks = disc_tracks(c->disc, &n);
+            const int next = tracks[n - 1].number + 1;
+            /* Track-addressed ranges can end immediately after the final track. */
+            if (next <= 99 && q[2] == bcd(next)) to = end;
+        }
         if (to < 0) {
             answer(c, 0);
             break;
