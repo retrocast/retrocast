@@ -70,7 +70,7 @@ jobs:
           key: ${{ steps.key.outputs.key }}
           enableCrossOsArchive: true
       - name: Fetch test data (verified, or downloaded on a cache miss)
-        run: python tests/fetch_test_roms.py --sst --sst-sm83 --sst-z80 --sst-m68k --sst-huc6280 --sst-snes --n64
+        run: python tests/fetch_test_roms.py --sst --sst-sm83 --sst-z80 --sst-m68k --sst-huc6280 --sst-snes --sst-sh2 --n64
 
   # One job per compiler: one build of every selected system, then each
   # system's tests in a group of the log (a failure is named at the end).

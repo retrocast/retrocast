@@ -23,6 +23,7 @@ SYSTEMS = ["nes", "gb", "genesis", "atari2600", "atari7800", "atari5200", "maste
 CPUS = {"6502": ["nes", "atari2600", "atari7800", "atari5200"], "sm83": ["gb"], "m68k": ["genesis", "cps1", "cps2", "neogeo"], "z80": ["genesis", "mastersystem", "cps1", "cps2", "neogeo", "sg1000", "msx"], "huc6280": ["pce"], "65816": ["snes"], "spc700": ["snes"], "vr4300": ["n64"]}  # cpu/<name>/ -> systems (CMakeLists.txt CPU_<system>)
 REFERENCE = {"a2600": "atari2600", "a5200": "atari5200", "a7800": "atari7800", "nes": "nes", "gb": "gb",
              "genesis": "genesis", "sms": "mastersystem", "pce": "pce", "coleco": "sg1000", "msx": "msx", "snes": "snes", "n64": "n64"}  # tools/reference/ name prefix -> system
+CPUS["sh2"] = SYSTEMS  # its standalone tests run in every system test build
 DOCS = ("docs/", "dist/", ".github/release-notes.md", ".github/workflows/release.yml", "tools/release/make_release.py",
         "site/", "tools/release/site_", "tests/test_site_", ".github/workflows/pages.yml")  # the site: its tests run in the changes job
 NIGHTLY = (".github/workflows/fuzz.yml", ".github/workflows/threads.yml", "tests/fuzz/")  # not built here; tests/fuzz/seeds.py is shared

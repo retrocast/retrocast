@@ -297,10 +297,11 @@ foreach(sys IN LISTS SYSTEMS)
     endif()
     list(APPEND cpus ${CPU_${sys}})
 endforeach()
-list(REMOVE_DUPLICATES cpus)
 if(TESTS)  # ctest runs the test programs CPUs and systems register with add_test
     enable_testing()
+    list(APPEND cpus sh2)  # standalone CPU coverage until a system selects it
 endif()
+list(REMOVE_DUPLICATES cpus)
 foreach(cpu IN LISTS cpus)
     add_subdirectory(cpu/${cpu} ${CMAKE_BINARY_DIR}/cpu_${cpu})
 endforeach()

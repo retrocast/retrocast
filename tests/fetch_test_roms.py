@@ -593,8 +593,80 @@ def fetch_ntr(path):
     return local
 
 
+SH2_SST_SHA = "a7f9a5149883e8eb08df25ff876776233e59e522a28a1736514de1e7935dea42"
+SH2_SST_URL = "https://github.com/retrocast/sh2-sst/releases/download/v1.1.0/sh2-sst-v1.1.0.zip"
+SH2_REGISTERS = ("pc", "sr", "pr", "gbr", "vbr", "mach", "macl")
+SH2_SST_FILE = f"sh2-sst-{SH2_SST_SHA[:12]}.bin"
+
+
+def _pack_sh2_state(state):
+    out = struct.pack("<23I", *state["r"], *(state[name] for name in SH2_REGISTERS))
+    out += struct.pack("<I", len(state["ram"]))
+    return out + b"".join(struct.pack("<IB", *pair) for pair in state["ram"])
+
+
+def _pack_sh2_case(case):
+    """Binary case layout is read by cpu/sh2/sh2_sst.c."""
+    name = case["name"].encode("ascii")
+    opcodes = case["opcodes"]
+    irq = case.get("interrupt", {})
+    mask = case.get("compare_masks", {})
+    ignored = case.get("ignore_final", [])
+    if mask.keys() - {"mach"} or set(ignored) - {"r1"}:
+        raise ValueError(f"{case['name']}: unsupported partial state")
+    out = struct.pack("<I", len(name)) + name
+    out += struct.pack("<I", len(opcodes)) + struct.pack(f"<{len(opcodes)}H", *opcodes)
+    out += struct.pack("<6I", irq.get("before", 0xffffffff), irq.get("level", 0),
+                       irq.get("vector", 0), mask.get("mach", 0xffffffff),
+                       "r1" in ignored, "fault" in case)
+    out += _pack_sh2_state(case["initial"]) + _pack_sh2_state(case["final"])
+    out += struct.pack("<I", len(case["accesses"]))
+    return out + b"".join(struct.pack("<4I", address, size, value, ("read", "write").index(kind))
+                          for address, size, value, kind in case["accesses"])
+
+
+def fetch_sst_sh2():
+    """Fetch the pinned SH-2 corpus and return its native test binary."""
+    import io
+    import re
+    import tempfile
+    import zipfile
+
+    path = os.path.join(ROMS, SH2_SST_FILE)
+    if os.path.isfile(path):
+        return path
+    req = urllib.request.Request(SH2_SST_URL, headers={"User-Agent": "retrocast-tests"})
+    with urllib.request.urlopen(req, timeout=60) as response:
+        archive = response.read()
+    if hashlib.sha256(archive).hexdigest() != SH2_SST_SHA:
+        raise RuntimeError("sh2-sst: archive hash mismatch")
+    with zipfile.ZipFile(io.BytesIO(archive)) as source:
+        members = sorted(name for name in source.namelist() if re.fullmatch(r"v1/[0-9A-F]{4}\.json", name))
+        cases = [case for member in members for case in json.loads(source.read(member))]
+    if len(cases) != 1748 or len({case["name"] for case in cases}) != len(cases):
+        raise ValueError("sh2-sst: unexpected corpus size or duplicate case names")
+
+    os.makedirs(ROMS, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=ROMS, delete=False) as packed:
+        temporary = packed.name
+    try:
+        with open(temporary, "wb") as packed:
+            packed.write(b"SH2S" + struct.pack("<I", len(cases)))
+            for case in cases:
+                packed.write(_pack_sh2_case(case))
+        os.replace(temporary, path)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
+    return path
+
+
 if __name__ == "__main__":
     import sys
+    if "--sst-sh2" in sys.argv:
+        print("sh2-sst ->", fetch_sst_sh2())
+        if sys.argv[1:] == ["--sst-sh2"]:
+            sys.exit(0)  # allow SH-2-only builds to fetch just their corpus
     for n in FILES:
         print(n, "->", fetch(n))
     for p in NTR_FILES:
