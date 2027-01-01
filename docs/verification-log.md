@@ -6,6 +6,7 @@ reproducible check is not "verified".
 Checks of one system: [NES](../systems/nes/docs/verification-log.md),
 [Game Boy](../systems/gb/docs/verification-log.md),
 [Genesis](../systems/genesis/docs/verification-log.md),
+[32X](../systems/32x/docs/verification-log.md),
 [Atari 2600](../systems/atari2600/docs/verification-log.md),
 [Master System and Game Gear](../systems/mastersystem/docs/verification-log.md),
 [CPS-1](../systems/cps1/docs/verification-log.md),

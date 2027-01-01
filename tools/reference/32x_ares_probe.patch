@@ -1,0 +1,25 @@
+diff --git a/host/headless-host.cpp b/host/headless-host.cpp
+index 58bcb90..b1094c5 100644
+--- a/host/headless-host.cpp
++++ b/host/headless-host.cpp
+@@ -92 +92 @@ auto HeadlessHost::load(const LoadOptions& options) -> bool {
+-  MegaDrive::option("Recompiler", "true");
++  MegaDrive::option("Recompiler", "false");
+diff --git a/mia/system/mega-32x.cpp b/mia/system/mega-32x.cpp
+index 3cf2863..efe5da3 100644
+--- a/mia/system/mega-32x.cpp
++++ b/mia/system/mega-32x.cpp
+@@ -11,3 +11,10 @@ auto Mega32X::load(string location) -> LoadResult {
+-  pak->append("vector.rom", Resource::Mega32X::Vector);
+-  pak->append("sh2.boot.mrom", Resource::Mega32X::SH2BootM);
+-  pak->append("sh2.boot.srom", Resource::Mega32X::SH2BootS);
++  const char* vector = std::getenv("ARES_32X_VECTOR");
++  const char* master = std::getenv("ARES_32X_MASTER");
++  const char* slave = std::getenv("ARES_32X_SLAVE");
++  if (!vector || !master || !slave) throw std::runtime_error("supply all three BIOS paths");
++  auto vectorImage = file::read(vector), masterImage = file::read(master), slaveImage = file::read(slave);
++  if (vectorImage.size() != 256 || masterImage.size() != 2048 || slaveImage.size() != 1024)
++    throw std::runtime_error("unexpected 32X BIOS sizes");
++  pak->append("vector.rom", vectorImage);
++  pak->append("sh2.boot.mrom", masterImage);
++  pak->append("sh2.boot.srom", slaveImage);

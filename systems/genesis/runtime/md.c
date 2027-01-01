@@ -146,6 +146,10 @@ uint8_t z80_irq_ack(Z80 *z) { (void)z; return 0xFF; }
 /* The 16-bit data bus for a read at a (strobe as for wr); byte-wide devices give their byte on both halves. */
 static uint16_t rd(Md *m, uint32_t a, unsigned strobe) {
     a &= 0xFFFFFE;
+    if (m->expansion) {
+        uint16_t value;
+        if (m->expansion->read(m->expansion->context, a, strobe, &value)) return value;
+    }
     /* The Mega CD gate array can replace the two BIOS H-interrupt vector words. */
     if (a < m->direct_rom_end && ((a & ~3u) != 0x70 || !m->mcd))
         return (uint16_t)(m->rom[a] << 8 | m->rom[a + 1]);
@@ -197,6 +201,7 @@ static void z80_reset_line(Md *m, int run) {
 /* strobe 3: a word; 2: the byte at the even address (upper half); 1: the odd one */
 static void wr(Md *m, uint32_t a, uint16_t v, unsigned strobe) {
     a &= 0xFFFFFE;
+    if (m->expansion && m->expansion->write(m->expansion->context, a, strobe, v)) return;
     uint8_t byte = (uint8_t)(strobe == 1 ? v : v >> 8);  /* a word to a byte device: its upper byte */
     if (m->mcd && (a < 0x400000 || (a & 0xFFFF00) == 0xA12000)) { mcd_write(m->mcd, md_now(m), a, v, strobe); return; }
     if (a < 0x400000) {
@@ -285,6 +290,11 @@ uint32_t md_code_end(const Md *m) {
 
 unsigned md_cpu_speed = 100, md_cpu_speed_rest;
 
+static void expansion_catch_up(Md *m, uint64_t now) {
+    if (m->snd.next <= now) snd_run(m, now);
+    m->expansion->run(m->expansion->context, now);
+}
+
 /* One step of the 68000: a recompiled block when one holds the queued
  * instruction and the interpreter would run it as a plain instruction,
  * else one interpreted step; then the Z80 catches up (the block does that
@@ -306,6 +316,7 @@ static void cpu_step(Md *m) {
     if (m->misses && at < md_code_end(m)) m->misses[at >> 1] = 1;
     m68k_step(c);
     m68k_speed(c, t0, md_cpu_speed, &md_cpu_speed_rest);
+    if (m->expansion) expansion_catch_up(m, md_expansion_time(m, md_now(m)));
     md_z80_catch_up(m);
     m->cycles_interp += c->cycles - t0;
 }
@@ -315,6 +326,7 @@ void md_run_line(Md *m) {
     int lines = m->pal ? 313 : 262;
     if (m->line == vdp_height(m)) vdp_vblank(m);
     uint64_t end = m->frame_start + (uint64_t)(m->line + 1) * MD_LINE_CLOCKS;
+    if (m->expansion) m->expansion->raster(m->expansion->context, m->line, 0, end - MD_LINE_CLOCKS);
     /* HINT is raised where the V counter steps, about 44 slots
      * before the next line starts (BlastEm's LINE_CHANGE slot); vblank is at the start */
     for (int part = 0; part < 2; part++) {
@@ -323,7 +335,11 @@ void md_run_line(Md *m) {
             if (m->vdp.vint_at && md_now(m) >= m->vdp.vint_at) vdp_vint_raise(m);
             cpu_step(m);
         }
-        if (!part) vdp_line_end(m, m->line);
+        if (m->expansion) expansion_catch_up(m, m->line_end);
+        if (!part) {
+            vdp_line_end(m, m->line);
+            if (m->expansion) m->expansion->raster(m->expansion->context, m->line, 1, m->line_end);
+        }
     }
     vdp_finish_line(m, end);
     if (++m->line < lines) return;
@@ -456,6 +472,7 @@ int md_open_disc(Md *m, const char *path, const char *const bios[3], char *err, 
 
 void md_reset(Md *m) {
     if (m->mcd) mcd_run(m->mcd, md_now(m)), mcd_reset(m->mcd);
+    if (m->expansion) m->expansion->reset(m->expansion->context, md_now(m));
     m->radica_bank = 0;
     m->z80_busreq = m->tmss_locked = 0;
     z80_reset_line(m, 0);
@@ -472,6 +489,7 @@ enum { STATE_VERSION = 4 };  /* raised when what a state holds changes */
 static uint32_t state_game(const Md *m) { return m->mcd ? md_rom_hash(m) ^ mcd_disc_hash(m->mcd) : md_rom_hash(m); }
 
 int md_state_save(const Md *m, const char *path) {
+    if (m->expansion) return -1;
     static Md copy;  /* without this process's pointers (md_state_load puts them back): the same moment, the same file */
     copy = *m;
     copy.rom = copy.sram = copy.misses = NULL, copy.cpu.bus = copy.z80.bus = NULL;
@@ -526,6 +544,10 @@ static const char *state_bad(const Md *m, Md *s) {
 }
 
 int md_state_load(Md *m, const char *path, char *err, size_t errlen) {
+    if (m->expansion) {
+        snprintf(err, errlen, "save states are unavailable for this expansion");
+        return -1;
+    }
     Md *s = malloc(sizeof *s);
     uint8_t *sram = m->sram ? malloc(m->sram_size) : NULL;
     Mcd *cd = m->mcd ? malloc(sizeof *cd) : NULL;

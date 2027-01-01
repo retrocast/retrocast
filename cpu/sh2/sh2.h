@@ -20,7 +20,7 @@ typedef struct {
     uint32_t r[16], pc, sr, pr, gbr, vbr, mach, macl;
     uint32_t delay_target;
     bool delay, irq_inhibit, sleeping, nmi_pending;
-    unsigned irq_level, irq_vector;
+    unsigned irq_level, irq_vector, step_cycles;
 } sh2_cpu;
 
 typedef enum {
@@ -34,7 +34,8 @@ void sh2_reset(sh2_cpu *cpu, bool manual);
 void sh2_set_irq(sh2_cpu *cpu, unsigned level, unsigned vector);
 void sh2_request_nmi(sh2_cpu *cpu);
 /* Each call advances one instruction, including an individual delay slot,
- * or enters an exception. No cache, pipeline or peripheral timing is modeled. */
+ * or enters an exception. step_cycles includes the penalty for a taken
+ * BT or BF. The machine supplies other timing, including bus waits. */
 sh2_result sh2_step(sh2_cpu *cpu);
 
 #endif

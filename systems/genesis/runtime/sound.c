@@ -71,6 +71,7 @@ void snd_reset(Sound *s) {
 }
 
 void snd_run(Md *m, uint64_t now) {
+    if (m->expansion) now = md_expansion_time(m, now);
     Sound *s = &m->snd;
     /* Backward-Euler RC filter at BlastEm's 3390 Hz Model 1 cutoff. */
     const float cutoff = 2 * 3.14159265358979323846f * 3390;
@@ -86,6 +87,7 @@ void snd_run(Md *m, uint64_t now) {
         ym_sample(s, &l, &r);
         float cd[2] = {0, 0};  /* the Mega CD's sound joins after the console's filter */
         if (m->mcd) mcd_run(m->mcd, s->next), mcd_mix(m->mcd, cd, cd + 1);
+        if (m->expansion) m->expansion->mix(m->expansion->context, s->next, cd, cd + 1);
         float in[2] = {l + psg, r + psg};
         for (int k = 0; k < 2; k++) {  /* a one-pole high-pass at about 8 Hz */
             float y = in[k] - s->dc_in[k] + 0.999f * s->dc_out[k];
