@@ -384,7 +384,10 @@ static bool conditional(instruction *ins, unsigned sub, unsigned m, unsigned low
         if (((cpu->sr & T) != 0) == ((sub & 2) == 0)) {
             uint32_t target = ins->pc + 4 + extend(imm, 0x80) * 2;
             if (sub & 4) delay_branch(cpu, target);
-            else cpu->pc = target;
+            else {
+                cpu->pc = target;
+                cpu->step_cycles = 3;
+            }
         }
         return true;
     default: return false;
@@ -491,6 +494,7 @@ void sh2_request_nmi(sh2_cpu *cpu)
 
 sh2_result sh2_step(sh2_cpu *cpu)
 {
+    cpu->step_cycles = 1;
     if (!cpu->delay) {
         if (cpu->nmi_pending) {
             cpu->nmi_pending = false;

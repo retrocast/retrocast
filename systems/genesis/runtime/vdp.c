@@ -543,7 +543,8 @@ static void emit_pixels(Md *m, int line, int from, int w) {
     uint8_t bg = R(7) & 0x3F;
     if (!display_on(m)) {
         uint32_t color = rgb(d->cram[bg], 1);
-        for (int x = from; x < w; x++) out[x] = color;
+        for (int x = from; x < w; x++) out[x] = m->expansion ?
+            m->expansion->pixel(m->expansion->context, (unsigned)x, scan->width, color, 1) : color;
         return;
     }
     const uint8_t *a = scan->a, *b = scan->b, *s = scan->sprites;
@@ -555,8 +556,11 @@ static void emit_pixels(Md *m, int line, int from, int w) {
             uint8_t A = a[x], B = b[x], S = s[x];
             uint8_t top = S & 0xF && S & 0x80 ? S : A & 0xF && A & 0x80 ? A : B & 0xF && B & 0x80 ? B
                         : S & 0xF ? S : A & 0xF ? A : B & 0xF ? B : bg;
-            if (x < 8 && (R(0) & 0x20)) top = bg;  /* the left column blanked */
-            out[x] = color[top & 0x3F];
+            int blanked = x < 8 && (R(0) & 0x20);
+            if (blanked) top = bg;
+            out[x] = m->expansion ?
+                m->expansion->pixel(m->expansion->context, (unsigned)x, scan->width,
+                                    color[top & 0x3F], blanked || !((A | B | S) & 15)) : color[top & 0x3F];
         }
         return;
     }
@@ -566,14 +570,18 @@ static void emit_pixels(Md *m, int line, int from, int w) {
         if (op) S = 0;
         uint8_t top = S & 0xF && S & 0x80 ? S : A & 0xF && A & 0x80 ? A : B & 0xF && B & 0x80 ? B
                     : S & 0xF ? S : A & 0xF ? A : B & 0xF ? B : bg;
-        if (x < 8 && (R(0) & 0x20)) top = bg;  /* the left column blanked */
+        int blanked = x < 8 && (R(0) & 0x20);
+        if (blanked) top = bg;
         int shade = 1;
         if (sh) {
             shade = (A | B) & 0x80 ? 1 : 0;  /* low-priority planes are shadowed */
             if (top == S && (S & 0x80 || (S & 0xF) == 0xE)) shade = 1;  /* nor are high sprites and colour 14 */
             if (op) shade = op == 0x3E ? (shade < 2 ? shade + 1 : 2) : 0;
         }
-        out[x] = rgb(d->cram[top & 0x3F], shade);
+        uint32_t color = rgb(d->cram[top & 0x3F], shade);
+        out[x] = m->expansion ?
+            m->expansion->pixel(m->expansion->context, (unsigned)x, scan->width,
+                                color, blanked || !((A | B | S) & 15)) : color;
     }
 }
 

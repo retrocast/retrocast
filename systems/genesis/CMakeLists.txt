@@ -34,7 +34,9 @@ if(TESTS)
     target_link_libraries(md_tests PRIVATE mdcore md_recomp_none)
 endif()
 
-frontend_system(genesis mdcore md_recomp_none)  # in retrocast
+if("genesis" IN_LIST SYSTEMS)
+    frontend_system(genesis mdcore md_recomp_none)  # in retrocast
+endif()
 
 # genesis_recompile(NAME ROM) generates ${GEN_DIR}/NAME.c with genesisrecomp and
 # builds NAME_headless (and NAME with the frontend). AUTO_HINTS: the game is

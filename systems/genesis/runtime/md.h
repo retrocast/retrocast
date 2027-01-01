@@ -19,6 +19,18 @@
 enum { MD_LINE_CLOCKS = 3420 };  /* master clocks per line (68000: 488.57 clocks, Z80: 228) */
 enum { MD_LINE_CHANGE = 720 };   /* the V counter steps, and HINT fires this long before the next (H $A5) */
 
+/* Cartridge expansion hooks. The expansion owns its state and lifetime. */
+typedef struct {
+    void *context;
+    int (*read)(void *context, uint32_t address, unsigned strobe, uint16_t *value);
+    int (*write)(void *context, uint32_t address, unsigned strobe, uint16_t value);
+    void (*run)(void *context, uint64_t now);
+    void (*raster)(void *context, int line, int hblank, uint64_t now);
+    uint32_t (*pixel)(void *context, unsigned x, unsigned width, uint32_t base, int backdrop);
+    void (*mix)(void *context, uint64_t now, float *left, float *right);
+    void (*reset)(void *context, uint64_t now);
+} MdExpansion;
+
 typedef struct Md {
     M68k cpu;
     Z80 z80;
@@ -70,6 +82,7 @@ typedef struct Md {
     uint8_t radica, radica_bank;
     Mcd *mcd;               /* a Mega CD, `rom` its BIOS; NULL: a cartridge. States end before this field. */
     uint32_t direct_rom_end; /* initial ROM range with no bank switching, SRAM or EEPROM */
+    const MdExpansion *expansion;
 } Md;
 
 /* Load a ROM (copied): the header picks region and battery RAM; power-on. */
@@ -100,5 +113,9 @@ uint32_t md_code_end(const Md *m);
 uint16_t md_read16(Md *m, uint32_t a);  /* a word of the 68000's space (DMA) */
 static inline int md_sample_rate(const Md *m) { return m->pal ? 52781 : 53267; }  /* master / 1008 */
 static inline uint64_t md_now(const Md *m) { return m->cpu.cycles * 7; }
+/* A VDP DMA can advance the 68000 across several pending raster events. */
+static inline uint64_t md_expansion_time(const Md *m, uint64_t now) {
+    return m->line_end && now > m->line_end ? m->line_end : now;
+}
 
 #endif
